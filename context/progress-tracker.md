@@ -20,12 +20,14 @@ Full history is archived; read it only when you need that detail:
 - [`archive/progress-tracker-full-2026-09-30.md`](archive/progress-tracker-full-2026-09-30.md):
   the original log up to 2026-09-30 (specs 01 to 11).
 
-## Current Status (2026-11-18)
+## Current Status (2026-11-29)
 
-- **Built**: features 01 to 75 (27b, 46b-d, 47b, 57b/c, 62b/c included);
+- **Built**: features 01 to 80 (27b, 46b-d, 47b, 57b/c, 62b/c, 77b, 79c included);
   23c, 25 and 25b were dropped by the product owner; 46b (DDI invitation)
-  is not written yet. Latest: 75 monitoring (PRs #339, #348), 73 step 6
-  cleanup (PR #347), CI in parallel shards (PR #350).
+  is not written yet. Latest: 80 faster Room PDF (PR #393, layout decided per
+  chapter in parallel), 79 Glossary (+79c import), 77/77b several areas and
+  area legend, 78 color-blind palettes, 75 monitoring, 73 step 6 cleanup,
+  CI in parallel shards.
   Image cache (2026-11-23): signed image links are now stable per UTC day (24-48 h) and objects get `max-age=86400`, so the browser stops re-downloading images every hour (see architecture.md, bucket is private).
   Claude review now skips Dependabot PRs (it cannot read Actions secrets
   there).
@@ -34,13 +36,14 @@ Full history is archived; read it only when you need that detail:
   (production in Strasbourg, staging on the Erith VPS). Both Supabase
   projects are paused, to be deleted about mid-December 2026 after a last
   dump.
-- **Release state** (2026-11-18): `staging` and `main` match. Last release
-  PR #351 (v0.7.0: #347 cleanup and #350 CI shards, no migrations); the tag
-  and GitHub release are made by the product owner locally (a tag pushed
-  from a session does not work). Earlier releases since the last condensing:
-  #306 (v0.4.0), #311, #316, #321, #329, #333, #335, #338, #341, #343, #345,
-  #349. Dependabot PRs land on `main`: merge `main` into `staging` before
-  opening a release PR.
+- **Release state** (2026-11-29): `main` has everything but #393 (ticket 80,
+  PR #394 open for the release, no migration). Releases since the last
+  condensing: #357, #365, #373 (2026-11-24), #379 (2026-11-27: 77/77b, 78;
+  tag `v.0.8.0` by the product owner), #383 (Glossary, with the
+  `db-migration` label), #385 and #387 (2026-11-28, glossary import fixes,
+  no migration). Tags and GitHub releases are made by the product owner
+  locally (a tag pushed from a session does not work). Dependabot PRs land
+  on `main`: merge `main` into `staging` before opening a release PR.
 - **Waiting on the product owner**: the external clean-up of ticket 73
   (Supabase deletion in December with its dumps on the servers, old OAuth
   redirect URLs at Google/Discord/GitHub, dropping Supabase from the privacy
@@ -63,27 +66,19 @@ label migrates production, and Actions → *Migrate database* runs them on
 demand (`architecture.md` → Environments). Before any release, list what is
 pending here and remind the product owner to label the release PR.
 
-- **Head in the repository**: `c6f1a9d3e7b2` (request statistics and error
-  events, ticket 75); then `f2a7c4e9b1d3` (`users.color_palette`, ticket
-  78, PR #378 merged); on branch PR #377 (not merged yet): `f3a7c1e9b5d2`
-  (several areas per Document and area legends, tickets 77/77b).
-- **Staging database**: `c6f1a9d3e7b2 (head)`, 2026-11-17 from Actions (PR
-  #339). Before: `b5e2c8f1a4d7`, 2026-11-17 (PR #337); `e7b3d9a1c5f2` and
-  `d4a8f2c6b9e1` on 2026-11-09 by hand.
-- **Production database**: `c6f1a9d3e7b2 (head)`, 2026-11-18 from Actions
-  (release PR #349; the label was added just after the merge, before the
-  deploy started, and the deploy migrated). Before: `b5e2c8f1a4d7`,
-  2026-11-17 (release PR #338, 31 identities copied); `d4a8f2c6b9e1` then
-  `e7b3d9a1c5f2` on 2026-11-09 by hand, before release PR #316.
-- **Pending**: `a1b4d7e2c9f6` (ticket 79, Glossary tables, PR #380):
-  staging when it merges with the `db-migration` label, production with
-  the next release; `f2a7c4e9b1d3` (ticket 78, merged in #378) for production;
-  `f3a7c1e9b5d2` (tickets 77/77b, PR #377): staging when #377
-  merges with the `db-migration` label, production with the next release
-  PR (label it). Additive; its downgrade refuses while a Document has
-  several areas or two presets of different kinds share a name. Before:
-  none. Releases #333, #335, #341, #343, #345 and #351 had no
-  migration; ticket 73 step 5 moved each database as it was with
+- **Head in the repository**: `a1b4d7e2c9f6` (Glossary tables, ticket 79).
+- **Staging database**: `a1b4d7e2c9f6 (head)` (migrated by the
+  `db-migration` label on merge: `f2a7c4e9b1d3` and `f3a7c1e9b5d2` on
+  2026-11-27, `a1b4d7e2c9f6` on 2026-11-27; `c6f1a9d3e7b2` on 2026-11-17).
+- **Production database**: `a1b4d7e2c9f6 (head)` by the label on release
+  PRs #379 (`f2a7c4e9b1d3`, `f3a7c1e9b5d2`) and #383 (`a1b4d7e2c9f6`),
+  2026-11-27. Both deploys ended green, and a failed migration stops the
+  deploy, so they ran; **not read from the database itself in this check**:
+  confirm with `alembic current` or the *Migrate database* button if in
+  doubt. Before: `c6f1a9d3e7b2` on 2026-11-18 (release PR #349).
+- **Pending**: none. Release PR #394 (ticket 80) has no migration. Releases
+  #333, #335, #341, #343, #345, #351, #357, #365, #373, #385, #387 and #394
+  had no migration; ticket 73 step 5 moved each database as it was with
   `deploy/db-setup.sh` (dump, restore, row-count check).
 
 When a new migration lands, update the three lines above and add it to the
@@ -91,6 +86,7 @@ top of the chain below. Per-migration apply history up to 2026-11-04 is in
 the 2026-11-04 archive.
 
 Chain, newest first (where each came from):
+`a1b4d7e2c9f6` Glossary (79) ←
 `f3a7c1e9b5d2` several areas + area legends (77/77b, PR #377) ←
 `f2a7c4e9b1d3` color palette (78, PR #378) ←
 `c6f1a9d3e7b2` request stats (75) ← `b5e2c8f1a4d7` own sign-in (73 step 3) ← `e7b3d9a1c5f2` color legend and presets (68) ← `d4a8f2c6b9e1` arrow bend (67)
@@ -245,21 +241,22 @@ image search, read aloud, GDPR (10-01 → 10-10). See the older archives.
 
 ## Next Up
 
+- **80, Faster Room PDF** (ticket confirmed 2026-11-29, PR #393 merged into staging, release PR #394, no migration): layout decisions per chapter in parallel processes (`PDF_RENDER_PROCESSES`), same pages (golden test), benchmark scripts; synthetic 150-Document Room 65 s → 30 s with 3 processes. **To do**: try in production with heavy Rooms (Beszel: time and memory), then maybe merge layouts, CJK fonts on demand. See `context/feature/80 - Faster Room PDF.md`.
 - **79, Glossary** (ticket confirmed 2026-11-27 with the proposals,
-  **built 2026-11-27**, PR #380 into staging, migration `a1b4d7e2c9f6`
-  pending): terms with aliases, definition, Tags, linked Documents and a
+  **built 2026-11-27**, PR #380, migration `a1b4d7e2c9f6` applied to
+  staging and production, released in #383): terms with aliases, definition, Tags, linked Documents and a
   visibility (FR-N3/N4/N5/VR-10); the Glossary page; terms highlighted in
   texts in their own color with a hover card (FR-N6, the product owner's
   core ask); search kind; Room copy; JSON and Markdown export (schema 7).
-  **Not built yet**: reading the `glossary` list on import (the import
-  ignores it), a Glossary card on the landing page, a Glossary section in
+  **Not built yet**: a Glossary card on the landing page, a Glossary section in
   the PDF, a server-side Account switch (the highlight switch is per
   device), Reveal for entries.
 - **79c, Glossary import** (ticket confirmed 2026-11-27, **built
   2026-11-27**, PR #384 into staging, no migration): the JSON import brings
   the `glossary` list, Salta / Sostituisci for a term already in the Room. Follow-up 2026-11-28: glossary-only JSON files, mentions linked to Room Documents.
 - **77, Several areas for one Document** (ticket confirmed 2026-11-27,
-  **built 2026-11-27**, PR #377 into staging, migration pending): a
+  **built 2026-11-27**, PR #377, migration `f3a7c1e9b5d2` applied, released in
+  #379): a
   Document may have several areas on a geographic map (patchwork faction
   territory); pins stay one per Document. One migration (drop
   `uq_relationship_map_areas_document`, add `relationship_maps.area_labels`
@@ -269,11 +266,10 @@ image search, read aloud, GDPR (10-01 → 10-10). See the older archives.
   spec 68's legend and presets on geographic maps, for area colors. Reuses
   `color_legend`/`legend_preset_id`; presets split by kind (relations,
   areas); Players never get meanings of colors they can't see.
-- **78, Color-blind palettes** (built 2026-11-27, PR #378 into staging):
+- **78, Color-blind palettes** (built 2026-11-27, PR #378, released in #379):
   per-user palette on the Account page (Standard, Protanopia,
   Deuteranopia, Tritanopia), same 17 color names, `users.color_palette`.
-  **Migration `f2a7c4e9b1d3`**: add the `db-migration` label when merging.
-  PR #377's migration now follows it.
+  Migration `f2a7c4e9b1d3` applied and released in #379.
 - **76, Security hardening 2** (built 2026-11-18, PR #355 into staging):
   pinned builds from `uv.lock` + digests + `dependabot.yml`, Caddy access
   log with masked IPs, backup vault on staging (`backup-vault.sh`). After

@@ -1,0 +1,89 @@
+{
+ "gothic": {
+  "hashes": [
+   "c2edf1c81a0e6761",
+   "06f8d7b910abda3c",
+   "70eba2ff42e16f05",
+   "a80e330589e3ecca",
+   "5ee9deac63ed0dfd",
+   "b5329925ee31f930",
+   "423e57036a517d28",
+   "aab4a1627b39ec6b",
+   "a04cacd2ca2a4ef2",
+   "aef357140e936dd2",
+   "093982a24b2b9b97",
+   "58bb50a562f18d85",
+   "8afd3cd3161758ed",
+   "f55c26a6e5354f50",
+   "bb44f8c10fed1ef5",
+   "0e941380ad41b372",
+   "09a8e54ed6b949c7"
+  ],
+  "pages": 17
+ },
+ "modern": {
+  "hashes": [
+   "f4ade15babdf6120",
+   "c031b851ae068c79",
+   "1d5a7f23d851dc73",
+   "086083bb0f3e05ae",
+   "933dfd1c027be527",
+   "b5329925ee31f930",
+   "0fc01b90563afff1",
+   "ec6a283d3a807c85",
+   "3682793e17265396",
+   "5f3a9b0544999c70",
+   "b340a610f9e1b80d",
+   "e3642f9a7514c2dd",
+   "d8373c8ae916e149",
+   "bbbac4873beb8caa",
+   "b0102ace21695536",
+   "ed899ef7298e0a0f",
+   "1bbdec9819202008",
+   "8d2f6137792eef05"
+  ],
+  "pages": 18
+ },
+ "parchment": {
+  "hashes": [
+   "c2edf1c81a0e6761",
+   "abde6311081dc87b",
+   "a048e263dc794051",
+   "93954b90a3fb97e3",
+   "4df7bb08f86beb3a",
+   "1d8f6d2180bf435b",
+   "67f605b253ebb744",
+   "d4eb0765f83f4466",
+   "ee6c1cbcc552e8e9",
+   "8a737f0501ff9277",
+   "ad3a6d1ff05b22ee",
+   "2abd4816cbfaafa8",
+   "b8fd92f5a338ca86",
+   "d0a247c95e9708c6",
+   "b140ec4920e3ddeb",
+   "c682f72d809089b9"
+  ],
+  "pages": 16
+ },
+ "print": {
+  "hashes": [
+   "f4ade15babdf6120",
+   "ba64d8226a70a2f9",
+   "496c129184247a7a",
+   "d2cb6d61d0e5f79b",
+   "cf545e0ed6ebe4a3",
+   "bf0eb19945af3cf8",
+   "347a37c92a54322a",
+   "84ffe294f9c11297",
+   "11483147eb1ab904",
+   "2460f641581c7021",
+   "970750a26b57cb41",
+   "b2bd018c2b1e37ce",
+   "4099aecec6786e46",
+   "ef352f3b57ff92bf",
+   "a63c3702cf787137",
+   "0ff884b3cd91fe10"
+  ],
+  "pages": 16
+ }
+}
