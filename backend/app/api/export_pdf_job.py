@@ -8,6 +8,7 @@ here raises to the caller."""
 import asyncio
 import logging
 import multiprocessing
+import os
 import tempfile
 import uuid
 from collections.abc import Callable, Coroutine, Iterable
@@ -17,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from app.api.export import load_export
+from app.config import settings
 from app.db import documents_repo, export_jobs_repo, rooms_repo, storage, storage_cleanup
 from app.db import session as session_module
 from app.domain.errors import DomainError
@@ -41,7 +43,13 @@ from app.domain.view_as import ensure_can_view_as
 from app.domain.visibility import is_document_visible
 from app.pdf.labels import manual_labels
 from app.pdf.media import merge_attachments, print_image_jpeg
-from app.pdf.render import lower_priority, render_manual_pdf
+from app.pdf.render import (
+    LayoutChoice,
+    chapter_manuals,
+    decide_layout,
+    lower_priority,
+    render_manual_pdf,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -201,14 +209,68 @@ def _save_image(data: bytes, path: Path) -> str | None:
     return path.as_uri()
 
 
+def _decision_processes() -> int:
+    """How many processes may decide the layout chapter by chapter (spec 80):
+    the setting, or by default the cores this process may use less one, so the
+    API keeps one (3 on a 4-core server, 1 on a 2-core one, which is no
+    parallelism)."""
+    if settings.pdf_render_processes > 0:
+        return settings.pdf_render_processes
+    try:
+        cores = len(os.sched_getaffinity(0))
+    except AttributeError:
+        cores = os.cpu_count() or 1
+    return max(1, cores - 1)
+
+
 async def _render(manual: Manual, options: PdfOptions, media_dir: Path) -> bytes:
     """The manual as PDF bytes, typeset in a child process (see
-    `_ISOLATE_RENDER`)."""
+    `_ISOLATE_RENDER`). With several chapters and more than one process to
+    spare, the layouts that decide the pages run one chapter per process
+    first, and a last process lays out the whole manual once with what they
+    found (spec 80)."""
     args = (manual, options.style, options.page_size, options.locale, media_dir)
     if not _ISOLATE_RENDER:
         return await asyncio.to_thread(render_manual_pdf, *args)
-    result: bytes = await _run_in_child(render_manual_pdf, args)
+    processes = _decision_processes()
+    parts = chapter_manuals(manual)
+    if processes > 1 and len(parts) > 1:
+        choice = await _decide_in_children(parts, args[1:], min(processes, len(parts)))
+        result: bytes = await _run_in_child(render_manual_pdf, (*args, choice))
+        return result
+    result = await _run_in_child(render_manual_pdf, args)
     return result
+
+
+async def _decide_in_children(
+    parts: list[Manual], rest: tuple[Any, ...], processes: int
+) -> LayoutChoice:
+    """`decide_layout` of each of `parts` in a pool of `processes` spawned
+    children at lower priority, joined into one choice. The biggest chapters go
+    first so the pool ends together. Like `_run_in_child`, the children are
+    killed whatever ends the call."""
+    pool = ProcessPoolExecutor(
+        max_workers=processes,
+        mp_context=multiprocessing.get_context("spawn"),
+        initializer=lower_priority,
+    )
+    try:
+        loop = asyncio.get_running_loop()
+        biggest_first = sorted(
+            parts, key=lambda part: len(part.chapters[0].documents), reverse=True
+        )
+        choices = await asyncio.gather(
+            *(loop.run_in_executor(pool, decide_layout, part, *rest) for part in biggest_first)
+        )
+    finally:
+        for process in list(getattr(pool, "_processes", {}).values()):
+            process.kill()
+        pool.shutdown(wait=False, cancel_futures=True)
+    return LayoutChoice(
+        frozenset().union(*(choice.single for choice in choices)),
+        frozenset().union(*(choice.beside for choice in choices)),
+        frozenset().union(*(choice.shared for choice in choices)),
+    )
 
 
 async def _run_in_child(function: Callable[..., Any], args: tuple[Any, ...]) -> Any:

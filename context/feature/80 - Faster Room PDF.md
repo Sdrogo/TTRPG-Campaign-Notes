@@ -73,6 +73,16 @@ production** for a heavy, multi-chapter Room, and a smaller gain on a
 single-chapter Room. The "1-1.5 minutes" of the first proposal was too
 optimistic.
 
+## Built (2026-11-29)
+
+E is in: `chapter_manuals`, `decide_layout`, `LayoutChoice` in
+`app/pdf/render.py`; `_decide_in_children` in `app/api/export_pdf_job.py`;
+setting `PDF_RENDER_PROCESSES` (0 = cores less one). Synthetic Room of 150
+Documents, parchment, this machine (4 cores): **64.8 s serial, 30.4 s with 3
+processes**, same PDF size. The golden test passes for all four styles, whole
+and chapter by chapter, and through the real job with 1 and 3 processes. A and
+B are not built yet; the production measurement decides.
+
 ## Decisions (proposed, to confirm)
 
 1. **A. Fewer layouts.** Measure what the first layout measures without laying
