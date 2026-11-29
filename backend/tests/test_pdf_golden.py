@@ -2,7 +2,9 @@
 rendered in every style and its pages are compared with what was recorded
 before the speed-ups, page by page (a hash of each page's text, so a Document
 that moves to another page, a pair that stops sharing one or a changed page
-number shows). Regenerate the file only for a change meant to move pages:
+number shows). The hashes come from extracted text, so a change of WeasyPrint, Pango or pypdf
+may move them with no layout change: regenerate then too, and check the diff.
+Regenerate the file only for a change meant to move pages:
 
     UPDATE_PDF_GOLDEN=1 .venv/bin/pytest tests/test_pdf_golden.py"""
 
@@ -48,6 +50,7 @@ def test_the_pages_of_the_synthetic_room_are_the_recorded_ones(
         recorded[style.value] = actual
         GOLDEN.write_text(json.dumps(recorded, indent=1, sort_keys=True) + "\n")
         return
+    assert style.value in recorded, "no recorded pages: run with UPDATE_PDF_GOLDEN=1"
     assert actual == recorded[style.value]
 
 

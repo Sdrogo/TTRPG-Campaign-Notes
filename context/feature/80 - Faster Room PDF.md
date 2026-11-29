@@ -120,13 +120,15 @@ B are not built yet; the production measurement decides.
 
 ## Safety net (the pages must not change)
 
-- Before any change, a **golden test**: for a fixed set of fixtures (a Room
-  with short and long Documents, pairs, a chapter with references, notes,
-  comments, glossary, images, a CJK Document, a Document PDF) and all four
-  styles, record per page the text and the position of every anchor, and the
-  page count (`document.pages`, `anchors`). The same test runs after each
-  step and must give identical results. WeasyPrint's output is deterministic
-  for the same input.
+- Before any change, a **golden test** (`tests/test_pdf_golden.py`): a fixed
+  synthetic Room (short, medium and long Documents, mentions between them,
+  Notes, Comments, images; `tests/pdf_synthetic.py`) rendered in all four
+  styles, recording the page count and a hash of each page's text. It runs on
+  the serial path, on decisions made chapter by chapter, and through the real
+  job with 1 and 3 processes, and must give identical results. It does not
+  cover a CJK Document or a Document PDF (spec 27b, single chapter, always
+  serial); the hashes come from extracted text, so a library bump can move them
+  with no layout change (then regenerate and check the diff).
 - The existing tests in `tests/test_pdf_rendering.py`, `test_pdf_manual.py`,
   `test_pdf_media.py` and `test_export_pdf_api.py` keep passing unchanged.
 - A benchmark script (`backend/scripts/bench_pdf.py`, not run in CI) builds a
