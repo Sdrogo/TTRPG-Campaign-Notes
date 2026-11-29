@@ -28,6 +28,7 @@ Full history is archived; read it only when you need that detail:
   chapter in parallel), 79 Glossary (+79c import), 77/77b several areas and
   area legend, 78 color-blind palettes, 75 monitoring, 73 step 6 cleanup,
   CI in parallel shards.
+- **2026-11-29 phone fix**: import and export Room/Document dialogs are full screen below 48em and the import footer wraps (no migration).
   Image cache (2026-11-23): signed image links are now stable per UTC day (24-48 h) and objects get `max-age=86400`, so the browser stops re-downloading images every hour (see architecture.md, bucket is private).
   Claude review now skips Dependabot PRs (it cannot read Actions secrets
   there).
