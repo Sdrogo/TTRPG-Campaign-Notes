@@ -119,5 +119,8 @@ same PRs: `architecture.md` (the "run" paragraph of the Room PDF),
 
 1. Is a first step with no visible change except speed fine (A + B), with E
    after it?
-2. Is the benchmark's synthetic Room enough, or should a real production Room
-   (a slow one) be copied to staging for the final measurement?
+2. ~~Is the benchmark's synthetic Room enough?~~ Answered (2026-11-29): the
+   final measurements may be made in **production** with heavy Rooms (few
+   users, a bug in this one feature is acceptable). Staging has 2 vCores, so
+   it cannot show the parallel gain. Each trial's time and memory (Beszel) goes
+   in the PR description.
