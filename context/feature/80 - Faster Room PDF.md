@@ -35,6 +35,44 @@
   6 MB) and Modern imports the sans set, so those fonts are declared in every
   layout even for a Room with no CJK text.
 
+## Measured (2026-11-29, `backend/scripts/bench_pdf.py`, synthetic Room of 150 Documents, 4 chapters, images, one core)
+
+| Style | Layout 1 | Layout 2 | Layout 3 | Layout 4 | write_pdf | Total | Peak memory |
+|---|---|---|---|---|---|---|---|
+| parchment | 8.0 s | 15.0 s | 16.4 s | 16.9 s | 3.0 s | 60.5 s | 486 MB |
+| modern | 9.9 s | 13.8 s | 17.0 s | 13.7 s | 2.9 s | 58.1 s | 415 MB |
+
+Profile (30 Documents, parchment): about 85% of the time is WeasyPrint's page
+layout itself (line breaking, and `columns_layout` balancing the two columns,
+over half of it); style computation and stylesheet loading (fonts included)
+are about 7%; parsing and PDF writing are small. What this changes in the
+plan below:
+
+- **A as first written (drop the full first layout) would save only 13-17%**:
+  layout 1 is the cheapest of the four. The cost is in layouts 2, 3 and 4,
+  which each lay out the whole manual again.
+- **B (CJK fonts on demand) is worth at most about 5%**: the fonts are not the
+  cost. Kept as a cheap, low-risk extra, not as a pillar.
+- **E is now the main lever, and it is better than first said**: every chapter
+  starts on a new page (`.chapter { break-before: page }`) and no style has
+  left/right or first-page rules, so a chapter lays out the same alone as in
+  the manual. The decisions (which Documents are single, which pairs share a
+  page, which split) use only page positions inside a chapter, so layouts 1 to
+  4 can be run **per chapter, in parallel processes**, and only the final
+  layout stays whole (page numbers and cross-references need the full manual).
+  Estimate: the decision phase (about 75% of the time) divided by the processes
+  (up to 3 on production), bounded by the biggest chapter: about 2x faster on
+  production, close to nothing on the 2-core staging, and a lopsided Room (one
+  huge chapter) gains less. The peak memory falls per process (each holds one
+  chapter) but the sum across processes must be checked (memory rule below).
+- A real **saving of layouts** is possible later by merging layout 2 and 3
+  decisions, but it risks changing pages, so it is not in this ticket.
+
+Honest expectation: from about 5 minutes to **about 2.5 minutes on
+production** for a heavy, multi-chapter Room, and a smaller gain on a
+single-chapter Room. The "1-1.5 minutes" of the first proposal was too
+optimistic.
+
 ## Decisions (proposed, to confirm)
 
 1. **A. Fewer layouts.** Measure what the first layout measures without laying
@@ -98,10 +136,13 @@
 
 ## Build order (Claude's own time)
 
-1. Benchmark script and golden test, on the current code: 40-60 min.
-2. A + memory release (7): 2-3 h. Golden test must pass.
-3. B: 30-45 min.
-4. E: about 2 h; tested with 1, 2 and 3 processes giving identical output.
+1. Benchmark script and golden test, on the current code: **done 2026-11-29**
+   (`scripts/bench_pdf.py`, `tests/test_pdf_golden.py`, `tests/pdf_synthetic.py`).
+2. E first (per-chapter decisions in parallel, see Measured) with the memory
+   release (7): about 2-3 h; the golden test must pass with 1, 2 and 3
+   processes.
+3. B: 30-45 min, small gain.
+4. A (cheaper first layout) only if the benchmark after E says it still pays.
 5. F only later, after measuring.
 
 One PR into `staging` per step (A with 7, then B, then E), each with its
