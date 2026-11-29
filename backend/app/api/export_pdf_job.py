@@ -209,13 +209,20 @@ def _save_image(data: bytes, path: Path) -> str | None:
     return path.as_uri()
 
 
+# Each process lays out one chapter (about 220 MB for a 40-Document chapter
+# with images in the benchmark), so the setting is capped; a CPU quota on the
+# container (`cpus:`) is not seen by `sched_getaffinity`, so then set the
+# setting by hand.
+_MAX_DECISION_PROCESSES = 8
+
+
 def _decision_processes() -> int:
     """How many processes may decide the layout chapter by chapter (spec 80):
     the setting, or by default the cores this process may use less one, so the
     API keeps one (3 on a 4-core server, 1 on a 2-core one, which is no
     parallelism)."""
     if settings.pdf_render_processes > 0:
-        return settings.pdf_render_processes
+        return min(settings.pdf_render_processes, _MAX_DECISION_PROCESSES)
     try:
         cores = len(os.sched_getaffinity(0))
     except AttributeError:
