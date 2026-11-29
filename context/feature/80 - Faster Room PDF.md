@@ -50,9 +50,15 @@
    so it is split across child processes (chunks of the manual's Documents).
    The final layouts stay in one process: page numbers and cross-references
    depend on the whole manual. Number of processes: setting
-   `PDF_RENDER_PROCESSES`, default `max(1, os.cpu_count() - 1)`, so production
-   uses 3 and staging 1 (no parallelism, same result). The child processes
-   keep `nice 10`.
+   `PDF_RENDER_PROCESSES`, default `max(1, len(os.sched_getaffinity(0)) - 1)`
+   (the cores this process may use, not the host's count), so production uses
+   3 and staging 1 (no parallelism, same result). The compose file sets no
+   `cpus:` limit on the backend today; if one is added, the setting must be
+   given explicitly. The child processes keep `nice 10`. **Memory rule**: each
+   measuring process holds only its chunk (about a quarter of the Documents at
+   3 processes) and is capped by a chunk size; the benchmark must show the
+   whole peak (all processes together) under 1.5 GB on production (4 GB
+   machine) before E ships, else the default drops to 2 processes.
 4. **F. Two PDFs at once.** Semaphore from 1 to a setting
    `PDF_CONCURRENT_JOBS`, **default stays 1**; raised only after the memory
    peak is measured below about 700 MB. Not part of the first PR.
@@ -87,7 +93,7 @@
 |---|---|---|
 | A fewer/lighter layouts | 2-3x faster | lower |
 | B CJK fonts on demand | 10-20% on serif styles | slightly lower |
-| E parallel measuring (production, 4 cores) | further 15-30% | one process more per worker |
+| E parallel measuring (production, 4 cores) | further 15-30% | each process loads WeasyPrint; to measure, cap in decision 3 |
 | Together | about 5 min to 1-1.5 min | about 500-800 MB |
 
 ## Build order (Claude's own time)
