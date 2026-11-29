@@ -103,3 +103,30 @@ async def test_the_job_gives_the_recorded_pages_with_any_number_of_processes(
     pdf = await export_pdf_job._render(manual, options, tmp_path)
 
     assert _signature(pdf) == json.loads(GOLDEN.read_text())["parchment"]
+
+
+def test_the_decision_processes_follow_the_setting_or_the_cores_less_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.api import export_pdf_job
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "pdf_render_processes", 0)
+    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0, 1, 2, 3})
+    assert export_pdf_job._decision_processes() == 3
+    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0, 1})
+    assert export_pdf_job._decision_processes() == 1
+    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0})
+    assert export_pdf_job._decision_processes() == 1
+
+    # No `sched_getaffinity` (Windows, macOS): the host's count.
+    monkeypatch.delattr(os, "sched_getaffinity")
+    monkeypatch.setattr(os, "cpu_count", lambda: 4)
+    assert export_pdf_job._decision_processes() == 3
+    monkeypatch.setattr(os, "cpu_count", lambda: None)
+    assert export_pdf_job._decision_processes() == 1
+
+    monkeypatch.setattr(settings, "pdf_render_processes", 2)
+    assert export_pdf_job._decision_processes() == 2
+    monkeypatch.setattr(settings, "pdf_render_processes", 100)
+    assert export_pdf_job._decision_processes() == 8
