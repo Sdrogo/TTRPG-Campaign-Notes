@@ -245,6 +245,7 @@ image search, read aloud, GDPR (10-01 → 10-10). See the older archives.
 
 ## Next Up
 
+- **80, Faster Room PDF** (ticket written 2026-11-29, **waiting for the product owner's confirmation**, no code yet): fewer WeasyPrint layouts, CJK fonts on demand, parallel measuring (production 4 vCores, staging 2), same pages (golden test + benchmark first). See `context/feature/80 - Faster Room PDF.md`.
 - **79, Glossary** (ticket confirmed 2026-11-27 with the proposals,
   **built 2026-11-27**, PR #380 into staging, migration `a1b4d7e2c9f6`
   pending): terms with aliases, definition, Tags, linked Documents and a
