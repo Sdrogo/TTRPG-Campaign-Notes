@@ -8,6 +8,7 @@ template can't be made to read anything else: its own stylesheets, fonts and
 ornaments (under this package), `data:` URLs, and exactly the image links of the
 `Manual`."""
 
+import dataclasses
 import os
 import uuid
 from collections.abc import Collection, Mapping, Sequence
@@ -33,6 +34,9 @@ __all__ = [
     "side_by_side",
     "lower_priority",
     "render_manual_pdf",
+    "LayoutChoice",
+    "chapter_manuals",
+    "decide_layout",
     "url_allowed",
 ]
 
@@ -204,28 +208,57 @@ def lower_priority() -> None:
         pass
 
 
-def render_manual_pdf(
+@dataclasses.dataclass(frozen=True)
+class LayoutChoice:
+    """What the layouts decided (see `render_manual_pdf`): the Documents set in
+    one column, the ones taking the right column of a row, and the ones that
+    continue the page of the one before. Ids only, so it crosses processes."""
+
+    single: frozenset[uuid.UUID]
+    beside: frozenset[uuid.UUID]
+    shared: frozenset[uuid.UUID]
+
+
+def chapter_manuals(manual: Manual) -> list[Manual]:
+    """One manual per chapter that prints a Document, in order, each without
+    the cover, contents and glossary. Every chapter starts on a new page and no
+    style has a rule that depends on which page that is, so a chapter lays out
+    the same alone as in the whole, which lets `decide_layout` run on each in
+    its own process (spec 80)."""
+    return [
+        dataclasses.replace(
+            manual,
+            chapters=(chapter,),
+            glossary=(),
+            cover_image_url=None,
+            single_document=True,
+        )
+        for chapter in manual.chapters
+        if chapter.documents
+    ]
+
+
+def decide_layout(
     manual: Manual,
     style: ManualStyle,
     page_size: PageSize,
     locale: str = DEFAULT_LOCALE,
     media_dir: Path | None = None,
-) -> bytes:
-    """The manual as PDF bytes. CPU-bound and blocking: a caller on the event
-    loop runs it in a thread. Images may be `file:` URLs inside `media_dir`,
-    which keeps them out of the HTML (a big Room's images as `data:` URLs took
-    over a gigabyte of memory).
+) -> LayoutChoice:
+    """What the layouts of `manual` decide, without writing a PDF. A function
+    of the module so a process pool can run it."""
+    return _plan(manual, style, page_size, locale, media_dir)[0]
 
-    A Document that fits in one column is set in one column, and two such
-    neighbours sit side by side (product owner, 2026-10-19); two short page
-    units share a page when together they fit on it (product owner,
-    2026-10-06). Only a layout can tell, so the manual is laid out with every
-    Document alone in one column on its own page, to see which fit; then with
-    those rows and the other Documents in two columns, a page each; then with
-    the units that each took one page paired on one page, a row that spilled
-    split in two; and a pair that no longer fits on one page is split again in
-    a last layout. Each unit and pair starts its own page, so splitting one
-    never moves another."""
+
+def _plan(
+    manual: Manual,
+    style: ManualStyle,
+    page_size: PageSize,
+    locale: str,
+    media_dir: Path | None,
+) -> tuple[LayoutChoice, Any]:
+    """The decisions of `manual` and the last layout made, which is the final
+    one when the choice is the last the algorithm reaches."""
     from weasyprint import HTML
 
     def layout(
@@ -252,6 +285,7 @@ def render_manual_pdf(
         for chapter in manual.chapters
         for document in chapter.documents
     }
+    shared: set[uuid.UUID] = set()
     spans = anchor_spans(layout(set(ids.values()), frozenset()))
     single = {ids[anchor] for anchor in ids if one_page((anchor,), spans) is not None}
     beside = side_by_side(manual, single)
@@ -266,10 +300,54 @@ def render_manual_pdf(
     pairs = page_pairs(page_units(manual, beside), spans)
     if pairs or spilled:
         beside -= spilled
-        document = layout(single, beside, {ids[second[0]] for _first, second in pairs})
+        shared = {ids[second[0]] for _first, second in pairs}
+        document = layout(single, beside, shared)
         spans = anchor_spans(document)
         kept = [pair for pair in pairs if one_page((*pair[0], *pair[1]), spans) is not None]
         if len(kept) < len(pairs):
-            document = layout(single, beside, {ids[second[0]] for _first, second in kept})
+            shared = {ids[second[0]] for _first, second in kept}
+            document = layout(single, beside, shared)
+    return LayoutChoice(frozenset(single), frozenset(beside), frozenset(shared)), document
+
+
+def render_manual_pdf(
+    manual: Manual,
+    style: ManualStyle,
+    page_size: PageSize,
+    locale: str = DEFAULT_LOCALE,
+    media_dir: Path | None = None,
+    choice: LayoutChoice | None = None,
+) -> bytes:
+    """The manual as PDF bytes. CPU-bound and blocking: a caller on the event
+    loop runs it in a thread. Images may be `file:` URLs inside `media_dir`,
+    which keeps them out of the HTML (a big Room's images as `data:` URLs took
+    over a gigabyte of memory).
+
+    A Document that fits in one column is set in one column, and two such
+    neighbours sit side by side (product owner, 2026-10-19); two short page
+    units share a page when together they fit on it (product owner,
+    2026-10-06). Only a layout can tell, so the manual is laid out with every
+    Document alone in one column on its own page, to see which fit; then with
+    those rows and the other Documents in two columns, a page each; then with
+    the units that each took one page paired on one page, a row that spilled
+    split in two; and a pair that no longer fits on one page is split again in
+    a last layout. Each unit and pair starts its own page, so splitting one
+    never moves another.
+
+    With `choice` (what `decide_layout` found, chapter by chapter, spec 80)
+    those layouts are skipped: the manual is laid out once with it."""
+    if choice is None:
+        _choice, document = _plan(manual, style, page_size, locale, media_dir)
+    else:
+        from weasyprint import HTML
+
+        html = render_manual_html(
+            manual, style, page_size, locale, choice.shared, choice.single, choice.beside
+        )
+        document = HTML(
+            string=html,
+            base_url=ASSETS_DIR.as_uri() + "/",
+            url_fetcher=_fetcher(manual.image_urls, media_dir),
+        ).render()
     pdf: bytes = document.write_pdf()
     return pdf
