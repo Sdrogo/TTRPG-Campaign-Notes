@@ -242,7 +242,7 @@ image search, read aloud, GDPR (10-01 → 10-10). See the older archives.
 
 ## Next Up
 
-- **80, Faster Room PDF** (ticket confirmed 2026-11-29, PR #393 merged into staging, release PR #394, no migration): layout decisions per chapter in parallel processes (`PDF_RENDER_PROCESSES`), same pages (golden test), benchmark scripts; synthetic 150-Document Room 65 s → 30 s with 3 processes. **To do**: try in production with heavy Rooms (Beszel: time and memory), then maybe merge layouts, CJK fonts on demand. See `context/feature/80 - Faster Room PDF.md`.
+- **80, Faster Room PDF** (ticket confirmed 2026-11-29, PR #393 merged into staging, release PR #394, no migration): layout decisions per chapter in parallel processes (`PDF_RENDER_PROCESSES`), same pages (golden test), benchmark scripts; synthetic 150-Document Room 65 s → 30 s with 3 processes. **To do**: try in production with heavy Rooms (Beszel: time and memory), then maybe merge layouts, CJK fonts on demand. First production measurement (2026-11-30, a large Room): about 4 min instead of 5, 2 cores busy at the peak (few or one dominant chapter), then one core for the final layout; memory 550 MB to 1.35 GB of 7.6 GB. Next: per-phase timing logs (added), then maybe chunking big chapters. See `context/feature/80 - Faster Room PDF.md`.
 - **79, Glossary** (ticket confirmed 2026-11-27 with the proposals,
   **built 2026-11-27**, PR #380, migration `a1b4d7e2c9f6` applied to
   staging and production, released in #383): terms with aliases, definition, Tags, linked Documents and a
