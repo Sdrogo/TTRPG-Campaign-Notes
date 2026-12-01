@@ -6,6 +6,7 @@ the PDF, appends PDF Attachments when asked, stores the file in the private
 here raises to the caller."""
 
 import asyncio
+import functools
 import logging
 import multiprocessing
 import os
@@ -46,9 +47,14 @@ from app.pdf.labels import manual_labels
 from app.pdf.media import merge_attachments, print_image_jpeg
 from app.pdf.render import (
     LayoutChoice,
+    LayoutRequest,
+    Spans,
     chapter_manuals,
-    decide_layout,
+    decide_steps,
     lower_priority,
+    measure_spans,
+    merge_spans,
+    plan_chunks,
     render_manual_pdf,
 )
 
@@ -219,6 +225,11 @@ def _save_image(data: bytes, path: Path) -> str | None:
 # setting by hand.
 _MAX_DECISION_PROCESSES = 8
 
+# A chapter is cut into pieces for the pool only when each keeps this many
+# Documents (the piece before it is laid out again as its first page, and each
+# piece parses the pages again).
+_MIN_DOCUMENTS_PER_PIECE = 12
+
 
 def _decision_processes() -> int:
     """How many processes may decide the layout chapter by chapter (spec 80):
@@ -236,18 +247,18 @@ def _decision_processes() -> int:
 
 async def _render(manual: Manual, options: PdfOptions, media_dir: Path) -> bytes:
     """The manual as PDF bytes, typeset in a child process (see
-    `_ISOLATE_RENDER`). With several chapters and more than one process to
-    spare, the layouts that decide the pages run one chapter per process
-    first, and a last process lays out the whole manual once with what they
-    found (spec 80)."""
+    `_ISOLATE_RENDER`). With more than one process to spare, the layouts that
+    decide the pages run chapter by chapter, and a big chapter in pieces, in a
+    pool of processes, and a last process lays out the whole manual once with
+    what they found (spec 80)."""
     args = (manual, options.style, options.page_size, options.locale, media_dir)
     if not _ISOLATE_RENDER:
         return await asyncio.to_thread(render_manual_pdf, *args)
     processes = _decision_processes()
     parts = chapter_manuals(manual)
     started = time.monotonic()
-    if processes > 1 and len(parts) > 1:
-        used = min(processes, len(parts))
+    if processes > 1 and parts:
+        used = processes
         choice = await _decide_in_children(parts, args[1:], used)
         decided = time.monotonic()
         result: bytes = await _run_in_child(render_manual_pdf, (*args, choice))
@@ -274,10 +285,13 @@ async def _render(manual: Manual, options: PdfOptions, media_dir: Path) -> bytes
 async def _decide_in_children(
     parts: list[Manual], rest: tuple[Any, ...], processes: int
 ) -> LayoutChoice:
-    """`decide_layout` of each of `parts` in a pool of `processes` spawned
-    children at lower priority, joined into one choice. The biggest chapters go
-    first so the pool ends together. Like `_run_in_child`, the children are
-    killed whatever ends the call."""
+    """The layout decisions of each of `parts` (one chapter each), measured in a
+    pool of `processes` spawned children at lower priority, joined into one
+    choice. Each layout of a chapter is cut into pieces by its weight, so one
+    big chapter keeps several processes busy; the pieces of a layout are laid
+    out at once and the next layout waits for them, since it depends on what
+    they found (spec 80). Like `_run_in_child`, the children are killed whatever
+    ends the call."""
     pool = ProcessPoolExecutor(
         max_workers=processes,
         mp_context=multiprocessing.get_context("spawn"),
@@ -285,12 +299,59 @@ async def _decide_in_children(
     )
     try:
         loop = asyncio.get_running_loop()
-        biggest_first = sorted(
-            parts, key=lambda part: len(part.chapters[0].documents), reverse=True
-        )
-        choices = await asyncio.gather(
-            *(loop.run_in_executor(pool, decide_layout, part, *rest) for part in biggest_first)
-        )
+        style, page_size, locale, media_dir = rest
+        weights = [len(repr(part.chapters[0])) for part in parts]
+        # About two pieces per process for the whole manual, so the pool ends
+        # together; a chapter holds at least `_MIN_DOCUMENTS_PER_PIECE` per piece.
+        piece_weight = max(1, sum(weights) // (2 * processes))
+        counts = {
+            index: max(
+                1,
+                min(
+                    round(weight / piece_weight),
+                    len(parts[index].chapters[0].documents) // _MIN_DOCUMENTS_PER_PIECE,
+                ),
+            )
+            for index, weight in enumerate(weights)
+        }
+
+        async def decide(index: int) -> LayoutChoice:
+            part = parts[index]
+
+            async def measure(request: LayoutRequest) -> Spans:
+                if request.final:
+                    return {}
+                pieces = plan_chunks(part, request, counts[index])
+                results = await asyncio.gather(
+                    *(
+                        loop.run_in_executor(
+                            pool,
+                            functools.partial(
+                                measure_spans,
+                                piece.manual,
+                                style,
+                                page_size,
+                                locale,
+                                media_dir,
+                                piece.request,
+                            ),
+                        )
+                        for piece in pieces
+                    )
+                )
+                return merge_spans(pieces, results)
+
+            steps = decide_steps(part)
+            try:
+                request = next(steps)
+                while True:
+                    request = steps.send(await measure(request))
+            except StopIteration as done:
+                choice: LayoutChoice = done.value
+                return choice
+
+        biggest_first = sorted(range(len(parts)), key=lambda index: weights[index], reverse=True)
+        choices = await asyncio.gather(*(decide(index) for index in biggest_first))
     finally:
         for process in list(getattr(pool, "_processes", {}).values()):
             process.kill()
