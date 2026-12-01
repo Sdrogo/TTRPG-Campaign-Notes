@@ -1,5 +1,6 @@
-import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../utils';
 import { DocumentCardImages } from '../../components/DocumentCardImages';
 import type { DocumentImage } from '../../types/document';
@@ -66,5 +67,87 @@ describe('DocumentCardImages', () => {
     expect(screen.getByTestId('card-image-fade').getAttribute('style')).toContain(
       'var(--card-image-fade, var(--bg-surface))',
     );
+  });
+});
+
+// Spec 81: nothing is downloaded until the card comes near the screen, and
+// a carousel only gives an image to its current slide and the neighbours.
+describe('DocumentCardImages loading (spec 81)', () => {
+  const five: DocumentImage[] = [1, 2, 3, 4, 5].map((n) => ({
+    id: `image-${n}`,
+    url: `http://a/${n}.webp`,
+    isFavorite: n === 1,
+  }));
+
+  // An IntersectionObserver the test fires by hand.
+  let fire: ((top: number) => void) | null = null;
+  class ManualObserver {
+    callback: IntersectionObserverCallback;
+    constructor(callback: IntersectionObserverCallback) {
+      this.callback = callback;
+    }
+    observe(target: Element) {
+      fire = (top) =>
+        act(() =>
+          this.callback(
+            [{ isIntersecting: true, target, boundingClientRect: { top, bottom: top + 100 } } as unknown as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          ),
+        );
+    }
+    unobserve() {}
+    disconnect() {}
+    takeRecords() {
+      return [];
+    }
+  }
+
+  beforeEach(() => {
+    fire = null;
+    vi.stubGlobal('IntersectionObserver', ManualObserver);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('requests no image until the card is near the screen', () => {
+    renderWithProviders(<DocumentCardImages images={[images[0]]} documentName="Il Cancello" />);
+
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.getByTestId('card-image-pending')).toBeInTheDocument();
+
+    fire!(0);
+    expect(screen.getByAltText('Il Cancello')).toHaveAttribute('src', 'http://a/1.webp');
+  });
+
+  it('puts the images of cards on screen first', () => {
+    renderWithProviders(<DocumentCardImages images={[images[0]]} documentName="Il Cancello" />);
+    fire!(0);
+    expect(screen.getByAltText('Il Cancello')).toHaveAttribute('fetchpriority', 'high');
+  });
+
+  it('lets cards just below the screen wait', () => {
+    renderWithProviders(<DocumentCardImages images={[images[0]]} documentName="Il Cancello" />);
+    fire!(window.innerHeight + 50);
+    expect(screen.getByAltText('Il Cancello')).toHaveAttribute('fetchpriority', 'low');
+  });
+
+  it('gives an image only to the current slide and its neighbours', () => {
+    renderWithProviders(<DocumentCardImages images={five} documentName="Il Cancello" />);
+    fire!(0);
+
+    // Slide 1 is current; 2 is next and 5 is previous (the carousel loops).
+    expect(screen.getByAltText('Il Cancello (1)')).toHaveAttribute('src', 'http://a/1.webp');
+    expect(screen.getByAltText('Il Cancello (2)')).toBeInTheDocument();
+    expect(screen.getByAltText('Il Cancello (5)')).toBeInTheDocument();
+    expect(screen.queryByAltText('Il Cancello (3)')).not.toBeInTheDocument();
+    expect(screen.queryByAltText('Il Cancello (4)')).not.toBeInTheDocument();
+  });
+
+  it('loads the next slides as the carousel moves', async () => {
+    renderWithProviders(<DocumentCardImages images={five} documentName="Il Cancello" />);
+    fire!(0);
+
+    await userEvent.click(screen.getAllByRole('button', { name: /next|successiv/i })[0]);
+
+    expect(await screen.findByAltText('Il Cancello (3)')).toHaveAttribute('src', 'http://a/3.webp');
   });
 });
