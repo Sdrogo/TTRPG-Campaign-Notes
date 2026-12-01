@@ -256,17 +256,16 @@ jobs:
         run: alembic upgrade head
 
       # The database tests run too (the `integration` marker still lets a
-      # developer without a database run `-m "not integration"`). Files are
-      # dealt out largest first, round robin, so the shards come out about
-      # even; every file lands in exactly one shard.
+      # developer without a database run `-m "not integration"`). Every shard
+      # collects the whole suite and keeps every 4th test (PYTEST_SHARD,
+      # tests/conftest.py), so each test runs in exactly one shard and a file
+      # of a few slow tests (the Room PDF's golden test, minutes on its own)
+      # is spread over all four instead of holding one shard back.
       - name: Test with coverage
         env:
-          SHARD: ${{ matrix.shard }}
+          PYTEST_SHARD: ${{ matrix.shard }}/4
           COVERAGE_FILE: .coverage.shard${{ matrix.shard }}
-        run: |
-          files=$(ls -S tests/test_*.py | awk -v n=4 -v i="$SHARD" 'NR % n == i % n')
-          # shellcheck disable=SC2086
-          pytest $files --cov=app --cov-report= --junitxml=junit-$SHARD.xml
+        run: pytest --cov=app --cov-report= --junitxml=junit-${{ matrix.shard }}.xml
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}

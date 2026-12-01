@@ -1,3 +1,4 @@
+import os
 from collections.abc import AsyncIterator, Callable, Collection, Iterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -138,7 +139,7 @@ def fake_storage(monkeypatch: pytest.MonkeyPatch) -> dict[str, bytes]:
     return objects
 
 
-def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     """Marks every test that needs a database as `integration`, so a
     developer without one can run the rest with `-m "not integration"`.
     CI runs everything, against a throwaway Postgres
@@ -146,10 +147,27 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 
     Keyed on the `db_session` fixture rather than a list of files, so a new
     test that touches the database is classified correctly on its own.
+
+    With `PYTEST_SHARD=i/n` (CI's parallel jobs), keeps only every n-th test,
+    starting at the i-th: dealt out test by test rather than file by file, so
+    a file of a few very slow tests (the Room PDF's golden test) is spread
+    over every shard instead of making one shard take minutes longer.
     """
     for item in items:
         if "db_session" in getattr(item, "fixturenames", ()):
             item.add_marker(pytest.mark.integration)
+
+    shard = os.environ.get("PYTEST_SHARD")
+    if not shard:
+        return
+    index, count = (int(part) for part in shard.split("/"))
+    if not 1 <= index <= count:
+        raise pytest.UsageError(f"PYTEST_SHARD={shard}: expected i/n with 1 <= i <= n")
+    kept = [item for n, item in enumerate(items) if n % count == index - 1]
+    deselected = [item for n, item in enumerate(items) if n % count != index - 1]
+    if deselected:
+        config.hook.pytest_deselected(items=deselected)
+    items[:] = kept
 
 
 @pytest.fixture(autouse=True)
