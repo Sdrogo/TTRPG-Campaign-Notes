@@ -11,7 +11,7 @@ ornaments (under this package), `data:` URLs, and exactly the image links of the
 import dataclasses
 import os
 import uuid
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Generator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -19,7 +19,13 @@ from urllib.request import url2pathname
 
 from jinja2 import Environment, FileSystemLoader
 
-from app.domain.manual import Manual, ManualStyle, PageSize
+from app.domain.manual import (
+    Manual,
+    ManualDocument,
+    ManualReference,
+    ManualStyle,
+    PageSize,
+)
 from app.i18n.translator import DEFAULT_LOCALE, SUPPORTED_LOCALES
 
 ASSETS_DIR = Path(__file__).resolve().parent
@@ -37,6 +43,13 @@ __all__ = [
     "LayoutChoice",
     "chapter_manuals",
     "decide_layout",
+    "decide_steps",
+    "plan_chunks",
+    "merge_spans",
+    "measure_spans",
+    "LayoutRequest",
+    "Spans",
+    "Chunk",
     "url_allowed",
 ]
 
@@ -238,59 +251,176 @@ def chapter_manuals(manual: Manual) -> list[Manual]:
     ]
 
 
-def decide_layout(
-    manual: Manual,
-    style: ManualStyle,
-    page_size: PageSize,
-    locale: str = DEFAULT_LOCALE,
-    media_dir: Path | None = None,
-) -> LayoutChoice:
-    """What the layouts of `manual` decide, without writing a PDF. A function
-    of the module so a process pool can run it."""
-    return _plan(manual, style, page_size, locale, media_dir)[0]
+Spans = dict[str, tuple[int, int]]
+"""An anchor mapped to the first and last page it is on."""
 
 
-def _plan(
+@dataclasses.dataclass(frozen=True)
+class LayoutRequest:
+    """One layout the algorithm asks for: the manual laid out with these
+    Documents in one column (`single`), beside the one before (`beside`) and
+    continuing the page before (`shared`). The `final` one is only the layout
+    kept for the PDF; deciding does not need what it measures."""
+
+    single: frozenset[uuid.UUID]
+    beside: frozenset[uuid.UUID]
+    shared: frozenset[uuid.UUID]
+    final: bool = False
+
+
+@dataclasses.dataclass(frozen=True)
+class Chunk:
+    """A piece of a one-chapter manual to lay out on its own (spec 80): its
+    manual, the layout asked for it, and the anchors whose pages count in the
+    result (None: all of them, for the first piece). Every piece after the
+    first starts with the page group before it, which only stands in for the
+    chapter title and is not counted."""
+
+    manual: Manual
+    request: LayoutRequest
+    own: frozenset[str] | None
+
+
+def anchor_spans(document: Any) -> Spans:
+    """The pages each anchor of a laid-out `document` is on."""
+    spans: Spans = {}
+    for number, page in enumerate(document.pages):
+        for anchor in page.anchors:
+            spans[anchor] = (spans.get(anchor, (number, number))[0], number)
+    return spans
+
+
+def _layout(
     manual: Manual,
     style: ManualStyle,
     page_size: PageSize,
     locale: str,
     media_dir: Path | None,
-) -> tuple[LayoutChoice, Any]:
-    """The decisions of `manual` and the last layout made, which is the final
-    one when the choice is the last the algorithm reaches."""
+    request: LayoutRequest,
+) -> Any:
     from weasyprint import HTML
 
-    def layout(
-        single: Collection[uuid.UUID],
-        beside: Collection[uuid.UUID],
-        shared: Collection[uuid.UUID] = frozenset(),
-    ) -> Any:
-        html = render_manual_html(manual, style, page_size, locale, shared, single, beside)
-        return HTML(
-            string=html,
-            base_url=ASSETS_DIR.as_uri() + "/",
-            url_fetcher=_fetcher(manual.image_urls, media_dir),
-        ).render()
+    html = render_manual_html(
+        manual, style, page_size, locale, request.shared, request.single, request.beside
+    )
+    return HTML(
+        string=html,
+        base_url=ASSETS_DIR.as_uri() + "/",
+        url_fetcher=_fetcher(manual.image_urls, media_dir),
+    ).render()
 
-    def anchor_spans(document: Any) -> dict[str, tuple[int, int]]:
-        spans: dict[str, tuple[int, int]] = {}
-        for number, page in enumerate(document.pages):
-            for anchor in page.anchors:
-                spans[anchor] = (spans.get(anchor, (number, number))[0], number)
-        return spans
 
+def measure_spans(
+    manual: Manual,
+    style: ManualStyle,
+    page_size: PageSize,
+    locale: str,
+    media_dir: Path | None,
+    request: LayoutRequest,
+) -> Spans:
+    """`anchor_spans` of `manual` laid out as `request` says. A function of the
+    module so a process pool can run it."""
+    return anchor_spans(_layout(manual, style, page_size, locale, media_dir, request))
+
+
+def _page_groups(
+    documents: Sequence[ManualDocument], request: LayoutRequest
+) -> list[list[ManualDocument]]:
+    """The Documents that stay on one page together under `request`: a row's
+    second Document, and a unit that continues the page before, belong with
+    the one before them. Each group starts a page, so nothing laid out before
+    it can move it."""
+    groups: list[list[ManualDocument]] = []
+    for document in documents:
+        if groups and (document.id in request.beside or document.id in request.shared):
+            groups[-1].append(document)
+        else:
+            groups.append([document])
+    return groups
+
+
+def _balanced(groups: list[list[ManualDocument]], count: int) -> list[list[list[ManualDocument]]]:
+    """`groups` cut into `count` runs of about the same weight (the size of
+    what they print), every run holding at least one."""
+    weights = [len(repr(group)) for group in groups]
+    total = sum(weights)
+    runs: list[list[list[ManualDocument]]] = [[]]
+    done = 0
+    for index, group in enumerate(groups):
+        runs[-1].append(group)
+        done += weights[index]
+        left = len(groups) - index - 1
+        needed = count - len(runs)
+        if needed > 0 and (left == needed or (left > needed and done * count >= total * len(runs))):
+            runs.append([])
+    return runs
+
+
+def plan_chunks(manual: Manual, request: LayoutRequest, count: int) -> list[Chunk]:
+    """`manual` (one chapter) laid out as `request` says, in up to `count`
+    pieces that can be laid out apart (spec 80). The pages are cut where a page
+    starts, and every Document and pair starts its own page, so a piece's
+    Documents sit on the same pages alone as in the whole chapter. Only the
+    first piece has the chapter title and the references under it; each of the
+    others starts with the page group before it, to take the title's place.
+    Several chapters, or too few groups, give one piece: the manual."""
+    whole = [Chunk(manual, request, None)]
+    if count <= 1 or len(manual.chapters) != 1:
+        return whole
+    chapter = manual.chapters[0]
+    groups = _page_groups(chapter.documents, request)
+    runs = _balanced(groups, min(count, len(groups)))
+    if len(runs) <= 1:
+        return whole
+    references = [entry for entry in chapter.entries if isinstance(entry, ManualReference)]
+    chunks: list[Chunk] = []
+    for index, run in enumerate(runs):
+        documents = [document for group in run for document in group]
+        entries: list[ManualDocument | ManualReference] = (
+            [*references, *documents] if index == 0 else [*runs[index - 1][-1], *documents]
+        )
+        ids = {entry.id for entry in entries}
+        chunks.append(
+            Chunk(
+                dataclasses.replace(
+                    manual, chapters=(dataclasses.replace(chapter, entries=tuple(entries)),)
+                ),
+                LayoutRequest(
+                    request.single & ids, request.beside & ids, request.shared & ids, request.final
+                ),
+                None if index == 0 else frozenset(document.anchor for document in documents),
+            )
+        )
+    return chunks
+
+
+def merge_spans(chunks: Sequence[Chunk], results: Sequence[Spans]) -> Spans:
+    """The pages of the whole chapter from those of its pieces."""
+    spans: Spans = {}
+    for chunk, result in zip(chunks, results, strict=True):
+        spans.update(
+            result
+            if chunk.own is None
+            else {anchor: span for anchor, span in result.items() if anchor in chunk.own}
+        )
+    return spans
+
+
+def decide_steps(manual: Manual) -> Generator[LayoutRequest, Spans, LayoutChoice]:
+    """The decisions of `manual`, step by step: yields each layout it needs
+    and receives the pages of its anchors (`{}` for the `final` one, which only
+    gives the layout kept for the PDF); returns what it decided. A caller runs
+    the layouts however it can (all in one process, or apart in many)."""
     ids = {
         document.anchor: document.id
         for chapter in manual.chapters
         for document in chapter.documents
     }
     shared: set[uuid.UUID] = set()
-    spans = anchor_spans(layout(set(ids.values()), frozenset()))
+    spans = yield LayoutRequest(frozenset(ids.values()), frozenset(), frozenset())
     single = {ids[anchor] for anchor in ids if one_page((anchor,), spans) is not None}
     beside = side_by_side(manual, single)
-    document = layout(single, beside)
-    spans = anchor_spans(document)
+    spans = yield LayoutRequest(frozenset(single), frozenset(beside), frozenset())
     spilled = {
         ids[unit[1]]
         for chapter, units in zip(manual.chapters, page_units(manual, beside), strict=True)
@@ -301,13 +431,74 @@ def _plan(
     if pairs or spilled:
         beside -= spilled
         shared = {ids[second[0]] for _first, second in pairs}
-        document = layout(single, beside, shared)
-        spans = anchor_spans(document)
+        spans = yield LayoutRequest(frozenset(single), frozenset(beside), frozenset(shared))
         kept = [pair for pair in pairs if one_page((*pair[0], *pair[1]), spans) is not None]
         if len(kept) < len(pairs):
             shared = {ids[second[0]] for _first, second in kept}
-            document = layout(single, beside, shared)
-    return LayoutChoice(frozenset(single), frozenset(beside), frozenset(shared)), document
+            yield LayoutRequest(frozenset(single), frozenset(beside), frozenset(shared), final=True)
+    return LayoutChoice(frozenset(single), frozenset(beside), frozenset(shared))
+
+
+def _drive(
+    steps: Generator[LayoutRequest, Spans, LayoutChoice],
+    measure: Callable[[LayoutRequest], Spans],
+) -> LayoutChoice:
+    """What `steps` decides when `measure` lays out each layout it asks for."""
+    try:
+        request = next(steps)
+        while True:
+            request = steps.send(measure(request))
+    except StopIteration as done:
+        choice: LayoutChoice = done.value
+        return choice
+
+
+def decide_layout(
+    manual: Manual,
+    style: ManualStyle,
+    page_size: PageSize,
+    locale: str = DEFAULT_LOCALE,
+    media_dir: Path | None = None,
+    chunks: int = 1,
+) -> LayoutChoice:
+    """What the layouts of `manual` decide, without writing a PDF, with each
+    layout of a one-chapter manual cut into up to `chunks` pieces laid out one
+    after the other (the job lays them out in a pool of processes). The same
+    choice however many pieces: that is what the golden test checks."""
+
+    def measure(request: LayoutRequest) -> Spans:
+        if request.final:
+            return {}
+        pieces = plan_chunks(manual, request, chunks)
+        return merge_spans(
+            pieces,
+            [
+                measure_spans(piece.manual, style, page_size, locale, media_dir, piece.request)
+                for piece in pieces
+            ],
+        )
+
+    return _drive(decide_steps(manual), measure)
+
+
+def _plan(
+    manual: Manual,
+    style: ManualStyle,
+    page_size: PageSize,
+    locale: str,
+    media_dir: Path | None,
+) -> tuple[LayoutChoice, Any]:
+    """The decisions of `manual` and the last layout made, which is the one
+    for the PDF."""
+    document: Any = None
+
+    def measure(request: LayoutRequest) -> Spans:
+        nonlocal document
+        document = None  # the layout before is not needed any more
+        document = _layout(manual, style, page_size, locale, media_dir, request)
+        return anchor_spans(document) if not request.final else {}
+
+    return _drive(decide_steps(manual), measure), document
 
 
 def render_manual_pdf(
@@ -339,15 +530,13 @@ def render_manual_pdf(
     if choice is None:
         _choice, document = _plan(manual, style, page_size, locale, media_dir)
     else:
-        from weasyprint import HTML
-
-        html = render_manual_html(
-            manual, style, page_size, locale, choice.shared, choice.single, choice.beside
+        document = _layout(
+            manual,
+            style,
+            page_size,
+            locale,
+            media_dir,
+            LayoutRequest(choice.single, choice.beside, choice.shared),
         )
-        document = HTML(
-            string=html,
-            base_url=ASSETS_DIR.as_uri() + "/",
-            url_fetcher=_fetcher(manual.image_urls, media_dir),
-        ).render()
     pdf: bytes = document.write_pdf()
     return pdf

@@ -30,6 +30,12 @@ async def main() -> None:
     parser.add_argument("--documents", type=int, default=150)
     parser.add_argument("--style", default="parchment", choices=[s.value for s in ManualStyle])
     parser.add_argument("--processes", type=int, default=1)
+    parser.add_argument(
+        "--first-chapter-share",
+        type=int,
+        default=0,
+        help="percentage of the Documents in the first chapter (a lopsided Room)",
+    )
     args = parser.parse_args()
     settings.pdf_render_processes = args.processes
     options = PdfOptions(
@@ -44,7 +50,9 @@ async def main() -> None:
     )
     with tempfile.TemporaryDirectory() as folder:
         media = Path(folder)
-        manual = synthetic_manual(media, args.documents)
+        manual = synthetic_manual(
+            media, args.documents, first_chapter_share=args.first_chapter_share
+        )
         start = time.perf_counter()
         pdf = await export_pdf_job._render(manual, options, media)
         total = time.perf_counter() - start
