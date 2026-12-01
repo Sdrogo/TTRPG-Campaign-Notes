@@ -242,6 +242,7 @@ image search, read aloud, GDPR (10-01 → 10-10). See the older archives.
 
 ## Next Up
 
+- **81, Faster image loading** (ticket merged 2026-12-01 in #399, confirmed; A-C built 2026-12-01, no migration; E Cache-Control rewrite not done, needs OK; no thumbnails, no bundling): production Section page measured at 148 images, 20 MB, 45 s; card carousels load every slide. Proposal: only the visible slide and its neighbours get a `src`, our own near-screen observer, `fetchpriority`; optional `Cache-Control` rewrite for old objects at `max-age=3600`. Read-only VPS checks asked of the product owner. See `context/feature/81 - Faster image loading.md`.
 - **80, Faster Room PDF** (ticket confirmed 2026-11-29, PR #393 merged into staging, release PR #394, no migration): layout decisions per chapter in parallel processes (`PDF_RENDER_PROCESSES`), same pages (golden test), benchmark scripts; synthetic 150-Document Room 65 s → 30 s with 3 processes. **To do**: try in production with heavy Rooms (Beszel: time and memory), then maybe merge layouts, CJK fonts on demand. First production measurement (2026-11-30, a large Room): about 4 min instead of 5, 2 cores busy at the peak (few or one dominant chapter), then one core for the final layout; memory 550 MB to 1.35 GB of 7.6 GB. Next: per-phase timing logs (added), then maybe chunking big chapters. See `context/feature/80 - Faster Room PDF.md`.
 - **79, Glossary** (ticket confirmed 2026-11-27 with the proposals,
   **built 2026-11-27**, PR #380, migration `a1b4d7e2c9f6` applied to
