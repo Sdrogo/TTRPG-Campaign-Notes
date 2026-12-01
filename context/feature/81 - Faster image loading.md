@@ -55,8 +55,9 @@ B. **Our own "is it near the screen" check** (one shared
 C. **On-screen first**: the images of cards visible when the page opens get
    `fetchpriority="high"`; the others `low`.
 D. **Same file, same link**: nothing changes in the bucket or in the signed
-   links, so the browser cache keeps working as today (see
-   `image-cache-stable-links`: links stable per UTC day).
+   links, so the browser cache keeps working as today (see the "Image
+   cache (2026-11-23)" entry in `progress-tracker.md` and "bucket is
+   private" in `architecture.md`: links stable per UTC day).
 E. **Cache header for existing objects** (optional, needs the product
    owner's OK because it touches production data): rewrite the
    `Cache-Control` of the objects still at `max-age=3600` to `max-age=86400`
