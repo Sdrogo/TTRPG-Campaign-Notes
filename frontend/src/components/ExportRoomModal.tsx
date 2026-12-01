@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button, Group, Modal, SegmentedControl, Stack, Text } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { DownloadSimpleIcon, FilePdfIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { useDocuments } from '../hooks/useDocuments';
@@ -38,6 +39,7 @@ const DIALOG_FORMATS: DialogFormat[] = [...EXPORT_FORMATS, 'pdf'];
  */
 export function ExportRoomModal({ opened, onClose, roomId }: ExportRoomModalProps) {
   const { t } = useTranslation();
+  const phone = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
   const room = useRoom(roomId, opened);
   const tags = useTags(roomId, opened);
   const [format, setFormat] = useState<DialogFormat>('md');
@@ -78,7 +80,13 @@ export function ExportRoomModal({ opened, onClose, roomId }: ExportRoomModalProp
   const showingJob = format === 'pdf' && tracked !== undefined;
 
   return (
-    <Modal opened={opened} onClose={onClose} title={t('export.title')} centered>
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      title={t('export.title')}
+      centered
+      fullScreen={phone}
+    >
       <Stack gap="md">
         <Text size="sm">{t('export.intro')}</Text>
         <SegmentedControl

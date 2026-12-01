@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button, Group, Modal, SegmentedControl, Stack, Text } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { DownloadSimpleIcon, FilePdfIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { usePdfExports, useStartPdfExport } from '../hooks/usePdfExports';
@@ -41,6 +42,7 @@ export function ExportDocumentModal({
   documentName,
 }: ExportDocumentModalProps) {
   const { t } = useTranslation();
+  const phone = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
   const [format, setFormat] = useState<DialogFormat>('md');
   const [pdfOptions, setPdfOptions] = useState<PdfFormValue>(DEFAULT_PDF_OPTIONS);
   const [startedJobId, setStartedJobId] = useState<string | null>(null);
@@ -75,7 +77,13 @@ export function ExportDocumentModal({
   const showingJob = format === 'pdf' && tracked !== undefined;
 
   return (
-    <Modal opened={opened} onClose={onClose} title={t('export.document.title')} centered>
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      title={t('export.document.title')}
+      centered
+      fullScreen={phone}
+    >
       <Stack gap="md">
         <Text size="sm">{t('export.document.intro')}</Text>
         <SegmentedControl
