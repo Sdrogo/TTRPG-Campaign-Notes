@@ -16,11 +16,12 @@ export function personalDataFileName(now: Date): string {
 /**
  * Who answers for the personal data (GDPR art. 13): the data controller's name
  * and the address for privacy requests, shown on the privacy page. Given by
- * the product owner on 2026-10-09.
+ * the product owner on 2026-10-09; the project address replaced the
+ * personal one on 2026-12-01.
  */
 export const PRIVACY_CONTROLLER = {
   name: 'Andrea Partenope',
-  email: 'andreapartenope@gmail.com',
+  email: 'info.exlibris@protonmail.com',
 } as const;
 
 /** The date the privacy notice was last changed, shown at its top (ISO, `YYYY-MM-DD`). */
