@@ -114,3 +114,15 @@ Any server change found from them gets its own ticket.
   the new cases.
 - Not done: E (Cache-Control rewrite of old objects) waits for the product
   owner's OK.
+
+## Server finding (2026-12-01)
+
+After the release the images were still slow. Tests by the product owner:
+`curl.exe` (TCP, so not QUIC) from home fetched a 161 KB file in 1.4 s
+(about 1 Mbps); the staging VPS fetched it from production in 0.17 s. So
+the route from the production VPS to home connections is lossy and Linux's
+default `cubic` collapses on it. Switching the production VPS to **BBR**
+(`fq` qdisc) cut the browser times to about 100 ms (Caddy) and 120 ms
+(Garage), 3-4x faster. Made permanent by hand on the server; see
+`architecture.md` → Environments. A CDN and OVH Object Storage were
+considered; neither is needed for now (Object Storage would sit as far away).
