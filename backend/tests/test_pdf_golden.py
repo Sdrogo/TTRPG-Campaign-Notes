@@ -206,3 +206,42 @@ def test_the_decision_processes_follow_the_setting_or_the_cores_less_one(
     assert export_pdf_job._decision_processes() == 2
     monkeypatch.setattr(settings, "pdf_render_processes", 100)
     assert export_pdf_job._decision_processes() == 8
+
+
+def test_a_choice_that_does_not_fit_is_split_after_the_final_layout(tmp_path: Path) -> None:
+    """Spec 80 (page 100 of a production PDF, 2026-12-01): a row of two, or a
+    unit sharing a page, that the final layout shows spilling is split and the
+    manual laid out again."""
+    from app.pdf.render import _layout, _settled, anchor_spans
+
+    _weasyprint()
+    manual = synthetic_manual(tmp_path, documents=14)
+    part = chapter_manuals(manual)[0]
+    _short, medium, long, after = part.chapters[0].documents[:4]
+    # A row of a medium and a long Document in one column each, and the next
+    # unit on the same page: neither fits.
+    wrong = LayoutRequest(
+        frozenset({medium.id, long.id}), frozenset({long.id}), frozenset({after.id})
+    )
+    spans = anchor_spans(_layout(part, ManualStyle.PARCHMENT, PageSize.A4, "en", tmp_path, wrong))
+
+    settled = _settled(part, wrong, spans)
+
+    assert settled == LayoutRequest(wrong.single, frozenset(), frozenset())
+    repaired = render_manual_pdf(
+        part,
+        ManualStyle.PARCHMENT,
+        PageSize.A4,
+        "en",
+        tmp_path,
+        LayoutChoice(wrong.single, wrong.beside, wrong.shared),
+    )
+    direct = render_manual_pdf(
+        part,
+        ManualStyle.PARCHMENT,
+        PageSize.A4,
+        "en",
+        tmp_path,
+        LayoutChoice(settled.single, settled.beside, settled.shared),
+    )
+    assert _signature(repaired) == _signature(direct)

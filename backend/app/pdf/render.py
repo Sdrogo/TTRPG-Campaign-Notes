@@ -70,6 +70,7 @@ def render_manual_html(
     shared: Collection[uuid.UUID] = frozenset(),
     single: Collection[uuid.UUID] = frozenset(),
     beside: Collection[uuid.UUID] = frozenset(),
+    measuring: bool = False,
 ) -> str:
     """The manual as one HTML document in `style`, linking its stylesheets
     relative to this package (`ASSETS_DIR` is the base URL when it is turned
@@ -79,7 +80,9 @@ def render_manual_html(
     `beside` (also in `single`, after another of them) takes the column next to
     the one before it. A page unit (a Document in two columns, or a row of one
     or two in one column) whose first Document is in `shared` continues the
-    page of the one before it instead of starting a new one."""
+    page of the one before it instead of starting a new one. A `measuring`
+    layout (deciding only, never printed) gives every link the same page
+    number, so a line is as long wherever its target is."""
     template = _ENVIRONMENT.get_template(f"{style.value}.html.j2")
     lang = locale if locale in SUPPORTED_LOCALES else DEFAULT_LOCALE
     return template.render(
@@ -90,6 +93,7 @@ def render_manual_html(
         shared=frozenset(shared),
         single=frozenset(single),
         beside=frozenset(beside),
+        measuring=measuring,
     ).lstrip()
 
 
@@ -297,11 +301,19 @@ def _layout(
     locale: str,
     media_dir: Path | None,
     request: LayoutRequest,
+    measuring: bool = False,
 ) -> Any:
     from weasyprint import HTML
 
     html = render_manual_html(
-        manual, style, page_size, locale, request.shared, request.single, request.beside
+        manual,
+        style,
+        page_size,
+        locale,
+        request.shared,
+        request.single,
+        request.beside,
+        measuring,
     )
     return HTML(
         string=html,
@@ -318,9 +330,13 @@ def measure_spans(
     media_dir: Path | None,
     request: LayoutRequest,
 ) -> Spans:
-    """`anchor_spans` of `manual` laid out as `request` says. A function of the
-    module so a process pool can run it."""
-    return anchor_spans(_layout(manual, style, page_size, locale, media_dir, request))
+    """`anchor_spans` of `manual` laid out as `request` says, measuring only
+    (every link with the same page number: a piece lacks the targets in other
+    pieces, and its page numbers aren't the PDF's). A function of the module
+    so a process pool can run it."""
+    return anchor_spans(
+        _layout(manual, style, page_size, locale, media_dir, request, measuring=True)
+    )
 
 
 def _page_groups(
@@ -501,6 +517,33 @@ def _plan(
     return _drive(decide_steps(manual), measure), document
 
 
+_MAX_REPAIRS = 2
+"""How many times a choice found apart may be corrected after the PDF's own
+layout (each correction lays the whole manual out again)."""
+
+
+def _settled(manual: Manual, request: LayoutRequest, spans: Spans) -> LayoutRequest:
+    """`request` without what its layout (`spans`) shows does not fit: a row of
+    two Documents that is not on one page (or, the first of its chapter, not on
+    the chapter's first page) loses its second, and a unit that is not on the
+    page of the one before it stops sharing that page."""
+    ids = {
+        document.anchor: document.id
+        for chapter in manual.chapters
+        for document in chapter.documents
+    }
+    beside = set(request.beside)
+    shared = set(request.shared)
+    for chapter, units in zip(manual.chapters, page_units(manual, request.beside), strict=True):
+        for position, unit in enumerate(units):
+            if len(unit) == 2 and not _pair_fits(unit, position, spans, spans.get(chapter.id)):
+                beside.discard(ids[unit[1]])
+        for before, unit in zip(units, units[1:], strict=False):
+            if ids[unit[0]] in shared and one_page((*before, *unit), spans) is None:
+                shared.discard(ids[unit[0]])
+    return LayoutRequest(request.single, frozenset(beside), frozenset(shared))
+
+
 def render_manual_pdf(
     manual: Manual,
     style: ManualStyle,
@@ -526,17 +569,21 @@ def render_manual_pdf(
     never moves another.
 
     With `choice` (what `decide_layout` found, chapter by chapter, spec 80)
-    those layouts are skipped: the manual is laid out once with it."""
+    those layouts are skipped: the manual is laid out once with it. A choice
+    measured apart can still be wrong by a line, so that layout is checked:
+    a row of two, or two units sharing a page, that is not on one page is
+    split and the manual laid out again (`_settled`), at most twice."""
     if choice is None:
         _choice, document = _plan(manual, style, page_size, locale, media_dir)
     else:
-        document = _layout(
-            manual,
-            style,
-            page_size,
-            locale,
-            media_dir,
-            LayoutRequest(choice.single, choice.beside, choice.shared),
-        )
+        request = LayoutRequest(choice.single, choice.beside, choice.shared)
+        document = _layout(manual, style, page_size, locale, media_dir, request)
+        for _attempt in range(_MAX_REPAIRS):
+            settled = _settled(manual, request, anchor_spans(document))
+            if settled == request:
+                break
+            request = settled
+            document = None  # the wrong layout is not needed any more
+            document = _layout(manual, style, page_size, locale, media_dir, request)
     pdf: bytes = document.write_pdf()
     return pdf
