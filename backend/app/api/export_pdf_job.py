@@ -10,6 +10,7 @@ import logging
 import multiprocessing
 import os
 import tempfile
+import time
 import uuid
 from collections.abc import Callable, Coroutine, Iterable
 from concurrent.futures import ProcessPoolExecutor
@@ -188,7 +189,10 @@ async def _build_pdf(options: PdfOptions, export: Export, room_image_path: str |
     # memory and be killed for it.
     with tempfile.TemporaryDirectory(prefix="room-pdf-") as folder:
         media_dir = Path(folder)
-        manual = with_image_urls(manual, await _embed_images(manual.image_urls, media_dir))
+        started = time.monotonic()
+        embedded = await _embed_images(manual.image_urls, media_dir)
+        manual = with_image_urls(manual, embedded)
+        logger.info("Room PDF images: %d in %.1f s", len(embedded), time.monotonic() - started)
         async with _render_slot:
             pdf = await _render(manual, options, media_dir)
     if options.include_attachments:
@@ -241,11 +245,29 @@ async def _render(manual: Manual, options: PdfOptions, media_dir: Path) -> bytes
         return await asyncio.to_thread(render_manual_pdf, *args)
     processes = _decision_processes()
     parts = chapter_manuals(manual)
+    started = time.monotonic()
     if processes > 1 and len(parts) > 1:
-        choice = await _decide_in_children(parts, args[1:], min(processes, len(parts)))
+        used = min(processes, len(parts))
+        choice = await _decide_in_children(parts, args[1:], used)
+        decided = time.monotonic()
         result: bytes = await _run_in_child(render_manual_pdf, (*args, choice))
+        logger.info(
+            "Room PDF render: %d chapters (largest %d Documents) decided in %d processes "
+            "in %.1f s, final layout and PDF in %.1f s",
+            len(parts),
+            max(len(part.chapters[0].documents) for part in parts),
+            used,
+            decided - started,
+            time.monotonic() - decided,
+        )
         return result
     result = await _run_in_child(render_manual_pdf, args)
+    logger.info(
+        "Room PDF render: serial (%d chapters, %d processes allowed) in %.1f s",
+        len(parts),
+        processes,
+        time.monotonic() - started,
+    )
     return result
 
 
