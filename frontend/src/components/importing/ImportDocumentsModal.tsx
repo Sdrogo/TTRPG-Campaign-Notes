@@ -204,7 +204,6 @@ export function ImportDocumentsModal({ opened, onClose, roomId }: ImportDocument
               type="file"
               hidden
               multiple
-              // @ts-expect-error webkitdirectory is a non-standard attribute React passes through
               webkitdirectory=""
               data-testid="import-folder-input"
               onChange={(event) => {

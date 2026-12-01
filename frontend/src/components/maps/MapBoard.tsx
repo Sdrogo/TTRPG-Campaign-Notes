@@ -8,11 +8,10 @@ import {
   ReactFlow,
   ReactFlowProvider,
   SelectionMode,
-  applyNodeChanges,
   useReactFlow,
   type Connection,
   type EdgeMarker,
-  type NodeChange,
+  type OnNodesChange,
   type OnBeforeDelete,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
@@ -361,9 +360,8 @@ function BoardCanvas({
         edges={edges}
         nodeTypes={NODE_TYPES}
         edgeTypes={EDGE_TYPES}
-        onNodesChange={(changes: NodeChange<MapNode>[]) =>
-          setNodes((current) => applyNodeChanges(changes, current))
-        }
+        onNodesChange={((changes) =>
+          setNodes((current) => changes.applyTo(current))) satisfies OnNodesChange<MapNode>}
         onNodeDragStop={(_, __, dragged) => handleDragStop(dragged)}
         onSelectionDragStop={(_, dragged) => handleDragStop(dragged)}
         onConnect={handleConnect}
@@ -393,7 +391,7 @@ function BoardCanvas({
         deleteKeyCode={shaping ? ['Backspace', 'Delete'] : null}
         connectionMode={ConnectionMode.Loose}
         connectionRadius={40}
-        colorMode="dark"
+        forceColorMode="dark"
         minZoom={0.2}
         fitView
       >
