@@ -31,6 +31,7 @@ Full history is archived; read it only when you need that detail:
   Image cache (2026-11-23): signed image links are now stable per UTC day (24-48 h) and objects get `max-age=86400`, so the browser stops re-downloading images every hour (see architecture.md, bucket is private).
   Claude review now skips Dependabot PRs (it cannot read Actions secrets
   there).
+- **Frontend group bump** (2026-12-01, PR #403, replaces Dependabot #391): `@xyflow/react` 13 (`NodeChangeset.applyTo`, `forceColorMode`), `@testing-library/jest-dom` 8, `@types/react` 19.3.3 (`webkitdirectory` typed, so the `@ts-expect-error` went).
 - **2026-11-29 phone fix**: import and export Room/Document dialogs are full screen below 48em and the import footer wraps (no migration).
 - **No more Vercel, Render or Supabase** (ticket 73, 2026-11-16 → 11-18):
   frontend, API, sign-in, files and database run on two OVH VPSes
@@ -144,6 +145,7 @@ One line per unit, dates 2026, newest first. Spec files live in
 
 "no mig." = no migration.
 
+- **2026-12-01 `/privacy` aligned with the real state** (no mig., 12 languages): own sign-in sessions (user agent), maps/Glossary/Clocks/Session 0 answers and votes, masked-IP access logs, log rotation by size, stats 90/30 days, backup rule and deleted data in old backups, monitoring on own servers, rate limits, browser storage list (session-only items split out). Open for the product owner: legal review, Supabase line to drop once deleted.
 - **2026-11-23 Postgres pinned back to 17.6** (no mig.): a Dependabot bump to `postgres:18.7` broke the staging `db` (the 18+ image refuses the 17 data directory); pinned back, and Dependabot now ignores postgres major bumps.
 
 ### 2026-11-05 → 11-18
@@ -242,8 +244,8 @@ image search, read aloud, GDPR (10-01 → 10-10). See the older archives.
 
 ## Next Up
 
-- **81, Faster image loading** (ticket merged 2026-12-01 in #399, confirmed; A-C built 2026-12-01, no migration; E Cache-Control rewrite not done, needs OK; no thumbnails, no bundling): production Section page measured at 148 images, 20 MB, 45 s; card carousels load every slide. Proposal: only the visible slide and its neighbours get a `src`, our own near-screen observer, `fetchpriority`; optional `Cache-Control` rewrite for old objects at `max-age=3600`. Read-only VPS checks asked of the product owner. See `context/feature/81 - Faster image loading.md`.
-- **80, Faster Room PDF** (ticket confirmed 2026-11-29, PR #393 merged into staging, release PR #394, no migration): layout decisions per chapter in parallel processes (`PDF_RENDER_PROCESSES`), same pages (golden test), benchmark scripts; synthetic 150-Document Room 65 s → 30 s with 3 processes. **To do**: try in production with heavy Rooms (Beszel: time and memory), then maybe merge layouts, CJK fonts on demand. First production measurement (2026-11-30, a large Room): about 4 min instead of 5, 2 cores busy at the peak (few or one dominant chapter), then one core for the final layout; memory 550 MB to 1.35 GB of 7.6 GB. Next: per-phase timing logs (added), then maybe chunking big chapters. See `context/feature/80 - Faster Room PDF.md`.
+- **81, Faster image loading** (ticket merged 2026-12-01 in #399, confirmed; A-C built 2026-12-01, no migration; E Cache-Control rewrite not done, needs OK; no thumbnails, no bundling): production Section page measured at 148 images, 20 MB, 45 s; card carousels load every slide. Proposal: only the visible slide and its neighbours get a `src`, our own near-screen observer, `fetchpriority`; optional `Cache-Control` rewrite for old objects at `max-age=3600`. A-C released in #400. Real cause found 2026-12-01: `cubic` on a lossy route; BBR on the production VPS made files 3-4x faster (set by hand, see architecture.md → Environments). **To do (product owner)**: make it permanent on production (the two files) and apply it on staging, which still runs `cubic`. See `context/feature/81 - Faster image loading.md`.
+- **80, Faster Room PDF** (ticket confirmed 2026-11-29, PR #393 merged into staging, release PR #394, no migration): layout decisions per chapter in parallel processes (`PDF_RENDER_PROCESSES`), same pages (golden test), benchmark scripts; synthetic 150-Document Room 65 s → 30 s with 3 processes. **To do**: try in production with heavy Rooms (Beszel: time and memory), then maybe merge layouts, CJK fonts on demand. First production measurement (2026-11-30, a large Room): about 4 min instead of 5, 2 cores busy at the peak (few or one dominant chapter), then one core for the final layout; memory 550 MB to 1.35 GB of 7.6 GB. Per-phase timing logs (PR #397, in production 2026-12-01): a large Room took 137 s to decide (5 chapters, the largest 100 Documents) and 99 s for the final layout and PDF; the 140 images took only 6.8 s, so the image work is not the cost. **Next (Andrea agreed 2026-12-01)**: the big chapter's layouts cut in pieces laid out in parallel (80b), same pages (golden test with 2, 3 and 7 pieces); synthetic lopsided Room 52 s to 32 s. See `context/feature/80 - Faster Room PDF.md`.
 - **79, Glossary** (ticket confirmed 2026-11-27 with the proposals,
   **built 2026-11-27**, PR #380, migration `a1b4d7e2c9f6` applied to
   staging and production, released in #383): terms with aliases, definition, Tags, linked Documents and a

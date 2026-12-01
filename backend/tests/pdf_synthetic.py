@@ -43,11 +43,14 @@ def _paragraphs(rng: random.Random, count: int) -> str:
     return "\n\n".join(_sentence(rng, rng.randint(15, 45)) for _ in range(count))
 
 
-def synthetic_export(documents: int = 40, chapters: int = 4, seed: int = 7) -> Export:
+def synthetic_export(
+    documents: int = 40, chapters: int = 4, seed: int = 7, first_chapter_share: int = 0
+) -> Export:
     """`documents` Documents spread over `chapters` Main Tags. About a third
     are one line, a third a few paragraphs with a Note, a third long (several
     pages) with Notes and Comments; each mentions another Document, and every
-    fifth has an image."""
+    fifth has an image. With `first_chapter_share` (a percentage), that share of
+    the Documents goes to the first chapter, as in a Room with one huge chapter."""
     rng = random.Random(seed)
     tag_ids = [uid(1000 + n) for n in range(chapters)]
     ids = [uid(2000 + n) for n in range(documents)]
@@ -71,7 +74,7 @@ def synthetic_export(documents: int = 40, chapters: int = 4, seed: int = 7) -> E
             document(
                 doc_id,
                 f"Doc {n}",
-                (tag_ids[n % chapters],),
+                (tag_ids[0 if n * 37 % 100 < first_chapter_share else n % chapters],),
                 description=tuple(spans),
                 notes=notes,
                 comments=comments,
@@ -87,11 +90,18 @@ def synthetic_export(documents: int = 40, chapters: int = 4, seed: int = 7) -> E
     )
 
 
-def synthetic_manual(media_dir: Path, documents: int = 40, include_comments: bool = True) -> Manual:
+def synthetic_manual(
+    media_dir: Path,
+    documents: int = 40,
+    include_comments: bool = True,
+    first_chapter_share: int = 0,
+) -> Manual:
     """The manual of `synthetic_export` with its images as JPEG files in
     `media_dir`, as the job leaves them."""
     manual = build_manual(
-        synthetic_export(documents), ManualOptions(include_comments=include_comments), LABELS
+        synthetic_export(documents, first_chapter_share=first_chapter_share),
+        ManualOptions(include_comments=include_comments),
+        LABELS,
     )
     mapped: dict[str, str] = {}
     for number, url in enumerate(sorted(manual.image_urls)):

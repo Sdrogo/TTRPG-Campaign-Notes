@@ -83,6 +83,33 @@ processes**, same PDF size. The golden test passes for all four styles, whole
 and chapter by chapter, and through the real job with 1 and 3 processes. A and
 B are not built yet; the production measurement decides.
 
+## Measured in production (2026-12-01, first log with timings)
+
+A large Room (5 chapters, the largest 100 Documents, 140 images): images 6.8 s;
+decisions in 3 processes 137 s; final layout and PDF 99 s (one core). About 4
+minutes. The images are not the cost (3%), so image size is left alone. The
+decision phase waits for the biggest chapter, which keeps one process busy
+while the others finish.
+
+## Built, part 2 (2026-12-01, agreed by the product owner): a big chapter in pieces
+
+The decisions are `render.decide_steps`, a generator that yields each layout
+it needs (`LayoutRequest`) and receives the pages of the anchors. The job cuts
+each layout of a chapter into pieces by weight (`plan_chunks`), lays them out
+in the pool and joins their pages (`merge_spans`) before the next layout.
+A piece starts where a page starts, and every unit and pair starts its own
+page, so a Document sits on the same page alone as in the chapter; each piece
+after the first starts with the page group before it (laid out, not counted)
+instead of the chapter title. A chapter is cut only when each piece keeps 12
+Documents; the pieces target about two per process over the whole manual. The
+last layout (a pair that no longer fits) is not measured when deciding. The
+golden test checks that a chapter in 2, 3 or 7 pieces decides exactly what it
+decides whole, for the four styles, and that the job gives the recorded pages.
+Synthetic Room of 150 Documents with 55% in one chapter, 3 processes: 71 s
+serial, 52 s one chapter per process (before), **32 s** with pieces (biggest
+child 204 MB against 389 MB). The final layout (99 s in production) stays
+serial: it needs the whole manual.
+
 ## Decisions (proposed, to confirm)
 
 1. **A. Fewer layouts.** Measure what the first layout measures without laying
