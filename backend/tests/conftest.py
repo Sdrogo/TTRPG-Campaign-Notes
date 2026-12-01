@@ -160,14 +160,23 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     shard = os.environ.get("PYTEST_SHARD")
     if not shard:
         return
-    index, count = (int(part) for part in shard.split("/"))
+    kept, deselected = split_shard(items, shard)
+    if deselected:
+        config.hook.pytest_deselected(items=deselected)
+    items[:] = kept
+
+
+def split_shard[T](items: list[T], shard: str) -> tuple[list[T], list[T]]:
+    """The tests shard `i/n` keeps (every n-th, from the i-th) and the rest."""
+    try:
+        index, count = (int(part) for part in shard.split("/"))
+    except ValueError:
+        index, count = 0, 0
     if not 1 <= index <= count:
         raise pytest.UsageError(f"PYTEST_SHARD={shard}: expected i/n with 1 <= i <= n")
     kept = [item for n, item in enumerate(items) if n % count == index - 1]
     deselected = [item for n, item in enumerate(items) if n % count != index - 1]
-    if deselected:
-        config.hook.pytest_deselected(items=deselected)
-    items[:] = kept
+    return kept, deselected
 
 
 @pytest.fixture(autouse=True)
