@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Alert, Button, FileInput, Group, Modal, Stack, Switch, Text } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { FolderOpenIcon, UploadSimpleIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { usePreviewImport, useImportJob, useStartImport } from '../../hooks/useDocumentImport';
@@ -36,6 +37,7 @@ type Step = 'pick' | 'review' | 'existing' | 'job';
  * keeps a running import going; reopening shows it again.
  */
 export function ImportDocumentsModal({ opened, onClose, roomId }: ImportDocumentsModalProps) {
+  const phone = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
   const { t } = useTranslation();
   const [step, setStep] = useState<Step>('pick');
   const [files, setFiles] = useState<File[]>([]);
@@ -171,6 +173,7 @@ export function ImportDocumentsModal({ opened, onClose, roomId }: ImportDocument
       title={t('documentImport.title')}
       centered
       size="lg"
+      fullScreen={phone}
     >
       <Stack gap="md">
         {step === 'pick' && (
@@ -278,11 +281,11 @@ export function ImportDocumentsModal({ opened, onClose, roomId }: ImportDocument
           </Group>
         )}
         {step === 'review' && (
-          <Group justify="space-between">
+          <Group justify="space-between" wrap="wrap-reverse" gap="sm">
             <Button variant="subtle" color="gray" onClick={() => setStep('pick')}>
               {t('documentImport.back')}
             </Button>
-            <Group gap="sm">
+            <Group gap="sm" justify="flex-end" style={{ flexGrow: 1 }}>
               <Text size="xs" c={overImages ? 'danger' : 'dimmed'}>
                 {overImages
                   ? t('documentImport.tooManyImages', {
@@ -311,7 +314,7 @@ export function ImportDocumentsModal({ opened, onClose, roomId }: ImportDocument
           </Group>
         )}
         {step === 'existing' && (
-          <Group justify="space-between">
+          <Group justify="space-between" wrap="wrap-reverse" gap="sm">
             <Button variant="subtle" color="gray" onClick={() => setStep('review')}>
               {t('documentImport.back')}
             </Button>
