@@ -31,6 +31,7 @@ Full history is archived; read it only when you need that detail:
   Image cache (2026-11-23): signed image links are now stable per UTC day (24-48 h) and objects get `max-age=86400`, so the browser stops re-downloading images every hour (see architecture.md, bucket is private).
   Claude review now skips Dependabot PRs (it cannot read Actions secrets
   there).
+- **Frontend group bump** (2026-12-01, PR #403, replaces Dependabot #391): `@xyflow/react` 13 (`NodeChangeset.applyTo`, `forceColorMode`), `@testing-library/jest-dom` 8, `@types/react` 19.3.3 (`webkitdirectory` typed, so the `@ts-expect-error` went).
 - **2026-11-29 phone fix**: import and export Room/Document dialogs are full screen below 48em and the import footer wraps (no migration).
 - **No more Vercel, Render or Supabase** (ticket 73, 2026-11-16 → 11-18):
   frontend, API, sign-in, files and database run on two OVH VPSes

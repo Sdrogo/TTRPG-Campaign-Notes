@@ -1,4 +1,5 @@
 import { act, screen, within } from '@testing-library/react';
+import { NodeChangeset } from '@xyflow/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -462,11 +463,14 @@ describe('MapBoard', () => {
     const { last, user } = renderBoard();
     flow.measured.fire = { width: 100, height: 40 };
     flow.measured.mira = { width: 0 };
-    call('onNodesChange', [
-      { type: 'select', id: 'fire', selected: true },
-      { type: 'select', id: 'mira', selected: true },
-      { type: 'select', id: 'g', selected: true },
-    ]);
+    call(
+      'onNodesChange',
+      new NodeChangeset([
+        { type: 'select', id: 'fire', selected: true },
+        { type: 'select', id: 'mira', selected: true },
+        { type: 'select', id: 'g', selected: true },
+      ]),
+    );
     await user.click(screen.getByRole('button', { name: 'Raggruppa' }));
     const board = last();
     expect(board.groups).toHaveLength(3);
