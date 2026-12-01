@@ -155,4 +155,16 @@ describe('DocumentCardImages loading (spec 81)', () => {
 
     expect(await screen.findByAltText('Il Cancello (3)')).toHaveAttribute('src', 'http://a/3.webp');
   });
+
+  // With three images every slide is already a neighbour; moving changes nothing.
+  it('keeps every image of a short carousel as it moves', async () => {
+    renderWithProviders(<DocumentCardImages images={five.slice(0, 3)} documentName="Il Cancello" />);
+    fire!(0);
+
+    await userEvent.click(screen.getAllByRole('button', { name: /next|successiv/i })[0]);
+
+    for (const n of [1, 2, 3]) {
+      expect(screen.getByAltText(`Il Cancello (${n})`)).toHaveAttribute('src', `http://a/${n}.webp`);
+    }
+  });
 });
