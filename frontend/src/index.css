@@ -921,14 +921,19 @@ html body[data-scroll-locked] {
   background: var(--bg-surface);
   border-top: 2px solid var(--border-default);
   box-shadow: 0 12px 30px rgb(0 0 0 / 10%);
+  /* The hover lift moves `top`, not `transform`: an animated transform puts
+     the card on its own GPU layer for the animation only, which switches its
+     text antialiasing and makes the red Tags and badges flash another tone
+     before settling. Mantine's Card is already `position: relative`. */
+  top: 0;
   transition:
-    transform 160ms ease,
+    top 160ms ease,
     border-color 160ms ease,
     box-shadow 160ms ease;
 }
 
 .document-card:hover {
-  transform: translateY(-3px);
+  top: -3px;
   border-top-color: var(--accent-primary);
   box-shadow: 0 18px 42px rgb(0 0 0 / 22%);
 }
@@ -989,14 +994,16 @@ html body[data-scroll-locked] {
   background: var(--bg-surface);
   border-top: 2px solid var(--border-default);
   box-shadow: 0 12px 30px rgb(0 0 0 / 10%);
+  /* Lifts with `top`, not `transform`, as `.document-card` does. */
+  top: 0;
   transition:
-    transform 160ms ease,
+    top 160ms ease,
     border-color 160ms ease,
     box-shadow 160ms ease;
 }
 
 .maps-page-card:hover {
-  transform: translateY(-3px);
+  top: -3px;
   border-top-color: var(--accent-primary);
   box-shadow: 0 18px 42px rgb(0 0 0 / 22%);
 }
@@ -1070,7 +1077,10 @@ html body[data-scroll-locked] {
     transition: none;
   }
 
-  .maps-page-card:hover,
+  .maps-page-card:hover {
+    top: 0;
+  }
+
   .maps-page-card:hover .maps-page-card-footer svg {
     transform: none;
   }
@@ -1249,7 +1259,7 @@ html body[data-scroll-locked] {
   }
 
   .document-card:hover {
-    transform: none;
+    top: 0;
   }
 }
 

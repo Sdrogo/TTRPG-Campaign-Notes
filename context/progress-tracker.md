@@ -146,6 +146,7 @@ One line per unit, dates 2026, newest first. Spec files live in
 
 "no mig." = no migration.
 
+- **2026-12-01 Card hover no longer flashes the red accents** (no mig., CSS only): `.document-card` and `.maps-page-card` lift with `top` instead of an animated `transform`, which put the card on its own GPU layer during the animation and switched text antialiasing (Tags and badges changed tone, then settled).
 - **2026-12-01 `/privacy` aligned with the real state** (no mig., 12 languages): own sign-in sessions (user agent), maps/Glossary/Clocks/Session 0 answers and votes, masked-IP access logs, log rotation by size, stats 90/30 days, backup rule and deleted data in old backups, monitoring on own servers, rate limits, browser storage list (session-only items split out). Open for the product owner: legal review, Supabase line to drop once deleted.
 - **2026-11-23 Postgres pinned back to 17.6** (no mig.): a Dependabot bump to `postgres:18.7` broke the staging `db` (the 18+ image refuses the 17 data directory); pinned back, and Dependabot now ignores postgres major bumps.
 
