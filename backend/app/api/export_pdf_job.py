@@ -257,7 +257,10 @@ async def _render(manual: Manual, options: PdfOptions, media_dir: Path) -> bytes
     processes = _decision_processes()
     parts = chapter_manuals(manual)
     started = time.monotonic()
-    if processes > 1 and parts:
+    if processes > 1 and (
+        len(parts) > 1
+        or any(len(part.chapters[0].documents) >= 2 * _MIN_DOCUMENTS_PER_PIECE for part in parts)
+    ):
         used = processes
         choice = await _decide_in_children(parts, args[1:], used)
         decided = time.monotonic()
