@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     storage_bucket: str = "document-images"
+    # Processes that decide a Room PDF's layout chapter by chapter (spec 80).
+    # 0: the cores this process may use, less one (the API keeps it).
+    pdf_render_processes: int = 0
     # The images bucket on S3 (ticket 73 step 4: Garage on the VPS).
     # `s3_endpoint` is where the backend talks to
     # it (`http://garage:3900`, inside the compose network);
