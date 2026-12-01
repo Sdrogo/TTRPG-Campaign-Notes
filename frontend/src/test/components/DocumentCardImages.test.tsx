@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../utils';
 import { DocumentCardImages } from '../../components/DocumentCardImages';
+import { NEAR_SCREEN_MARGIN } from '../../hooks/useNearScreen';
 import type { DocumentImage } from '../../types/document';
 
 const images: DocumentImage[] = [
@@ -79,14 +80,18 @@ describe('DocumentCardImages loading (spec 81)', () => {
     isFavorite: n === 1,
   }));
 
-  // An IntersectionObserver the test fires by hand.
+  // An IntersectionObserver the test fires by hand: only the card's own
+  // (useNearScreen's), never the one Embla sets up for the carousel.
   let fire: ((top: number) => void) | null = null;
   class ManualObserver {
     callback: IntersectionObserverCallback;
-    constructor(callback: IntersectionObserverCallback) {
+    nearScreen: boolean;
+    constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
       this.callback = callback;
+      this.nearScreen = options?.rootMargin === NEAR_SCREEN_MARGIN;
     }
     observe(target: Element) {
+      if (!this.nearScreen) return;
       fire = (top) =>
         act(() =>
           this.callback(
