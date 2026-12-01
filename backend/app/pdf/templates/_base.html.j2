@@ -33,6 +33,10 @@
 <link rel="stylesheet" href="styles/base.css">
 <link rel="stylesheet" href="styles/{{ style }}.css">
 <style>@page { size: {{ page_size }}; }</style>
+{#- While the layout is only measured (spec 80), a link's page is a fixed
+    three-digit number: where its target is laid out (or whether it is laid out
+    at all) must not change how long the line is. -#}
+{% if measuring %}<style>.xref::after { content: " \2192 " attr(data-page) " 000"; }</style>{% endif %}
 </head>
 <body class="style-{{ style }}">
 
