@@ -123,6 +123,7 @@ After the release the images were still slow. Tests by the product owner:
 the route from the production VPS to home connections is lossy and Linux's
 default `cubic` collapses on it. Switching the production VPS to **BBR**
 (`fq` qdisc) cut the browser times to about 100 ms (Caddy) and 120 ms
-(Garage), 3-4x faster. Made permanent by hand on the server; see
-`architecture.md` → Environments. A CDN and OVH Object Storage were
+(Garage), 3-4x faster. Switched on by hand in production (not yet
+persisted across reboots; staging still on `cubic`); see `architecture.md`
+→ Environments. A CDN and OVH Object Storage were
 considered; neither is needed for now (Object Storage would sit as far away).
