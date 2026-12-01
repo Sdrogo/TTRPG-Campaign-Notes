@@ -48,8 +48,8 @@ Section page "La Città" (Room "Tokyo Tavolo 1"), 148 Document card images:
 A. **Carousel: only the visible slide has an image.** A slide gets its `src`
    when it becomes the current slide or the next/previous one (so the arrow
    shows it at once); the others render an empty box of the same size.
-B. **Our own "is it near the screen" check** (one shared
-   `IntersectionObserver`, margin about one screen height) instead of the
+B. **Our own "is it near the screen" check** (an `IntersectionObserver`
+   per card image box, margin one screen height) instead of the
    browser's default distance, for card images. A card's image gets its
    `src` only when the card comes near the screen.
 C. **On-screen first**: the images of cards visible when the page opens get
@@ -93,3 +93,24 @@ Any server change found from them gets its own ticket.
   when it intersects.
 - Manual, on staging: a Section page with many cards opens with only the
   visible images requested (browser Network tab).
+
+## Built (2026-12-01)
+
+- `hooks/useNearScreen.ts`: watches one element with `rootMargin`
+  `100% 0px 100% 0px`; reports `near` (once, stays true) and `onScreen`
+  (it was inside the viewport when first seen). Without
+  IntersectionObserver everything counts as near and on screen.
+- `DocumentCardImages` (Document cards, Room cards, landing cards): until
+  near, every slide is an empty box (`card-image-pending`), no `<img>`. Then
+  the single image, or the carousel's current slide and its two neighbours
+  (the carousel loops), get their `<img>`; `onSlideChange` adds the new
+  neighbours, and slides already loaded stay. `fetchPriority` is `high` for
+  the first slide of cards on screen at first sight, `low` otherwise.
+  `loading="lazy"` is gone: the gating replaces it, and it would hold back
+  the neighbour slides that sit beside the card.
+- Tests: the global IntersectionObserver stub in `test/setup.ts` reports
+  every `useNearScreen` element as on screen at once, so existing tests see
+  images as before; `DocumentCardImages.test.tsx` uses a manual observer for
+  the new cases.
+- Not done: E (Cache-Control rewrite of old objects) waits for the product
+  owner's OK.
