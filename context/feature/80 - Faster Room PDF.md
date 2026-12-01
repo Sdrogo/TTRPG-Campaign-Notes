@@ -110,6 +110,22 @@ serial, 52 s one chapter per process (before), **32 s** with pieces (biggest
 child 204 MB against 389 MB). The final layout (99 s in production) stays
 serial: it needs the whole manual.
 
+## Fix (2026-12-01): a row of two spilling on page 100
+
+The product owner's PDF after part 2 had one changed page out of 189: "Bar
+Kōya" and "Baronato di Ikebukuro" side by side on page 100, spilling onto 101
+(the day before each had its own page). Cause: in a piece, a cross-reference
+to a Document in another piece had no page number ("→ p." and nothing), so the
+lines were shorter than in the PDF and the row seemed to fit. The decisions
+made whole per chapter had the same weakness (no number for another chapter,
+chapter-local numbers), only less often. Fixed by:
+
+1. Measuring layouts print every cross-reference page as "000"
+   (`measuring=True`), whatever the target.
+2. The PDF's layout from a choice is checked (`_settled`): a row of two or a
+   shared page that spills is split and the manual laid out again (at most
+   twice). Costs one more final layout only when it happens.
+
 ## Decisions (proposed, to confirm)
 
 1. **A. Fewer layouts.** Measure what the first layout measures without laying
