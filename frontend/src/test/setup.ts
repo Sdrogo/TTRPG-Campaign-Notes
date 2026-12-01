@@ -2,11 +2,12 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import i18n from '../i18n';
+import { NEAR_SCREEN_MARGIN } from '../hooks/useNearScreen';
 
 // jsdom implements none of these, and Mantine's primitives (Modal, Select,
 // Carousel, anything responsive) call them during a normal render.
 class ObserverStub {
-  observe() {}
+  observe(_target?: Element) {}
   unobserve() {}
   disconnect() {}
   takeRecords() {
@@ -15,8 +16,28 @@ class ObserverStub {
 }
 
 globalThis.ResizeObserver ??= ObserverStub;
-// Embla, behind Mantine's Carousel, sets one up on mount.
-globalThis.IntersectionObserver ??= ObserverStub as unknown as typeof IntersectionObserver;
+
+// Embla, behind Mantine's Carousel, sets one up on mount and gets no entries.
+// `useNearScreen` (spec 81) gets one at once: everything is on screen in a
+// test, so card images render as before. A test that needs otherwise stubs
+// IntersectionObserver itself.
+class IntersectionObserverStub extends ObserverStub {
+  private readonly callback: IntersectionObserverCallback;
+  private readonly options?: IntersectionObserverInit;
+
+  constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+    super();
+    this.callback = callback;
+    this.options = options;
+  }
+
+  observe(target: Element) {
+    if (this.options?.rootMargin !== NEAR_SCREEN_MARGIN) return;
+    const entry = { isIntersecting: true, target, boundingClientRect: { top: 0, bottom: 1 } };
+    this.callback([entry as unknown as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+  }
+}
+globalThis.IntersectionObserver ??= IntersectionObserverStub as unknown as typeof IntersectionObserver;
 
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
