@@ -31,6 +31,7 @@ Full history is archived; read it only when you need that detail:
   Image cache (2026-11-23): signed image links are now stable per UTC day (24-48 h) and objects get `max-age=86400`, so the browser stops re-downloading images every hour (see architecture.md, bucket is private).
   Claude review now skips Dependabot PRs (it cannot read Actions secrets
   there).
+- **Backend CI shards balanced per test** (2026-12-01): `PYTEST_SHARD=i/n` in `tests/conftest.py` deals tests out one by one instead of whole files; `test_pdf_golden.py` (~7 min locally, ~11 min in CI, the 4 "in pieces" tests ~80 s each) had made one shard take ~14 min while the others took ~2-3.
 - **Frontend group bump** (2026-12-01, PR #403, replaces Dependabot #391): `@xyflow/react` 13 (`NodeChangeset.applyTo`, `forceColorMode`), `@testing-library/jest-dom` 8, `@types/react` 19.3.3 (`webkitdirectory` typed, so the `@ts-expect-error` went).
 - **2026-11-29 phone fix**: import and export Room/Document dialogs are full screen below 48em and the import footer wraps (no migration).
 - **No more Vercel, Render or Supabase** (ticket 73, 2026-11-16 → 11-18):
