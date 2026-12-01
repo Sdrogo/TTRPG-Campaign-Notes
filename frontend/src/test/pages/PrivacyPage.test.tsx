@@ -29,7 +29,7 @@ describe('PrivacyPage', () => {
 
     expect(
       screen.getByText(
-        'Il titolare del trattamento è Andrea Partenope. Per qualsiasi domanda sui tuoi dati, o per esercitare i tuoi diritti, scrivi a andreapartenope@gmail.com.',
+        'Il titolare del trattamento è Andrea Partenope. Per qualsiasi domanda sui tuoi dati, o per esercitare i tuoi diritti, scrivi a info.exlibris@protonmail.com.',
       ),
     ).toBeInTheDocument();
   });
