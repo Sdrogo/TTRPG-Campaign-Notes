@@ -4,20 +4,22 @@
 - Close the gaps an audit of the app found (below) with what code can do: the right of access and portability (art. 15, 20), the right to erasure (art. 17) and the information notice (art. 13).
 - Legal review stays with the product owner: this ticket builds the mechanisms and a draft notice, not legal advice.
 
-## Audit (2026-10-09)
+## Audit (2026-10-09, "Where" brought up to date 2026-12-01)
 
 What the app keeps about a person, and where:
 
+Since ticket 73 (November 2026) everything runs on OVHcloud VPSes: production in Strasbourg (France), encrypted nightly backups on the staging VPS in Erith (United Kingdom). Supabase and Vercel are no longer used; the paused Supabase projects keep a copy until they are deleted (about mid-December 2026). The rows below say where the data lives now; the decisions further down describe the build of 2026-10-09.
+
 | Data | Where | Notes |
 | --- | --- | --- |
-| Sign-in account: provider identity, email, name and picture in `user_metadata` | Supabase Auth (`auth.users`), project in `eu-central-1` (Frankfurt) | Created by Supabase on the first OAuth sign-in. |
-| Mirror and profile: `users` (`email`, `display_name`, `pronouns`, `bio`, `avatar_path`) | Supabase Postgres, avatar in the private Storage bucket | The email is never sent to other users (NFR-03). |
-| Room content with an author: Documents (`created_by`, `played_by`), Owners, Notes, Comments (`author_id`), reactions, images and PDF Attachments (`created_by`, `uploaded_by`), versions (`edited_by`) | Supabase Postgres and Storage | |
-| Relationships: Memberships, Friendships, friend code, invitations (`created_by`, `invitee_user_id`), visibility grants | Supabase Postgres | |
-| Usage: Document reads, Reveal receipts, AuditLog (`actor_user_id`, `target_user_id`) | Supabase Postgres | |
-| Jobs: Room PDFs (`export_jobs`), imports (`import_jobs`) | Supabase Postgres and Storage | Already time-limited: PDFs expire after 24 hours, imports are deleted 7 days after they finish. |
-| Request logs | OVHcloud VPS in Erith, United Kingdom (Docker `json-file`, 10 MB x 5 per container); Caddy logs no access lines; Vercel and Supabase keep their own platform logs | Uvicorn's access lines carry the method, path (search queries included) and the proxy's address, not the visitor's IP, unless `FORWARDED_ALLOW_IPS` is set in the server's `backend.env` (not checked). |
-| Browser storage | `localStorage`/`sessionStorage`: Supabase session, language, read-aloud voice, "Post as" per Room, dismissed PDF notices, pending invite or friend link | Strictly necessary or set by the user: no consent banner needed. No cookies, analytics or trackers; fonts are self-hosted. |
+| Sign-in account: provider identity and email; sessions (hashed refresh token, user agent, no IP) | Postgres on the production VPS (`auth_identities`, `auth_sessions`, ticket 73 step 3) | Created on the first OAuth sign-in. Expired session rows are not purged; they go with the account. |
+| Mirror and profile: `users` (`email`, `display_name`, `pronouns`, `bio`, `avatar_path`, `color_palette`) | Postgres on the production VPS, avatar in the private Garage bucket on the same server | The email is never sent to other users (NFR-03). |
+| Room content with an author: Documents (`created_by`, `played_by`), Owners, Notes, Comments (`author_id`), reactions, images and PDF Attachments (`created_by`, `uploaded_by`), versions (`edited_by`) | Postgres and Garage on the production VPS | |
+| Relationships: Memberships, Friendships, friend code, invitations (`created_by`, `invitee_user_id`), visibility grants | Postgres on the production VPS | |
+| Usage: Document reads, Reveal receipts, AuditLog (`actor_user_id`, `target_user_id`) | Postgres on the production VPS | |
+| Jobs: Room PDFs (`export_jobs`), imports (`import_jobs`) | Postgres and Garage on the production VPS | Already time-limited: PDFs expire after 24 hours, imports are deleted 7 days after they finish. |
+| Request logs | Production VPS, Docker `json-file` rotated by size (20 MB x 10 per container). Backend: JSON lines with route template, status, duration, request id; no client IP, query string or body; Uvicorn's access log is off. Caddy access log (ticket 76): client IP masked to /24 or /48, `Cookie`, `Authorization`, `Referer`, `Set-Cookie`, OAuth codes, file signatures and invitation/friend codes masked. `request_stats_hourly` (90 days) and `error_events` (30 days) hold no user id. | No platform logs elsewhere since Vercel and Supabase were left. |
+| Browser storage | Two first-party sign-in cookies (session, 30 days; sign-in, 10 minutes). `localStorage`: language, read-aloud voice, map palette, Glossary highlight, "Post as" per Room, dismissed PDF notices, split-view and Lines & Veils widths, folded legends. `sessionStorage`: pending invite or friend link, demo and its tour | Strictly necessary or set by the user: no consent banner needed. No analytics or trackers; fonts are self-hosted. |
 | Third parties | Google, Discord, GitHub (sign-in); Openverse (image search, spec 29) | The browser loads Openverse thumbnails directly, so Openverse sees the viewer's IP. |
 
 Gaps found: no account deletion, no export of one's own data, no privacy notice.
