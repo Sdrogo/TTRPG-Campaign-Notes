@@ -36,7 +36,9 @@
     "unknownUser": "Utilizador desconhecido",
     "accept": "Aceitar",
     "decline": "Recusar",
-    "requestTooLarge": "Este carregamento é demasiado grande."
+    "requestTooLarge": "Este carregamento é demasiado grande.",
+    "pageError": "Algo correu mal ao mostrar esta página.",
+    "reload": "Recarregar"
   },
   "roles": {
     "master": "Master",

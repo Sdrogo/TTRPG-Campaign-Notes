@@ -36,7 +36,9 @@
     "unknownUser": "Utilisateur inconnu",
     "accept": "Accepter",
     "decline": "Refuser",
-    "requestTooLarge": "Cet envoi est trop volumineux."
+    "requestTooLarge": "Cet envoi est trop volumineux.",
+    "pageError": "Un problème est survenu lors de l'affichage de cette page.",
+    "reload": "Recharger"
   },
   "roles": {
     "master": "Master",

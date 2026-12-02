@@ -36,7 +36,9 @@
     "unknownUser": "Onbekende gebruiker",
     "accept": "Accepteren",
     "decline": "Weigeren",
-    "requestTooLarge": "Deze upload is te groot."
+    "requestTooLarge": "Deze upload is te groot.",
+    "pageError": "Er ging iets mis bij het tonen van deze pagina.",
+    "reload": "Opnieuw laden"
   },
   "roles": {
     "master": "Master",

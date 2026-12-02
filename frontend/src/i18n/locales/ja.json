@@ -36,7 +36,9 @@
     "unknownUser": "不明なユーザー",
     "accept": "承認",
     "decline": "辞退",
-    "requestTooLarge": "アップロードするデータが大きすぎます。"
+    "requestTooLarge": "アップロードするデータが大きすぎます。",
+    "pageError": "このページの表示中に問題が発生しました。",
+    "reload": "再読み込み"
   },
   "roles": {
     "master": "Master",

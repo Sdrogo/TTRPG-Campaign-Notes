@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  uniqueVoices,
   commentSpeech,
   DEFAULT_SPEECH_PREFERENCES,
   documentSpeech,
@@ -226,5 +227,18 @@ describe('ranking voices (spec 30b)', () => {
       other,
       swiss,
     ]);
+  });
+});
+
+describe('uniqueVoices', () => {
+  it('keeps each voice URI once, in order, and drops voices without one', () => {
+    const voices = [
+      { voiceURI: 'alice', name: 'Alice' },
+      { voiceURI: '', name: 'Nameless' },
+      { voiceURI: 'daniel', name: 'Daniel' },
+      { voiceURI: 'alice', name: 'Alice again' },
+    ];
+
+    expect(uniqueVoices(voices).map((voice) => voice.name)).toEqual(['Alice', 'Daniel']);
   });
 });

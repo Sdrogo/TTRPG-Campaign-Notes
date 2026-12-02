@@ -36,7 +36,9 @@
     "unknownUser": "未知用户",
     "accept": "接受",
     "decline": "拒绝",
-    "requestTooLarge": "上传的内容过大。"
+    "requestTooLarge": "上传的内容过大。",
+    "pageError": "显示此页面时出了点问题。",
+    "reload": "重新加载"
   },
   "roles": {
     "master": "Master",
