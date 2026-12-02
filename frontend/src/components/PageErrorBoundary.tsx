@@ -24,7 +24,11 @@ function PageErrorMessage() {
 
 interface Props {
   children: ReactNode;
-  /** When it changes (the path, in `App`), a failed page is drawn again. */
+  /**
+   * When it changes, a failed page is drawn again. `App` passes the
+   * location's key, which changes on every navigation, also to the same path
+   * ("Back to my Rooms" from a failed `/rooms`).
+   */
   resetKey: string;
 }
 
@@ -36,8 +40,8 @@ interface State {
 
 /**
  * Catches an error thrown while drawing a page, so one broken component
- * doesn't unmount the whole app into a blank screen. Moving to another path
- * (`resetKey`) tries again; the pages themselves are not remounted.
+ * doesn't unmount the whole app into a blank screen. Navigating (`resetKey`)
+ * tries again; the pages themselves are not remounted.
  */
 export class PageErrorBoundary extends Component<Props, State> {
   state: State = { failed: false, key: this.props.resetKey };

@@ -78,12 +78,12 @@ function App() {
   // Every page's scrollbar is hidden until the page scrolls (`index.css`).
   useScrollbarReveal();
   // A page that throws while drawing shows a message instead of a blank
-  // screen; moving to another path tries again.
-  const { pathname } = useLocation();
+  // screen; any navigation tries again, even to the same path.
+  const location = useLocation();
 
   return (
     <ViewAsProvider>
-      <PageErrorBoundary resetKey={pathname}>
+      <PageErrorBoundary resetKey={location.key}>
       <Suspense fallback={null}>
       <Routes>
         <Route path="/" element={<HomePage />} />

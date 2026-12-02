@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../utils';
 import { PageErrorBoundary } from '../../components/PageErrorBoundary';
@@ -9,6 +10,7 @@ function Broken(): never {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('PageErrorBoundary', () => {
@@ -26,7 +28,22 @@ describe('PageErrorBoundary', () => {
     expect(screen.getByRole('link', { name: 'Torna alle mie Stanze' })).toHaveAttribute('href', '/rooms');
   });
 
-  it('draws the page again when the path changes', () => {
+  it('reloads the browser page from the message', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+
+    renderWithProviders(
+      <PageErrorBoundary resetKey="a">
+        <Broken />
+      </PageErrorBoundary>,
+    );
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Ricarica' }));
+
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('draws the page again on the next navigation, also to the same path', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     let fail = true;
     function Page() {
@@ -35,7 +52,7 @@ describe('PageErrorBoundary', () => {
     }
 
     const { rerender } = renderWithProviders(
-      <PageErrorBoundary resetKey="/account">
+      <PageErrorBoundary resetKey="a">
         <Page />
       </PageErrorBoundary>,
     );
@@ -43,7 +60,7 @@ describe('PageErrorBoundary', () => {
 
     fail = false;
     rerender(
-      <PageErrorBoundary resetKey="/rooms">
+      <PageErrorBoundary resetKey="b">
         <Page />
       </PageErrorBoundary>,
     );
