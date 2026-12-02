@@ -252,6 +252,22 @@ const ROBOTIC_VOICE =
 const PLAIN_APPLE_VOICE = /\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i;
 
 /**
+ * `voices` with each `voiceURI` once, in order, leaving out voices without
+ * one. Some phone browsers list the same voice more than once (or with an
+ * empty URI), and the voice picker on the Account page needs every value to
+ * be unique: Mantine's Select throws on a repeated one, which blanked the
+ * whole page.
+ */
+export function uniqueVoices<T extends Pick<SpeechSynthesisVoice, 'voiceURI'>>(voices: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return voices.filter((voice) => {
+    if (!voice.voiceURI || seen.has(voice.voiceURI)) return false;
+    seen.add(voice.voiceURI);
+    return true;
+  });
+}
+
+/**
  * How good `voice` is likely to sound, higher is better (spec 30b): a
  * neural-sounding name counts most, then being a network voice (they are
  * usually neural), then speaking the app language's main region (`it-IT`

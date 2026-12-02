@@ -36,7 +36,9 @@
     "unknownUser": "Usuario desconocido",
     "accept": "Aceptar",
     "decline": "Rechazar",
-    "requestTooLarge": "Esta subida es demasiado grande."
+    "requestTooLarge": "Esta subida es demasiado grande.",
+    "pageError": "Algo salió mal al mostrar esta página.",
+    "reload": "Recargar"
   },
   "roles": {
     "master": "Master",

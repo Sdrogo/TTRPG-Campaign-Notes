@@ -36,7 +36,9 @@
     "unknownUser": "Nieznany użytkownik",
     "accept": "Przyjmij",
     "decline": "Odrzuć",
-    "requestTooLarge": "Przesyłany plik jest za duży."
+    "requestTooLarge": "Przesyłany plik jest za duży.",
+    "pageError": "Coś poszło nie tak podczas wyświetlania tej strony.",
+    "reload": "Odśwież"
   },
   "roles": {
     "master": "Master",

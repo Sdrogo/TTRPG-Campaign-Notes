@@ -36,7 +36,9 @@
     "unknownUser": "Utente sconosciuto",
     "accept": "Accetta",
     "decline": "Rifiuta",
-    "requestTooLarge": "Questo caricamento è troppo grande."
+    "requestTooLarge": "Questo caricamento è troppo grande.",
+    "pageError": "Qualcosa è andato storto nel mostrare questa pagina.",
+    "reload": "Ricarica"
   },
   "roles": {
     "master": "Master",

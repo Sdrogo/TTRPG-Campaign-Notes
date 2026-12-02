@@ -33,6 +33,7 @@ Full history is archived; read it only when you need that detail:
   there).
 - **Backend CI shards balanced per test** (2026-12-01): `PYTEST_SHARD=i/n` in `tests/conftest.py` deals tests out one by one instead of whole files; `test_pdf_golden.py` (~7 min locally, ~11 min in CI, the 4 "in pieces" tests ~80 s each) had made one shard take ~14 min while the others took ~2-3.
 - **Frontend group bump** (2026-12-01, PR #403, replaces Dependabot #391): `@xyflow/react` 13 (`NodeChangeset.applyTo`, `forceColorMode`), `@testing-library/jest-dom` 8, `@types/react` 19.3.3 (`webkitdirectory` typed, so the `@ts-expect-error` went).
+- **2026-12-02 blank Account page on phones**: some phone browsers list the same speech voice twice; Mantine's Select throws on a repeated value, so the voice picker blanked the page once the voices loaded. `useSpeechVoices` now lists each `voiceURI` once (`uniqueVoices`), and a `PageErrorBoundary` in `App` shows "something went wrong" with Reload instead of a blank screen (no migration).
 - **2026-11-29 phone fix**: import and export Room/Document dialogs are full screen below 48em and the import footer wraps (no migration).
 - **No more Vercel, Render or Supabase** (ticket 73, 2026-11-16 → 11-18):
   frontend, API, sign-in, files and database run on two OVH VPSes
@@ -146,6 +147,7 @@ One line per unit, dates 2026, newest first. Spec files live in
 
 "no mig." = no migration.
 
+- **2026-12-01 Card hover no longer flashes the red accents** (no mig., CSS only): `.document-card` and `.maps-page-card` lift with `top` instead of an animated `transform`, which put the card on its own GPU layer during the animation and switched text antialiasing (Tags and badges changed tone, then settled).
 - **2026-12-01 `/privacy` aligned with the real state** (no mig., 12 languages): own sign-in sessions (user agent), maps/Glossary/Clocks/Session 0 answers and votes, masked-IP access logs, log rotation by size, stats 90/30 days, backup rule and deleted data in old backups, monitoring on own servers, rate limits, browser storage list (session-only items split out). Open for the product owner: legal review, Supabase line to drop once deleted.
 - **2026-11-23 Postgres pinned back to 17.6** (no mig.): a Dependabot bump to `postgres:18.7` broke the staging `db` (the 18+ image refuses the 17 data directory); pinned back, and Dependabot now ignores postgres major bumps.
 

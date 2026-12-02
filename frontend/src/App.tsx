@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, useLocation } from 'react-router-dom';
+import { PageErrorBoundary } from './components/PageErrorBoundary';
 import { useTranslation } from 'react-i18next';
 import { HomePage } from './pages/HomePage';
 import { MyRoomsPage } from './pages/MyRoomsPage';
@@ -76,9 +77,13 @@ function App() {
   useTranslation();
   // Every page's scrollbar is hidden until the page scrolls (`index.css`).
   useScrollbarReveal();
+  // A page that throws while drawing shows a message instead of a blank
+  // screen; any navigation tries again, even to the same path.
+  const location = useLocation();
 
   return (
     <ViewAsProvider>
+      <PageErrorBoundary resetKey={location.key}>
       <Suspense fallback={null}>
       <Routes>
         <Route path="/" element={<HomePage />} />
@@ -104,6 +109,7 @@ function App() {
         <Route path="/rooms/:roomId/glossary" element={<RoomGlossaryPage />} />
       </Routes>
       </Suspense>
+      </PageErrorBoundary>
     </ViewAsProvider>
   );
 }
