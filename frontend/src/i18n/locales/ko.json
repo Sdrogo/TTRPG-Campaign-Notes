@@ -36,7 +36,9 @@
     "unknownUser": "알 수 없는 사용자",
     "accept": "수락",
     "decline": "거절",
-    "requestTooLarge": "업로드 크기가 너무 큽니다."
+    "requestTooLarge": "업로드 크기가 너무 큽니다.",
+    "pageError": "이 페이지를 표시하는 중에 문제가 발생했습니다.",
+    "reload": "새로고침"
   },
   "roles": {
     "master": "Master",

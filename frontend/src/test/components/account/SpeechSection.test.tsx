@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { renderWithProviders } from '../../utils';
@@ -88,5 +88,22 @@ describe('SpeechSection (spec 30 Decision 4)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Interrompi la lettura' }));
     expect(screen.getByRole('button', { name: 'Prova' })).toBeInTheDocument();
+  });
+
+  // Some phone browsers list a voice twice once their voices load; Mantine's
+  // Select throws on a repeated value, which blanked the Account page.
+  it('lists a voice the browser repeats only once, also when the voices load late', async () => {
+    const { speech, user } = render([]);
+    act(() =>
+      speech.loadVoices([
+        { voiceURI: 'alice', name: 'Alice', lang: 'it-IT' },
+        { voiceURI: 'alice', name: 'Alice', lang: 'it-IT' },
+        { voiceURI: '', name: 'Senza nome', lang: 'it-IT' },
+      ]),
+    );
+
+    await user.click(screen.getByRole('combobox', { name: 'Voce' }));
+    expect(screen.getAllByRole('option', { name: 'Alice (it-IT)' })).toHaveLength(1);
+    expect(screen.queryByRole('option', { name: /Senza nome/ })).not.toBeInTheDocument();
   });
 });

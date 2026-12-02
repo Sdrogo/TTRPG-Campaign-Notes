@@ -36,7 +36,9 @@
     "unknownUser": "Unbekannter Nutzer",
     "accept": "Annehmen",
     "decline": "Ablehnen",
-    "requestTooLarge": "Dieser Upload ist zu groß."
+    "requestTooLarge": "Dieser Upload ist zu groß.",
+    "pageError": "Beim Anzeigen dieser Seite ist etwas schiefgelaufen.",
+    "reload": "Neu laden"
   },
   "roles": {
     "master": "Master",
