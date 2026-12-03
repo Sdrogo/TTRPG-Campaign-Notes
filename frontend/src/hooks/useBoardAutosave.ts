@@ -71,8 +71,15 @@ export function useBoardAutosave<B extends BoardShape<B>, S extends { revision: 
   const [value, setValue] = useState<B>(stored);
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const drawn = useRef(stored);
-  const base = useRef<Known<B>>({ board: stored, revision: storedRevision, seen: 0 });
-  const latest = useRef<Known<B>>(base.current);
+  // Both refs start on one board, built once by a lazy state so that the
+  // second ref need not read the first during render.
+  const [initial] = useState<Known<B>>(() => ({
+    board: stored,
+    revision: storedRevision,
+    seen: 0,
+  }));
+  const base = useRef<Known<B>>(initial);
+  const latest = useRef<Known<B>>(initial);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const inFlight = useRef(false);
   const queued = useRef(false);
