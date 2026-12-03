@@ -300,8 +300,9 @@ export function ModuleStepper({ onView }: ModuleStepperProps) {
 
 /**
  * "Edit steps" (spec 47 Decision 3): the open session's chain, each change
- * sent at once; a Retro step's "Linked to Lines & Veils" too (spec 82). Removing a step that holds post-its or questions asks first,
- * since they go with it; Lines & Veils is the Room's and never goes.
+ * sent at once, a Retro step's "Linked to Lines & Veils" too (spec 82).
+ * Removing a step that holds post-its or questions asks first, since they go
+ * with it; Lines & Veils is the Room's and never goes.
  */
 function EditStepsModal({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
