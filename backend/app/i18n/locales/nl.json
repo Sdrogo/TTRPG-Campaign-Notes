@@ -281,6 +281,7 @@
       "notLinesVeils": "Dit werkt alleen op het bord Lijnen en Sluiers",
       "promoteRetroToLinesVeils": "Alleen een Retro-post-it kan worden gepromoveerd, naar een kolom van Lijnen en Sluiers",
       "retroNotLinked": "Deze Retro is niet gekoppeld aan Lijnen en Sluiers",
+      "notRetroStep": "Dit werkt alleen op een Retro-stap van de open sessie",
       "invalidBody": "Een post-it heeft tekst nodig, hoogstens {max} tekens",
       "invalidTitle": "De titel moet 1 tot {max} tekens hebben",
       "alreadyPublished": "Dit post-it is al gepubliceerd",

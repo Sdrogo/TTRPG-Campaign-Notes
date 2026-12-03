@@ -1666,7 +1666,9 @@
       "chainHint": "Scegli le tappe e il loro ordine; potrai cambiarle in seguito.",
       "max": "Al massimo {{max}} tappe.",
       "startButton": "Avvia",
-      "carry": "Porta dalla sessione precedente"
+      "carry": "Porta dalla sessione precedente",
+      "linesVeilsLinked": "Collegata a Linee e Veli",
+      "linesVeilsLinkedHint": "Spenta: una lavagna libera per il brainstorming, senza Linee e Veli"
     },
     "questions": {
       "title": "Domande",

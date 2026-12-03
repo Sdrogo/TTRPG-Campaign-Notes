@@ -1621,7 +1621,9 @@
       "chainHint": "选择步骤及其顺序；之后可以更改。",
       "max": "最多 {{max}} 个步骤。",
       "startButton": "开始",
-      "carry": "从上一次会话带入"
+      "carry": "从上一次会话带入",
+      "linesVeilsLinked": "关联底线与帷幕",
+      "linesVeilsLinkedHint": "关闭：不带底线与帷幕的自由头脑风暴看板"
     },
     "questions": {
       "title": "问题",

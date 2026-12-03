@@ -1668,7 +1668,9 @@
       "chainHint": "Escolhe as etapas e a sua ordem; podes alterá-las mais tarde.",
       "max": "No máximo {{max}} etapas.",
       "startButton": "Iniciar",
-      "carry": "Trazer da sessão anterior"
+      "carry": "Trazer da sessão anterior",
+      "linesVeilsLinked": "Ligada a Linhas e Véus",
+      "linesVeilsLinkedHint": "Desligada: um quadro livre para brainstorming, sem Linhas e Véus"
     },
     "questions": {
       "title": "Perguntas",

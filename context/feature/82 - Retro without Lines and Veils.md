@@ -144,6 +144,19 @@ release.
 3. 2026-12-03: raise or remove the character limits (Decision 6: column
    titles 500, post-its 2000).
 
-## Open questions (for the product owner)
+2. 2026-12-03 (👍 on the proposal): default on.
 
-2. Default on for new Retro steps (as proposed), or off?
+## As built (2026-12-03)
+
+- Backend as designed: migration `b8e2d5f1a3c7` (revises `a1b4d7e2c9f6`),
+  `PUT .../modules/{id}/lines-veils` `{linked}`; a non-Retro step is 422
+  with its own message (`notRetroStep`), a refused promote is 422
+  `retroNotLinked` (`WrongBoardError`, not 409 as first written). A
+  Section tool's Retro never offers promotion (`_Board.linked`).
+- The switch lives in "Modifica tappe" on each Retro row, sent at once.
+  **Not built**: the switch while composing a new session's chain and in the
+  header menu; a new Retro step starts linked and the Master unticks it in
+  "Modifica tappe" (one click from the step bar).
+- `POST .../rounds` / `POST .../modules` take no `lines_veils_linked`; carry
+  over copies it (Decision 4).
+- Post-it editor: the characters left show only in the last 200.

@@ -1621,7 +1621,9 @@
       "chainHint": "ステップとその順番を選んでください。後から変更できます。",
       "max": "ステップは最大{{max}}個です。",
       "startButton": "開始",
-      "carry": "前のセッションから引き継ぐ"
+      "carry": "前のセッションから引き継ぐ",
+      "linesVeilsLinked": "ライン&ヴェールと連携",
+      "linesVeilsLinkedHint": "オフ：ライン&ヴェールなしの自由なブレインストーミング用ボード"
     },
     "questions": {
       "title": "質問",

@@ -21,11 +21,11 @@ import type {
   TimerAction,
 } from '../types/sessionZero';
 
-/** A post-it's longest text (spec 46 Decision 12); the backend enforces it too. */
-export const MAX_POST_IT_LENGTH = 500;
+/** A post-it's longest text (spec 46 Decision 12, raised by spec 82); the backend enforces it too. */
+export const MAX_POST_IT_LENGTH = 2000;
 
-/** A Retro column's longest title, and a round's (the backend's limits). */
-export const MAX_COLUMN_TITLE_LENGTH = 60;
+/** A Retro column's longest title (spec 82: long enough for a whole question), and a round's (the backend's limits). */
+export const MAX_COLUMN_TITLE_LENGTH = 500;
 export const MAX_ROUND_TITLE_LENGTH = 100;
 
 /** The most post-its a board holds (Decision 12). */
@@ -137,6 +137,8 @@ export interface RawModule {
   kind: ModuleKind;
   position: number;
   columns: RawColumn[];
+  /** Spec 82: false for a Retro step unlinked from Lines & Veils. */
+  lines_veils_linked?: boolean;
   questions?: RawQuestions | null;
   ddi?: RawDdi | null;
   polls?: RawPoll[] | null;
@@ -336,6 +338,7 @@ export function toSessionZero(raw: RawSessionZero): SessionZero {
     kind: module.kind,
     position: module.position,
     columns: module.columns.map(toColumn),
+    linesVeilsLinked: module.lines_veils_linked ?? true,
     ...(module.questions ? { questions: toQuestions(module.questions) } : {}),
     ...(module.ddi ? { ddi: toDdi(module.ddi) } : {}),
     ...(module.polls ? { polls: module.polls.map(toPoll) } : {}),
@@ -574,6 +577,12 @@ export const boardWrites = {
     path: '/modules/order',
     method: 'PUT',
     json: { module_ids: ids },
+  }),
+  /** Spec 82: a Retro step linked to Lines & Veils, or a plain brainstorming board. */
+  setLinesVeilsLinked: (id: string, linked: boolean): BoardWrite => ({
+    path: `/modules/${id}/lines-veils`,
+    method: 'PUT',
+    json: { linked },
   }),
   /** Spec 47 Decision 4: the table moves to this step ("Next" is the one after the current). */
   setCurrentModule: (id: string): BoardWrite => ({

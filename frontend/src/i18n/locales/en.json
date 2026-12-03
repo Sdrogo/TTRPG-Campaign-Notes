@@ -1666,7 +1666,9 @@
       "chainHint": "Pick the steps and their order; you can change them later.",
       "max": "At most {{max}} steps.",
       "startButton": "Start",
-      "carry": "Carry over from the previous session"
+      "carry": "Carry over from the previous session",
+      "linesVeilsLinked": "Linked to Lines & Veils",
+      "linesVeilsLinkedHint": "Off: a free brainstorming board, without Lines & Veils"
     },
     "questions": {
       "title": "Questions",

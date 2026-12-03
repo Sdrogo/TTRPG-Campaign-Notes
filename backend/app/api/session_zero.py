@@ -2010,7 +2010,7 @@ async def set_lines_veils_link(
         ensure_master(write.viewer.role)
         module = _chain_module(write, module_id, locale)
         if module.kind is not ModuleKind.RETRO:
-            raise WrongBoardError("errors.sessionZero.notRetroColumn")
+            raise WrongBoardError("errors.sessionZero.notRetroStep")
     except DomainError as exc:
         raise _domain_error(exc, locale) from exc
     if module.lines_veils_linked != body.linked:

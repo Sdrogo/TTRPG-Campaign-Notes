@@ -121,10 +121,30 @@ describe('Edit steps', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Aggiungi tappa' }));
     expect(act).toHaveBeenLastCalledWith(boardWrites.addModule('stars_wishes'));
     // With no earlier session there is nothing to carry over (spec 47b).
-    expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('checkbox', { name: 'Porta dalla sessione precedente' })).not.toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: 'Chiudi' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  // Spec 82: a Retro step is linked to Lines & Veils or a plain brainstorming board, switched at once.
+  it('links and unlinks a Retro step from Lines & Veils', async () => {
+    const { act, user, dialog } = await openEditor();
+    const linked = within(dialog).getAllByRole('checkbox', { name: 'Collegata a Linee e Veli' });
+    // Only the Retro step has it.
+    expect(linked).toHaveLength(1);
+    expect(linked[0]).toBeChecked();
+    await user.click(linked[0]);
+    expect(act).toHaveBeenLastCalledWith(boardWrites.setLinesVeilsLinked('m-retro', false));
+  });
+
+  it('shows an unlinked Retro step unticked', async () => {
+    const unlinked = [{ ...chain[0], lines_veils_linked: false }, ...chain.slice(1)];
+    const { act, user, dialog } = await openEditor({ ...master, modules: unlinked });
+    const box = within(dialog).getByRole('checkbox', { name: 'Collegata a Linee e Veli' });
+    expect(box).not.toBeChecked();
+    await user.click(box);
+    expect(act).toHaveBeenLastCalledWith(boardWrites.setLinesVeilsLinked('m-retro', true));
   });
 
   // Spec 47b Decision 2: a step added can carry an earlier session's content over.
@@ -139,7 +159,7 @@ describe('Edit steps', () => {
     expect(act).toHaveBeenLastCalledWith(boardWrites.addModule('retro', true));
     await user.click(within(dialog).getByRole('combobox', { name: 'Tappa' }));
     await user.click(await screen.findByRole('option', { name: 'Stelle e Desideri' }));
-    expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('checkbox', { name: 'Porta dalla sessione precedente' })).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Aggiungi tappa' }));
     expect(act).toHaveBeenLastCalledWith(boardWrites.addModule('stars_wishes', false));
   });

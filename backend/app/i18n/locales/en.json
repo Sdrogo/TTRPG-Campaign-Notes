@@ -281,6 +281,7 @@
       "notLinesVeils": "This works only on the Lines & Veils board",
       "promoteRetroToLinesVeils": "Only a Retro post-it can be promoted, into a Lines & Veils column",
       "retroNotLinked": "This Retro isn't linked to Lines & Veils",
+      "notRetroStep": "This works only on a Retro step of the open session",
       "invalidBody": "A post-it needs some text, at most {max} characters",
       "invalidTitle": "The title must be 1 to {max} characters",
       "alreadyPublished": "This post-it is already published",

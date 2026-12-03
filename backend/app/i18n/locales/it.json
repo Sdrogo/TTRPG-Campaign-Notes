@@ -281,6 +281,7 @@
       "notLinesVeils": "Funziona solo sulla board Linee e Veli",
       "promoteRetroToLinesVeils": "Si promuove solo un post-it della Retro, in una colonna di Linee e Veli",
       "retroNotLinked": "Questa Retro non è collegata a Linee e Veli",
+      "notRetroStep": "Funziona solo su una tappa Retro della sessione aperta",
       "invalidBody": "Un post-it deve avere un testo, al massimo {max} caratteri",
       "invalidTitle": "Il titolo deve avere da 1 a {max} caratteri",
       "alreadyPublished": "Questo post-it è già pubblicato",

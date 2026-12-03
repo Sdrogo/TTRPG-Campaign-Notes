@@ -1648,6 +1648,7 @@ async def test_a_retro_step_unlinked_from_lines_and_veils(
         headers=room.master.headers,
     )
     assert wrong.status_code == 422
+    assert wrong.json()["detail"] == "This works only on a Retro step of the open session"
     missing = await client.put(
         f"{room.url}/modules/{uuid.uuid4()}/lines-veils",
         json={"linked": False},
