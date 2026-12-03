@@ -266,8 +266,8 @@ async def test_writing_post_its_follows_the_rules(
 
     blank = await add(want, "   ")
     assert blank.status_code == 422
-    assert blank.json()["detail"] == "A post-it needs some text, at most 500 characters"
-    assert (await add(want, "x" * 501)).status_code == 422
+    assert blank.json()["detail"] == "A post-it needs some text, at most 2000 characters"
+    assert (await add(want, "x" * 2001)).status_code == 422
     assert (await add(str(uuid.uuid4()), "Hi")).status_code == 404
     # Only the Master writes on Lines & Veils directly (spec 46c Decision 6).
     wrong = await add(_column(board, "lines"), "Hi")
@@ -504,7 +504,7 @@ async def test_the_master_manages_the_retro_columns(
         f"{room.url}/columns", json={"title": ""}, headers=room.master.headers
     )
     assert blank.status_code == 422
-    assert blank.json()["detail"] == "The title must be 1 to 60 characters"
+    assert blank.json()["detail"] == "The title must be 1 to 500 characters"
 
     renamed = await client.patch(
         f"{room.url}/columns/{first}", json={"title": "Wishes"}, headers=room.master.headers
@@ -1599,3 +1599,93 @@ async def test_publish_all_fills_each_module_up_to_its_limit(
     assert published.status_code == 200
     by_id = {c["id"]: c for c in _cards(published.json())}
     assert (by_id[star]["draft"], by_id[waiting]["draft"]) == (False, True)
+
+
+async def test_a_retro_step_unlinked_from_lines_and_veils(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    """Spec 82: the Master unlinks a Retro step from Lines & Veils; its
+    post-its are no longer promotable, copies already made stay, a new
+    session carrying it over keeps it unlinked."""
+    room, board = await _started(client, make_token)
+    retro = _module(board, "retro")
+    assert retro["lines_veils_linked"] is True
+    avoid = _retro(board)[2]["id"]
+    lines, veils = _column(board, "lines"), _column(board, "veils")
+    card_id = await _posted(client, room, room.player, avoid, "Spiders")
+    promoted = await client.post(
+        f"{room.url}/cards/{card_id}/promote",
+        json={"column_id": lines},
+        headers=room.master.headers,
+    )
+    assert promoted.status_code == 200
+
+    url = f"{room.url}/modules/{retro['id']}/lines-veils"
+    refused = await client.put(url, json={"linked": False}, headers=room.player.headers)
+    assert refused.status_code == 403
+    unlinked = await client.put(url, json={"linked": False}, headers=room.master.headers)
+    assert unlinked.status_code == 200, unlinked.text
+    data = unlinked.json()
+    assert _module(data, "retro")["lines_veils_linked"] is False
+    assert data["revision"] > board["revision"]
+    original = next(c for c in _cards(data) if c["id"] == card_id)
+    assert original["can_promote"] is False
+    # Nothing is deleted: the copy stays on Lines & Veils.
+    (copy,) = next(c for c in data["lines_veils"] if c["kind"] == "lines")["cards"]
+    assert copy["body"] == "Spiders"
+    again = await client.post(
+        f"{room.url}/cards/{card_id}/promote",
+        json={"column_id": veils},
+        headers=room.master.headers,
+    )
+    assert again.status_code == 422
+    assert again.json()["detail"] == "This Retro isn't linked to Lines & Veils"
+
+    other = _module(data, "lines_veils")["id"]
+    wrong = await client.put(
+        f"{room.url}/modules/{other}/lines-veils",
+        json={"linked": False},
+        headers=room.master.headers,
+    )
+    assert wrong.status_code == 422
+    assert wrong.json()["detail"] == "This works only on a Retro step of the open session"
+    missing = await client.put(
+        f"{room.url}/modules/{uuid.uuid4()}/lines-veils",
+        json={"linked": False},
+        headers=room.master.headers,
+    )
+    assert missing.status_code == 404
+
+    carried = await client.post(
+        f"{room.url}/rounds",
+        json={"modules": [{"kind": "retro", "carry": True}, "retro"]},
+        headers=room.master.headers,
+    )
+    assert carried.status_code == 200
+    linked = [m["lines_veils_linked"] for m in carried.json()["modules"]]
+    assert linked == [False, True]
+
+
+async def test_long_column_titles_and_post_its(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    """Spec 82 Decision 6: column titles up to 500 characters, post-its up
+    to 2000."""
+    room, board = await _started(client, make_token)
+    column_id = _retro(board)[0]["id"]
+
+    async def rename(title: str) -> Response:
+        return await client.patch(
+            f"{room.url}/columns/{column_id}", json={"title": title}, headers=room.master.headers
+        )
+
+    assert (await rename("x" * 500)).status_code == 200
+    assert _retro(await _get(client, room, room.master))[0]["title"] == "x" * 500
+    assert (await rename("x" * 501)).status_code == 422
+    await _write(client, room, room.player, column_id, "y" * 2000)
+    too_long = await client.post(
+        f"{room.url}/cards",
+        json={"column_id": column_id, "body": "y" * 2001},
+        headers=room.player.headers,
+    )
+    assert too_long.status_code == 422

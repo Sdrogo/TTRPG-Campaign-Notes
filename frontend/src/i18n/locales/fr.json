@@ -1668,7 +1668,9 @@
       "chainHint": "Choisis les étapes et leur ordre ; tu pourras les changer plus tard.",
       "max": "Au plus {{max}} étapes.",
       "startButton": "Lancer",
-      "carry": "Reprendre de la session précédente"
+      "carry": "Reprendre de la session précédente",
+      "linesVeilsLinked": "Liée aux Lignes et Voiles",
+      "linesVeilsLinkedHint": "Désactivée : un tableau libre pour le brainstorming, sans Lignes et Voiles"
     },
     "questions": {
       "title": "Questions",

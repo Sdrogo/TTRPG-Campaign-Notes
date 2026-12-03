@@ -1756,7 +1756,9 @@
       "chainHint": "Wybierz etapy i ich kolejność; możesz je później zmienić.",
       "max": "Najwyżej {{max}} etapów.",
       "startButton": "Rozpocznij",
-      "carry": "Przenieś z poprzedniej sesji"
+      "carry": "Przenieś z poprzedniej sesji",
+      "linesVeilsLinked": "Połączona z Liniami i Zasłonami",
+      "linesVeilsLinkedHint": "Wyłączone: wolna tablica do burzy mózgów, bez Linii i Zasłon"
     },
     "questions": {
       "title": "Pytania",

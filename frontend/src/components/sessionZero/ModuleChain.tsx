@@ -15,6 +15,9 @@ interface ChainRowsProps {
   onCarry?: (index: number, carry: boolean) => void;
   /** Shows the checkbox beside "Add step" too, for the kinds that have one. */
   addCarry?: boolean;
+  /** Each step's "Linked to Lines & Veils" (spec 82): a boolean on a Retro step, undefined elsewhere. */
+  linked?: (boolean | undefined)[];
+  onLinked?: (index: number, linked: boolean) => void;
   onMove: (index: number, to: number) => void;
   onRemove: (index: number) => void;
   onAdd: (kind: ModuleKind, carry: boolean) => void;
@@ -32,6 +35,8 @@ function ChainRows({
   carry,
   onCarry,
   addCarry = false,
+  linked,
+  onLinked,
   onMove,
   onRemove,
   onAdd,
@@ -55,6 +60,16 @@ function ChainRows({
                   label={t('sessionZero.modules.carry')}
                   checked={carry[index]}
                   onChange={(event) => onCarry?.(index, event.currentTarget.checked)}
+                />
+              )}
+              {linked?.[index] !== undefined && (
+                <Checkbox
+                  size="xs"
+                  label={t('sessionZero.modules.linesVeilsLinked')}
+                  description={t('sessionZero.modules.linesVeilsLinkedHint')}
+                  disabled={disabled}
+                  checked={linked[index]}
+                  onChange={(event) => onLinked?.(index, event.currentTarget.checked)}
                 />
               )}
             </Group>
@@ -285,8 +300,9 @@ export function ModuleStepper({ onView }: ModuleStepperProps) {
 
 /**
  * "Edit steps" (spec 47 Decision 3): the open session's chain, each change
- * sent at once. Removing a step that holds post-its or questions asks first,
- * since they go with it; Lines & Veils is the Room's and never goes.
+ * sent at once, a Retro step's "Linked to Lines & Veils" too (spec 82).
+ * Removing a step that holds post-its or questions asks first, since they go
+ * with it; Lines & Veils is the Room's and never goes.
  */
 function EditStepsModal({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
@@ -334,6 +350,8 @@ function EditStepsModal({ onClose }: { onClose: () => void }) {
               else remove(module);
             }}
             addCarry={board.rounds.length > 1}
+            linked={board.modules.map((module) => (module.kind === 'retro' ? module.linesVeilsLinked : undefined))}
+            onLinked={(index, checked) => act(boardWrites.setLinesVeilsLinked(board.modules[index].id, checked))}
             onAdd={(kind, carry) => act(boardWrites.addModule(kind, carry))}
           />
           <Group justify="flex-end">

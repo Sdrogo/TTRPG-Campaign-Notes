@@ -144,7 +144,8 @@ function SessionZeroContent({ roomId }: { roomId: string }) {
               <QuestionsBoard roomId={roomId} tags={tags.data ?? []} />
             ) : shown?.kind === 'lines_veils' ? (
               <LinesVeilsBoard />
-            ) : shown?.kind === 'stars_wishes' ? (
+            ) : shown?.kind === 'stars_wishes' || shown?.linesVeilsLinked === false ? (
+              // Stars and Wishes, or a Retro unlinked from Lines & Veils (spec 82): the board alone.
               <RetroBoard />
             ) : wide ? (
               <BoardsSplit left={<RetroBoard />} right={<LinesVeilsBoard />} />

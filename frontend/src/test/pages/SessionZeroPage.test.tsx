@@ -318,6 +318,34 @@ describe('SessionZeroPage', () => {
     expect(screen.getByRole('region', { name: 'Stelle e Desideri' })).toBeInTheDocument();
   });
 
+  // Spec 82: a Retro step unlinked from Lines & Veils is the board alone, on a wide screen and on a phone.
+  it('shows an unlinked Retro without Lines & Veils', async () => {
+    restoreMedia = matchMediaQueries(['(min-width: 62em)']);
+    const modules = [
+      { id: 'module-retro', kind: 'retro', position: 0, columns: [rawPostItColumn()], lines_veils_linked: false },
+      { id: 'module-linked', kind: 'retro', position: 1, columns: [rawPostItColumn({ id: 'col-2' })] },
+    ];
+    board = () => Promise.resolve(rawSessionZero({ can_manage: true, modules }));
+    const { user } = render();
+    const nav = await screen.findByRole('navigation', { name: 'Tappe' });
+    expect(screen.getByRole('region', { name: 'Retro' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Linee e Veli' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument();
+    // The linked one keeps Lines & Veils beside it.
+    await user.click(within(nav).getByRole('button', { name: '2. Retro' }));
+    expect(screen.getByRole('region', { name: 'Linee e Veli' })).toBeInTheDocument();
+  });
+
+  it('shows an unlinked Retro on a phone with no tabs', async () => {
+    const modules = [
+      { id: 'module-retro', kind: 'retro', position: 0, columns: [rawPostItColumn()], lines_veils_linked: false },
+    ];
+    board = () => Promise.resolve(rawSessionZero({ modules }));
+    render();
+    expect(await screen.findByRole('region', { name: 'Retro' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+  });
+
   // Spec 55 Decision 9: a landing card opens its session, and its step once the board shows it.
   it('opens the session and the step a link names', async () => {
     const modules = [

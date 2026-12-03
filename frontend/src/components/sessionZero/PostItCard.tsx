@@ -35,7 +35,7 @@ interface PostItCardProps {
  */
 export function PostItCard({ postIt, column, onLinesVeils }: PostItCardProps) {
   const { t } = useTranslation();
-  const { board, members, act, busy, writable, glowing } = useBoard();
+  const { board, module, members, act, busy, writable, glowing } = useBoard();
   const [editing, setEditing] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [groupingWith, setGroupingWith] = useState(false);
@@ -43,11 +43,12 @@ export function PostItCard({ postIt, column, onLinesVeils }: PostItCardProps) {
   const canEdit = writable && postIt.canEdit;
   const canDelete = writable && postIt.canDelete;
   const canPublish = writable && postIt.canPublish;
-  const canPromote = writable && postIt.canPromote;
+  // Spec 82: a Retro unlinked from Lines & Veils draws no promote entry, even before the API's answer.
+  const canPromote = writable && postIt.canPromote && module?.linesVeilsLinked !== false;
   const canMove = writable && postIt.canMove;
   const canReact = writable && postIt.canReact;
   const canGroup = writable && postIt.canGroup;
-  const canDrag = writable && (postIt.canPlace || postIt.canPromote);
+  const canDrag = writable && (postIt.canPlace || canPromote);
   const partners = canGroup ? groupPartners(postIt, column, board.canManage) : [];
   const targets = board.linesVeils.filter((other) => !(canMove && other.id === postIt.columnId));
   const hasMenu = canEdit || canDelete || canPublish || canPromote || canMove || canGroup;

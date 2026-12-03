@@ -89,6 +89,19 @@ describe('PostItCard', () => {
     expect(own).toHaveTextContent('dalla Retro');
   });
 
+  // Spec 82: on a Retro unlinked from Lines & Veils there is nothing to promote to, so no entry and no drag.
+  it('draws no promote entry on an unlinked Retro', async () => {
+    const modules = [{ id: 'm-retro', kind: 'retro', position: 0, columns: [], lines_veils_linked: false }];
+    const { user } = renderBoard(
+      <PostItCard postIt={postIt({ can_promote: true })} column={column()} onLinesVeils={false} />,
+      { board: { modules, current_module_id: 'm-retro' } },
+    );
+    expect(card()).not.toHaveAttribute('tabindex');
+    await user.click(screen.getByRole('button', { name: 'Azioni del post-it' }));
+    expect(await screen.findByRole('menuitem', { name: 'Modifica' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /Promuovi in/ })).not.toBeInTheDocument();
+  });
+
   // Decision 8: the Master promotes a Retro post-it to any Lines & Veils column.
   it('promotes a Retro post-it from its menu, or by dragging it', async () => {
     const { act, user } = renderBoard(

@@ -70,7 +70,9 @@ label migrates production, and Actions → *Migrate database* runs them on
 demand (`architecture.md` → Environments). Before any release, list what is
 pending here and remind the product owner to label the release PR.
 
-- **Head in the repository**: `a1b4d7e2c9f6` (Glossary tables, ticket 79).
+- **Head in the repository**: `a1b4d7e2c9f6` (Glossary tables, ticket 79);
+  `b8e2d5f1a3c7` (ticket 82, Retro link and longer titles) on PR #415, labelled
+  `db-migration`, not merged yet.
 - **Staging database**: `a1b4d7e2c9f6 (head)` (migrated by the
   `db-migration` label on merge: `f2a7c4e9b1d3` and `f3a7c1e9b5d2` on
   2026-11-27, `a1b4d7e2c9f6` on 2026-11-27; `c6f1a9d3e7b2` on 2026-11-17).
@@ -80,7 +82,8 @@ pending here and remind the product owner to label the release PR.
   deploy, so they ran; **not read from the database itself in this check**:
   confirm with `alembic current` or the *Migrate database* button if in
   doubt. Before: `c6f1a9d3e7b2` on 2026-11-18 (release PR #349).
-- **Pending**: none. Release PR #394 (ticket 80) has no migration. Releases
+- **Pending**: `b8e2d5f1a3c7` (ticket 82) once PR #415 merges: staging by
+  the label, production with the next release PR (label it). Before: none. Release PR #394 (ticket 80) has no migration. Releases
   #333, #335, #341, #343, #345, #351, #357, #365, #373, #385, #387 and #394
   had no migration; ticket 73 step 5 moved each database as it was with
   `deploy/db-setup.sh` (dump, restore, row-count check).
@@ -90,6 +93,7 @@ top of the chain below. Per-migration apply history up to 2026-11-04 is in
 the 2026-11-04 archive.
 
 Chain, newest first (where each came from):
+`b8e2d5f1a3c7` Retro link + longer titles (82, PR #415) ←
 `a1b4d7e2c9f6` Glossary (79) ←
 `f3a7c1e9b5d2` several areas + area legends (77/77b, PR #377) ←
 `f2a7c4e9b1d3` color palette (78, PR #378) ←
@@ -247,6 +251,7 @@ image search, read aloud, GDPR (10-01 → 10-10). See the older archives.
 
 ## Next Up
 
+- **82, Retro without Lines and Veils** (ticket confirmed 2026-12-03, **built 2026-12-03**, PR #415 into staging, migration `b8e2d5f1a3c7` with the `db-migration` label: staging on merge, production with the next release): a Retro step can be unlinked from Lines & Veils in "Modifica tappe" (full-width board, no promote), default linked, copied by carry-over; column titles 60 → 500, post-its 500 → 2000. Not built: the switch while composing a chain and in the header menu. See `context/feature/82 - Retro without Lines and Veils.md`.
 - **81, Faster image loading** (ticket merged 2026-12-01 in #399, confirmed; A-C built 2026-12-01, no migration; E Cache-Control rewrite not done, needs OK; no thumbnails, no bundling): production Section page measured at 148 images, 20 MB, 45 s; card carousels load every slide. Proposal: only the visible slide and its neighbours get a `src`, our own near-screen observer, `fetchpriority`; optional `Cache-Control` rewrite for old objects at `max-age=3600`. A-C released in #400. Real cause found 2026-12-01: `cubic` on a lossy route; BBR on the production VPS made files 3-4x faster (set by hand, see architecture.md → Environments). **To do (product owner)**: make it permanent on production (the two files) and apply it on staging, which still runs `cubic`. See `context/feature/81 - Faster image loading.md`.
 - **80, Faster Room PDF** (ticket confirmed 2026-11-29, PR #393 merged into staging, release PR #394, no migration): layout decisions per chapter in parallel processes (`PDF_RENDER_PROCESSES`), same pages (golden test), benchmark scripts; synthetic 150-Document Room 65 s → 30 s with 3 processes. **To do**: try in production with heavy Rooms (Beszel: time and memory), then maybe merge layouts, CJK fonts on demand. First production measurement (2026-11-30, a large Room): about 4 min instead of 5, 2 cores busy at the peak (few or one dominant chapter), then one core for the final layout; memory 550 MB to 1.35 GB of 7.6 GB. Per-phase timing logs (PR #397, in production 2026-12-01): a large Room took 137 s to decide (5 chapters, the largest 100 Documents) and 99 s for the final layout and PDF; the 140 images took only 6.8 s, so the image work is not the cost. **Next (Andrea agreed 2026-12-01)**: the big chapter's layouts cut in pieces laid out in parallel (80b), same pages (golden test with 2, 3 and 7 pieces); synthetic lopsided Room 52 s to 32 s. In production (2026-12-01) decisions 137 s to 64 s, PDF about 2 min 50 s; page 100 then showed a row of two spilling (cross-references measured without page numbers in a piece): fixed with a fixed "000" page while measuring and a final check that splits and lays out again. See `context/feature/80 - Faster Room PDF.md`.
 - **79, Glossary** (ticket confirmed 2026-11-27 with the proposals,
