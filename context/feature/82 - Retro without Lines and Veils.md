@@ -132,8 +132,11 @@ release.
   phone; no promote entries on its post-its; the switch in the chain editor
   and in the header menu; long titles wrap.
 
+## Answers (product owner)
+
+1. 2026-12-03: option A, a switch on each Retro step.
+
 ## Open questions (for the product owner)
 
-1. Option A (switch on the Retro step) or B (new "Brainstorming" step)?
 2. Default on for new Retro steps (as proposed), or off?
 3. Column titles up to 150 characters: OK, or another limit?
