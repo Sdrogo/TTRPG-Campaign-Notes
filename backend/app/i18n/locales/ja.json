@@ -280,6 +280,8 @@
       "moduleOrder": "セッションの各ステップを1回ずつ指定してください",
       "notLinesVeils": "ラインとヴェールのボードでのみ使えます",
       "promoteRetroToLinesVeils": "レトロの付箋だけを、ラインとヴェールの列に昇格できます",
+      "retroNotLinked": "このレトロはライン&ヴェールにつながっていません",
+      "notRetroStep": "開いているセッションのレトロのステップでのみ使えます",
       "invalidBody": "付箋には{max}文字以内のテキストが必要です",
       "invalidTitle": "タイトルは1〜{max}文字にしてください",
       "alreadyPublished": "この付箋はすでに公開されています",

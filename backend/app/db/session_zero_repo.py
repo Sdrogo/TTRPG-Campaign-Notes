@@ -72,6 +72,7 @@ def _module(row: SessionZeroModuleRow) -> Module:
         answers_revealed=row.answers_revealed,
         players_bypass_creation_rule=row.players_bypass_creation_rule,
         document_id=row.document_id,
+        lines_veils_linked=row.lines_veils_linked,
     )
 
 
@@ -297,7 +298,8 @@ async def set_module_settings(
 ) -> None:
     """Changes a module's settings: a Questions one's `tag_id`,
     `answers_revealed`, `players_bypass_creation_rule` (spec 47_2), a DDI
-    one's `document_id` (47_3)."""
+    one's `document_id` (47_3), a Retro one's `lines_veils_linked` (spec
+    82)."""
     await session.execute(
         update(SessionZeroModuleRow).where(SessionZeroModuleRow.id == module_id).values(**values)
     )

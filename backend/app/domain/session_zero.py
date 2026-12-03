@@ -15,10 +15,12 @@ from app.domain.models import RoomRole
 from app.domain.relationship_maps import MapColor
 
 # Decision 12.
-MAX_BODY_LENGTH = 500
+# Spec 82 Decision 6: high enough not to get in the way, kept only against
+# oversized requests.
+MAX_BODY_LENGTH = 2000
 MAX_CARDS_PER_BOARD = 200
 MAX_RETRO_COLUMNS = 8
-MAX_COLUMN_TITLE_LENGTH = 60
+MAX_COLUMN_TITLE_LENGTH = 500
 MAX_ROUND_TITLE_LENGTH = 100
 MAX_GROUP_TITLE_LENGTH = 60
 # Reactions per post-it, as on Comments (spec 19c Decision 1).
@@ -133,6 +135,9 @@ class Module:
     tag_id: uuid.UUID | None = None
     answers_revealed: bool = False
     players_bypass_creation_rule: bool = True
+    # Spec 82: a Retro step's link to Lines & Veils; off, it is a plain
+    # brainstorming board, with nothing promoted from it.
+    lines_veils_linked: bool = True
     document_id: uuid.UUID | None = None
 
 
@@ -446,10 +451,12 @@ def publishable_count(drafts: int, published_on_board: int) -> int:
     return min(drafts, room_left)
 
 
-def can_promote(card: Card, source_column: Column, role: RoomRole) -> bool:
+def can_promote(card: Card, source_column: Column, role: RoomRole, linked: bool = True) -> bool:
     """Decisions 2, 8 and 16: the Master promotes any published Retro
-    post-it, of any round; Players never do, not even their own."""
-    return is_master(role) and source_column.is_promotable and not card.is_draft
+    post-it, of any round; Players never do, not even their own. Not from a
+    Retro step that isn't `linked` to Lines & Veils (spec 82), nor from a
+    Section's tool."""
+    return is_master(role) and source_column.is_promotable and linked and not card.is_draft
 
 
 def ensure_can_promote(
@@ -459,15 +466,19 @@ def ensure_can_promote(
     role: RoomRole,
     copied_to: Collection[uuid.UUID],
     cards_on_board: int,
+    linked: bool = True,
 ) -> None:
     """Raises unless the Master may copy `card` into `target`, a Lines &
     Veils column without a copy of it yet (`copied_to` holds the columns
-    that already have one; Decision 2), on a board with room left."""
+    that already have one; Decision 2), on a board with room left, from a
+    Retro step `linked` to Lines & Veils (spec 82)."""
     ensure_master(role)
     if card.is_draft:
         raise DraftCardError("errors.sessionZero.draft")
     if not source_column.is_promotable or target.is_retro:
         raise WrongBoardError("errors.sessionZero.promoteRetroToLinesVeils")
+    if not linked:
+        raise WrongBoardError("errors.sessionZero.retroNotLinked")
     if target.id in copied_to:
         raise AlreadyPromotedError("errors.sessionZero.alreadyPromoted")
     if cards_on_board >= MAX_CARDS_PER_BOARD:

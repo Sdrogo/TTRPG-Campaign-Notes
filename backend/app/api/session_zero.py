@@ -386,6 +386,9 @@ class ModuleResponse(BaseModel):
     kind: ModuleKind
     position: int
     columns: list[ColumnResponse]
+    # Spec 82: a Retro step shown with Lines & Veils, its post-its
+    # promotable; always true for other kinds.
+    lines_veils_linked: bool = True
     questions: QuestionsResponse | None = None
     ddi: DdiResponse | None = None
     polls: list[PollResponse] | None = None
@@ -565,6 +568,12 @@ class ModuleOrderBody(BaseModel):
     module_ids: list[uuid.UUID]
 
 
+class LinesVeilsLinkBody(BaseModel):
+    """Whether a Retro step is linked to Lines & Veils (spec 82)."""
+
+    linked: bool
+
+
 class CurrentModuleBody(BaseModel):
     """The step the table moves to (spec 47 Decision 4)."""
 
@@ -623,6 +632,15 @@ class _Board:
         """The modules, of every round, `viewer` hasn't reached yet."""
         seen = {m.id for round_ in self.rounds for m in self.visible_chain(round_, viewer)}
         return {module.id for module in self.modules} - seen
+
+    def linked(self, column: Column) -> bool:
+        """Whether `column`'s post-its may go to Lines & Veils: a session's
+        Retro step that is linked (spec 82), not a Section's tool (spec 60)."""
+        round_ = self.round_of(column)
+        if round_ is None or not round_.is_session:
+            return False
+        module = next((m for m in self.modules if m.id == column.module_id), None)
+        return module is not None and module.lines_veils_linked
 
     def lines_veils_columns(self) -> list[Column]:
         """The three Lines & Veils columns, in their fixed order (spec 46c
@@ -725,7 +743,7 @@ async def _render_modules(
             can_edit=mine and open_ and not card.is_copy,
             can_delete=can_delete_card(card, round_, viewer.user_id, viewer.role),
             can_publish=mine and open_ and card.is_draft,
-            can_promote=can_promote(card, column, viewer.role),
+            can_promote=can_promote(card, column, viewer.role, board.linked(column)),
             can_move=is_master(viewer.role) and not column.is_retro,
             can_react=open_ and not card.is_draft,
             can_group=can_group(card, column, round_, viewer.user_id, viewer.role),
@@ -755,6 +773,7 @@ async def _render_modules(
             questions=questions.get(module.id),
             ddi=ddis.get(module.id),
             polls=polls.get(module.id),
+            lines_veils_linked=module.lines_veils_linked,
         )
         for module in chain
     ]
@@ -1272,7 +1291,8 @@ async def _set_up_modules(
     takes its source's settings when it carries one over (spec 47b): a
     Questions one its questions too, or the default Tag when it has no
     source; a DDI one its Document, without acceptances; a Poll one its
-    polls, without votes (spec 53 Decision 7). `only` sets up that one module
+    polls, without votes (spec 53 Decision 7); a Retro one its link to Lines
+    & Veils (spec 82 Decision 4). `only` sets up that one module
     of the round, with the one source."""
     created = [
         module
@@ -1281,6 +1301,10 @@ async def _set_up_modules(
     ]
     default: uuid.UUID | None = None
     for module, source in zip(created, sources, strict=True):
+        if module.kind is ModuleKind.RETRO and source is not None and not source.lines_veils_linked:
+            await session_zero_repo.set_module_settings(
+                session, module.id, lines_veils_linked=False
+            )
         if module.kind is ModuleKind.DDI and source is not None:
             await session_zero_repo.set_module_settings(
                 session, module.id, document_id=source.document_id
@@ -1535,6 +1559,7 @@ async def promote_card(
             write.viewer.role,
             await session_zero_repo.list_copy_columns(session, card.id),
             await session_zero_repo.count_cards(session, lines_veils),
+            write.board.linked(column),
         )
     except DomainError as exc:
         raise _domain_error(exc, locale) from exc
@@ -1962,6 +1987,37 @@ async def reorder_modules(
         )
     await session_zero_repo.set_module_positions(session, body.module_ids)
     await _shared(session, room_id, "module")
+    return await _answer(session, room_id, write, locale)
+
+
+@router.put("/modules/{module_id}/lines-veils")
+async def set_lines_veils_link(
+    room_id: uuid.UUID,
+    module_id: uuid.UUID,
+    body: LinesVeilsLinkBody,
+    current_user: CurrentUserDep,
+    session: SessionDep,
+    locale: LocaleDep,
+) -> SessionZeroResponse:
+    """Spec 82: the Master links a Retro step of the open session to Lines &
+    Veils or unlinks it, a plain brainstorming board. Nothing is deleted:
+    post-its already promoted stay on Lines & Veils. 422 for another kind's
+    step; 404 for a Section tool's."""
+    write = await _begin_write(
+        session, room_id, uuid.UUID(current_user.id), locale, need_session=True
+    )
+    try:
+        ensure_master(write.viewer.role)
+        module = _chain_module(write, module_id, locale)
+        if module.kind is not ModuleKind.RETRO:
+            raise WrongBoardError("errors.sessionZero.notRetroStep")
+    except DomainError as exc:
+        raise _domain_error(exc, locale) from exc
+    if module.lines_veils_linked != body.linked:
+        await session_zero_repo.set_module_settings(
+            session, module.id, lines_veils_linked=body.linked
+        )
+        await _shared(session, room_id, "module", module.id)
     return await _answer(session, room_id, write, locale)
 
 

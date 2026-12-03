@@ -1666,7 +1666,9 @@
       "chainHint": "Kies de stappen en hun volgorde; je kunt ze later nog wijzigen.",
       "max": "Hoogstens {{max}} stappen.",
       "startButton": "Starten",
-      "carry": "Overnemen uit de vorige sessie"
+      "carry": "Overnemen uit de vorige sessie",
+      "linesVeilsLinked": "Gekoppeld aan Lijnen en Sluiers",
+      "linesVeilsLinkedHint": "Uit: een vrij brainstormbord, zonder Lijnen en Sluiers"
     },
     "questions": {
       "title": "Vragen",

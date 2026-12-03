@@ -204,6 +204,11 @@ export interface SessionZeroModule {
   kind: ModuleKind;
   position: number;
   columns: PostItColumn[];
+  /**
+   * A Retro step shown with Lines & Veils, its post-its promotable into it;
+   * false makes it a plain brainstorming board (spec 82). True for other kinds.
+   */
+  linesVeilsLinked: boolean;
   /** A Questions step's content (spec 47_2). */
   questions?: QuestionsStep;
   /** A DDI step's content (spec 47_3). */

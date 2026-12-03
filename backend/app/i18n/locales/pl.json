@@ -280,6 +280,8 @@
       "moduleOrder": "Podaj każdy etap sesji dokładnie raz",
       "notLinesVeils": "Działa tylko na tablicy Linie i Zasłony",
       "promoteRetroToLinesVeils": "Awansować można tylko karteczkę z Retro, do kolumny Linii i Zasłon",
+      "retroNotLinked": "Ta Retro nie jest połączona z Liniami i Zasłonami",
+      "notRetroStep": "Działa tylko na etapie Retro otwartej sesji",
       "invalidBody": "Karteczka potrzebuje tekstu, najwyżej {max} znaków",
       "invalidTitle": "Tytuł musi mieć od 1 do {max} znaków",
       "alreadyPublished": "Ta karteczka jest już opublikowana",

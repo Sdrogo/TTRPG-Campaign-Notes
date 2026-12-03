@@ -343,6 +343,15 @@ def test_only_the_master_promotes_published_retro_post_its() -> None:
         ensure_can_promote(card, RETRO, LINES, MASTER, set(), MAX_CARDS_PER_BOARD)
 
 
+def test_an_unlinked_retro_promotes_nothing() -> None:
+    """Spec 82: a Retro step unlinked from Lines & Veils is a plain board."""
+    card = _card()
+    assert not can_promote(card, RETRO, MASTER, linked=False)
+    with pytest.raises(WrongBoardError) as raised:
+        ensure_can_promote(card, RETRO, LINES, MASTER, set(), 0, linked=False)
+    assert raised.value.key == "errors.sessionZero.retroNotLinked"
+
+
 def test_the_master_moves_lines_veils_post_its_between_their_columns() -> None:
     source = uuid.uuid4()
     copy = _card(column_id=LINES.id, source_card_id=source, promoted_by=OTHER)

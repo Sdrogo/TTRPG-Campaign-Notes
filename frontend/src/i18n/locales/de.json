@@ -1666,7 +1666,9 @@
       "chainHint": "Wähle die Etappen und ihre Reihenfolge; du kannst sie später ändern.",
       "max": "Höchstens {{max}} Etappen.",
       "startButton": "Starten",
-      "carry": "Aus der vorherigen Sitzung übernehmen"
+      "carry": "Aus der vorherigen Sitzung übernehmen",
+      "linesVeilsLinked": "Mit Grenzen & Schleier verbunden",
+      "linesVeilsLinkedHint": "Aus: ein freies Brainstorming-Board, ohne Grenzen & Schleier"
     },
     "questions": {
       "title": "Fragen",

@@ -1449,6 +1449,11 @@ class SessionZeroModuleRow(Base):
     document_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("documents.id", ondelete="SET NULL")
     )
+    # Spec 82: a Retro module shows Lines & Veils beside it and promotes
+    # into it; off, it is a plain brainstorming board.
+    lines_veils_linked: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=text("true")
+    )
 
 
 class SessionZeroAcceptanceRow(Base):
@@ -1667,7 +1672,9 @@ class SessionZeroColumnRow(Base):
         UUID(as_uuid=True), ForeignKey("session_zero_modules.id", ondelete="CASCADE"), index=True
     )
     kind: Mapped[str | None] = mapped_column(String(10))
-    title: Mapped[str] = mapped_column(String(60), default="")
+    # Spec 82 Decision 6: `Text`, the length is the domain's
+    # `MAX_COLUMN_TITLE_LENGTH`.
+    title: Mapped[str] = mapped_column(Text, default="")
     position: Mapped[int] = mapped_column(Integer)
     # Spec 46c Decision 5: a `MapColor`. The Lines & Veils columns take
     # theirs from `kind` instead.
