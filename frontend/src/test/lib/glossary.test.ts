@@ -89,7 +89,14 @@ describe('splitGlossaryTerms', () => {
 
   it('reads a lone accent mark, and a mark after a term makes another word', () => {
     const cafe = entry({ id: 'c', term: 'Cafe' });
-    expect(splitGlossaryTerms('\u0301cafe\u0301', [cafe], false)).toHaveLength(1);
+    expect(splitGlossaryTerms('\u0301 cafe ok', [cafe], false).map((run) => run.kind)).toEqual([
+      'text',
+      'glossary',
+      'text',
+    ]);
+    expect(splitGlossaryTerms('cafe\u0301 ok', [cafe], false)).toEqual([
+      { kind: 'text', text: 'cafe\u0301 ok' },
+    ]);
   });
 });
 
