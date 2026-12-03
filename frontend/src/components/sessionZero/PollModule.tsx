@@ -74,7 +74,11 @@ export function PollBoard() {
             {board.canManage ? t('sessionZero.polls.noneMaster') : t('sessionZero.polls.nonePlayer')}
           </Text>
         ) : (
-          polls.map((poll) => <PollCard key={poll.id} poll={poll} editable={editable} />)
+          <div className="sz-polls-grid" data-count={polls.length}>
+            {polls.map((poll) => (
+              <PollCard key={poll.id} poll={poll} editable={editable} />
+            ))}
+          </div>
         )}
       </Stack>
       {editing && <PollsEditor module={module} polls={polls} onClose={() => setEditing(false)} />}

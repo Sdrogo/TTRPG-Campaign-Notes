@@ -1544,6 +1544,26 @@ html body[data-scroll-locked] {
   }
 }
 
+/* Several polls sit two per row on wide screens (1200px and up); a lone poll keeps the full row. */
+.sz-polls-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mantine-spacing-md);
+}
+@media (min-width: 75em) {
+  .sz-polls-grid:not([data-count='1']) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sz-polls-grid:not([data-count='1']) .sz-poll-cards {
+    max-width: none;
+  }
+}
+/* A wider card grows more for the same scale: keep the winner inside its poll. */
+@media (min-width: 75em) and (prefers-reduced-motion: no-preference) {
+  .sz-polls-grid:not([data-count='1']) .sz-poll-card[data-winner] {
+    transform: scale(1.02);
+  }
+}
 /* Spec 54: a poll's choices as cards in one column. The left edge is the
    vote bar (Decision 4), filled from the bottom to `--share`; the cards turn
    over to their results side (Decision 6), one after the other by

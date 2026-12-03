@@ -73,6 +73,14 @@ describe('PollBoard', () => {
     expect(screen.queryByRole('region', { name: 'Sondaggio' })).not.toBeInTheDocument();
   });
 
+  // Several polls share a grid that the stylesheet splits in two columns on wide screens.
+  it('puts the polls in one grid that knows how many it holds', () => {
+    renderPolls([poll(), poll({ id: 'p-2', body: 'Quale tono?' })]);
+    const grid = screen.getByRole('region', { name: 'Sondaggio' }).querySelector('.sz-polls-grid');
+    expect(grid).toHaveAttribute('data-count', '2');
+    expect(grid?.querySelectorAll('.sz-poll')).toHaveLength(2);
+  });
+
   it('says when there are no polls yet', () => {
     renderPolls([]);
     expect(screen.getByText('Il Master non ha ancora preparato i sondaggi.')).toBeInTheDocument();
