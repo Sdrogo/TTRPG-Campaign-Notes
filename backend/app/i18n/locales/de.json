@@ -280,6 +280,7 @@
       "moduleOrder": "Nenne jeden Schritt der Sitzung genau einmal",
       "notLinesVeils": "Das geht nur auf dem Board Grenzen & Schleier",
       "promoteRetroToLinesVeils": "Nur ein Retro-Post-it kann in eine Spalte von Grenzen & Schleier übernommen werden",
+      "retroNotLinked": "Diese Retro ist nicht mit Grenzen & Schleier verbunden",
       "invalidBody": "Ein Post-it braucht Text, höchstens {max} Zeichen",
       "invalidTitle": "Der Titel muss 1 bis {max} Zeichen haben",
       "alreadyPublished": "Dieses Post-it ist bereits veröffentlicht",

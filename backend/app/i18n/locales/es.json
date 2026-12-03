@@ -280,6 +280,7 @@
       "moduleOrder": "Indica cada etapa de la sesión una sola vez",
       "notLinesVeils": "Solo funciona en el tablero Líneas y Velos",
       "promoteRetroToLinesVeils": "Solo un pósit de la Retro se puede promover, a una columna de Líneas y Velos",
+      "retroNotLinked": "Esta Retro no está vinculada a Líneas y Velos",
       "invalidBody": "Un pósit necesita texto, como máximo {max} caracteres",
       "invalidTitle": "El título debe tener de 1 a {max} caracteres",
       "alreadyPublished": "Este pósit ya está publicado",

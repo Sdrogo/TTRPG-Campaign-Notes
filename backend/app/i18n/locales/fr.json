@@ -280,6 +280,7 @@
       "moduleOrder": "Indiquez chaque étape de la séance une seule fois",
       "notLinesVeils": "Cela ne marche que sur le tableau Lignes et Voiles",
       "promoteRetroToLinesVeils": "Seul un post-it de la Rétro peut être promu, dans une colonne de Lignes et Voiles",
+      "retroNotLinked": "Cette Rétro n'est pas liée aux Lignes et Voiles",
       "invalidBody": "Un post-it doit avoir un texte, {max} caractères au plus",
       "invalidTitle": "Le titre doit faire de 1 à {max} caractères",
       "alreadyPublished": "Ce post-it est déjà publié",
