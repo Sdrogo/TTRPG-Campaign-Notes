@@ -1204,7 +1204,10 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   or they don't see it.
 - Poll step (spec 53, `PollBoard` in `components/sessionZero/PollModule.tsx`):
   an `h4` "Polls" with the Master's "Edit polls" (default,
-  `compact-sm`) on the right, then one bordered `md` paper per poll: the
+  `compact-sm`) on the right, then one bordered `md` paper per poll (from
+  1200px, two or more polls sit **two per row** in `.sz-polls-grid`, each
+  card filling its poll and the winner growing 2% instead of 4%; a lone
+  poll and narrower screens keep one column): the
   question (bold) and its hint (dimmed), light badges on the right
   ("Closed" grey, "Secret vote"/"Results revealed" grape, "Anonymous"
   grey) and, for a voter with more than one vote, a filled blue badge
