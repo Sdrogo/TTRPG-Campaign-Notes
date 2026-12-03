@@ -74,9 +74,14 @@ Veils, not switchable.
    Retro step without carry-over starts linked.
 5. **Section tool blocks** keep showing no Lines & Veils; their Retro has no
    switch, and its post-its no longer offer an empty promote menu.
-6. **Longer column titles**: 60 → 150 characters, so a full question fits
-   as a column title. Column headers wrap over several lines. Applies to
-   every Retro column, linked or not.
+6. **Character limits raised so they don't get in the way** (product
+   owner, 2026-12-03: "innalzare o rimuovere del tutto i numeri dei
+   caratteri"): Retro column titles 60 → 500 and post-its 500 → 2000. Not
+   removed entirely: a cap stays only as protection against oversized
+   requests (spec 72), far above any real question or note. The column
+   title is stored as `Text`; headers wrap over several lines, and the
+   counter under an input shows only near the cap. Applies to every Retro
+   and Stars and Wishes column and every post-it, linked or not.
 7. **Live**: flipping the switch bumps the board revision, so every open
    page changes at once (SSE, spec 46_2).
 8. **Not copied or exported**: Session 0 is not part of Room copy or
@@ -90,8 +95,9 @@ Veils, not switchable.
 ### Backend (one migration, revises the head at build time)
 
 - `session_zero_modules.lines_veils_linked boolean NOT NULL DEFAULT true`.
-- `session_zero_columns.title` `String(60)` → `String(150)`;
-  `MAX_COLUMN_TITLE_LENGTH = 150`.
+- `session_zero_columns.title` `String(60)` → `Text`;
+  `MAX_COLUMN_TITLE_LENGTH = 500`, `MAX_BODY_LENGTH = 2000` (post-it
+  `body` is already `Text`).
 - `Module.lines_veils_linked`; `Column.is_promotable` becomes false for a
   column whose Retro module is not linked (and for a tool round's).
 - New `PUT .../modules/{id}/lines-veils` `{linked}` sets it, Master only,
@@ -108,8 +114,7 @@ Veils, not switchable.
 - `SessionZeroHeader` menu (Master, a Retro step on screen): the same switch.
 - `PostItCard`: no promote entries and no drag to Lines & Veils when the
   column is not promotable (the API's `canPromote` is already false).
-- Column title inputs take `MAX_COLUMN_TITLE_LENGTH = 150`; the header
-  wraps.
+- Column title and post-it inputs take the new limits; headers wrap.
 - 12 locale files.
 
 ## Units
@@ -127,7 +132,8 @@ release.
   round's; promote from an unlinked Retro → 409.
 - API: Master flips the switch (revision bumps), Player → 403, a non-Retro
   step → 422; compose with `lines_veils_linked: false`; carry-over copies
-  it; a 150-character column title is accepted, 151 refused.
+  it; a 500-character column title and a 2000-character post-it are
+  accepted, one more refused.
 - Frontend: unlinked Retro renders without the split and without tabs on a
   phone; no promote entries on its post-its; the switch in the chain editor
   and in the header menu; long titles wrap.
@@ -135,8 +141,9 @@ release.
 ## Answers (product owner)
 
 1. 2026-12-03: option A, a switch on each Retro step.
+3. 2026-12-03: raise or remove the character limits (Decision 6: column
+   titles 500, post-its 2000).
 
 ## Open questions (for the product owner)
 
 2. Default on for new Retro steps (as proposed), or off?
-3. Column titles up to 150 characters: OK, or another limit?
