@@ -138,16 +138,17 @@ export function CommentSection({
   const { hash } = useLocation();
   const anchoredId = hash.startsWith(COMMENT_ANCHOR) ? hash.slice(COMMENT_ANCHOR.length) : null;
   const [reachedAnchor, setReachedAnchor] = useState<string | null>(null);
-  useEffect(() => {
-    const target = anchoredId === reachedAnchor ? undefined : byId.get(anchoredId!);
-    if (!target) return;
+  // Adjusted while rendering rather than in an effect: the branches above the
+  // anchored Comment open in the pass that first finds it, once per anchor.
+  const anchorTarget = anchoredId === reachedAnchor ? undefined : byId.get(anchoredId!);
+  if (anchorTarget) {
     const opened: Record<string, BranchState> = {};
-    for (let parent = byId.get(target.parentId!); parent; parent = byId.get(parent.parentId!)) {
-      opened[parent.id] = 'open';
+    for (let p = byId.get(anchorTarget.parentId!); p; p = byId.get(p.parentId!)) {
+      opened[p.id] = 'open';
     }
     setBranchStates((current) => ({ ...current, ...opened }));
-    setReachedAnchor(target.id);
-  }, [anchoredId, reachedAnchor, byId]);
+    setReachedAnchor(anchorTarget.id);
+  }
   useEffect(() => {
     if (reachedAnchor) {
       revealAnchor(`${COMMENT_ANCHOR.slice(1)}${reachedAnchor}`);

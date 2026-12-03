@@ -884,6 +884,24 @@ describe('CommentSection anchors', () => {
     expect(scroll.mock.contexts[0]).toHaveAttribute('id', 'comment-c-3');
   });
 
+  it('opens the branches once, so a branch closed by hand stays closed', async () => {
+    const parent = rawComment({
+      id: 'c-1',
+      body: 'Chi ha la chiave?',
+      resolved_at: '2026-10-02T12:00:00Z',
+      resolved_by: 'user-1',
+    });
+    mockRoutes([parent, rawComment({ id: 'c-2', body: "L'oste.", parent_id: 'c-1' })]);
+
+    const { user } = render('/rooms/room-1/documents/doc-1#comment-c-2');
+
+    expect(await screen.findByText("L'oste.")).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Nascondi risposte' }));
+
+    expect(screen.queryByText("L'oste.")).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mostra 1 risposta' })).toBeInTheDocument();
+  });
+
   it('ignores an anchor to a Comment that is not in the Thread', async () => {
     mockRoutes([rawComment({ id: 'c-1' })]);
 

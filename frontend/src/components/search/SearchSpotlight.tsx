@@ -122,17 +122,21 @@ export function SearchSpotlight({ roomId, opened, onClose }: SearchSpotlightProp
       </Text>
     );
   } else {
-    let index = 0;
+    // Each shown group's first position in the flat list the arrow keys walk.
+    const shownGroups = SEARCH_GROUPS.filter(({ key }) => results[key].items.length > 0);
+    const groupStarts = shownGroups.map((_, at) =>
+      shownGroups.slice(0, at).reduce((sum, { key }) => sum + results[key].items.length, 0),
+    );
     body = (
       <Stack gap="md" id={listId} role="listbox" aria-label={t('search.resultsLabel')}>
-        {SEARCH_GROUPS.filter(({ key }) => results[key].items.length > 0).map(
-          ({ kind: groupKind, key }) => (
+        {shownGroups.map(
+          ({ kind: groupKind, key }, groupAt) => (
             <Stack key={key} gap={4} role="group" aria-label={t(`search.groups.${groupKind}`)}>
               <Text size="xs" fw={600} tt="uppercase" c="dimmed">
                 {t(`search.groups.${groupKind}`)}
               </Text>
-              {results[key].items.map((hit) => {
-                const position = index++;
+              {results[key].items.map((hit, itemAt) => {
+                const position = groupStarts[groupAt] + itemAt;
                 return (
                   <SearchOption
                     key={hit.id}
