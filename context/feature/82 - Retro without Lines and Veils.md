@@ -160,3 +160,7 @@ release.
 - `POST .../rounds` / `POST .../modules` take no `lines_veils_linked`; carry
   over copies it (Decision 4).
 - Post-it editor: the characters left show only in the last 200.
+- The post-it menu and the drag also check the step on screen: an unlinked
+  Retro never draws a promote entry, even before the API's answer
+  (product owner, 2026-12-03).
+- `requirements.md` FR-S2 updated (product owner's OK, 2026-12-03).

@@ -416,7 +416,7 @@ erDiagram
 
 ### Session 0
 - **FR-S1** The Master creates a Session 0 session as a chain of steps, reorders the steps and moves the table to the next one (D-46).
-- **FR-S2** Retro and Stars and Wishes boards of post-its, private drafts, anonymous post-its, reactions; the Master promotes post-its to the Room's Lines & Veils board.
+- **FR-S2** Retro and Stars and Wishes boards of post-its, private drafts, anonymous post-its, reactions; the Master promotes post-its to the Room's Lines & Veils board, unless the Retro step is unlinked from it (spec 82).
 - **FR-S3** Questions answered by the Players, whose answers create Documents they own; the Master can edit any answer.
 - **FR-S4** A Dichiarazione d'Intenti the Players accept one by one.
 - **FR-S5** Polls whose choices are cards with an optional description.
