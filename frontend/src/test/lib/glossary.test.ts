@@ -37,7 +37,7 @@ describe('termKey', () => {
 });
 
 describe('splitGlossaryTerms', () => {
-  it('finds whole words, ignoring case and accents, and keeps the written text', () => {
+  it('finds whole words, ignoring case, and keeps the written text', () => {
     const runs = splitGlossaryTerms('Beware the mist, and the THE FOG.', [mist], false);
     expect(runs.filter((run) => run.kind === 'glossary').map((run) => run.text)).toEqual([
       'mist',
@@ -69,10 +69,34 @@ describe('splitGlossaryTerms', () => {
     expect(splitGlossaryTerms('Mist.', [quiet])).toEqual([{ kind: 'text', text: 'Mist.' }]);
   });
 
-  it('keeps offsets right when an accent decomposes', () => {
+  it('does not ignore accents: Tantō never lights up the word tanto', () => {
+    const tanto = entry({ id: 't', term: 'Tantō', aliases: ['wakizashi'] });
+    const marked = (text: string) =>
+      splitGlossaryTerms(text, [tanto], false)
+        .filter((run) => run.kind === 'glossary')
+        .map((run) => run.text);
+    expect(marked('Ogni tanto il migliore')).toEqual([]);
+    expect(marked('Un TANTŌ e un tantō.')).toEqual(['TANTŌ', 'tantō']);
+    expect(marked('Un caffè non è un Cafe')).toEqual([]);
+  });
+
+  it('matches a decomposed accent and keeps its offsets', () => {
+    const cafe = entry({ id: 'c', term: 'Café' });
+    const runs = splitGlossaryTerms('Un cafe\u0301 ok', [cafe], false);
+    expect(runs.map((run) => run.text)).toEqual(['Un ', 'cafe\u0301', ' ok']);
+    expect(splitGlossaryTerms('Un cafe ok', [cafe], false)).toHaveLength(1);
+  });
+
+  it('reads a lone accent mark, and a mark after a term makes another word', () => {
     const cafe = entry({ id: 'c', term: 'Cafe' });
-    const runs = splitGlossaryTerms('Un café ok', [cafe], false);
-    expect(runs.map((run) => run.text)).toEqual(['Un ', 'café', ' ok']);
+    expect(splitGlossaryTerms('\u0301 cafe ok', [cafe], false).map((run) => run.kind)).toEqual([
+      'text',
+      'glossary',
+      'text',
+    ]);
+    expect(splitGlossaryTerms('cafe\u0301 ok', [cafe], false)).toEqual([
+      { kind: 'text', text: 'cafe\u0301 ok' },
+    ]);
   });
 });
 

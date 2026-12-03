@@ -258,6 +258,10 @@ image search, read aloud, GDPR (10-01 → 10-10). See the older archives.
   **Not built yet**: a Glossary card on the landing page, a Glossary section in
   the PDF, a server-side Account switch (the highlight switch is per
   device), Reveal for entries.
+  Fix 2026-12-03: highlighting ignored accents against Decision 10 ("case
+  ignored, accents not"), so `Tantō` underlined the Italian word `tanto`; now
+  matched with accents kept (composed or decomposed). Listing, filter and
+  term uniqueness still ignore accents.
 - **79c, Glossary import** (ticket confirmed 2026-11-27, **built
   2026-11-27**, PR #384 into staging, no migration): the JSON import brings
   the `glossary` list, Salta / Sostituisci for a term already in the Room. Follow-up 2026-11-28: glossary-only JSON files, mentions linked to Room Documents.

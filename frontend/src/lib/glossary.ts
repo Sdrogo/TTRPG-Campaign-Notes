@@ -135,29 +135,35 @@ export type GlossaryRun =
 
 // A word is a run of letters and digits; a term is found only as whole words,
 // and not right after `#` or `@`, which belong to a mention.
-const WORD_PART = /[\p{L}\p{N}_]/u;
+const WORD_PART = /[\p{L}\p{M}\p{N}_]/u;
 
-/** `text` without accents or capitals, and where each of its characters began in `text`. */
+/**
+ * Lower case, accents kept: the form a term is highlighted by (Decision 10:
+ * case ignored, accents not, so `Tantō` never lights up the word `tanto`).
+ * Composed and decomposed spellings of the same accent are the same form.
+ */
+export function highlightKey(text: string): string {
+  return text.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+/** `text` in lower case and composed accents, and where each of its characters began in `text`. */
 function normalizedWithOffsets(text: string): { plain: string; origin: number[] } {
   let plain = '';
   const origin: number[] = [];
-  let index = 0;
-  for (const char of text) {
-    const bare = char.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-    for (const unit of bare) {
-      plain += unit;
-      for (let k = 0; k < unit.length; k++) origin.push(index);
-    }
-    index += char.length;
+  // A letter and the accent marks after it are composed together.
+  for (const { 0: cluster, index } of text.matchAll(/\P{M}\p{M}*|\p{M}+/gu)) {
+    const folded = cluster.normalize('NFC').toLowerCase();
+    plain += folded;
+    for (let k = 0; k < folded.length; k++) origin.push(index);
   }
-  origin.push(index);
+  origin.push(text.length);
   return { plain, origin };
 }
 
 /**
  * Splits `text` into plain runs and Glossary terms (Decision 10): every
  * whole-word match of a term or alias of an entry that asks to be highlighted,
- * ignoring case and accents, the longest word winning where two overlap, and,
+ * ignoring case but not accents, the longest word winning where two overlap, and,
  * with `firstOnly`, only the first occurrence of each entry (Decision 12). `used`
  * holds the entries already found earlier in the same text and is added to.
  */
@@ -171,7 +177,7 @@ export function splitGlossaryTerms(
   for (const entry of entries) {
     if (!entry.highlight) continue;
     for (const word of [entry.term, ...entry.aliases]) {
-      const key = termKey(word);
+      const key = highlightKey(word);
       if (key) words.push({ key, entry });
     }
   }
