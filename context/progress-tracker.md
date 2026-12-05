@@ -38,8 +38,8 @@ Full history is archived; read it only when you need that detail:
 - **No more Vercel, Render or Supabase** (ticket 73, 2026-11-16 → 11-18):
   frontend, API, sign-in, files and database run on two OVH VPSes
   (production in Strasbourg, staging on the Erith VPS). Both Supabase
-  projects are paused, to be deleted about mid-December 2026 after a last
-  dump.
+  projects were **deleted by the product owner on 2026-12-05**; the
+  Supabase line is out of the privacy notice (12 languages, no migration).
 - **Release state** (2026-11-29): `main` has everything but #393 (ticket 80,
   PR #394 open for the release, no migration). Releases since the last
   condensing: #357, #365, #373 (2026-11-24), #379 (2026-11-27: 77/77b, 78;
@@ -49,9 +49,8 @@ Full history is archived; read it only when you need that detail:
   locally (a tag pushed from a session does not work). Dependabot PRs land
   on `main`: merge `main` into `staging` before opening a release PR.
 - **Waiting on the product owner**: the external clean-up of ticket 73
-  (Supabase deletion in December with its dumps on the servers, old OAuth
-  redirect URLs at Google/Discord/GitHub, dropping Supabase from the privacy
-  notice once deleted); GitHub private vulnerability reporting (72); review
+  (the `supabase-*.dump` files on the servers, old OAuth redirect URLs at
+  Google/Discord/GitHub); GitHub private vulnerability reporting (72); review
   of 55 (Room landing); 52 live updates to test with two browsers; legal
   review of `/privacy` and the DPA with OVHcloud (spec 31, on hold).
   Keeping shared content anonymised after an account deletion is the
@@ -299,12 +298,11 @@ image search, read aloud, GDPR (10-01 → 10-10). See the older archives.
   `status/backup-last-ok` (Docker had made the folder, and a file in it, as
   root, which failed the runs at their last line). Left: confirm tonight's
   03:30 (prod) and 05:00 (vault) runs.
-- **73, external clean-up** (product owner): delete both Supabase projects
-  about mid-December 2026 after a last dump (and the `supabase-*.dump`
-  files on the servers), remove the old OAuth redirect URLs at Google,
-  Discord and GitHub, finish removing GitHub environments other than
-  `vps-production`, `vps-staging`, `migrate-production-approval`; then drop
-  Supabase from the privacy notice.
+- **73, external clean-up** (product owner): both Supabase projects deleted
+  2026-12-05 and the privacy notice no longer names Supabase. Left: delete
+  the `supabase-*.dump` files on the servers, remove the old OAuth redirect
+  URLs at Google, Discord and GitHub, finish removing GitHub environments
+  other than `vps-production`, `vps-staging`, `migrate-production-approval`.
 - **72, left**: turn on GitHub private vulnerability reporting.
 - **46b, Dichiarazione d'Intenti invitation**: a Room's invitation opens its
   DDI read-only with "accept and join" (product owner, 2026-10-27). Ticket
