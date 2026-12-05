@@ -95,6 +95,16 @@ Status: **ticket, to confirm** (2026-12-05). Nothing built yet.
     - Caddy makes a nonce per request (`{http.request.uuid}`) and puts it in
       the CSP header and, through the `templates` directive on `index.html`
       only, into a `<meta name="csp-nonce">` tag.
+    - The nonce is `{http.request.uuid}`, a random (v4) UUID Caddy makes
+      for each request; that randomness is what the design relies on.
+    - The templated response is every one that ends in `index.html`, the
+      SPA fallback included (`try_files {path} /index.html` rewrites
+      `/rooms/...` there), so `templates` runs after the rewrite, not only
+      for a request for `/index.html`.
+    - It must never be reused: `Cache-Control: no-store` (not `no-cache`)
+      and no `ETag` or `Last-Modified`, so no `304` or stored copy is ever
+      paired with a fresh header nonce. `/assets/*` keep their year-long
+      cache (no nonce in them).
     - The app reads it at start and gives it to Mantine
       (`MantineProvider getStyleNonce`), so Mantine's `<style>` elements
       carry it.
@@ -161,6 +171,10 @@ Status: **ticket, to confirm** (2026-12-05). Nothing built yet.
 - Sign-in and refresh: the stored key is not the address.
 - Caddyfile tests: `img-src`, `style-src*`, the report-only header, HSTS on
   the four sites; `caddy validate` in CI as today.
+- Against a local Caddy (manual, result in the PR): the nonce in the header
+  equals the one in the page on `/` and on a deep route such as
+  `/rooms/x`, changes on every request, and the page comes with
+  `no-store` and without `ETag` or `Last-Modified`.
 - Frontend: the nonce is read from the meta tag, ignored when it is the raw
   template; Mantine gets it.
 - Playwright run of the built app under the report-only policy (manual,
