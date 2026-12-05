@@ -57,12 +57,18 @@ Status: **ticket, to confirm** (2026-12-05). Nothing built yet.
 4. **Keys**: the user id for signed-in limits. For the per-address limits
    (sign-in, refresh) the key is an HMAC of the address with
    `AUTH_TOKEN_SECRET`, never the address itself, so the table holds no IP.
-5. **Its own short transaction**, committed at once, so a request that
-   later fails or rolls back is still counted and the request's own
-   transaction stays untouched.
-6. **If the database doesn't answer, the check lets the call through** and
-   logs a warning (fail open): the request needs the database anyway, and a
-   counter must not be one more way for the app to fail.
+5. **Its own short transaction on the request's own connection**: the
+   check runs in the request's database session, before the route has done
+   anything, and is committed at once. So a request that later fails or
+   rolls back is still counted, and no second connection is taken from the
+   pool (still 5 + 2): the extra cost is one statement, not one checkout.
+6. **If the database doesn't answer**:
+   - **Signed-in limits fail open** (the call goes through, a warning is
+     logged): the request needs the database anyway, and a counter must not
+     be one more way for the app to fail.
+   - **Sign-in and refresh fail closed** (503): they are the limits that
+     slow guessing by an anonymous client, so a slow or saturated database
+     must not turn them off. A real outage breaks sign-in anyway.
 7. **Clean-up**: rows older than twice the longest window (2 hours) are
    deleted every 10 minutes by the existing background sweep
    (`run_flusher`, ticket 75). The daily backup skips the table's data
