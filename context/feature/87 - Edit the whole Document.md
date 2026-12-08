@@ -18,7 +18,8 @@
 - Companion of ticket 86 (Document columns): in edit mode the columns are
   off, so the form reads top to bottom.
 - **Status: answers received 2026-12-08** (Q2-Q6 below); Q1 asked again
-  with a decision card; mockup requested before code.
+  with a decision card and settled: one save with retry; mockup requested
+  before code.
 
 ## Decisions (proposed)
 
@@ -64,7 +65,9 @@
   cannot avoid is a partial save when a request is refused (a Note deleted
   meanwhile, a lost permission) or the tab closes half-way. Proposed again:
   one all-or-nothing request (Decision 4), which the form **retries by
-  itself** on a network error, keeping the form open. Awaiting the choice.
+  itself** on a network error, keeping the form open. **Chosen by the
+  product owner (decision card, 2026-12-08): "Un salvataggio unico con
+  retry".**
 - Q2. Single-Note edit leaves the "⋮": yes.
 - Q3. Drag and drop only in edit mode: yes.
 - Q4. Phone: the same form with the grip: yes.

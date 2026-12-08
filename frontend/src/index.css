@@ -1886,3 +1886,30 @@ html body[data-scroll-locked] {
 .split-view-independent aside {
   scrollbar-color: rgb(155 139 163 / 50%) transparent;
 }
+
+/* PROTO 86 */
+.document-detail-card { container-type: inline-size; container-name: doc; }
+@container doc (min-width: 64em) {
+  .document-body[data-columns] { display: block !important; }
+  .document-body[data-columns] .document-body-aside {
+    float: none !important; width: auto !important; margin: 0 0 var(--mantine-spacing-xl) !important;
+    padding-bottom: var(--mantine-spacing-lg); border-bottom: 1px solid var(--border-default);
+  }
+  .document-body[data-columns] .document-body-aside > .mantine-Stack-root {
+    display: grid !important;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) minmax(280px, 340px);
+    align-items: start; gap: var(--mantine-spacing-lg) !important;
+  }
+  .document-body[data-columns] .document-body-aside > .mantine-Stack-root > * { margin: 0 !important; }
+  .document-body[data-columns] .document-body-aside img { max-height: 360px; width: auto; }
+  .document-body[data-columns] .document-body-text {
+    display: block !important;
+    columns: 30em;
+    column-gap: calc(var(--mantine-spacing-xl) * 1.5);
+    column-rule: 1px solid var(--border-default);
+    column-fill: balance;
+  }
+  .document-body[data-columns] .document-body-text .note-item > :first-child { break-after: avoid; }
+  .document-body[data-columns] .document-body-text p, .document-body[data-columns] .document-body-text li { orphans: 3; widows: 3; }
+  .document-body[data-columns] .document-body-text > :first-child { margin-top: 0; }
+}

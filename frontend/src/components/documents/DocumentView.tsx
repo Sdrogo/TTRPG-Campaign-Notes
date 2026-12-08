@@ -432,7 +432,7 @@ function DocumentPanel({
             it and takes the full width once past it; narrower when there are
             no images; stacked under the text below `lg` (`.document-body` in
             index.css). */}
-        <Box className="document-body">
+        <Box className="document-body" data-columns={localStorage.getItem("proto.cols") ?? undefined}>
           <Box
             className="document-body-aside"
             data-narrow={(document.images.length === 0 && !shownMap && !linkedMap) || undefined}
