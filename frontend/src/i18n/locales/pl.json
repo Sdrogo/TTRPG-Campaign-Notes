@@ -2441,7 +2441,9 @@
       "exportRoom": "JSON, Markdown lub PDF do druku",
       "generateMentions": "Łączy nazwy Dokumentów w tekstach",
       "exportDocument": "PDF, Markdown lub plik do ponownego importu",
-      "generateMentionsDocument": "Połącz nazwy innych Dokumentów w tym tekście"
+      "generateMentionsDocument": "Połącz nazwy innych Dokumentów w tym tekście",
+      "importGeographicMap": "Z pliku JSON mapy geograficznej",
+      "mentionMapSettings": "Głębokość, kopia jako mapa swobodna, usuwanie"
     }
   }
 }

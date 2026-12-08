@@ -43,6 +43,8 @@ import { userDisplayName } from '../lib/members';
 import { FullPageLoader, SectionLoader, SignInRequired } from '../components/PageState';
 import { PageLayout } from '../components/PageLayout';
 import { PageHeading } from '../components/PageHeading';
+import { ActionsMenu } from '../components/ActionsMenu';
+import { useBackState } from '../lib/backNav';
 import { EmptyState } from '../components/EmptyState';
 import { ClockCard, MarkKindLegend, type ClockCardActions } from '../components/clocks/ClockCard';
 import { ClockDialog } from '../components/clocks/ClockDialog';
@@ -86,6 +88,7 @@ type Dialog =
 function RoomClocksContent({ roomId, currentUserId }: { roomId: string; currentUserId: string }) {
   const { t } = useTranslation();
   const room = useRoom(roomId, true);
+  const backState = useBackState();
   const members = useMembers(roomId, true);
   const clocks = useClocks(roomId);
   const rules = useClockRules(roomId);
@@ -222,31 +225,38 @@ function RoomClocksContent({ roomId, currentUserId }: { roomId: string; currentU
         description={t('clocks.description')}
         actions={
           <>
-            {isMaster && rules.data && (
-              <Button
-                variant="default"
-                leftSection={<GearSixIcon size={18} />}
-                onClick={() => setDialog({ kind: 'rules' })}
-              >
-                {t('clocks.rules.button')}
-              </Button>
-            )}
-            {isMaster && (
-              <Button
-                variant="default"
-                leftSection={<SquaresFourIcon size={18} />}
-                onClick={() =>
-                  setDialog({ kind: 'group', draft: { groupId: null, name: '', mode: 'free', items: [] } })
-                }
-              >
-                {t('clocks.groups.create')}
-              </Button>
-            )}
             {canCreate && (
               <Button leftSection={<PlusIcon size={18} />} onClick={() => setDialog({ kind: 'create' })}>
                 {proposing ? t('clocks.propose') : t('clocks.create')}
               </Button>
             )}
+            {/* Ticket 84 Decision 8: one filled action, the Master's set-up in the menu. */}
+            <ActionsMenu
+              groups={[
+                {
+                  key: 'contents',
+                  label: t('actions.groups.contents'),
+                  items: [
+                    {
+                      key: 'group',
+                      label: t('clocks.groups.create'),
+                      icon: <SquaresFourIcon size={18} />,
+                      onClick: () =>
+                        setDialog({ kind: 'group', draft: { groupId: null, name: '', mode: 'free', items: [] } }),
+                      hidden: !isMaster,
+                    },
+                    {
+                      key: 'rules',
+                      label: t('clocks.rules.button'),
+                      icon: <GearSixIcon size={18} />,
+                      onClick: () => setDialog({ kind: 'rules' }),
+                      hidden: !isMaster || !rules.data,
+                    },
+                  ],
+                },
+              ]}
+              footer={{ label: t('common.allTools'), to: `/rooms/${roomId}/tools`, state: backState }}
+            />
           </>
         }
       />

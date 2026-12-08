@@ -2270,7 +2270,9 @@
       "exportRoom": "JSON、Markdown、印刷用PDF",
       "generateMentions": "本文中のドキュメント名をリンクします",
       "exportDocument": "PDF、Markdown、または再インポート用ファイル",
-      "generateMentionsDocument": "この本文内の他のドキュメント名をリンクする"
+      "generateMentionsDocument": "この本文内の他のドキュメント名をリンクする",
+      "importGeographicMap": "地理マップのJSONファイルから",
+      "mentionMapSettings": "深さ、フリーマップとしてコピー、削除"
     }
   }
 }

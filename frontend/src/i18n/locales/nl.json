@@ -2327,7 +2327,9 @@
       "exportRoom": "JSON, Markdown of een pdf om af te drukken",
       "generateMentions": "Koppelt documentnamen in de teksten",
       "exportDocument": "PDF, Markdown of een bestand om opnieuw te importeren",
-      "generateMentionsDocument": "Koppel de namen van andere Documenten in deze tekst"
+      "generateMentionsDocument": "Koppel de namen van andere Documenten in deze tekst",
+      "importGeographicMap": "Uit een JSON-bestand van een geografische kaart",
+      "mentionMapSettings": "Diepte, kopiëren als vrije kaart, verwijderen"
     }
   }
 }

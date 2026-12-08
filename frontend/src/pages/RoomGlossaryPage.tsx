@@ -37,6 +37,8 @@ import { useReadOnly } from '../hooks/useViewAs';
 import { FullPageLoader, SectionLoader, SignInRequired } from '../components/PageState';
 import { PageLayout } from '../components/PageLayout';
 import { PageHeading } from '../components/PageHeading';
+import { ActionsMenu } from '../components/ActionsMenu';
+import { useBackState } from '../lib/backNav';
 import { EmptyState } from '../components/EmptyState';
 import { TagFilter } from '../components/TagFilter';
 import { VisibilityBadge } from '../components/VisibilityBadge';
@@ -81,6 +83,7 @@ export function RoomGlossaryPage() {
 function RoomGlossaryContent({ roomId, currentUserId }: { roomId: string; currentUserId: string }) {
   const { t } = useTranslation();
   const room = useRoom(roomId, true);
+  const backState = useBackState();
   const glossary = useGlossary(roomId, true);
   const tags = useTags(roomId, true);
   const documents = useDocuments(roomId, true);
@@ -112,11 +115,18 @@ function RoomGlossaryContent({ roomId, currentUserId }: { roomId: string; curren
         crumbs={room.data && [{ label: room.data.name, to: `/rooms/${roomId}` }]}
         title={t('glossary.page.title')}
         actions={
-          canManage && (
-            <Button leftSection={<PlusIcon size={18} />} onClick={() => setEditing('new')}>
-              {t('glossary.page.new')}
-            </Button>
-          )
+          <>
+            {canManage && (
+              <Button leftSection={<PlusIcon size={18} />} onClick={() => setEditing('new')}>
+                {t('glossary.page.new')}
+              </Button>
+            )}
+            {/* Ticket 84 Decision 8: the same menu as every Room page, for now only the way to the tools. */}
+            <ActionsMenu
+              groups={[]}
+              footer={{ label: t('common.allTools'), to: `/rooms/${roomId}/tools`, state: backState }}
+            />
+          </>
         }
       />
       {glossary.isPending && <SectionLoader />}

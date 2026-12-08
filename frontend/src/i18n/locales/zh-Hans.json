@@ -2270,7 +2270,9 @@
       "exportRoom": "JSON、Markdown 或可打印的 PDF",
       "generateMentions": "将文本中的文档名称变为链接",
       "exportDocument": "PDF、Markdown 或可重新导入的文件",
-      "generateMentionsDocument": "链接此正文中其他文档的名称"
+      "generateMentionsDocument": "链接此正文中其他文档的名称",
+      "importGeographicMap": "从地理地图 JSON 文件",
+      "mentionMapSettings": "深度、复制为自由地图、删除"
     }
   }
 }

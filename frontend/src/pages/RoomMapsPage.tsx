@@ -34,6 +34,7 @@ import { canCreateDocuments } from '../lib/roomPermissions';
 import { formatRelativeTime } from '../lib/time';
 import { useBackState } from '../lib/backNav';
 import { PageHeading } from '../components/PageHeading';
+import { ActionsMenu } from '../components/ActionsMenu';
 import { EmptyState } from '../components/EmptyState';
 
 /**
@@ -91,16 +92,33 @@ function RoomMapsContent({ roomId, currentUserId }: { roomId: string; currentUse
         crumbs={room.data && [{ label: room.data.name, to: `/rooms/${roomId}` }]}
         title={t('maps.title')}
         actions={
-          canCreate && (
-            <>
-              <Button variant="default" leftSection={<FileArrowUpIcon size={18} />} onClick={() => setImporting(true)}>
-                {t('maps.import.button')}
-              </Button>
+          <>
+            {/* Ticket 84 Decision 8: one filled action, the rest in the grouped menu. */}
+            {canCreate && (
               <Button leftSection={<PlusIcon size={18} />} onClick={() => setCreating(true)}>
                 {t('maps.create')}
               </Button>
-            </>
-          )
+            )}
+            <ActionsMenu
+              groups={[
+                {
+                  key: 'import',
+                  label: t('actions.groups.import'),
+                  items: [
+                    {
+                      key: 'importMap',
+                      label: t('maps.import.button'),
+                      description: t('actions.describe.importGeographicMap'),
+                      icon: <FileArrowUpIcon size={18} />,
+                      onClick: () => setImporting(true),
+                      hidden: !canCreate,
+                    },
+                  ],
+                },
+              ]}
+              footer={{ label: t('common.allTools'), to: `/rooms/${roomId}/tools`, state: backState }}
+            />
+          </>
         }
       />
       {maps.isPending && <SectionLoader />}

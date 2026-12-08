@@ -113,7 +113,7 @@ describe('RoomClocksPage', { timeout: 20_000 }, () => {
     const { user } = render();
     expect(await screen.findByRole('img', { name: 'Allarme: 4 su 8, Aperto' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Clock' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Regole' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Regole' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Nuovo clock' })).not.toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Tipi di segno' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Segna un segmento di «Allarme»' }));
@@ -224,7 +224,8 @@ describe('RoomClocksPage', { timeout: 20_000 }, () => {
     const marks = vi.fn(() => Promise.resolve({ clock: rawClock({ filled: 6 }), mark_id: 'm' }));
     writes['POST /rooms/room-1/clocks/clock-1/marks'] = marks;
     const { user } = render();
-    await user.click(await screen.findByRole('button', { name: 'Regole' }));
+    await user.click(await screen.findByRole('button', { name: 'Azioni' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Regole' }));
     const rules = await screen.findByRole('dialog', { name: 'Regole dei clock' });
     await user.keyboard('{Escape}');
     await waitFor(() => expect(rules).not.toBeInTheDocument());
@@ -285,7 +286,8 @@ describe('RoomClocksPage', { timeout: 20_000 }, () => {
     const band = await screen.findByRole('region', { name: 'Notte' });
     expect(within(band).getByRole('img', { name: 'Allarme: 4 su 8, Aperto' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Nuovo gruppo' }));
+    await user.click(screen.getByRole('button', { name: 'Azioni' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Nuovo gruppo' }));
     const create = await screen.findByRole('dialog', { name: 'Nuovo gruppo' });
     await user.type(within(create).getByRole('textbox', { name: 'Nome del gruppo' }), 'Fuga');
     await user.click(within(create).getByRole('combobox', { name: 'Clock del gruppo' }));
@@ -409,7 +411,7 @@ describe('RoomClocksPage', { timeout: 20_000 }, () => {
     asMaster();
     const { user } = render(true);
     expect(await screen.findByRole('img', { name: 'Allarme: 4 su 8, Aperto' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Regole' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Regole' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Nuovo clock' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Segna un segmento di «Allarme»' }));
     expect(fetchMock).not.toHaveBeenCalledWith('/rooms/room-1/clocks/clock-1/marks', expect.anything());
