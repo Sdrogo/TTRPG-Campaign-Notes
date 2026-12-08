@@ -28,8 +28,11 @@
 
 1. **One edit mode for the whole Document.** "Modifica" opens a single form:
    name, subtitle, description, visibility, Tags (as today), then **every
-   Note as an editable card** (title, text with the Markdown toolbar and
-   mentions, visibility, Relational link), then "+ Aggiungi Nota". One
+   Note as an editable card** (title, text, visibility, Relational link),
+   then "+ Aggiungi Nota". Each Note's text uses the same `MarkdownEditor`
+   as the description: the same quick Markdown buttons, the help, Scrivi /
+   Anteprima and mentions (product owner, 2026-12-08: the first mockup left
+   the buttons out of the Notes). One
    "Salva modifiche" and one "Annulla" for everything, kept in view at the
    bottom of the screen (sticky bar) since the form gets long.
 2. **Drag and drop to reorder**: each Note card has a grip on its left
