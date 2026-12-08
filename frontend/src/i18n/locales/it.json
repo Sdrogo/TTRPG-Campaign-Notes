@@ -2325,7 +2325,9 @@
     "describe": {
       "importDocuments": "JSON, Markdown o vault Obsidian",
       "exportRoom": "JSON, Markdown o PDF da stampare",
-      "generateMentions": "Collega i nomi dei Documenti nei testi"
+      "generateMentions": "Collega i nomi dei Documenti nei testi",
+      "exportDocument": "PDF, Markdown o file da reimportare",
+      "generateMentionsDocument": "Collega i nomi di altri Documenti in questo testo"
     }
   }
 }

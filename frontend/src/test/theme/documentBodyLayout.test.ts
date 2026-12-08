@@ -31,11 +31,10 @@ describe('Document page aside', () => {
 describe('Document page heading on a phone', () => {
   const phone = css.slice(css.indexOf('@media (max-width: 48em) {\n  .document-detail-heading'));
 
-  it('puts the actions on the kicker line instead of a row under the name', () => {
-    expect(declarations(phone, '.document-detail-heading.mantine-Group-root')).toMatch(/display:\s*grid/);
-    expect(declarations(phone, '.document-detail-titles')).toMatch(/display:\s*contents/);
-    expect(declarations(phone, '.document-detail-heading .document-detail-meta')).toMatch(/grid-area:\s*1 \/ 2/);
-    expect(css).not.toMatch(/flex-direction:\s*column;\s*align-items:\s*stretch;/);
+  it('puts the actions on a row of their own under the name (ticket 84)', () => {
+    expect(declarations(phone, '.document-detail-heading.mantine-Group-root')).toMatch(/flex-wrap:\s*wrap/);
+    expect(declarations(phone, '.document-detail-titles')).toMatch(/flex-basis:\s*100%/);
+    expect(declarations(phone, '.document-detail-heading .document-detail-meta')).toMatch(/justify-content:\s*flex-start/);
   });
 });
 

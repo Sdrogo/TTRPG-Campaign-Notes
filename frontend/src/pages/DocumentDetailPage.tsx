@@ -32,7 +32,7 @@ export function DocumentDetailPage() {
 
   return (
     <PageLayout backTo={`/rooms/${roomId}/documents`} backLabel={t('documents.title')} roomId={roomId}>
-      <DocumentView roomId={roomId} documentId={documentId} currentUserId={session.user.id} />
+      <DocumentView roomId={roomId} documentId={documentId} currentUserId={session.user.id} withCrumbs />
     </PageLayout>
   );
 }

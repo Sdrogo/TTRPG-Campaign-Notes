@@ -555,11 +555,11 @@ html body[data-scroll-locked] {
   gap: var(--mantine-spacing-md);
 }
 
+/* The Document sits on the page like every other page, with no card around
+   it (ticket 84 Decision 6): its heading is the page heading. */
 .document-detail-card {
-  overflow: hidden;
-  background: var(--bg-surface);
-  border-top: 2px solid var(--border-default);
-  box-shadow: 0 18px 48px rgb(0 0 0 / 14%);
+  width: 100%;
+  min-width: 0;
 }
 
 .document-detail-shell {
@@ -597,47 +597,23 @@ html body[data-scroll-locked] {
   }
 }
 
-/* On a phone the actions sit on a line of their own, top right, instead of a row
-   of their own under the name; the name and subtitle below keep the full width
-   (Andrea, 2026-10-29). */
+/* On a phone the breadcrumb, name and subtitle keep the full width, and the
+   badges, read-aloud, "Modifica" and Actions follow on a row of their own under
+   them, as in the ticket 84 mockup (Decision 8): the labelled buttons no longer
+   fit beside the breadcrumb. */
 @media (max-width: 48em) {
   .document-detail-heading.mantine-Group-root {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: var(--mantine-spacing-xs);
+    flex-wrap: wrap;
+    row-gap: var(--mantine-spacing-sm);
   }
 
   .document-detail-titles {
-    display: contents;
+    flex-basis: 100%;
   }
 
   .document-detail-heading .document-detail-meta {
-    grid-area: 1 / 2;
+    justify-content: flex-start;
   }
-
-  .document-detail-title,
-  .document-detail-subtitle {
-    grid-column: 1 / -1;
-  }
-
-  .document-detail-title {
-    margin-top: var(--mantine-spacing-xs);
-  }
-}
-
-.document-detail-meta {
-  padding: 3px;
-  background: var(--bg-raised);
-  border: 1px solid var(--border-default);
-  border-radius: var(--mantine-radius-md);
-}
-
-.document-detail-mobile-actions {
-  padding: var(--mantine-spacing-xs);
-  background: var(--bg-raised);
-  border: 1px solid var(--border-default);
-  border-radius: var(--mantine-radius-md);
 }
 
 .document-body-text {

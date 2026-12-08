@@ -33,6 +33,35 @@ interface PageHeadingProps {
 }
 
 /**
+ * The way up from a page (ticket 84 Decision 6): its ancestors, outermost
+ * first, each a link, in the kicker's small uppercase type.
+ */
+export function Crumbs({ crumbs }: { crumbs: Crumb[] }) {
+  const { t } = useTranslation();
+  return (
+    <Text
+      component="nav"
+      aria-label={t('common.breadcrumb')}
+      size="xs"
+      c="dimmed"
+      tt="uppercase"
+      fw={600}
+      className="page-heading-kicker page-heading-crumbs"
+    >
+      {crumbs.map((crumb, index) => (
+        <Fragment key={crumb.to}>
+          {index > 0 && <span aria-hidden="true"> › </span>}
+          {/* Going up starts a fresh trail, like the hierarchy it follows. */}
+          <Anchor component={Link} to={crumb.to} inherit c="dimmed" underline="hover">
+            {crumb.label}
+          </Anchor>
+        </Fragment>
+      ))}
+    </Text>
+  );
+}
+
+/**
  * Every page's heading row (spec 57c): optional kicker or breadcrumb (ticket 84), the `h1` at the h2
  * size, optional description, the page's actions on the right, and a fine rule
  * underneath. It replaces the three hand-made variants the pages had (kicker +
@@ -47,30 +76,11 @@ export function PageHeading({
   actions,
   'data-tour': dataTour,
 }: PageHeadingProps) {
-  const { t } = useTranslation();
   return (
     <Group justify="space-between" align="flex-end" wrap="wrap" gap="sm" className="page-heading" data-tour={dataTour}>
       <Stack gap={2} style={{ minWidth: 0 }}>
         {crumbs && crumbs.length > 0 ? (
-          <Text
-            component="nav"
-            aria-label={t('common.breadcrumb')}
-            size="xs"
-            c="dimmed"
-            tt="uppercase"
-            fw={600}
-            className="page-heading-kicker page-heading-crumbs"
-          >
-            {crumbs.map((crumb, index) => (
-              <Fragment key={crumb.to}>
-                {index > 0 && <span aria-hidden="true"> › </span>}
-                {/* Going up starts a fresh trail, like the hierarchy it follows. */}
-                <Anchor component={Link} to={crumb.to} inherit c="dimmed" underline="hover">
-                  {crumb.label}
-                </Anchor>
-              </Fragment>
-            ))}
-          </Text>
+          <Crumbs crumbs={crumbs} />
         ) : (
           kicker && (
             <Text size="xs" c="dimmed" tt="uppercase" fw={600} className="page-heading-kicker">

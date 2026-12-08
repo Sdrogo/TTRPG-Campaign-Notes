@@ -2439,7 +2439,9 @@
     "describe": {
       "importDocuments": "JSON, Markdown lub skarbiec Obsidian",
       "exportRoom": "JSON, Markdown lub PDF do druku",
-      "generateMentions": "Łączy nazwy Dokumentów w tekstach"
+      "generateMentions": "Łączy nazwy Dokumentów w tekstach",
+      "exportDocument": "PDF, Markdown lub plik do ponownego importu",
+      "generateMentionsDocument": "Połącz nazwy innych Dokumentów w tym tekście"
     }
   }
 }

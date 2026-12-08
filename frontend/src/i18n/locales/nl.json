@@ -2325,7 +2325,9 @@
     "describe": {
       "importDocuments": "JSON, Markdown of een Obsidian-kluis",
       "exportRoom": "JSON, Markdown of een pdf om af te drukken",
-      "generateMentions": "Koppelt documentnamen in de teksten"
+      "generateMentions": "Koppelt documentnamen in de teksten",
+      "exportDocument": "PDF, Markdown of een bestand om opnieuw te importeren",
+      "generateMentionsDocument": "Koppel de namen van andere Documenten in deze tekst"
     }
   }
 }

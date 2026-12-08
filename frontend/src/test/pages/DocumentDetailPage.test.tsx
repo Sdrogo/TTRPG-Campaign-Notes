@@ -17,6 +17,7 @@ import {
   rawComment,
   rawMapDetail,
   rawMentionMap,
+  rawRoom,
 } from '../fixtures';
 import { matchMediaQueries } from '../media';
 import { renderWithProviders } from '../utils';
@@ -84,6 +85,7 @@ function mockApi(onWrite: (path: string) => Promise<unknown> = () => Promise.res
       return Promise.resolve({ documents: 1, relations: 1, documents_left_out: 0 });
     }
     if (path === `${DOC}/mention-suggestions`) return Promise.resolve({ sources: [] });
+    if (path === '/rooms/room-1') return Promise.resolve(rawRoom());
     if (path === '/rooms/room-1/documents') return Promise.resolve([routes.document]);
     if (path === '/rooms/room-1/tags') return Promise.resolve(tags);
     if (path === '/rooms/room-1/members') return Promise.resolve(routes.members);
@@ -104,7 +106,7 @@ function render() {
   return { user: userEvent.setup() };
 }
 
-/** The Document's actions are folded into a "⋮": unfolds them. */
+/** Opens the Document's Actions menu (ticket 84 Decision 8). */
 async function openActions(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('button', { name: /^Azioni per(?! la Nota)/ }));
 }
@@ -206,6 +208,18 @@ describe('DocumentDetailPage', () => {
     );
   });
 
+  // Ticket 84 Decision 6: the way up, above the name.
+  it('shows the Room and its Documents above the name', async () => {
+    render();
+    const crumbs = await screen.findByRole('navigation', { name: 'Percorso' });
+
+    expect(await within(crumbs).findByRole('link', { name: 'La Cripta' })).toHaveAttribute('href', '/rooms/room-1');
+    expect(within(crumbs).getByRole('link', { name: 'Documenti' })).toHaveAttribute(
+      'href',
+      '/rooms/room-1/documents',
+    );
+  });
+
   it("goes back to the Room's Documents", async () => {
     const { user } = render();
     await screen.findByRole('heading', { name: 'Il Cancello' });
@@ -260,7 +274,7 @@ describe('exporting the Document', () => {
     await openActions(user);
 
     expect(screen.queryByRole('button', { name: 'Modifica' })).not.toBeInTheDocument();
-    await user.click(await screen.findByRole('button', { name: 'Esporta il Documento' }));
+    await user.click(await screen.findByRole('menuitem', { name: /Esporta il Documento/ }));
 
     expect(await screen.findByRole('dialog', { name: 'Esporta il Documento' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Annulla' }));
@@ -274,7 +288,7 @@ describe('generating mentions', () => {
     const { user } = render();
     await openActions(user);
 
-    await user.click(await screen.findByRole('button', { name: 'Genera menzioni' }));
+    await user.click(await screen.findByRole('menuitem', { name: /Genera menzioni/ }));
 
     expect(await screen.findByRole('dialog', { name: 'Genera menzioni' })).toBeInTheDocument();
     expect(await screen.findByText(/Nessun nome da collegare/)).toBeInTheDocument();
@@ -337,7 +351,7 @@ describe('who may edit', () => {
     await screen.findByRole('heading', { name: 'Il Cancello' });
     expect(screen.queryByRole('button', { name: 'Modifica' })).not.toBeInTheDocument();
     // Spec 24b: the Document's history is for the same people.
-    expect(screen.queryByRole('button', { name: /^Storico/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /^Storico/ })).not.toBeInTheDocument();
   });
 
   it("opens the Document's history for an Owner, and none on its Notes", async () => {
@@ -354,7 +368,7 @@ describe('who may edit', () => {
     const { user } = render();
     await openActions(user);
 
-    await user.click(await screen.findByRole('button', { name: 'Storico: Il Cancello' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Storico' }));
     expect(await screen.findByText('Nessuna revisione.')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(`${DOC}/versions`);
     expect(
@@ -372,19 +386,17 @@ describe('on a phone', () => {
   });
   afterEach(() => restore());
 
-  it('keeps the actions folded under the name until the "⋮" is pressed', async () => {
+  it('shows "Modifica" beside the Actions menu, with the rest inside it', async () => {
     const { user } = render();
 
     const menu = await screen.findByRole('button', { name: /^Azioni per(?! la Nota)/ });
     expect(menu).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('button', { name: 'Modifica' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Modifica' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /Esporta il Documento/ })).not.toBeInTheDocument();
 
     await user.click(menu);
     expect(menu).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('button', { name: 'Modifica' })).toBeInTheDocument();
-
-    await user.click(menu);
-    expect(screen.queryByRole('button', { name: 'Modifica' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: /Esporta il Documento/ })).toBeInTheDocument();
   });
 
   it('still withholds the Owner-only actions from a Player', async () => {
@@ -394,7 +406,7 @@ describe('on a phone', () => {
 
     await user.click(await screen.findByRole('button', { name: /^Azioni per(?! la Nota)/ }));
     expect(screen.queryByRole('button', { name: 'Modifica' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Storico/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /^Storico/ })).not.toBeInTheDocument();
   });
 });
 
@@ -1363,7 +1375,7 @@ describe('revealing the Document', () => {
     const { user } = render();
     await openActions(user);
 
-    await user.click(await screen.findByRole('button', { name: 'Rivela: Il Cancello' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Rivela' }));
     const dialog = screen.getByRole('dialog', { name: 'Rivela "Il Cancello"' });
     await user.click(within(dialog).getByRole('radio', { name: 'A tutta la Stanza' }));
     expect(within(dialog).getByText('Ottengono accesso: Alice')).toBeInTheDocument();
@@ -1385,7 +1397,7 @@ describe('revealing the Document', () => {
     const { user } = render();
     await openActions(user);
 
-    await user.click(await screen.findByRole('button', { name: 'Rivela: Il Cancello' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Rivela' }));
     await user.click(screen.getByRole('radio', { name: 'A tutta la Stanza' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Rivela' }));
 
@@ -1463,7 +1475,7 @@ describe('previewing as a member', () => {
     expect(screen.queryByRole('button', { name: /^Rivela/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Nota: Porta segreta/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Aggiungi Nota' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Storico/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /^Storico/ })).not.toBeInTheDocument();
     for (const action of [
       'Rispondi',
       'Fissa',
@@ -1481,7 +1493,7 @@ describe('previewing as a member', () => {
 });
 
 describe('DocumentDetailPage mention map (spec 36)', () => {
-  const button = () => screen.queryByRole('button', { name: 'Mappa delle menzioni' });
+  const button = () => screen.queryByRole('menuitem', { name: 'Mappa delle menzioni' });
 
   it('lets the Master open the modal to create one', async () => {
     routes.members = [rawMember({ user_id: 'user-1', role: 'master' })];
