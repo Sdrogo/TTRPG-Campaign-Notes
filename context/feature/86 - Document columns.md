@@ -17,8 +17,9 @@
   `document-columns-86/` (`*-oggi.png` today, `*-colonne.png` with the
   columns; `prototype.diff` and `prototype-split.js`, not merged).
 - **Status: proposal; layout set by the product owner on 2026-12-08
-  (Decision 3, third version), Q1, Q2 and Q4 still open. Earlier, rejected
-  mockups: `v1/` (right column) and `v2/` (media band on top).**
+  (Decision 3, fourth version), Q1, Q2 and Q4 still open. Earlier, rejected
+  mockups: `v1/` (right column), `v2/` (media band on top), `v3/` (columns
+  only past the float: "mezza nota è rimasta sotto il blocco immagine").**
 
 ## Decisions (proposed)
 
@@ -32,33 +33,25 @@
    Document, at least 2 x 30em plus the gap, ~1000px). **The split pane
    always keeps one column** (product owner, 2026-12-08: "in modalità
    splitscreen resta ad una colonna sola"), and so do phones and tablets.
-3. **The layout with the preference on** (product owner, 2026-12-08, with
-   a screenshot of staging: "voglio che resti simile ad ora, ma incolonnato
-   quando troppo lungo"): **the page stays as today** and only the part
-   that runs past the images is set in columns.
-   - The images, the mention map or linked map and the info panel stay
-     floated on the right exactly as today, and the description and the
-     first Notes still wrap beside them.
-   - **From the first Note that starts below the float**, the rest of the
-     Notes (and any description paragraphs past the float) flow in **two
-     balanced columns across the full width** like the PDF (`base.css`:
-     `columns`, `column-fill: balance`), each column at least 30em, with a
-     thin rule between them. At most two columns, as in the product
-     owner's screenshot, also on a 2560px screen.
-   - A Note that starts beside the float and ends below it stays in one
-     piece in the normal flow (its last lines widen under the float, as
-     today); the columns start with the next Note.
-   - "Aggiungi Nota" stays after the last Note, under the columns.
-   - How: CSS cannot tell where the float ends, so `DocumentView` measures
-     it (the aside's bottom against each Note's top, again on resize and
-     when images load, with a `ResizeObserver`) and renders the Notes past
-     that point inside a `.document-columns` box. If nothing starts below
-     the float, nothing changes.
-4. **Stacking rules, from the PDF**: a Note's title never ends a column
-   (`break-after: avoid`), a paragraph or list item keeps at least 3 lines
-   on each side of a break (`orphans`/`widows`), an image, a table or a code
-   block inside a text never breaks. A long Note may continue in the next
-   column, as in the PDF.
+3. **The layout with the preference on** (product owner, 2026-12-08: "la
+   divisione della colonna deve partire dall'inizio e comprendere anche
+   l'immagine"; "non devono per forza essere al 100 percento
+   simmetriche"): **two columns from the top**.
+   - **Left column**: Tags, description, then the first Notes.
+   - **Right column**: the images, the mention map or linked map and the
+     info panel at the top (as today's float, but as wide as the column),
+     then the remaining Notes.
+   - A thin rule between the columns; "Aggiungi Nota" under both.
+   - **The split falls between whole Notes**, never inside one, at the
+     Note boundary that makes the two columns closest in height (the
+     right column counts the images and the panel). The columns may end at
+     different heights. The description always stays at the top left.
+   - How: `DocumentView` measures the heights (description, each Note, the
+     media block; again on resize and when images load, `ResizeObserver`)
+     and renders the Notes in two lists. Reading order stays left then
+     right, so read aloud and the PDF are unchanged.
+4. **Stacking rules**: a Note never breaks across the columns (unlike the
+   PDF), so no Note continues under the images without its title.
 5. **Unchanged**: the heading, Tags, "Mentioned in" and the Comments stay
    full width under the columns; editing a Document or a Note (forms)
    switches the columns off while the form is open; read aloud, mentions,
@@ -71,19 +64,18 @@
   migration but a laptop and a 4K monitor would share nothing.
 - Q2. **Default**: one column for everyone (proposed, nothing changes until
   someone turns it on), or columns on by default on wide screens?
-- Q3. ~~Column width~~: answered by the screenshot, at most two columns
-  of at least 30em.
-- Q4. **Short tails**: if only one short Note is past the float, two
-  columns of three lines each read oddly. Proposed: the columns start only
-  when what is below the float is taller than about half a screen;
-  otherwise it stays in one column as today.
+- Q3. ~~Column width~~: answered, two columns, split between whole Notes.
+- Q4. **Short Documents**: when the text is not longer than the images and
+  the panel, two columns only leave a hole. Proposed: the columns start
+  only when the text is taller than the media block; otherwise the page
+  stays as today.
 
 ## Units
 
 - 86_1 Backend: `users.document_layout` (migration), profile read and
   update, tests.
 - 86_2 Frontend: the Account page section, the layout in `DocumentView`
-  (measuring the float, the `.document-columns` box, CSS from Decisions
+  (measuring heights, the two Note lists, CSS from Decisions
   3-4), never in the split pane, editing switches it off; tests at 100%.
 - 86_3 Docs: `ui-context.md` (Document page), `architecture.md` if the
   profile model changes, progress tracker; all strings in 12 languages.
@@ -96,9 +88,8 @@
 ## Tests
 
 - Profile: the preference saves, reads back, and null is one column.
-- Document page: with the preference on, a wide Document and Notes below
-  the float, those Notes render in the columns box and the earlier ones do
-  not; with nothing below the float, a short tail (Q4), a narrow Document,
-  the split pane, editing, or the preference off, nothing changes.
-- CSS (as `documentBodyLayout.test.ts` does): at most two columns of 30em,
-  `column-fill: balance`, the break rules.
+- Document page: with the preference on and a wide Document, the media
+  block heads the right column and the Notes split at the most even whole-
+  Note boundary; with a short text (Q4), a narrow Document, the split pane,
+  editing, or the preference off, nothing changes.
+- The split function, on its own: boundaries, ties, no Notes, one Note.
