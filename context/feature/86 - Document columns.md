@@ -21,13 +21,14 @@
   mockups: `v1/` (right column), `v2/` (media band on top), `v3/` (columns
   only past the float: "mezza nota è rimasta sotto il blocco immagine"); then split only between whole Notes, unbalanced.**
 
-## Decisions (proposed)
+## Decisions (confirmed 2026-12-08)
 
 1. **A per-account preference** "Layout dei Documenti" on the Account page,
-   next to the color palette (spec 78): **Una colonna** (today's layout, the
-   default) or **Colonne sugli schermi larghi**. Stored on `users` like the
-   palette (`users.document_layout`, null = one column), so it follows the
-   user to every device: one small migration, no data change.
+   next to the color palette (spec 78): **Due colonne** (the default,
+   product owner's answer to Q2) or **Una colonna** (the layout before this
+   ticket). Stored on `users` like the palette (`users.document_layout`:
+   `single` for one column, null for the default two columns), so it
+   follows the user to every device: one small migration, no data change.
 2. **Where it applies**: the Document page only, when the Document is wide
    enough for two columns of text (its own width, measured on the
    Document, at least 2 x 30em plus the gap, ~1000px). **The split pane
