@@ -120,7 +120,8 @@ Built 2026-12-08 as decided, with these details:
   `lib/pendingInvite.ts` (`savePendingNext`, `readPendingNext`,
   `isSafeNextPath`, `loginPath`).
 - **`next`** is saved when `/login` opens (cleared when it has none) and used
-  only right after a sign-in started on this tab; the pending invite and
+  only right after a sign-in started on this tab (a failed sign-in is sent to
+  `/login` with it, so a retry still goes back); the pending invite and
   friend link still win. `next` must start with one `/`, not `//`, `/\` or
   `/login`; `/` is left out of the link.
 - **Archived Rooms**: nothing in the app sets a Room archived today; the card

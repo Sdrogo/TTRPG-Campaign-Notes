@@ -1,5 +1,5 @@
 import { screen, within } from '@testing-library/react';
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '../../lib/apiClient';
 import {
@@ -39,6 +39,10 @@ function serve(rooms: unknown[]) {
     if (path === '/account') return rawAccount({ display_name: 'Andrea' });
     return [];
   });
+}
+
+function LoginSearch() {
+  return <p>{useLocation().search}</p>;
 }
 
 function renderHome(route = '/') {
@@ -111,6 +115,19 @@ describe('HomePage for a visitor (ticket 85_2)', () => {
     renderHome('/?signInError=1');
 
     expect(screen.getByText('login page')).toBeInTheDocument();
+  });
+
+  it('keeps the page that asked for the sign-in when sending a failure to the sign-in page', () => {
+    savePendingNext('/rooms/r1/documents');
+    renderWithProviders(
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/login" element={<LoginSearch />} />
+      </Routes>,
+      { route: '/?signInError=1' },
+    );
+
+    expect(screen.getByText('?next=%2Frooms%2Fr1%2Fdocuments&signInError=1')).toBeInTheDocument();
   });
 
   // Links and bookmarks from before ticket 85.

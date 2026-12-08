@@ -3,6 +3,7 @@ import { Navigate, useLocation } from 'react-router-dom';
 import {
   clearPendingNext,
   clearSigningIn,
+  loginPath,
   readPendingFriendCode,
   readPendingInvite,
   readPendingNext,
@@ -43,7 +44,9 @@ export function HomePage() {
   if (!session) {
     // The backend sends a failed or cancelled sign-in back here with this flag.
     if (new URLSearchParams(search).has('signInError')) {
-      return <Navigate to="/login?signInError=1" replace />;
+      // Keep the page that asked for the sign-in, so a retry still goes back there.
+      const login = loginPath(next);
+      return <Navigate to={`${login}${login.includes('?') ? '&' : '?'}signInError=1`} replace />;
     }
     // Links and bookmarks from before ticket 85 point at the old sign-in block.
     if (hash === '#sign-in') {
