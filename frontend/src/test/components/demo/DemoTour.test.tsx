@@ -226,6 +226,6 @@ describe('DemoTour', () => {
     await user.click(screen.getByRole('button', { name: 'Accedi e crea la tua Stanza' }));
     expect(tourStep()).toBeNull();
     expect(isDemoMode()).toBe(false);
-    expect(assign).toHaveBeenCalledWith('/#sign-in');
+    expect(assign).toHaveBeenCalledWith('/login');
   });
 });

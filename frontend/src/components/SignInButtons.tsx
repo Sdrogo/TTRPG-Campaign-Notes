@@ -7,9 +7,14 @@ import { signIn } from '../lib/auth';
 /**
  * One sign-in button per provider, Google first and filled (D-07). Pressing
  * one remembers that a sign-in is under way, so the return to the site
- * origin goes on to the Rooms list (spec 45).
+ * origin can go on to the page it started from (ticket 85).
  */
-export function SignInButtons() {
+interface SignInButtonsProps {
+  /** Fill the width of the panel they sit in (the sign-in page) instead of 320 px. */
+  fullWidth?: boolean;
+}
+
+export function SignInButtons({ fullWidth = false }: SignInButtonsProps) {
   const { t } = useTranslation();
 
   const signInWith = (provider: AuthProvider) => {
@@ -20,7 +25,7 @@ export function SignInButtons() {
   };
 
   return (
-    <Stack gap="sm" w="100%" maw={320}>
+    <Stack gap="sm" w="100%" maw={fullWidth ? undefined : 320}>
       {AUTH_PROVIDERS.map((provider) => (
         <Button
           key={provider.id}

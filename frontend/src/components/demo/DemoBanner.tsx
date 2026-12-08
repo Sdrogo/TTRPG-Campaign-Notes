@@ -88,7 +88,7 @@ export function DemoBanner() {
             <Menu.Dropdown>
               <Menu.Item onClick={() => goToStep(0)}>{t('demo.restartTour')}</Menu.Item>
               <Menu.Item onClick={() => exitDemo('/')}>{t('demo.exit')}</Menu.Item>
-              <Menu.Item onClick={() => exitDemo('/#sign-in')}>{t('landing.signIn')}</Menu.Item>
+              <Menu.Item onClick={() => exitDemo('/login')}>{t('landing.signIn')}</Menu.Item>
             </Menu.Dropdown>
           </Menu>
         </Group>
@@ -118,7 +118,7 @@ export function DemoBanner() {
         <Button size="compact-sm" variant="default" onClick={() => exitDemo('/')}>
           {t('demo.exit')}
         </Button>
-        <Button size="compact-sm" onClick={() => exitDemo('/#sign-in')}>
+        <Button size="compact-sm" onClick={() => exitDemo('/login')}>
           {t('landing.signIn')}
         </Button>
       </Group>

@@ -88,46 +88,45 @@
     "tagline": "캠페인을 위한 공유 노트",
     "intro": "Ex Libris는 TRPG 그룹이 캠페인을 함께 써 내려가는 곳입니다. 장소, 캐릭터, 사건, 비밀을 기록하고, 각각 알아야 할 사람에게만 보여 줍니다.",
     "signIn": "로그인",
-    "openMyRooms": "내 룸 열기",
     "tryDemo": "데모 체험하기",
     "seeInDemo": "데모에서 보기",
     "featuresTitle": "할 수 있는 일",
     "features": {
       "rooms": {
         "title": "룸과 역할",
-        "text": "캠페인마다 하나의 룸. Master가 운영하고 Player는 링크로 참여하며, 각 역할은 해당 룸 안에서만 유효합니다."
+        "short": "캠페인마다 룸 하나, Master와 Player가 함께."
       },
       "documents": {
         "title": "문서와 노트",
-        "text": "장소, 캐릭터, 사건, 물건을 문서로 작성하고, 노트를 추가하고, 양방향으로 작동하는 멘션으로 연결하세요."
+        "short": "장소, 캐릭터, 사건을 멘션으로 연결."
       },
       "visibility": {
         "title": "공개 범위와 공개",
-        "text": "무엇이든 누구에게서든 숨길 수 있습니다. Master는 항상 모든 것을 보고, Player는 보여 준 것만 보며, 이야기가 필요로 할 때 공개로 드러냅니다."
+        "short": "각자 알아야 할 것만 봅니다."
       },
       "comments": {
         "title": "댓글과 스레드",
-        "text": "각 문서를 댓글과 답글 스레드에서 논의하세요. 반응, 고정, 캐릭터로 글쓰기도 지원합니다."
+        "short": "모든 문서에 토론, 캐릭터로도 참여."
       },
       "maps": {
         "title": "지도",
-        "text": "문서 사이의 관계 지도를 그리거나 지리 지도에 장소를 표시하고 함께 편집하세요."
+        "short": "관계 지도와 지리 지도를 함께 편집."
       },
       "export": {
         "title": "내보내기",
-        "text": "캠페인을 가져가세요. 세 가지 스타일의 PDF 매뉴얼, 또는 직접 쓰는 도구를 위한 JSON과 Markdown."
+        "short": "세 가지 스타일의 PDF, JSON, Markdown."
       },
       "sections": {
         "title": "섹션과 룸의 홈",
-        "text": "섹션으로 룸의 홈을 만드세요. 태그별 문서, 지도, 세션 0, 클락."
+        "short": "태그별 문서, 지도, Clock 섹션."
       },
       "session": {
         "title": "세션 0",
-        "text": "플레이 방식을 합의하세요. 라인과 베일, 스타와 위시, 질문, 투표."
+        "short": "라인과 베일, 질문과 투표."
       },
       "clocks": {
         "title": "클락",
-        "text": "구간 클락으로 다가오는 일을 추적하세요. 경주나 턴제로."
+        "short": "세그먼트 Clock, 경주 또는 차례대로."
       }
     },
     "stepsTitle": "사용 방법",
@@ -136,7 +135,7 @@
       "invite": "링크로 Player를 초대하세요.",
       "write": "함께 캠페인을 쓰고, 각자 봐야 할 것을 봅니다."
     },
-    "signInTitle": "캠페인을 시작하세요"
+    "readyToStart": "캠페인을 시작할 준비가 되셨나요?"
   },
   "nav": {
     "menu": "빠른 이동",
@@ -2285,6 +2284,39 @@
       "invite": "새 멤버를 들이는 링크",
       "duplicate": "문서, 노트, 태그, 지도가 담긴 사본",
       "leave": "룸에서 나가면 더 이상 보이지 않습니다"
+    }
+  },
+  "login": {
+    "title": "Ex Libris에 로그인",
+    "intro": "로그인 방법을 선택하세요. 처음이면 계정이 자동으로 만들어집니다.",
+    "backHome": "홈으로 돌아가기"
+  },
+  "home": {
+    "greeting": "안녕하세요, {{name}}님",
+    "greetingNoName": "홈",
+    "subtitle": "캠페인의 공유 노트",
+    "demoLine": "그룹에 Ex Libris를 보여 주고 싶으신가요? 투어가 있는 데모는 계정 없이 사용할 수 있습니다.",
+    "openDemo": "데모 열기",
+    "demoGuided": "투어가 있는 데모 체험",
+    "rooms": {
+      "title": "내 룸",
+      "as": {
+        "master": "Master로",
+        "player": "Player로"
+      },
+      "all": "모든 룸 ({{n}})",
+      "count_other": "룸 {{count}}개",
+      "more_other": "+ {{count}}개 더",
+      "archived_other": "보관된 룸 {{count}}개",
+      "showArchived": "보기",
+      "onlyArchived": "모든 룸이 보관되어 있습니다.",
+      "emptyLead": "아직 참여한 룸이 없습니다. 룸은 하나의 캠페인입니다. Master라면 직접 만들고, Player라면 Master의 초대로 참여합니다.",
+      "emptyMasterTitle": "캠페인을 진행하시나요?",
+      "emptyMasterText": "룸을 만든 다음 링크로 Player를 초대하세요.",
+      "emptyPlayerTitle": "캠페인에 참여하시나요?",
+      "emptyPlayerText": "Master에게 초대 링크를 받아 열면 여기에 룸이 나타납니다.",
+      "emptyPlayerHint": "Master의 링크가 필요합니다",
+      "emptyDemo": "먼저 둘러보시겠어요?"
     }
   }
 }

@@ -10,6 +10,8 @@ const FRESH_TRAIL = [
   'components/QuickNavMenu.tsx',
   'components/RoomIndex.tsx',
   'components/RoomCard.tsx',
+  'components/PublicTopBar.tsx',
+  'components/home/HomeRoomsCard.tsx',
   'components/PageHeading.tsx',
   'components/PageState.tsx',
   'components/PageErrorBoundary.tsx',
@@ -19,6 +21,8 @@ const FRESH_TRAIL = [
   'pages/AddFriendPage.tsx',
   'pages/AccountPage.tsx',
   'pages/LandingPage.tsx',
+  'pages/LoginPage.tsx',
+  'pages/SignedInHome.tsx',
   'pages/PrivacyPage.tsx',
 ];
 

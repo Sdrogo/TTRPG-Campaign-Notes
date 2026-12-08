@@ -1,12 +1,16 @@
-import { screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { screen, within } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '../../lib/apiClient';
-import { savePendingFriendCode, savePendingInvite } from '../../lib/pendingInvite';
-import { signIn } from '../../lib/auth';
+import {
+  markSigningIn,
+  savePendingFriendCode,
+  savePendingInvite,
+  savePendingNext,
+} from '../../lib/pendingInvite';
+import { recordRoomVisit } from '../../lib/recentRooms';
 import { useSession } from '../../hooks/useSession';
-import { fakeSession } from '../fixtures';
+import { fakeSession, rawAccount, rawMyRoom, rawRoom } from '../fixtures';
 import { renderWithProviders } from '../utils';
 import { HomePage } from '../../pages/HomePage';
 
@@ -16,7 +20,6 @@ vi.mock('../../lib/auth', () => ({ signIn: vi.fn() }));
 
 const fetchMock = vi.mocked(apiFetch);
 const sessionMock = vi.mocked(useSession);
-const signInMock = vi.mocked(signIn);
 
 type SessionState = ReturnType<typeof useSession>;
 
@@ -24,246 +27,242 @@ function signedIn() {
   sessionMock.mockReturnValue({ session: fakeSession(), loading: false } as SessionState);
 }
 
+function myRoom(id: string, name: string, overrides: Record<string, unknown> = {}) {
+  const { room, ...rest } = overrides;
+  return rawMyRoom({ room: rawRoom({ id, name, ...(room as object) }), ...rest });
+}
+
+/** `GET /rooms` answers `rooms`, `GET /account` the profile, anything else an empty list. */
+function serve(rooms: unknown[]) {
+  fetchMock.mockImplementation(async (path: string) => {
+    if (path === '/rooms') return rooms;
+    if (path === '/account') return rawAccount({ display_name: 'Andrea' });
+    return [];
+  });
+}
+
+function renderHome(route = '/') {
+  return renderWithProviders(
+    <Routes>
+      <Route path="/" element={<HomePage />} />
+      <Route path="/login" element={<p>login page</p>} />
+      <Route path="/rooms/r1/documents" element={<p>documents page</p>} />
+      <Route path="/invite/:code" element={<p>invite page</p>} />
+      <Route path="/friends/add/:code" element={<p>friend link page</p>} />
+    </Routes>,
+    { route },
+  );
+}
+
 beforeEach(() => {
   sessionStorage.clear();
+  localStorage.clear();
   fetchMock.mockReset();
-  fetchMock.mockResolvedValue([]);
-  signInMock.mockReset();
+  serve([]);
   sessionMock.mockReturnValue({ session: null, loading: false } as SessionState);
 });
 
-describe('HomePage', () => {
+describe('HomePage for a visitor (ticket 85_2)', () => {
   it('waits on a loader while the session is resolving', () => {
     sessionMock.mockReturnValue({ session: null, loading: true } as SessionState);
 
     const { container } = renderWithProviders(<HomePage />);
 
     expect(container.querySelector('.mantine-Loader-root')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Accedi con Google/ })).not.toBeInTheDocument();
   });
 
-  it('offers every enabled provider when nobody is signed in', () => {
+  it('shows a short landing with no provider buttons, every Accedi going to the sign-in page', () => {
     renderWithProviders(<HomePage />);
 
-    const buttons = screen.getAllByRole('button', { name: /^Accedi con / });
-    expect(buttons.map((button) => button.textContent)).toEqual([
-      'Accedi con Google',
-      'Accedi con Discord',
-      'Accedi con GitHub',
-    ]);
-    buttons.forEach((button) => expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true'));
-    expect(screen.getByText('Accedi per continuare.')).toBeInTheDocument();
-    // The visitor's own top bar: no account avatar, a way to sign in.
-    expect(screen.queryByRole('link', { name: 'Il tuo account' })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Accedi' })).toHaveLength(2);
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Il taccuino condiviso della tua campagna' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Accedi con / })).not.toBeInTheDocument();
+    const signIns = screen.getAllByRole('link', { name: 'Accedi' });
+    expect(signIns).toHaveLength(3);
+    signIns.forEach((link) => expect(link).toHaveAttribute('href', '/login'));
     // Spec 45_2: the Demo starts with a full page load, so a plain link.
     expect(screen.getByRole('link', { name: 'Prova la demo' })).toHaveAttribute('href', '/demo');
-    // Spec 45_3: a feature card opens the tour at the step that shows it.
-    expect(screen.getAllByRole('link', { name: 'Guardalo nella demo' }).map((link) => link.getAttribute('href'))).toEqual([
+    // Spec 31_3: the privacy notice can be read before signing in.
+    expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy');
+  });
+
+  it('lists the features as a compact grid, each opening its Demo tour step', () => {
+    renderWithProviders(<HomePage />);
+
+    const links = screen.getAllByRole('link', { name: /: Guardalo nella demo$/ });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/demo?step=roomLanding',
-      '/demo?step=sections',
       '/demo?step=document',
       '/demo?step=visibility',
       '/demo?step=comments',
       '/demo?step=freeMap',
       '/demo?step=sessionZero',
+      '/demo?step=sections',
       '/demo?step=clocks',
       '/demo?step=alsoThere',
     ]);
-    // Spec 31_3: the privacy notice can be read before signing in.
-    expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy');
-  });
-
-  // D-07: Google is the preferred login, so it's the one filled button.
-  it('keeps Google as the primary action', () => {
-    renderWithProviders(<HomePage />);
-
-    const filled = screen
-      .getAllByRole('button', { name: /^Accedi con / })
-      .filter((button) => button.getAttribute('data-variant') === 'filled');
-    expect(filled.map((button) => button.textContent)).toEqual(['Accedi con Google']);
-  });
-
-  // `lib/auth` sends the current origin along, so production, staging and
-  // localhost each come back to themselves.
-  it('signs in with Google', async () => {
-    const user = userEvent.setup();
-    renderWithProviders(<HomePage />);
-
-    await user.click(screen.getByRole('button', { name: /Accedi con Google/ }));
-
-    expect(signInMock).toHaveBeenCalledWith('google');
-  });
-
-  it.each([
-    ['Discord', 'discord'],
-    ['GitHub', 'github'],
-  ])('signs in with %s', async (label, provider) => {
-    const user = userEvent.setup();
-    renderWithProviders(<HomePage />);
-
-    await user.click(screen.getByRole('button', { name: `Accedi con ${label}` }));
-
-    expect(signInMock).toHaveBeenCalledWith(provider);
-  });
-
-  // Spec 45: the landing page is for everyone; a signed-in user gets the
-  // header and the way to their Rooms instead of the sign-in buttons.
-  it('shows the landing page once signed in, with the way to the Rooms', async () => {
-    signedIn();
-    renderWithProviders(<HomePage />);
-
-    expect(await screen.findByRole('link', { name: 'Il tuo account' })).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Il taccuino condiviso della tua campagna' }),
-    ).toBeInTheDocument();
-    expect(screen.getAllByText('Ex Libris').length).toBeGreaterThan(0);
-    expect(screen.getByRole('link', { name: 'Apri le mie Stanze' })).toHaveAttribute('href', '/rooms');
-    expect(screen.queryByRole('button', { name: /Accedi con Google/ })).not.toBeInTheDocument();
-  });
-
-  it('describes the app and its features', () => {
-    renderWithProviders(<HomePage />);
-
-    expect(screen.getByText('Il taccuino condiviso della tua campagna')).toBeInTheDocument();
-    for (const title of ['Stanze e ruoli', 'Documenti e Note', 'Visibilità e Rivela', 'Commenti e discussioni', 'Mappe', 'Esportazione']) {
-      expect(screen.getByRole('heading', { name: title })).toBeInTheDocument();
-    }
+    expect(screen.getByText('Ognuno vede solo ciò che deve sapere.')).toBeInTheDocument();
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
   });
 
-  // The return from OAuth lands on "/": a sign-in started here goes on to
-  // the Rooms, while opening the site later shows the landing page.
-  it('goes on to the Rooms right after a sign-in started here', async () => {
-    const user = userEvent.setup();
-    const landing = renderWithProviders(<HomePage />);
-    await user.click(screen.getByRole('button', { name: 'Accedi con Google' }));
-    landing.unmount();
+  // The backend sends a failed or cancelled sign-in back with this flag.
+  it('sends a failed sign-in on to the sign-in page', () => {
+    renderHome('/?signInError=1');
 
-    signedIn();
-    renderWithProviders(
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/rooms" element={<p>rooms page</p>} />
-      </Routes>,
-    );
+    expect(screen.getByText('login page')).toBeInTheDocument();
+  });
 
-    expect(screen.getByText('rooms page')).toBeInTheDocument();
-    expect(sessionStorage.getItem('pendingSignIn')).toBeNull();
+  // Links and bookmarks from before ticket 85.
+  it('sends the old sign-in anchor to the sign-in page', () => {
+    renderHome('/#sign-in');
+
+    expect(screen.getByText('login page')).toBeInTheDocument();
   });
 
   // A sign-in cancelled at the provider comes back with no session: the
-  // marker goes, so a later signed-in visit still shows the landing page.
+  // marker goes, so a later signed-in visit stays on the home.
   it('forgets a sign-in that came back without a session', () => {
-    sessionStorage.setItem('pendingSignIn', '1');
+    markSigningIn();
     renderWithProviders(<HomePage />);
 
     expect(sessionStorage.getItem('pendingSignIn')).toBeNull();
   });
 
   it('keeps the marker while the session is still loading', () => {
-    sessionStorage.setItem('pendingSignIn', '1');
+    markSigningIn();
     sessionMock.mockReturnValue({ session: null, loading: true } as SessionState);
     renderWithProviders(<HomePage />);
 
     expect(sessionStorage.getItem('pendingSignIn')).toBe('1');
   });
+});
 
-  it('stays on the landing page when no sign-in was started here', () => {
-    signedIn();
-    renderWithProviders(
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/rooms" element={<p>rooms page</p>} />
-      </Routes>,
-    );
-
-    expect(screen.queryByText('rooms page')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Apri le mie Stanze' })).toBeInTheDocument();
-  });
-
-  it('lets a pending invitation win over the Rooms after signing in', () => {
-    sessionStorage.setItem('pendingSignIn', '1');
-    signedIn();
+describe('HomePage after signing in (ticket 85 Decision 14)', () => {
+  it('lets a pending invitation win over everything', () => {
+    markSigningIn();
+    savePendingNext('/rooms/r1/documents');
     savePendingInvite('ABC123');
-    renderWithProviders(
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/rooms" element={<p>rooms page</p>} />
-        <Route path="/invite/:code" element={<p>invite page</p>} />
-      </Routes>,
-    );
+    signedIn();
+    renderHome();
 
     expect(screen.getByText('invite page')).toBeInTheDocument();
   });
 
-  // OAuth returns to the site root, dropping the invite URL: the code saved by
-  // the invite page must carry the user back to it.
-  it('resumes a pending invitation after signing in', () => {
-    signedIn();
-    savePendingInvite('ABC123');
-    renderWithProviders(
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/invite/:code" element={<p>invite page</p>} />
-      </Routes>,
-    );
-
-    expect(screen.getByText('invite page')).toBeInTheDocument();
-  });
-
-  it('resumes a pending friend link after signing in', () => {
+  it('resumes a pending friend link', () => {
     signedIn();
     savePendingFriendCode('FRIEND1');
-    renderWithProviders(
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/friends/add/:code" element={<p>friend link page</p>} />
-      </Routes>,
-    );
+    renderHome();
 
     expect(screen.getByText('friend link page')).toBeInTheDocument();
   });
 
-  describe('the sign-in block', () => {
-    const scrollIntoView = vi.fn();
-    beforeEach(() => {
-      scrollIntoView.mockReset();
-      Element.prototype.scrollIntoView = scrollIntoView;
-    });
+  it('goes back to the page the sign-in started from, once', () => {
+    markSigningIn();
+    savePendingNext('/rooms/r1/documents');
+    signedIn();
+    renderHome();
 
-    it('is where the Sign in buttons scroll to', async () => {
-      const user = userEvent.setup();
-      renderWithProviders(<HomePage />);
+    expect(screen.getByText('documents page')).toBeInTheDocument();
+    expect(sessionStorage.getItem('pendingSignIn')).toBeNull();
+    expect(sessionStorage.getItem('pendingSignInNext')).toBeNull();
+  });
 
-      for (const button of screen.getAllByRole('button', { name: 'Accedi' })) {
-        await user.click(button);
-      }
+  it('ignores a saved page when no sign-in was started here', async () => {
+    savePendingNext('/rooms/r1/documents');
+    signedIn();
+    renderHome();
 
-      expect(scrollIntoView).toHaveBeenCalledTimes(2);
-      expect(scrollIntoView.mock.contexts[0]).toHaveAttribute('id', 'sign-in');
-    });
-
-    // "Go to sign in" links point to /#sign-in.
-    it('is scrolled to when the address names it', () => {
-      renderWithProviders(<HomePage />, { route: '/#sign-in' });
-
-      expect(scrollIntoView).toHaveBeenCalledTimes(1);
-    });
-
-    it('shows no error when nothing went wrong', () => {
-      renderWithProviders(<HomePage />);
-
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    });
-
-    // The backend sends a failed or cancelled sign-in back with this flag.
-    it('says a sign-in failed and scrolls to the buttons', () => {
-      renderWithProviders(<HomePage />, { route: '/?signInError=1' });
-
-      expect(screen.getByRole('alert')).toHaveTextContent("L'accesso non è andato a buon fine.");
-      expect(scrollIntoView).toHaveBeenCalledTimes(1);
-    });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ciao, Andrea' })).toBeInTheDocument();
   });
 });
 
+describe('HomePage for a signed-in user (ticket 85_1)', () => {
+  it('greets the user and offers Crea Stanza, without the feature list', async () => {
+    signedIn();
+    serve([myRoom('r1', 'Tokyo by Night')]);
+    renderHome();
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ciao, Andrea' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Crea Stanza' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Il tuo account' })).toBeInTheDocument();
+    expect(screen.queryByText('Cosa puoi fare')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Apri la demo' })).toHaveAttribute('href', '/demo');
+  });
+
+  it('splits the Rooms in use by role, with counts, Admin badges and links to each home', async () => {
+    signedIn();
+    serve([
+      myRoom('r1', 'Tokyo by Night', { role: 'master', is_admin: true, room: { game_system: 'Vampire 5e' } }),
+      myRoom('r2', 'La Corte di Cenere', { role: 'player', is_admin: false }),
+      myRoom('r3', 'Ombre su Praga', { role: 'player', is_admin: true }),
+      myRoom('r4', 'Vecchia', { role: 'master', room: { status: 'archived' } }),
+    ]);
+    renderHome();
+
+    const master = await screen.findByRole('region', { name: 'Da Master' });
+    const player = screen.getByRole('region', { name: 'Da Player' });
+    expect(within(master).getByRole('link', { name: /Tokyo by Night/ })).toHaveAttribute('href', '/rooms/r1');
+    expect(within(master).getByText('Vampire 5e')).toBeInTheDocument();
+    expect(within(master).getByText('Admin')).toBeInTheDocument();
+    expect(within(master).getByLabelText('1 Stanza')).toBeInTheDocument();
+    expect(within(player).getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'La Corte di Cenere',
+      'Ombre su Praga',
+    ].map((name) => expect.stringContaining(name)));
+    expect(within(player).getByLabelText('2 Stanze')).toBeInTheDocument();
+    // Archived Rooms are counted, not listed.
+    expect(screen.queryByText('Vecchia')).not.toBeInTheDocument();
+    expect(screen.getByText('1 Stanza archiviata')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Tutte le Stanze \(4\)/ })).toHaveAttribute('href', '/rooms');
+  });
+
+  it('puts the Rooms opened last first, then the others by name', async () => {
+    signedIn();
+    serve([myRoom('a', 'Alfa'), myRoom('b', 'Beta'), myRoom('c', 'Gamma'), myRoom('d', 'Delta')]);
+    recordRoomVisit('b');
+    recordRoomVisit('c');
+    renderHome();
+
+    const master = await screen.findByRole('region', { name: 'Da Master' });
+    // Four Rooms: the phone's "+ altre 1" (CSS hides it on a wide screen) comes last.
+    expect(within(master).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/rooms/c',
+      '/rooms/b',
+      '/rooms/a',
+      '/rooms/d',
+      '/rooms',
+    ]);
+  });
+
+  it('shows at most five Rooms per role, then a link to the rest', async () => {
+    signedIn();
+    serve(Array.from({ length: 7 }, (_, index) => myRoom(`r${index}`, `Stanza ${index}`)));
+    renderHome();
+
+    const master = await screen.findByRole('region', { name: 'Da Master' });
+    expect(within(master).getAllByRole('link', { name: /^Stanza/ })).toHaveLength(5);
+    expect(within(master).getByRole('link', { name: '+ altre 2' })).toHaveAttribute('href', '/rooms');
+  });
+
+  it('has a single column when the user plays one role only', async () => {
+    signedIn();
+    serve([myRoom('r1', 'Solo', { role: 'player', is_admin: false })]);
+    renderHome();
+
+    expect(await screen.findByRole('region', { name: 'Da Player' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Da Master' })).not.toBeInTheDocument();
+  });
+
+  it('offers the two ways to start to a user with no Room', async () => {
+    signedIn();
+    serve([]);
+    renderHome();
+
+    expect(await screen.findByRole('heading', { name: 'Guidi una campagna?' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Giochi in una campagna?' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Crea Stanza' })).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'Prova la demo guidata' })).toHaveAttribute('href', '/demo');
+    expect(screen.queryByRole('link', { name: /Tutte le Stanze/ })).not.toBeInTheDocument();
+  });
+});

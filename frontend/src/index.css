@@ -74,118 +74,57 @@ body {
   backdrop-filter: blur(12px);
 }
 
-.landing-sections {
-  gap: 72px;
-}
-
+/* Ticket 85_2: the visitor's landing, short and quiet. */
 .landing-hero {
-  position: relative;
-  display: grid;
-  align-items: center;
-  min-height: min(760px, calc(100svh - 72px));
-  padding-block: clamp(56px, 10vw, 128px);
+  padding-block: var(--mantine-spacing-xl);
   border-bottom: 1px solid var(--border-default);
-  overflow: hidden;
-}
-
-.landing-hero-copy {
-  position: relative;
-  z-index: 1;
-  max-width: 760px;
-}
-
-.landing-wordmark {
-  color: var(--text-muted);
-  letter-spacing: 0.16em;
 }
 
 .landing-hero-title {
-  max-width: 820px;
-  font-size: clamp(2.25rem, 5vw, 3.5rem);
-  line-height: 1.1;
+  font-size: 2.125rem;
+  line-height: 1.15;
   text-wrap: balance;
 }
 
-.landing-hero-mark {
-  position: absolute;
-  right: clamp(-120px, -6vw, -48px);
-  width: clamp(280px, 42vw, 620px);
-  height: clamp(280px, 42vw, 620px);
-  opacity: 0.055;
-  transform: rotate(-7deg);
-  pointer-events: none;
+.landing-section-title {
+  margin-top: var(--mantine-spacing-md);
 }
 
-.landing-editorial-section {
-  display: grid;
-  gap: var(--mantine-spacing-xl);
-}
-
-.landing-section-heading {
-  border-top: 1px solid var(--border-default);
-  padding-top: var(--mantine-spacing-md);
-}
-
-.landing-section-index,
-.landing-feature-number {
-  color: var(--accent-primary);
-  font-family: var(--font-mono);
-  font-size: var(--mantine-font-size-xs);
-  letter-spacing: 0.12em;
-}
-
-.landing-feature-list {
-  border-top: 1px solid var(--border-default);
+.landing-rule {
+  flex: 1;
+  height: 1px;
+  background: var(--border-default);
 }
 
 .landing-feature {
   display: grid;
-  grid-template-columns: 36px 36px minmax(0, 1fr);
-  gap: var(--mantine-spacing-md);
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: var(--mantine-spacing-sm);
   align-items: start;
-  padding-block: var(--mantine-spacing-lg);
-  border-bottom: 1px solid var(--border-default);
-  transition:
-    background-color 150ms ease,
-    padding-inline 150ms ease;
+  padding: var(--mantine-spacing-sm);
+  border-radius: var(--mantine-radius-sm);
 }
 
-.landing-feature:hover {
-  padding-inline: var(--mantine-spacing-sm);
-  background: var(--bg-surface);
-}
-
-.landing-steps {
-  padding: var(--mantine-spacing-xl);
-  background: var(--bg-surface);
-  border-block: 1px solid var(--border-default);
+.landing-feature:hover,
+.landing-feature:focus-visible {
+  background: var(--bg-raised);
 }
 
 .landing-step-list {
   list-style: none;
-  border-top: 1px solid var(--border-default);
-  margin-top: var(--mantine-spacing-xl);
-}
-
-.landing-step {
-  min-height: 180px;
-  padding: var(--mantine-spacing-lg);
-  border-bottom: 1px solid var(--border-default);
 }
 
 .landing-step-number {
-  color: var(--text-muted);
-  font-family: var(--font-display);
-  font-size: 2.25rem;
-  line-height: 1;
+  color: var(--accent-primary);
+  font-family: var(--font-mono);
+  font-size: var(--mantine-font-size-xs);
 }
 
-.landing-sign-in {
-  display: grid;
-  gap: var(--mantine-spacing-xl);
-  align-items: center;
-  padding-block: var(--mantine-spacing-xl);
-  border-block: 1px solid var(--border-default);
+/* One quiet line with an action: the Demo on the home, sign-in on the landing. */
+.landing-slim {
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  border: 1px solid var(--border-default);
+  border-radius: var(--mantine-radius-md);
 }
 
 .landing-footer {
@@ -193,38 +132,139 @@ body {
   border-top: 1px solid var(--border-default);
 }
 
-@media (min-width: 48em) {
-  .landing-sections {
-    gap: 104px;
+@media (max-width: 48em) {
+  .landing-hero-title {
+    font-size: 1.75rem;
   }
 
-  .landing-editorial-section {
-    grid-template-columns: minmax(180px, 0.7fr) minmax(0, 2fr);
+  .landing-feature-text {
+    display: none;
   }
 
-  .landing-section-heading {
-    position: sticky;
-    top: 88px;
-    align-self: start;
-  }
-
-  .landing-step {
-    border-right: 1px solid var(--border-default);
-    border-bottom: 0;
-  }
-
-  .landing-step:last-child {
-    border-right: 0;
-  }
-
-  .landing-sign-in {
-    grid-template-columns: minmax(0, 1fr) minmax(280px, 0.65fr);
+  /* The quiet lines keep their text and button, the icon goes. */
+  .landing-slim > svg,
+  .home-rooms-footer > svg {
+    display: none;
   }
 }
 
+/* Ticket 85_3: the sign-in page's footer under the providers. */
+.login-panel-footer {
+  border-top: 1px solid var(--border-default);
+}
+
+/* Ticket 85_1: "Le tue Stanze" on the home page. */
+.home-rooms {
+  container-type: inline-size;
+  overflow: hidden;
+}
+
+.home-rooms-header,
+.home-rooms-footer {
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+}
+
+.home-rooms-header {
+  border-bottom: 1px solid var(--border-default);
+}
+
+.home-rooms-footer {
+  border-top: 1px solid var(--border-default);
+  color: var(--text-muted);
+}
+
+.home-rooms-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.home-rooms-column {
+  padding: var(--mantine-spacing-sm);
+}
+
+.home-rooms-column + .home-rooms-column {
+  border-top: 1px solid var(--border-default);
+}
+
+@container (min-width: 640px) {
+  .home-rooms-columns[data-columns='2'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .home-rooms-columns[data-columns='2'] .home-rooms-column + .home-rooms-column {
+    border-top: 0;
+    border-left: 1px solid var(--border-default);
+  }
+}
+
+.home-rooms-role {
+  letter-spacing: 0.12em;
+}
+
+.home-room-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto auto;
+  gap: var(--mantine-spacing-sm);
+  align-items: center;
+  padding: 8px;
+  border-radius: var(--mantine-radius-sm);
+  color: inherit;
+  text-decoration: none;
+}
+
+.home-room-row:hover,
+.home-room-row:focus-visible {
+  background: var(--bg-raised);
+}
+
+.home-room-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--mantine-radius-sm);
+  border: 1px solid var(--border-default);
+  object-fit: cover;
+  object-position: center 25%;
+}
+
+.home-room-thumb-initial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-raised);
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.home-room-name {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.0625rem;
+  line-height: 1.25;
+}
+
+.home-rooms-more-phone {
+  display: none;
+}
+
+@media (max-width: 48em) {
+  .home-room-row-extra,
+  .home-rooms-more {
+    display: none;
+  }
+
+  .home-rooms-more-phone {
+    display: block;
+  }
+}
+
+.home-rooms-choice {
+  background: var(--bg-base);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .app-header-brand::after,
-  .landing-feature {
+  .app-header-brand::after {
     transition: none;
   }
 }

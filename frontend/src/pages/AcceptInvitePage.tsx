@@ -46,7 +46,7 @@ export function AcceptInvitePage() {
     return (
       <Stack component="main" align="center" justify="center" gap="md" style={{ minHeight: '100svh' }}>
         <Text>{t('invite.signInRequired')}</Text>
-        <Button component={Link} to="/#sign-in">
+        <Button component={Link} to="/login">
           {t('common.goToLogin')}
         </Button>
       </Stack>
