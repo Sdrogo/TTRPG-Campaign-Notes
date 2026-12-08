@@ -1,0 +1,97 @@
+# 87 - Edit the whole Document
+
+## Goals
+
+- Product owner's request (2026-12-08): "Vorrei anche cambiare il modo in cui
+  si modifica il Documento. al momento la modalità edit cambia solo alcuni
+  elementi e tiene fuori le note. l'ordinamento delle note è manuale con dei
+  pulsantini e ogni nota si può editare solo individualmente. Vorrei che ogni
+  nota possa essere modificata in modalità edit del Document, e che la
+  disposizione possa essere cambiata tramite drag and drop".
+- Today: "Modifica" turns the name, subtitle, description, visibility and
+  Tags into a form; the Notes stay as they are below it. Each Note has its
+  own "⋮" with Edit (a form in place of that Note), Move up / Move down
+  (one step per click, one request each) and Delete.
+- Who: the Document's Owners and the Master, who already edit, reorder and
+  delete every Note they see (`_ensure_manager` in `api/notes.py`). A Player
+  who is not an Owner sees no edit mode, as today.
+- Companion of ticket 86 (Document columns): in edit mode the columns are
+  off, so the form reads top to bottom.
+- **Status: proposal, awaiting the product owner's answers.**
+
+## Decisions (proposed)
+
+1. **One edit mode for the whole Document.** "Modifica" opens a single form:
+   name, subtitle, description, visibility, Tags (as today), then **every
+   Note as an editable card** (title, text with the Markdown toolbar and
+   mentions, visibility, Relational link), then "+ Aggiungi Nota". One
+   "Salva modifiche" and one "Annulla" for everything, kept in view at the
+   bottom of the screen (sticky bar) since the form gets long.
+2. **Drag and drop to reorder**: each Note card has a grip on its left
+   (`@dnd-kit/sortable`, already used by the Room home's Sections); the
+   keyboard works too (focus the grip, Space, arrows, Space). The order is
+   saved with the rest. The "Sposta su/giù" items leave the Note menu.
+3. **Delete inside the form**: a trash icon on each Note card marks it as
+   removed (struck through, "Annulla" to keep it); it is deleted only on
+   save. A new Note added in the form is created on save too.
+4. **One save, all or nothing**: a new endpoint
+   `PUT /rooms/{room}/documents/{id}/full` takes the Document's fields and
+   the Notes (changed, new with a temporary id, deleted, and the final
+   order) and applies them in one transaction with one history revision; if
+   anything fails nothing changes and the form stays open with the error.
+   Mentions, the glossary, realtime events and Reveal bookkeeping run as
+   they do for each single change today.
+5. **Concurrent edits**: today the last save wins, for the Document and for
+   each Note. With one big form open longer, proposed: the form sends the
+   history revision it started from, and if someone else saved meanwhile the
+   save is refused (409) and the form says so, keeping the text typed, like
+   a stale map save (Q6).
+6. **Outside edit mode** the Notes read as today; their "⋮" keeps Reveal,
+   read aloud and the copy link. Quick edit of a single Note from its "⋮"
+   goes away (Q2).
+7. **Hidden Notes**: a Note this Owner cannot see (another Player's
+   Player-only Note seen only by the Master) keeps its slot, as the order
+   endpoint does today (`plan_note_order`).
+
+## Open questions
+
+- Q1. **One save for everything** (Decision 4, a new endpoint, recommended)
+  or the form sends today's requests one after the other (no backend change,
+  but a failure half-way leaves part saved)?
+- Q2. **Single-Note edit from its "⋮"**: drop it (everything goes through
+  "Modifica", proposed), or keep it as a shortcut?
+- Q3. **Drag and drop outside edit mode** too (an Owner drags a Note without
+  opening the form), or only in edit mode (proposed, no accidental moves while
+  reading)?
+- Q4. **Phone**: the same form with the grip (proposed), or reorder only
+  from a wider screen?
+- Q5. Do you want a mockup first, as for ticket 84?
+- Q6. **Concurrent edits**: refuse a stale save (Decision 5, proposed) or
+  keep "last save wins" as today?
+
+## Units
+
+- 87_1 Backend: the `full` endpoint, its schema, one transaction and one
+  revision, 409 on a stale revision; tests (permissions, partial failure
+  rolls back, hidden Notes keep their slot, mentions and events).
+- 87_2 Frontend: `DocumentEditForm` with the Note cards, `Sortable` list,
+  marked deletions, sticky save bar, conflict message; the Note "⋮" without
+  Move/Edit; tests at 100%.
+- 87_3 Docs: `architecture.md` (API), `ui-context.md` (Document page),
+  progress tracker; new strings in 12 languages.
+
+## Not in scope
+
+- Comments, attachments (PDFs) and images: they keep their own controls.
+- Creating a Document (the create dialog stays as it is).
+
+## Tests
+
+- Backend: an Owner saves fields + an edited, a new and a deleted Note and
+  a new order in one call, one revision; a Player who is not an Owner gets
+  403; a stale revision gets 409 and changes nothing; an invalid Note in the
+  batch rolls everything back.
+- Frontend: edit mode lists every Note as a card; dragging (and the
+  keyboard) reorders; delete marks and can be undone; save sends one
+  request and closes the form; a 409 keeps the form open with the message;
+  Annulla discards everything.
