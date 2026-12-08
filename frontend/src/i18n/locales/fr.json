@@ -2333,5 +2333,19 @@
       "importGeographicMap": "Depuis un fichier JSON de carte géographique",
       "mentionMapSettings": "Profondeur, copie en carte libre, suppression"
     }
+  },
+  "tools": {
+    "title": "Outils",
+    "description": "Importer, exporter et gérer la Salle depuis un seul endroit.",
+    "import": "Importer",
+    "export": "Exporter",
+    "open": "Ouvrir",
+    "tags": "Tags et regroupement",
+    "describe": {
+      "tags": "Dans la configuration de la Salle",
+      "invite": "Un lien pour faire entrer de nouveaux membres",
+      "duplicate": "Une copie avec Documents, Notes, Tags et cartes",
+      "leave": "Quitter la Salle ; vous ne la verrez plus"
+    }
   }
 }

@@ -2331,5 +2331,19 @@
       "importGeographicMap": "Da un file JSON di mappa geografica",
       "mentionMapSettings": "Profondità, copia come mappa libera, eliminazione"
     }
+  },
+  "tools": {
+    "title": "Strumenti",
+    "description": "Importa, esporta e gestisci la Stanza da un posto solo.",
+    "import": "Importa",
+    "export": "Esporta",
+    "open": "Apri",
+    "tags": "Tag e raggruppamenti",
+    "describe": {
+      "tags": "Nell'impostazione della Stanza",
+      "invite": "Un link per far entrare nuovi membri",
+      "duplicate": "Una copia con Documenti, Note, Tag e mappe",
+      "leave": "Esci dalla Stanza e non la vedrai più"
+    }
   }
 }

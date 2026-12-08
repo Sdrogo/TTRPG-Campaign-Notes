@@ -50,8 +50,8 @@ describe('RoomIndex', () => {
     await renderOpened();
 
     expect(await screen.findByRole('link', { name: 'Home della Stanza' })).toHaveAttribute('href', '/rooms/room-1');
-    // The Glossary (spec 79) is linked right under the Room home.
-    const links = screen.getAllByRole('link').slice(2);
+    // The Glossary (spec 79) and the Tools (ticket 84) are linked right under the Room home.
+    const links = screen.getAllByRole('link').slice(3);
     expect(links.map((link) => link.textContent)).toEqual(['Documenti', 'Tokyo', 'Atlante', 'Sessione 0']);
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/rooms/room-1/documents',
@@ -60,6 +60,7 @@ describe('RoomIndex', () => {
       '/rooms/room-1/session-zero',
     ]);
     expect(screen.getByRole('link', { name: 'Glossario' })).toHaveAttribute('href', '/rooms/room-1/glossary');
+    expect(screen.getByRole('link', { name: 'Strumenti' })).toHaveAttribute('href', '/rooms/room-1/tools');
     expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/sections');
   });
 
@@ -102,6 +103,6 @@ describe('RoomIndex', () => {
 
     expect(await screen.findByRole('link', { name: 'Home della Stanza' })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Documenti' })).not.toBeInTheDocument());
-    expect(screen.getAllByRole('link')).toHaveLength(2);
+    expect(screen.getAllByRole('link')).toHaveLength(3);
   });
 });

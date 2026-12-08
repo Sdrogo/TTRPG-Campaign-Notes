@@ -2331,5 +2331,19 @@
       "importGeographicMap": "Uit een JSON-bestand van een geografische kaart",
       "mentionMapSettings": "Diepte, kopiëren als vrije kaart, verwijderen"
     }
+  },
+  "tools": {
+    "title": "Hulpmiddelen",
+    "description": "Importeer, exporteer en beheer de Kamer vanaf één plek.",
+    "import": "Importeren",
+    "export": "Exporteren",
+    "open": "Openen",
+    "tags": "Tags en groepering",
+    "describe": {
+      "tags": "In de instellingen van de Kamer",
+      "invite": "Een link om nieuwe leden binnen te laten",
+      "duplicate": "Een kopie met Documenten, Notities, Tags en kaarten",
+      "leave": "Verlaat de Kamer; je ziet hem daarna niet meer"
+    }
   }
 }

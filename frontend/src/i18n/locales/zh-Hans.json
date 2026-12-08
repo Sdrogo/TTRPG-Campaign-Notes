@@ -2274,5 +2274,19 @@
       "importGeographicMap": "从地理地图 JSON 文件",
       "mentionMapSettings": "深度、复制为自由地图、删除"
     }
+  },
+  "tools": {
+    "title": "工具",
+    "description": "在一个地方导入、导出和管理房间。",
+    "import": "导入",
+    "export": "导出",
+    "open": "打开",
+    "tags": "标签与分组",
+    "describe": {
+      "tags": "在房间设置中",
+      "invite": "让新成员加入的链接",
+      "duplicate": "包含文档、笔记、标签和地图的副本",
+      "leave": "离开房间，之后将不再看到它"
+    }
   }
 }

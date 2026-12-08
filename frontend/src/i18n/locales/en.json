@@ -2331,5 +2331,19 @@
       "importGeographicMap": "From a geographic map JSON file",
       "mentionMapSettings": "Depth, copy as a free map, deletion"
     }
+  },
+  "tools": {
+    "title": "Tools",
+    "description": "Import, export and manage the Room from one place.",
+    "import": "Import",
+    "export": "Export",
+    "open": "Open",
+    "tags": "Tags and grouping",
+    "describe": {
+      "tags": "In the Room's setup",
+      "invite": "A link that lets new members in",
+      "duplicate": "A copy with Documents, Notes, Tags and maps",
+      "leave": "Leave the Room; you will no longer see it"
+    }
   }
 }

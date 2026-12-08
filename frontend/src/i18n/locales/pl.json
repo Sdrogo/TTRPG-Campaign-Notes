@@ -2445,5 +2445,19 @@
       "importGeographicMap": "Z pliku JSON mapy geograficznej",
       "mentionMapSettings": "Głębokość, kopia jako mapa swobodna, usuwanie"
     }
+  },
+  "tools": {
+    "title": "Narzędzia",
+    "description": "Importuj, eksportuj i zarządzaj pokojem w jednym miejscu.",
+    "import": "Importuj",
+    "export": "Eksportuj",
+    "open": "Otwórz",
+    "tags": "Tagi i grupowanie",
+    "describe": {
+      "tags": "W ustawieniach pokoju",
+      "invite": "Link, przez który dołączą nowi członkowie",
+      "duplicate": "Kopia z Dokumentami, Notatkami, Tagami i mapami",
+      "leave": "Opuść pokój; nie będziesz go już widzieć"
+    }
   }
 }

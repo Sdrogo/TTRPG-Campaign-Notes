@@ -2274,5 +2274,19 @@
       "importGeographicMap": "地理マップのJSONファイルから",
       "mentionMapSettings": "深さ、フリーマップとしてコピー、削除"
     }
+  },
+  "tools": {
+    "title": "ツール",
+    "description": "ルームのインポート、エクスポート、管理をここでまとめて。",
+    "import": "インポート",
+    "export": "エクスポート",
+    "open": "開く",
+    "tags": "タグとグループ分け",
+    "describe": {
+      "tags": "ルームの設定で",
+      "invite": "新しいメンバーを招くリンク",
+      "duplicate": "ドキュメント、ノート、タグ、マップを含むコピー",
+      "leave": "ルームから退出し、以後表示されません"
+    }
   }
 }

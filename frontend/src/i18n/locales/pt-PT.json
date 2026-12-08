@@ -2333,5 +2333,19 @@
       "importGeographicMap": "A partir de um ficheiro JSON de mapa geográfico",
       "mentionMapSettings": "Profundidade, copiar como mapa livre, eliminar"
     }
+  },
+  "tools": {
+    "title": "Ferramentas",
+    "description": "Importa, exporta e gere a Sala a partir de um só lugar.",
+    "import": "Importar",
+    "export": "Exportar",
+    "open": "Abrir",
+    "tags": "Etiquetas e agrupamento",
+    "describe": {
+      "tags": "Na configuração da Sala",
+      "invite": "Uma ligação para deixar entrar novos membros",
+      "duplicate": "Uma cópia com Documentos, Notas, Etiquetas e mapas",
+      "leave": "Sai da Sala; deixas de a ver"
+    }
   }
 }

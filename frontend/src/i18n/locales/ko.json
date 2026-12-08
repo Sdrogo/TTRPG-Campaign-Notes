@@ -2274,5 +2274,19 @@
       "importGeographicMap": "지리 지도 JSON 파일에서",
       "mentionMapSettings": "깊이, 자유 지도로 복사, 삭제"
     }
+  },
+  "tools": {
+    "title": "도구",
+    "description": "한곳에서 룸을 가져오고, 내보내고, 관리합니다.",
+    "import": "가져오기",
+    "export": "내보내기",
+    "open": "열기",
+    "tags": "태그와 그룹",
+    "describe": {
+      "tags": "룸 설정에서",
+      "invite": "새 멤버를 들이는 링크",
+      "duplicate": "문서, 노트, 태그, 지도가 담긴 사본",
+      "leave": "룸에서 나가면 더 이상 보이지 않습니다"
+    }
   }
 }
