@@ -17,6 +17,7 @@ const profile: AccountProfile = {
   bio: null,
   avatarUrl: 'https://cdn.example.com/a.webp',
   colorPalette: 'standard',
+  documentLayout: 'columns',
 };
 
 describe('profile form', () => {

@@ -82,7 +82,10 @@ pending here and remind the product owner to label the release PR.
   confirm with `alembic current` or the *Migrate database* button if in
   doubt. Before: `c6f1a9d3e7b2` on 2026-11-18 (release PR #349).
 - **Pending**: `b8e2d5f1a3c7` (ticket 82) once PR #415 merges: staging by
-  the label, production with the next release PR (label it). Before: none. Release PR #394 (ticket 80) has no migration. Releases
+  the label, production with the next release PR (label it).
+  `a6d3f8c2e5b1` (ticket 86, `users.document_layout`, after `b8e2d5f1a3c7`)
+  on PR #430, labelled `db-migration`: staging on merge, production with the
+  next release PR. Before: none. Release PR #394 (ticket 80) has no migration. Releases
   #333, #335, #341, #343, #345, #351, #357, #365, #373, #385, #387 and #394
   had no migration; ticket 73 step 5 moved each database as it was with
   `deploy/db-setup.sh` (dump, restore, row-count check).
@@ -253,7 +256,7 @@ image search, read aloud, GDPR (10-01 → 10-10). See the older archives.
 ## Next Up
 
 - **87, Edit the whole Document** (proposal 2026-12-08, Q1-Q6 answered, mockup awaiting the product owner's OK): "Modifica" edits the Document and every Note in one form, Notes reordered by drag and drop, deleted and added inside it, one save (new all-or-nothing endpoint). See `context/feature/87 - Edit the whole Document.md`.
-- **86, Document columns** (proposal 2026-12-08, layout set by the product owner, awaiting Q1, Q2, Q4): a per-account preference; two columns from the top, description and first Notes on the left, images and info panel heading the right column with the rest, balanced by paragraph (a Note may continue), reading only; never in the split pane. See `context/feature/86 - Document columns.md`.
+- **86, Document columns** (layout set and Q1-Q4 answered 2026-12-08; **built 2026-12-08**, PR #430 into staging, migration `a6d3f8c2e5b1` with the `db-migration` label: staging on merge, production with the next release): per-account `users.document_layout`, two balanced columns by default on the Document page (text left, images heading the right column, split by paragraph with "(continua)", justified), one column while editing, beside a pane, below 1000px or when chosen on the Account page. See `context/feature/86 - Document columns.md`.
 - **85, Home page with my Rooms** (mockups approved 2026-12-08, variant A, "implementiamolo"; **built 2026-12-08**, frontend only, no migration): signed-in `/` is a home with "Le tue Stanze" split Da Master / Da Player (last opened first, on this device), the visitor landing is shorter (features as a compact grid to the tour steps), sign-in has its own page `/login` that every "Accedi" leads to, back to the page that asked after signing in. See `context/feature/85 - Home page with my Rooms.md`.
 - **84, UI and UX alignment** (mockups approved 2026-12-08, **built 2026-12-08**, PR #428 into staging, frontend only, no migration; differences in the ticket's "As built"): labelled grouped Actions menus instead of icon rows, a Room Tools page, breadcrumb kickers and `PageHeading` on every Room page, split view with two independent scrolls and grids sized by their container, back arrow trail on 15 more links (back stays hierarchical and leaves the split pane as before, product owner's choices), Create Document in the heading from `sm`, visible Documents filters, one-line Demo banner on a phone, square badges. See `context/feature/84 - UI and UX alignment.md`.
 - **82, Retro without Lines and Veils** (ticket confirmed 2026-12-03, **built 2026-12-03**, PR #415 into staging, migration `b8e2d5f1a3c7` with the `db-migration` label: staging on merge, production with the next release): a Retro step can be unlinked from Lines & Veils in "Modifica tappe" (full-width board, no promote), default linked, copied by carry-over; column titles 60 → 500, post-its 500 → 2000. Not built: the switch while composing a chain and in the header menu. See `context/feature/82 - Retro without Lines and Veils.md`.

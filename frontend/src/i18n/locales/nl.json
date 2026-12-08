@@ -369,6 +369,18 @@
         "tritan": "Bij zwak blauwzien"
       }
     },
+    "documentLayout": {
+      "title": "Documentindeling",
+      "description": "Hoe je de pagina van een Document leest op een breed scherm. Alleen voor jou: de anderen houden hun eigen keuze.",
+      "names": {
+        "columns": "Twee kolommen",
+        "single": "Eén kolom"
+      },
+      "hints": {
+        "columns": "Tekst en Notities in twee evenwichtige kolommen, de afbeeldingen bovenaan de rechter.",
+        "single": "De tekst over de hele breedte naast de afbeeldingen, zoals voorheen."
+      }
+    },
     "privacy": {
       "title": "Jouw gegevens",
       "description": "Download een kopie van alles wat de app over je bewaart, of verwijder je account.",
@@ -695,7 +707,8 @@
       "selectivePlaceholder": "Wie kan hem zien",
       "relationalLink": "Relatielink",
       "relationalLinkHint": "Vermeldingen in deze Notitie tekenen pijlen op de vermeldingenkaart"
-    }
+    },
+    "continued": "{{title}} (vervolg)"
   },
   "files": {
     "title": "Bestanden",

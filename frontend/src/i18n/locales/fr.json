@@ -369,6 +369,18 @@
         "tritan": "Si tu perçois mal le bleu"
       }
     },
+    "documentLayout": {
+      "title": "Mise en page des Documents",
+      "description": "Comment tu lis la page d'un Document sur un grand écran. Seulement pour toi : les autres gardent leur propre choix.",
+      "names": {
+        "columns": "Deux colonnes",
+        "single": "Une colonne"
+      },
+      "hints": {
+        "columns": "Texte et Notes sur deux colonnes équilibrées, les images en haut de celle de droite.",
+        "single": "Le texte sur toute la largeur à côté des images, comme avant."
+      }
+    },
     "privacy": {
       "title": "Tes données",
       "description": "Télécharge une copie de tout ce que l'app conserve sur toi, ou supprime ton compte.",
@@ -695,7 +707,8 @@
       "selectivePlaceholder": "Qui peut la voir",
       "relationalLink": "Lien relationnel",
       "relationalLinkHint": "Les mentions écrites dans cette Note tracent des flèches sur la carte des mentions"
-    }
+    },
+    "continued": "{{title}} (suite)"
   },
   "files": {
     "title": "Fichiers",

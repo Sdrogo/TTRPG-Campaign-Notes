@@ -25,6 +25,7 @@ from app.domain.profiles import (
     ProfileChanges,
     ProfileFieldTooLongError,
     UnknownColorPaletteError,
+    UnknownDocumentLayoutError,
     google_avatar_source,
     plan_avatar_path,
     plan_google_prefill,
@@ -48,6 +49,9 @@ class AccountResponse(ProfileFields):
     # The map palette the caller sees (spec 78); private, so not in
     # ProfileFields. None is the standard palette.
     color_palette: str | None = None
+    # The Document page layout (ticket 86): 'single', or None for the
+    # default two columns on wide screens. Private, like the palette.
+    document_layout: str | None = None
 
 
 class UpdateProfileRequest(BaseModel):
@@ -58,6 +62,8 @@ class UpdateProfileRequest(BaseModel):
     bio: str | None = None
     # 'protan', 'deutan', 'tritan', or null for the standard palette (spec 78).
     color_palette: str | None = None
+    # 'single', or null for the default two columns (ticket 86).
+    document_layout: str | None = None
 
 
 class AvatarFromUrlRequest(BaseModel):
@@ -73,6 +79,7 @@ async def _response(profile: UserProfile) -> AccountResponse:
         user_id=profile.user_id,
         app_admin=is_admin(str(profile.user_id), settings.admin_user_ids),
         color_palette=profile.color_palette,
+        document_layout=profile.document_layout,
         **fields.model_dump(),
     )
 
@@ -181,11 +188,16 @@ async def update_account(
         pronouns=body.pronouns,
         bio=body.bio,
         color_palette=body.color_palette,
+        document_layout=body.document_layout,
     )
     profile = await _load_for_update(session, current_user)
     try:
         updated = plan_profile_update(profile, changes)
-    except (ProfileFieldTooLongError, UnknownColorPaletteError) as exc:
+    except (
+        ProfileFieldTooLongError,
+        UnknownColorPaletteError,
+        UnknownDocumentLayoutError,
+    ) as exc:
         raise translated_error(status.HTTP_422_UNPROCESSABLE_CONTENT, exc, locale) from exc
     await users_repo.save_profile(session, updated)
     return await _response(updated)

@@ -43,6 +43,17 @@ function withMentions(children: ReactNode, overrides: Partial<DocumentMentionsVa
 const DOC = '00000000-0000-4000-8000-000000000001';
 
 describe('MarkdownText', () => {
+  it('shows only the blocks asked for, for a Note split over two columns (ticket 86)', () => {
+    const text = 'uno\n\ndue\n\ntre';
+    const { container, rerender } = renderWithProviders(
+      withMentions(<MarkdownText text={text} blocks={[0, 2]} />),
+    );
+    expect(container.querySelector('.markdown-text')).toHaveTextContent(/^unodue$/);
+
+    rerender(withMentions(<MarkdownText text={text} blocks={[2]} />));
+    expect(container.querySelector('.markdown-text')).toHaveTextContent(/^tre$/);
+  });
+
   it('renders headings, emphasis, lists, quotes, tables and code', () => {
     const { container } = renderWithProviders(
       withMentions(

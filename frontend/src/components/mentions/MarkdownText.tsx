@@ -6,6 +6,7 @@ import remarkGfm from 'remark-gfm';
 import {
   mentionPlaceholder,
   rehypePlaceMentions,
+  rehypeSliceBlocks,
   safeLinkUrl,
   withoutPlaceholderMarks,
 } from '../../lib/markdownText';
@@ -16,6 +17,11 @@ import { MentionSegmentView } from './MentionText';
 interface MarkdownTextProps extends BoxProps {
   /** A Document description or a Note text, as stored. */
   text: string;
+  /**
+   * Only these top-level blocks, `[from, to)` (to the end without `to`): a
+   * Note split over the two columns of a Document (ticket 86).
+   */
+  blocks?: [number, number?];
 }
 
 // Decision 3: raw HTML is shown as the text it is, never run.
@@ -41,7 +47,7 @@ const HEADING_TAGS = { h1: 'h3', h2: 'h4', h3: 'h5', h4: 'h6', h5: 'h6', h6: 'h6
  * `mailto` addresses are links and an image is only a link to it (Decision
  * 3). `#` mentions work anywhere in it, as in `MentionText`.
  */
-export function MarkdownText({ text, className, ...boxProps }: MarkdownTextProps) {
+export function MarkdownText({ text, blocks, className, ...boxProps }: MarkdownTextProps) {
   const segments = useMentionSegments(text);
   const { source, mentions, written } = useMemo(() => {
     const found: Exclude<(typeof segments)[number], { kind: 'text' }>[] = [];
@@ -58,7 +64,14 @@ export function MarkdownText({ text, className, ...boxProps }: MarkdownTextProps
     return { source: lifted, mentions: found, written: asWritten };
   }, [segments]);
 
-  const rehypePlugins = useMemo(() => [rehypePlaceMentions(written)], [written]);
+  const [from, to] = blocks ?? [];
+  const rehypePlugins = useMemo(
+    () =>
+      from === undefined
+        ? [rehypePlaceMentions(written)]
+        : [rehypePlaceMentions(written), rehypeSliceBlocks(from, to)],
+    [written, from, to],
+  );
 
   const components = useMemo((): Components => {
     const headings = Object.fromEntries(

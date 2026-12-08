@@ -851,6 +851,55 @@ html body[data-scroll-locked] {
   }
 }
 
+/* Ticket 86: a Document read in two balanced columns (useDocumentColumns).
+   The text starts on the left; the images and info panel head the right
+   column and the rest of the text continues under them
+   (`.document-columns-rest`, where NoteList portals it). A thin rule between
+   the columns, as in the PDF; justified, hyphenated text in the UI language. */
+.document-body[data-columns] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  column-gap: calc(var(--mantine-spacing-xl) * 1.5);
+  align-items: start;
+  background: linear-gradient(var(--border-default), var(--border-default)) center / 1px 100%
+    no-repeat;
+}
+
+.document-body[data-columns] > .document-body-text {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+
+.document-body[data-columns] > .document-body-aside {
+  grid-column: 2;
+  grid-row: 1;
+  float: none;
+  width: auto;
+  margin: 0;
+}
+
+.document-body[data-columns] > .document-columns-rest {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.document-columns-rest > .note-list-rest {
+  padding-top: var(--mantine-spacing-lg);
+}
+
+.document-body[data-columns] .markdown-text {
+  text-align: justify;
+  hyphens: auto;
+}
+
+.note-continued-title {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: var(--mantine-h4-font-size);
+  color: var(--text-muted);
+}
+
 /* The Documents list: 1, 2 then 3 columns like the Rooms list, and more on
    very wide screens (Andrea, 2026-10-03: on a 3440px monitor three cards
    were each over 1000px wide, and the square image floor made them huge). */
@@ -1925,31 +1974,4 @@ html body[data-scroll-locked] {
 .split-view-independent .split-pane-scroll,
 .split-view-independent aside {
   scrollbar-color: rgb(155 139 163 / 50%) transparent;
-}
-
-/* PROTO 86 */
-.document-detail-card { container-type: inline-size; container-name: doc; }
-@container doc (min-width: 64em) {
-  .document-body[data-columns] { display: block !important; }
-  .document-body[data-columns] .document-body-aside {
-    float: none !important; width: auto !important; margin: 0 0 var(--mantine-spacing-xl) !important;
-    padding-bottom: var(--mantine-spacing-lg); border-bottom: 1px solid var(--border-default);
-  }
-  .document-body[data-columns] .document-body-aside > .mantine-Stack-root {
-    display: grid !important;
-    grid-template-columns: minmax(0, auto) minmax(0, 1fr) minmax(280px, 340px);
-    align-items: start; gap: var(--mantine-spacing-lg) !important;
-  }
-  .document-body[data-columns] .document-body-aside > .mantine-Stack-root > * { margin: 0 !important; }
-  .document-body[data-columns] .document-body-aside img { max-height: 360px; width: auto; }
-  .document-body[data-columns] .document-body-text {
-    display: block !important;
-    columns: 30em;
-    column-gap: calc(var(--mantine-spacing-xl) * 1.5);
-    column-rule: 1px solid var(--border-default);
-    column-fill: balance;
-  }
-  .document-body[data-columns] .document-body-text .note-item > :first-child { break-after: avoid; }
-  .document-body[data-columns] .document-body-text p, .document-body[data-columns] .document-body-text li { orphans: 3; widows: 3; }
-  .document-body[data-columns] .document-body-text > :first-child { margin-top: 0; }
 }

@@ -369,6 +369,18 @@
         "tritan": "Bei Blauschwäche"
       }
     },
+    "documentLayout": {
+      "title": "Dokumentlayout",
+      "description": "Wie du die Seite eines Dokuments auf einem breiten Bildschirm liest. Gilt nur für dich: Alle anderen behalten ihre eigene Wahl.",
+      "names": {
+        "columns": "Zwei Spalten",
+        "single": "Eine Spalte"
+      },
+      "hints": {
+        "columns": "Text und Notizen in zwei ausgeglichenen Spalten, die Bilder oben in der rechten.",
+        "single": "Der Text über die ganze Breite neben den Bildern, wie bisher."
+      }
+    },
     "privacy": {
       "title": "Deine Daten",
       "description": "Lade eine Kopie von allem herunter, was die App über dich speichert, oder lösche dein Konto.",
@@ -695,7 +707,8 @@
       "selectivePlaceholder": "Wer sie sehen kann",
       "relationalLink": "Beziehungslink",
       "relationalLinkHint": "In dieser Notiz geschriebene Erwähnungen zeichnen Pfeile auf der Erwähnungskarte"
-    }
+    },
+    "continued": "{{title}} (Fortsetzung)"
   },
   "files": {
     "title": "Dateien",

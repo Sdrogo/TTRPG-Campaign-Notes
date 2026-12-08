@@ -16,8 +16,8 @@
   test Notes), before and after at 2560px and 1600px, in the project files
   `document-columns-86/` (`*-oggi.png` today, `*-colonne.png` with the
   columns; `prototype.diff` and `prototype-split.js`, not merged).
-- **Status: proposal; layout set by the product owner on 2026-12-08
-  (Decision 3, fourth version), Q1, Q2 and Q4 still open. Earlier, rejected
+- **Status: built 2026-12-08 (see "As built"); layout set by the product
+  owner on 2026-12-08 (Decision 3), Q1-Q4 answered. Earlier, rejected
   mockups: `v1/` (right column), `v2/` (media band on top), `v3/` (columns
   only past the float: "mezza nota è rimasta sotto il blocco immagine"); then split only between whole Notes, unbalanced.**
 
@@ -71,18 +71,13 @@
    switches the columns off while the form is open; read aloud, mentions,
    the glossary highlights and anchors (`#note-…`) work as today.
 
-## Open questions
+## Answers (product owner, 2026-12-08)
 
-- Q1. **Per account or per browser?** Proposed per account (Decision 1),
-  like the palette: one migration. Per browser (localStorage) needs no
-  migration but a laptop and a 4K monitor would share nothing.
-- Q2. **Default**: one column for everyone (proposed, nothing changes until
-  someone turns it on), or columns on by default on wide screens?
-- Q3. ~~Column width~~: answered, two columns, balanced by paragraph.
-- Q4. **Short Documents**: when the text is not longer than the images and
-  the panel, two columns only leave a hole. Proposed: the columns start
-  only when the text is taller than the media block; otherwise the page
-  stays as today.
+- Q1: per account (decision card).
+- Q2: **two columns on by default** ("Colonne attive di default"): the
+  stored value is `single` for one column, null for the default.
+- Q3: two columns, balanced by paragraph.
+- Q4: as proposed: a text no taller than the images stays whole on the left.
 
 ## Units
 
@@ -107,3 +102,20 @@
   paragraph boundary, a split Note continuing with "(continua)"; with a short text (Q4), a narrow Document, the split pane,
   editing, or the preference off, nothing changes.
 - The split function, on its own: boundaries, ties, no Notes, one Note.
+
+## As built (2026-12-08)
+
+- Backend: `users.document_layout` (migration `a6d3f8c2e5b1`, after
+  `b8e2d5f1a3c7`), `DOCUMENT_LAYOUTS = {"single"}`, 422 for anything else,
+  in `GET`/`PATCH /account` and the GDPR export.
+- Frontend: `DocumentLayoutSection` on the Account page;
+  `useDocumentColumns` + `lib/documentColumns.ts` (measure, then split);
+  `NoteList columns` portals the right column's Notes into
+  `.document-columns-rest`; `MarkdownText blocks` slices a split Note
+  (rehype `rehypeSliceBlocks`), so the same Markdown renders on both sides.
+- The minimum width is the Document's own width, 1000px (not a container
+  query): measured with the same `ResizeObserver` as the split.
+- The columns are off while the Document is edited and whenever a pane is
+  open (`?side=`), on the Document page too, not only inside the pane.
+- Inline single-Note editing (until ticket 87 removes it) stays possible in
+  either column; the split is measured again when the Document changes.

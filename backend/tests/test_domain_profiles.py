@@ -12,6 +12,7 @@ from app.domain.profiles import (
     ProfileChanges,
     ProfileFieldTooLongError,
     UnknownColorPaletteError,
+    UnknownDocumentLayoutError,
     google_avatar_source,
     plan_avatar_path,
     plan_google_prefill,
@@ -146,3 +147,16 @@ def test_unknown_color_palette_is_rejected() -> None:
 def test_other_changes_keep_the_color_palette() -> None:
     with_palette = plan_profile_update(CURRENT, _changes(color_palette="protan"))
     assert plan_profile_update(with_palette, _changes(bio="x")).color_palette == "protan"
+
+
+def test_document_layout_is_set_and_cleared() -> None:
+    single = plan_profile_update(CURRENT, _changes(document_layout="single"))
+    assert single.document_layout == "single"
+    assert plan_profile_update(single, _changes(document_layout=None)).document_layout is None
+    assert plan_profile_update(single, _changes(document_layout="")).document_layout is None
+    assert plan_profile_update(single, _changes(bio="x")).document_layout == "single"
+
+
+def test_unknown_document_layout_is_rejected() -> None:
+    with pytest.raises(UnknownDocumentLayoutError):
+        plan_profile_update(CURRENT, _changes(document_layout="three"))

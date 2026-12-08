@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { useAccount } from '../../hooks/useAccount';
+import { useDocumentColumns } from '../../hooks/useDocumentColumns';
+import { useSideDocument } from '../../hooks/useSideDocument';
 import { useMediaQuery } from '@mantine/hooks';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -119,6 +122,9 @@ export function DocumentView({
     target: PromotionTarget;
   } | null>(null);
   const readOnly = useReadOnly();
+  // Ticket 86: two columns on the Document's own page, never in the pane nor
+  // beside one.
+  const sideOpen = Boolean(useSideDocument().sideId);
 
   if (document.isLoading) {
     return <FullPageLoader />;
@@ -158,6 +164,7 @@ export function DocumentView({
           defaultVisibility={defaultVisibility}
           promotion={promoting?.target === 'description' ? promotion : null}
           onPromotionEnd={() => setPromoting(null)}
+          columnsAllowed={withCrumbs && !sideOpen}
           crumbs={
             withCrumbs && room.data
               ? [
@@ -217,6 +224,7 @@ function DocumentPanel({
   defaultVisibility,
   promotion,
   onPromotionEnd,
+  columnsAllowed,
   crumbs,
 }: {
   roomId: string;
@@ -230,6 +238,8 @@ function DocumentPanel({
   promotion: DescriptionPromotion | null;
   /** The promotion was saved or given up. */
   onPromotionEnd: () => void;
+  /** The Document's own page with no pane open: two columns if the reader wants them (ticket 86). */
+  columnsAllowed: boolean;
   crumbs?: Crumb[];
 }) {
   const { t } = useTranslation();
@@ -239,6 +249,20 @@ function DocumentPanel({
     setEditing(false);
     if (promotion) onPromotionEnd();
   };
+  // Ticket 86: read in two balanced columns on a wide page, unless the
+  // reader chose one column; never while editing.
+  const account = useAccount(true);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const textRef = useRef<HTMLDivElement>(null);
+  const asideRef = useRef<HTMLDivElement>(null);
+  const [rest, setRest] = useState<HTMLDivElement | null>(null);
+  const layout = useDocumentColumns(
+    columnsAllowed && !editing && account.data?.documentLayout !== 'single',
+    bodyRef,
+    textRef,
+    asideRef,
+    document,
+  );
   const addOwner = useAddDocumentOwner(roomId, document.id);
   const removeOwner = useRemoveDocumentOwner(roomId, document.id);
   const uploadImages = useUploadDocumentImages(roomId, document.id);
@@ -431,9 +455,11 @@ function DocumentPanel({
             info panel (player, Owners, PDFs). Floated so the text wraps around
             it and takes the full width once past it; narrower when there are
             no images; stacked under the text below `lg` (`.document-body` in
-            index.css). */}
-        <Box className="document-body" data-columns={localStorage.getItem("proto.cols") ?? undefined}>
+            index.css). In two columns (ticket 86) it heads the right column,
+            and the text that does not fit on the left continues under it. */}
+        <Box ref={bodyRef} className="document-body" data-columns={layout.columns || undefined}>
           <Box
+            ref={asideRef}
             className="document-body-aside"
             data-narrow={(document.images.length === 0 && !shownMap && !linkedMap) || undefined}
           >
@@ -531,7 +557,13 @@ function DocumentPanel({
               </Paper>
             </Stack>
           </Box>
-          <Stack gap="md" className="document-body-text" data-tour="document-text" data-tour-fit="content">
+          <Stack
+            ref={textRef}
+            gap="md"
+            className="document-body-text"
+            data-tour="document-text"
+            data-tour-fit="content"
+          >
             {editing ? (
               <DocumentEditForm
                 roomId={roomId}
@@ -561,8 +593,10 @@ function DocumentPanel({
               canAdd={isOwner}
               defaultVisibility={defaultVisibility}
               revealFrom={isMaster ? document : undefined}
+              columns={layout.columns ? { split: layout.split, rest } : undefined}
             />
           </Stack>
+          {layout.columns && <div ref={setRest} className="document-columns-rest" />}
         </Box>
       </Stack>
       {mentionMapOpened && (

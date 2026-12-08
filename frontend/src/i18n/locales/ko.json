@@ -369,6 +369,18 @@
         "tritan": "파랑을 잘 구분하지 못하는 경우"
       }
     },
+    "documentLayout": {
+      "title": "문서 레이아웃",
+      "description": "넓은 화면에서 문서 페이지를 읽는 방식입니다. 나에게만 적용되며 다른 사람은 각자의 선택을 유지합니다.",
+      "names": {
+        "columns": "두 단",
+        "single": "한 단"
+      },
+      "hints": {
+        "columns": "본문과 노트를 균형 잡힌 두 단으로, 이미지는 오른쪽 단 맨 위에.",
+        "single": "이전처럼 이미지 옆에 전체 너비로 본문을 표시합니다."
+      }
+    },
     "privacy": {
       "title": "내 데이터",
       "description": "앱이 나에 대해 보관하는 모든 정보의 사본을 내려받거나 계정을 삭제할 수 있습니다.",
@@ -693,7 +705,8 @@
       "selectivePlaceholder": "볼 수 있는 사람",
       "relationalLink": "관계 링크",
       "relationalLinkHint": "이 노트에 쓴 언급은 언급 지도에 화살표를 그립니다"
-    }
+    },
+    "continued": "{{title}} (계속)"
   },
   "files": {
     "title": "파일",

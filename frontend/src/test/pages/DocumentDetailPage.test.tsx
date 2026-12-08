@@ -1568,3 +1568,76 @@ describe('DocumentDetailPage mention map (spec 36)', () => {
     expect(screen.queryByRole('button', { name: 'Togli dalla pagina del Documento' })).not.toBeInTheDocument();
   });
 });
+
+describe('two columns (ticket 86)', () => {
+  // Every element is 1600px wide, and every observer reports at once.
+  class ReportingObserver {
+    private readonly callback: () => void;
+    constructor(callback: () => void) {
+      this.callback = callback;
+    }
+    observe() {
+      this.callback();
+    }
+    unobserve() {}
+    disconnect() {}
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', ReportingObserver);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      width: 1600,
+      height: 0,
+      top: 0,
+    } as DOMRect);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const body = () => document.querySelector('.document-body') as HTMLElement;
+
+  it('lays a wide Document out in columns by default, and not while editing', async () => {
+    const { user } = render();
+    await screen.findByRole('heading', { name: 'Il Cancello' });
+
+    await waitFor(() => expect(body()).toHaveAttribute('data-columns'));
+    expect(document.querySelector('.document-columns-rest')).toBeInTheDocument();
+
+    await user.click(editButton());
+    expect(body()).not.toHaveAttribute('data-columns');
+  });
+
+  it('keeps one column for a reader who chose it', async () => {
+    mockApi();
+    const answer = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((path, init) =>
+      path === '/account'
+        ? Promise.resolve(rawAccount({ document_layout: 'single' }))
+        : answer(path, init),
+    );
+    render();
+    await screen.findByRole('heading', { name: 'Il Cancello' });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/account'));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    expect(body()).not.toHaveAttribute('data-columns');
+  });
+
+  it('keeps one column with a Document open beside it', async () => {
+    renderWithProviders(
+      <Routes>
+        <Route path="/rooms/:roomId/documents/:documentId" element={<DocumentDetailPage />} />
+      </Routes>,
+      { route: `${DOC}?side=doc-2` },
+    );
+    await screen.findAllByRole('heading', { name: 'Il Cancello' });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    document.querySelectorAll('.document-body').forEach((element) => {
+      expect(element).not.toHaveAttribute('data-columns');
+    });
+  });
+});
