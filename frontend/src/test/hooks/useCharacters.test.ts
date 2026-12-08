@@ -1,7 +1,7 @@
 import { waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '../../lib/apiClient';
-import { rawCharacter } from '../fixtures';
+import { character, rawCharacter } from '../fixtures';
 import { renderHookWithProviders } from '../utils';
 import { useMyCharacters } from '../../hooks/useCharacters';
 
@@ -22,7 +22,7 @@ describe('useMyCharacters', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/characters/mine');
     expect(result.current.data).toEqual([
-      { documentId: 'doc-2', name: 'Aria', imageUrl: 'http://signed/aria.webp' },
+      character({ imageUrl: 'http://signed/aria.webp' }),
     ]);
   });
 

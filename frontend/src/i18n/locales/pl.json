@@ -369,6 +369,18 @@
         "tritan": "Przy słabym widzeniu błękitu"
       }
     },
+    "documentLayout": {
+      "title": "Układ Dokumentów",
+      "description": "Jak czytasz stronę Dokumentu na szerokim ekranie. Tylko dla ciebie: inni zachowują własny wybór.",
+      "names": {
+        "columns": "Dwie kolumny",
+        "single": "Jedna kolumna"
+      },
+      "hints": {
+        "columns": "Tekst i Notatki w dwóch zrównoważonych kolumnach, obrazy na górze prawej.",
+        "single": "Tekst na całej szerokości obok obrazów, jak dotąd."
+      }
+    },
     "privacy": {
       "title": "Twoje dane",
       "description": "Pobierz kopię wszystkiego, co aplikacja przechowuje o tobie, albo usuń swoje konto.",
@@ -699,7 +711,8 @@
       "selectivePlaceholder": "Kto może ją widzieć",
       "relationalLink": "Link relacyjny",
       "relationalLinkHint": "Wzmianki zapisane w tej Notatce rysują strzałki na mapie wzmianek"
-    }
+    },
+    "continued": "{{title}} (ciąg dalszy)"
   },
   "files": {
     "title": "Pliki",
@@ -723,8 +736,20 @@
     "setPlayer": "Ustaw gracza",
     "unlink": "Odłącz {{name}}",
     "postAs": "Pisz jako",
-    "yourself": "Ty ({{name}})",
-    "writtenBy": "gra: {{name}}"
+    "writtenBy": "gra: {{name}}",
+    "picker": {
+      "trigger": "Pisz jako: {{name}}",
+      "you": "Ty",
+      "recent": "Ostatnie",
+      "mentioned": "Wspomniane w tym Dokumencie",
+      "all": "Wszystkie, od A do Z",
+      "allTags": "Wszystkie",
+      "searchLabel": "Szukaj, kto pisze",
+      "searchPlaceholder": "Szukaj po nazwie lub podtytule…",
+      "noMatch": "Nie znaleziono Dokumentu",
+      "keyboardHint": "↑ ↓ wybierz · Enter zatwierdź · Esc zamknij",
+      "hiddenWarning": "Nie wszyscy członkowie widzą ten Dokument: kto go nie widzi, zobaczy komentarz jako napisany przez {{name}}."
+    }
   },
   "comments": {
     "title": "Komentarze",
@@ -801,13 +826,11 @@
       "authorPlaceholder": "Wszyscy autorzy",
       "visibilityLabel": "Filtruj według widoczności",
       "visibilityPlaceholder": "Każda widoczność",
-      "hideDeleted": "Ukryj usunięte"
+      "hideDeleted": "Ukryj usunięte",
+      "filters": "Filtry"
     },
     "new": "Nowy",
     "promotion": {
-      "promote": "Awansuj",
-      "intoDescription": "Do opisu",
-      "intoDocument": "Do nowego dokumentu",
       "promoted": "Awansowany",
       "promotedToDescription": "Awansowany do opisu {{date}}",
       "promotedToDocument": "Awansowany do nowego dokumentu {{date}}",
@@ -822,7 +845,19 @@
       "done": "Komentarz awansowany",
       "imageErrors": "Komentarz awansowany, ale niektórych obrazów nie dodano: {{errors}}",
       "notRecorded": "Dokument został utworzony, ale awansu komentarza nie zapisano: {{reason}}"
-    }
+    },
+    "actions": {
+      "label": "Akcje komentarza: {{name}}",
+      "read": "Czytaj",
+      "organize": "Porządkuj",
+      "master": "Mistrz",
+      "copyLink": "Kopiuj link do komentarza",
+      "linkCopied": "Skopiowano link do komentarza",
+      "promoteIntoDescription": "Przenieś do opisu",
+      "promoteIntoDocument": "Przenieś do nowego Dokumentu"
+    },
+    "newCount": "Nowe: {{count}}",
+    "othersSection": "Wszystkie komentarze"
   },
   "mentions": {
     "listLabel": "Dokumenty i tagi do powiązania",

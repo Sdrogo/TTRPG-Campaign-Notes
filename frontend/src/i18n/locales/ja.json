@@ -369,6 +369,18 @@
         "tritan": "青が見えにくい方向け"
       }
     },
+    "documentLayout": {
+      "title": "ドキュメントのレイアウト",
+      "description": "広い画面でドキュメントのページをどう読むか。あなただけの設定です。他の人はそれぞれの選択を保ちます。",
+      "names": {
+        "columns": "2段組み",
+        "single": "1段組み"
+      },
+      "hints": {
+        "columns": "本文とノートをバランスの取れた2段に。画像は右の段の上に。",
+        "single": "これまでどおり、画像の横に全幅で本文を表示。"
+      }
+    },
     "privacy": {
       "title": "あなたのデータ",
       "description": "アプリが保存しているあなたの情報すべてのコピーをダウンロードするか、アカウントを削除できます。",
@@ -693,7 +705,8 @@
       "selectivePlaceholder": "見られる人",
       "relationalLink": "関係リンク",
       "relationalLinkHint": "このノートに書かれた言及は言及マップに矢印を描きます"
-    }
+    },
+    "continued": "{{title}}(続き)"
   },
   "files": {
     "title": "ファイル",
@@ -717,8 +730,20 @@
     "setPlayer": "プレイヤーを設定",
     "unlink": "{{name}}との関連付けを解除",
     "postAs": "投稿する名義",
-    "yourself": "自分自身({{name}})",
-    "writtenBy": "演じる人: {{name}}"
+    "writtenBy": "演じる人: {{name}}",
+    "picker": {
+      "trigger": "発言者: {{name}}",
+      "you": "自分",
+      "recent": "最近",
+      "mentioned": "このドキュメントで言及",
+      "all": "すべて（A〜Z）",
+      "allTags": "すべて",
+      "searchLabel": "発言者を検索",
+      "searchPlaceholder": "名前またはサブタイトルで検索…",
+      "noMatch": "ドキュメントが見つかりません",
+      "keyboardHint": "↑ ↓ で選択 · Enter で確定 · Esc で閉じる",
+      "hiddenWarning": "このドキュメントはメンバー全員には見えません。見えない人には {{name}} が書いたコメントとして表示されます。"
+    }
   },
   "comments": {
     "title": "コメント",
@@ -780,13 +805,11 @@
       "authorPlaceholder": "すべての投稿者",
       "visibilityLabel": "公開範囲で絞り込む",
       "visibilityPlaceholder": "すべての公開範囲",
-      "hideDeleted": "削除済みを隠す"
+      "hideDeleted": "削除済みを隠す",
+      "filters": "フィルター"
     },
     "new": "新着",
     "promotion": {
-      "promote": "昇格",
-      "intoDescription": "説明に追加",
-      "intoDocument": "新しいドキュメントに",
       "promoted": "昇格済み",
       "promotedToDescription": "{{date}}に説明へ昇格",
       "promotedToDocument": "{{date}}に新しいドキュメントへ昇格",
@@ -801,7 +824,19 @@
       "done": "コメントを昇格しました",
       "imageErrors": "コメントは昇格されましたが、一部の画像は追加されませんでした: {{errors}}",
       "notRecorded": "ドキュメントは作成されましたが、コメントの昇格は記録されませんでした: {{reason}}"
-    }
+    },
+    "actions": {
+      "label": "{{name}} のコメントの操作",
+      "read": "読む",
+      "organize": "整理",
+      "master": "マスター",
+      "copyLink": "コメントへのリンクをコピー",
+      "linkCopied": "コメントへのリンクをコピーしました",
+      "promoteIntoDescription": "説明に昇格",
+      "promoteIntoDocument": "新しいドキュメントに昇格"
+    },
+    "newCount": "新着: {{count}}",
+    "othersSection": "すべてのコメント"
   },
   "mentions": {
     "listLabel": "リンクするドキュメントとタグ",

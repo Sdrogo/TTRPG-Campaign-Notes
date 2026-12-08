@@ -369,6 +369,18 @@
         "tritan": "Para quien ve poco el azul"
       }
     },
+    "documentLayout": {
+      "title": "Diseño de los Documentos",
+      "description": "Cómo lees la página de un Documento en una pantalla ancha. Solo para ti: los demás mantienen su propia elección.",
+      "names": {
+        "columns": "Dos columnas",
+        "single": "Una columna"
+      },
+      "hints": {
+        "columns": "Texto y Notas en dos columnas equilibradas, las imágenes arriba en la derecha.",
+        "single": "El texto a todo el ancho junto a las imágenes, como antes."
+      }
+    },
     "privacy": {
       "title": "Tus datos",
       "description": "Descarga una copia de todo lo que la app guarda sobre ti, o elimina tu cuenta.",
@@ -695,7 +707,8 @@
       "selectivePlaceholder": "Quién puede verla",
       "relationalLink": "Enlace relacional",
       "relationalLinkHint": "Las menciones escritas en esta Nota dibujan flechas en el mapa de menciones"
-    }
+    },
+    "continued": "{{title}} (continúa)"
   },
   "files": {
     "title": "Archivos",
@@ -719,8 +732,20 @@
     "setPlayer": "Asignar jugador",
     "unlink": "Desvincular a {{name}}",
     "postAs": "Escribir como",
-    "yourself": "Tú mismo ({{name}})",
-    "writtenBy": "interpretado por {{name}}"
+    "writtenBy": "interpretado por {{name}}",
+    "picker": {
+      "trigger": "Escribir como: {{name}}",
+      "you": "Tú",
+      "recent": "Recientes",
+      "mentioned": "Citados en este Documento",
+      "all": "Todos, de la A a la Z",
+      "allTags": "Todos",
+      "searchLabel": "Buscar quién escribe",
+      "searchPlaceholder": "Buscar por nombre o subtítulo…",
+      "noMatch": "No se encontró ningún Documento",
+      "keyboardHint": "↑ ↓ para elegir · Intro para confirmar · Esc para cerrar",
+      "hiddenWarning": "No todos los miembros ven este Documento: quien no lo ve leerá el comentario como escrito por {{name}}."
+    }
   },
   "comments": {
     "title": "Comentarios",
@@ -787,13 +812,11 @@
       "authorPlaceholder": "Todos los autores",
       "visibilityLabel": "Filtrar por visibilidad",
       "visibilityPlaceholder": "Cualquier visibilidad",
-      "hideDeleted": "Ocultar eliminados"
+      "hideDeleted": "Ocultar eliminados",
+      "filters": "Filtros"
     },
     "new": "Nuevo",
     "promotion": {
-      "promote": "Promover",
-      "intoDescription": "A la descripción",
-      "intoDocument": "A un Documento nuevo",
       "promoted": "Promovido",
       "promotedToDescription": "Promovido a la descripción el {{date}}",
       "promotedToDocument": "Promovido a un Documento nuevo el {{date}}",
@@ -808,7 +831,19 @@
       "done": "Comentario promovido",
       "imageErrors": "Comentario promovido, pero algunas imágenes no se añadieron: {{errors}}",
       "notRecorded": "El Documento se ha creado, pero no se registró la promoción del comentario: {{reason}}"
-    }
+    },
+    "actions": {
+      "label": "Acciones del comentario de {{name}}",
+      "read": "Leer",
+      "organize": "Organizar",
+      "master": "Máster",
+      "copyLink": "Copiar enlace al comentario",
+      "linkCopied": "Enlace al comentario copiado",
+      "promoteIntoDescription": "Promover a la descripción",
+      "promoteIntoDocument": "Promover a un nuevo Documento"
+    },
+    "newCount": "Nuevos: {{count}}",
+    "othersSection": "Todos los comentarios"
   },
   "mentions": {
     "listLabel": "Documentos y Etiquetas que enlazar",

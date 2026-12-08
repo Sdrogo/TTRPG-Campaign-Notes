@@ -290,6 +290,9 @@ class UserProfile:
     avatar_path: str | None = None
     # The map palette this user sees (spec 78); None is the standard one.
     color_palette: str | None = None
+    # Document page layout (ticket 86): 'single', or None for the default
+    # two columns on wide screens.
+    document_layout: str | None = None
     # Whether the Google name/picture were already offered as defaults. They
     # are copied once; after that the profile is entirely the user's.
     google_prefilled: bool = False

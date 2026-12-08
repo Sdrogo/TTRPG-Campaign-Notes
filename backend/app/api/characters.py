@@ -20,7 +20,7 @@ from app.auth.dependencies import CurrentUserDep
 from app.db import documents_repo
 from app.db.session import SessionDep
 from app.domain.characters import postable_characters
-from app.domain.models import Document, Membership, RoomRole
+from app.domain.models import Document, DocumentVisibility, Membership, RoomRole
 from app.i18n.dependencies import LocaleDep
 
 router = APIRouter(prefix="/rooms/{room_id}/characters", tags=["characters"])
@@ -29,11 +29,18 @@ router = APIRouter(prefix="/rooms/{room_id}/characters", tags=["characters"])
 class CharacterResponse(BaseModel):
     """A Character as a Comment or the composer's picker shows it: the
     Document's name and the image that leads it for this viewer (a signed
-    link, or None when it has no image the viewer may see)."""
+    link, or None when it has no image the viewer may see). Subtitle, Tags,
+    player and visibility let the "Post as" picker search, filter by Main Tag
+    and warn when the Players won't see the Document (spec 88); all of it is
+    already shown to whoever sees the Document."""
 
     document_id: uuid.UUID
     name: str
     image_url: str | None
+    subtitle: str | None = None
+    tag_ids: list[uuid.UUID] = []
+    played_by: uuid.UUID | None = None
+    visibility: DocumentVisibility = DocumentVisibility.ROOM
 
 
 async def _character_responses(
@@ -42,7 +49,8 @@ async def _character_responses(
     """Serializes Documents already known to be visible to `viewer`. The
     image is the first one the viewer may see in the gallery order (the
     favorite, unless it's a Comment attachment hidden from them), as on the
-    Document's card; all of them are signed in one request."""
+    Document's card; all of them are signed in one request, and the Tags come
+    in one query."""
     images = await get_visible_images_for_documents(
         session, [document.id for document in documents], viewer
     )
@@ -50,6 +58,9 @@ async def _character_responses(
         document.id: images[document.id][0] for document in documents if images.get(document.id)
     }
     urls = await sign_images(leading.values())
+    tag_ids = await documents_repo.list_tag_ids_for_documents(
+        session, [document.id for document in documents]
+    )
     return [
         CharacterResponse(
             document_id=document.id,
@@ -57,6 +68,10 @@ async def _character_responses(
             image_url=(
                 urls.get(leading[document.id].storage_path) if document.id in leading else None
             ),
+            subtitle=document.subtitle,
+            tag_ids=sorted(tag_ids.get(document.id, []), key=str),
+            played_by=document.played_by,
+            visibility=document.visibility,
         )
         for document in documents
     ]

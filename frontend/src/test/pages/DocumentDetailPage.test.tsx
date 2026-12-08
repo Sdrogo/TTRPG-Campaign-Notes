@@ -108,7 +108,7 @@ function render() {
 
 /** Opens the Document's Actions menu (ticket 84 Decision 8). */
 async function openActions(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole('button', { name: /^Azioni per(?! la Nota)/ }));
+  await user.click(await screen.findByRole('button', { name: /^Azioni per(?! la Nota| il commento)/ }));
 }
 
 const editButton = () => screen.getByRole('button', { name: 'Modifica' });
@@ -389,7 +389,7 @@ describe('on a phone', () => {
   it('shows "Modifica" beside the Actions menu, with the rest inside it', async () => {
     const { user } = render();
 
-    const menu = await screen.findByRole('button', { name: /^Azioni per(?! la Nota)/ });
+    const menu = await screen.findByRole('button', { name: /^Azioni per(?! la Nota| il commento)/ });
     expect(menu).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('button', { name: 'Modifica' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: /Esporta il Documento/ })).not.toBeInTheDocument();
@@ -404,7 +404,7 @@ describe('on a phone', () => {
     routes.members = [rawMember({ user_id: 'user-1', role: 'player' })];
     const { user } = render();
 
-    await user.click(await screen.findByRole('button', { name: /^Azioni per(?! la Nota)/ }));
+    await user.click(await screen.findByRole('button', { name: /^Azioni per(?! la Nota| il commento)/ }));
     expect(screen.queryByRole('button', { name: 'Modifica' })).not.toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: /^Storico/ })).not.toBeInTheDocument();
   });
@@ -1192,10 +1192,25 @@ describe('promoting a Comment (spec 19c)', () => {
     );
   });
 
+  // Promotion sits in the Comment's "Azioni" menu (spec 88_3).
+  async function promote(
+    user: ReturnType<typeof userEvent.setup>,
+    target: 'Nella descrizione' | 'In un nuovo Documento',
+  ) {
+    await user.click(await screen.findByRole('button', { name: /^Azioni per il commento di/ }));
+    await user.click(
+      await screen.findByRole('menuitem', {
+        name:
+          target === 'Nella descrizione'
+            ? 'Promuovi nella descrizione'
+            : 'Promuovi in un nuovo Documento',
+      }),
+    );
+  }
+
   async function startPromotion(target: 'Nella descrizione' | 'In un nuovo Documento') {
     const { user } = render();
-    await user.click(await screen.findByRole('button', { name: 'Promuovi' }));
-    await user.click(await screen.findByRole('menuitem', { name: target }));
+    await promote(user, target);
     return user;
   }
 
@@ -1215,8 +1230,7 @@ describe('promoting a Comment (spec 19c)', () => {
     await user.click(screen.getAllByRole('button', { name: 'Modifica' })[0]);
     await user.type(screen.getByRole('textbox', { name: /^Nome/ }), ' antico');
 
-    await user.click(await screen.findByRole('button', { name: 'Promuovi' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Nella descrizione' }));
+    await promote(user, 'Nella descrizione');
 
     expect(screen.getByRole('textbox', { name: /^Nome/ })).toHaveValue('Il Cancello antico');
     expect(screen.getByRole('combobox', { name: /Descrizione/ })).toHaveValue(
@@ -1566,5 +1580,78 @@ describe('DocumentDetailPage mention map (spec 36)', () => {
     expect(button()).not.toBeInTheDocument();
     expect(await screen.findByRole('region', { name: 'La Corte' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Togli dalla pagina del Documento' })).not.toBeInTheDocument();
+  });
+});
+
+describe('two columns (ticket 86)', () => {
+  // Every element is 1600px wide, and every observer reports at once.
+  class ReportingObserver {
+    private readonly callback: () => void;
+    constructor(callback: () => void) {
+      this.callback = callback;
+    }
+    observe() {
+      this.callback();
+    }
+    unobserve() {}
+    disconnect() {}
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', ReportingObserver);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      width: 1600,
+      height: 0,
+      top: 0,
+    } as DOMRect);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const body = () => document.querySelector('.document-body') as HTMLElement;
+
+  it('lays a wide Document out in columns by default, and not while editing', async () => {
+    const { user } = render();
+    await screen.findByRole('heading', { name: 'Il Cancello' });
+
+    await waitFor(() => expect(body()).toHaveAttribute('data-columns'));
+    expect(document.querySelector('.document-columns-rest')).toBeInTheDocument();
+
+    await user.click(editButton());
+    expect(body()).not.toHaveAttribute('data-columns');
+  });
+
+  it('keeps one column for a reader who chose it', async () => {
+    mockApi();
+    const answer = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((path, init) =>
+      path === '/account'
+        ? Promise.resolve(rawAccount({ document_layout: 'single' }))
+        : answer(path, init),
+    );
+    render();
+    await screen.findByRole('heading', { name: 'Il Cancello' });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/account'));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    expect(body()).not.toHaveAttribute('data-columns');
+  });
+
+  it('keeps one column with a Document open beside it', async () => {
+    renderWithProviders(
+      <Routes>
+        <Route path="/rooms/:roomId/documents/:documentId" element={<DocumentDetailPage />} />
+      </Routes>,
+      { route: `${DOC}?side=doc-2` },
+    );
+    await screen.findAllByRole('heading', { name: 'Il Cancello' });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    document.querySelectorAll('.document-body').forEach((element) => {
+      expect(element).not.toHaveAttribute('data-columns');
+    });
   });
 });

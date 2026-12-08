@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../utils';
 import { apiFetch } from '../../../lib/apiClient';
-import { notifyError } from '../../../lib/notify';
-import { rawComment } from '../../fixtures';
+import { notifyError, notifySuccess } from '../../../lib/notify';
+import { character, rawComment } from '../../fixtures';
 import { CommentItem } from '../../../components/comments/CommentItem';
 import { stopSpeech } from '../../../lib/speechPlayer';
 import { installFakeSpeech } from '../../speech';
@@ -27,7 +27,7 @@ function member(overrides: Partial<Member> = {}): Member {
 }
 
 vi.mock('../../../lib/apiClient', () => ({ apiFetch: vi.fn() }));
-vi.mock('../../../lib/notify', () => ({ notifyError: vi.fn() }));
+vi.mock('../../../lib/notify', () => ({ notifyError: vi.fn(), notifySuccess: vi.fn() }));
 
 const members = [member(), member({ userId: 'user-2', displayName: 'Master' })];
 
@@ -62,8 +62,8 @@ function comment(overrides: Partial<Comment> = {}): Comment {
   };
 }
 
-const aria: Character = { documentId: 'doc-2', name: 'Aria', imageUrl: 'http://signed/aria.webp' };
-const bram: Character = { documentId: 'doc-3', name: 'Bram', imageUrl: null };
+const aria: Character = character({ documentId: 'doc-2', name: 'Aria', imageUrl: 'http://signed/aria.webp' });
+const bram: Character = character({ documentId: 'doc-3', name: 'Bram' });
 
 function render(
   overrides: Partial<Comment> = {},
@@ -86,6 +86,11 @@ function render(
     />,
   );
   return { onUpdate, onDelete, user: userEvent.setup() };
+}
+
+// Everything but Reply sits in the Comment's "Azioni" menu (spec 88_3).
+async function openActions(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: /^Azioni per il commento di/ }));
 }
 
 describe('CommentItem', () => {
@@ -150,19 +155,21 @@ describe('CommentItem', () => {
 
 describe('permissions', () => {
   // The backend decides these per viewer and the UI must not re-derive them.
-  it('offers no actions when the viewer may do neither', () => {
-    render({ canEdit: false, canDelete: false });
+  it('offers no actions when the viewer may do neither', async () => {
+    const { user } = render({ canEdit: false, canDelete: false });
+    await openActions(user);
 
-    expect(screen.queryByText('Modifica')).not.toBeInTheDocument();
-    expect(screen.queryByText('Elimina')).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Modifica' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Elimina' })).not.toBeInTheDocument();
   });
 
   // The Master can delete for moderation but may not edit someone's words.
-  it('can offer delete without edit', () => {
-    render({ canEdit: false, canDelete: true });
+  it('can offer delete without edit', async () => {
+    const { user } = render({ canEdit: false, canDelete: true });
+    await openActions(user);
 
-    expect(screen.queryByText('Modifica')).not.toBeInTheDocument();
-    expect(screen.getByText('Elimina')).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Modifica' })).not.toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Elimina' })).toBeInTheDocument();
   });
 });
 
@@ -170,7 +177,8 @@ describe('editing', () => {
   it('opens the composer with the current text', async () => {
     const { user } = render();
 
-    await user.click(screen.getByText('Modifica'));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Modifica' }));
 
     expect(screen.getByRole('combobox', { name: 'Testo del commento' })).toHaveValue(
       'Ricordate il sigillo.',
@@ -180,14 +188,16 @@ describe('editing', () => {
   it('hides the meta line while editing', async () => {
     const { user } = render();
 
-    await user.click(screen.getByText('Modifica'));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Modifica' }));
 
     expect(screen.queryByRole('time')).not.toBeInTheDocument();
   });
 
   it('returns to the Comment on cancel', async () => {
     const { user } = render();
-    await user.click(screen.getByText('Modifica'));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Modifica' }));
 
     await user.click(screen.getByRole('button', { name: 'Annulla' }));
 
@@ -196,7 +206,8 @@ describe('editing', () => {
 
   it('reports the edited values', async () => {
     const { onUpdate, user } = render();
-    await user.click(screen.getByText('Modifica'));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Modifica' }));
 
     await user.clear(screen.getByRole('combobox', { name: 'Testo del commento' }));
     await user.type(screen.getByRole('combobox', { name: 'Testo del commento' }), 'Nuovo testo');
@@ -213,7 +224,8 @@ describe('deleting', () => {
   it('asks before deleting', async () => {
     const { onDelete, user } = render();
 
-    await user.click(screen.getByText('Elimina'));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Elimina' }));
 
     expect(screen.getByText('Eliminare questo commento?')).toBeInTheDocument();
     expect(onDelete).not.toHaveBeenCalled();
@@ -226,7 +238,8 @@ describe('deleting', () => {
       images: [{ id: 'image-1', url: 'http://a/1.webp', isFavorite: false }],
     });
 
-    await user.click(screen.getByText('Elimina'));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Elimina' }));
 
     expect(screen.getByText(/Anche le sue immagini verranno rimosse/)).toBeInTheDocument();
   });
@@ -234,25 +247,26 @@ describe('deleting', () => {
   it('omits that warning when there are no images', async () => {
     const { user } = render();
 
-    await user.click(screen.getByText('Elimina'));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Elimina' }));
 
     expect(screen.queryByText(/Anche le sue immagini verranno rimosse/)).not.toBeInTheDocument();
   });
 
   it('deletes once confirmed', async () => {
     const { onDelete, user } = render();
-    await user.click(screen.getByText('Elimina'));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Elimina' }));
 
-    // Both the trigger and the confirmation read "Elimina"; the confirmation
-    // is the one rendered inside the popover, so it comes last.
-    await user.click(screen.getAllByRole('button', { name: 'Elimina' }).at(-1)!);
+    await user.click(screen.getByRole('button', { name: 'Elimina' }));
 
     expect(onDelete).toHaveBeenCalled();
   });
 
   it('deletes nothing when dismissed', async () => {
     const { onDelete, user } = render();
-    await user.click(screen.getByText('Elimina'));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Elimina' }));
 
     await user.click(screen.getByRole('button', { name: 'Annulla' }));
 
@@ -337,7 +351,8 @@ describe('in character', () => {
       images: [{ id: 'image-1', url: 'http://a/1.webp', isFavorite: false }],
     });
 
-    await user.click(screen.getByRole('button', { name: /Aria/ }));
+    expect(screen.getByRole('img', { name: 'Immagine 1 del commento di Aria' })).toBeInTheDocument();
+    await user.click(screen.getByRole('img', { name: 'Immagine 1 del commento di Aria' }));
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
@@ -345,18 +360,20 @@ describe('in character', () => {
   it('offers no "Post as" while editing when there is nothing to write as', async () => {
     const { user } = render();
 
-    await user.click(screen.getByText('Modifica'));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Modifica' }));
 
-    expect(screen.queryByRole('combobox', { name: 'Scrivi come' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Scrivi come/ })).not.toBeInTheDocument();
   });
 
   it("keeps the Comment's Character when the choice is left alone", async () => {
     // Bram isn't among the Characters the author may write as any more, but
     // stays pickable: an unchanged choice is omitted, so the backend keeps it.
     const { onUpdate, user } = render({ asCharacter: bram }, 'user-1', [aria]);
-    await user.click(screen.getByText('Modifica'));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Modifica' }));
 
-    expect(screen.getByRole('combobox', { name: 'Scrivi come' })).toHaveValue('Bram');
+    expect(screen.getByRole('button', { name: 'Scrivi come: Bram' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Salva' }));
 
     expect(onUpdate.mock.calls[0][0].asDocumentId).toBeUndefined();
@@ -364,10 +381,11 @@ describe('in character', () => {
 
   it('sends a changed Character', async () => {
     const { onUpdate, user } = render({}, 'user-1', [aria]);
-    await user.click(screen.getByText('Modifica'));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Modifica' }));
 
-    await user.click(screen.getByRole('combobox', { name: 'Scrivi come' }));
-    await user.click(screen.getByRole('option', { name: 'Aria' }));
+    await user.click(screen.getByRole('button', { name: /^Scrivi come/ }));
+    await user.click(screen.getByRole('option', { name: /Aria/ }));
     await user.click(screen.getByRole('button', { name: 'Salva' }));
 
     expect(onUpdate.mock.calls[0][0].asDocumentId).toBe('doc-2');
@@ -375,17 +393,19 @@ describe('in character', () => {
 
   it('starts the edit on the current Character when the author still plays it', async () => {
     const { user } = render({ asCharacter: aria }, 'user-1', [aria]);
-    await user.click(screen.getByText('Modifica'));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Modifica' }));
 
-    expect(screen.getByRole('combobox', { name: 'Scrivi come' })).toHaveValue('Aria');
+    expect(screen.getByRole('button', { name: 'Scrivi come: Aria' })).toBeInTheDocument();
   });
 
   it('turns an in-character Comment back into a plain one', async () => {
     const { onUpdate, user } = render({ asCharacter: aria }, 'user-1', [aria]);
-    await user.click(screen.getByText('Modifica'));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Modifica' }));
 
-    await user.click(screen.getByRole('combobox', { name: 'Scrivi come' }));
-    await user.click(screen.getByRole('option', { name: 'Te stesso (Giocatore)' }));
+    await user.click(screen.getByRole('button', { name: /^Scrivi come/ }));
+    await user.click(screen.getByRole('option', { name: /Te stesso/ }));
     await user.click(screen.getByRole('button', { name: 'Salva' }));
 
     expect(onUpdate.mock.calls[0][0].asDocumentId).toBeNull();
@@ -446,24 +466,28 @@ describe('CommentItem pin and resolve (spec 19c)', () => {
   }
 
   // The backend's flags decide: nothing is offered without them.
-  it('offers neither action without canPin and canResolve', () => {
-    renderWithFlag();
+  it('offers neither action without canPin and canResolve', async () => {
+    const { user } = renderWithFlag();
+    await openActions(user);
 
-    expect(screen.queryByRole('button', { name: 'Fissa' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Segna come risolto' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Fissa' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Segna come risolto' })).not.toBeInTheDocument();
   });
 
-  it('offers nothing without a handler, even when allowed', () => {
-    render({ canPin: true, canResolve: true });
+  it('offers nothing without a handler, even when allowed', async () => {
+    const { user } = render({ canPin: true, canResolve: true });
+    await openActions(user);
 
-    expect(screen.queryByRole('button', { name: 'Fissa' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Fissa' })).not.toBeInTheDocument();
   });
 
   it('pins and resolves an open Comment', async () => {
     const { onSetFlag, user } = renderWithFlag({ canPin: true, canResolve: true });
 
-    await user.click(screen.getByRole('button', { name: 'Fissa' }));
-    await user.click(screen.getByRole('button', { name: 'Segna come risolto' }));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Fissa' }));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Segna come risolto' }));
 
     expect(onSetFlag.mock.calls).toEqual([
       ['pin', true],
@@ -483,8 +507,10 @@ describe('CommentItem pin and resolve (spec 19c)', () => {
     expect(screen.getByText('Fissato')).toBeInTheDocument();
     await user.hover(screen.getByText('Risolto'));
     expect(await screen.findByText(/Risolto da Master/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Togli dai fissati' }));
-    await user.click(screen.getByRole('button', { name: 'Riapri' }));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Togli dai fissati' }));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Riapri' }));
 
     expect(onSetFlag.mock.calls).toEqual([
       ['pin', false],
@@ -499,11 +525,12 @@ describe('CommentItem pin and resolve (spec 19c)', () => {
     expect(await screen.findByText(/Risolto da Utente sconosciuto/)).toBeInTheDocument();
   });
 
-  it('disables both actions while a change is on its way', () => {
-    renderWithFlag({ canPin: true, canResolve: true }, true);
+  it('disables both actions while a change is on its way', async () => {
+    const { user } = renderWithFlag({ canPin: true, canResolve: true }, true);
+    await openActions(user);
 
-    expect(screen.getByRole('button', { name: 'Fissa' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Segna come risolto' })).toBeDisabled();
+    expect(screen.getByRole('menuitem', { name: 'Fissa' })).toBeDisabled();
+    expect(screen.getByRole('menuitem', { name: 'Segna come risolto' })).toBeDisabled();
   });
 });
 
@@ -527,23 +554,25 @@ describe('CommentItem promotion (spec 19c)', () => {
     return { onPromote, user: userEvent.setup() };
   }
 
-  it('offers promotion only where the backend allows it and a handler exists', () => {
-    renderWithPromote();
-    expect(screen.queryByRole('button', { name: 'Promuovi' })).not.toBeInTheDocument();
+  it('offers promotion only where the backend allows it and a handler exists', async () => {
+    const { user } = renderWithPromote();
+    await openActions(user);
+    expect(screen.queryByRole('menuitem', { name: /^Promuovi/ })).not.toBeInTheDocument();
   });
 
-  it('offers nothing without a handler, even when allowed', () => {
-    render({ canPromote: true });
-    expect(screen.queryByRole('button', { name: 'Promuovi' })).not.toBeInTheDocument();
+  it('offers nothing without a handler, even when allowed', async () => {
+    const { user } = render({ canPromote: true });
+    await openActions(user);
+    expect(screen.queryByRole('menuitem', { name: /^Promuovi/ })).not.toBeInTheDocument();
   });
 
   it('promotes into the description or a new Document', async () => {
     const { onPromote, user } = renderWithPromote({ canPromote: true });
 
-    await user.click(screen.getByRole('button', { name: 'Promuovi' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Nella descrizione' }));
-    await user.click(screen.getByRole('button', { name: 'Promuovi' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'In un nuovo Documento' }));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Promuovi nella descrizione' }));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Promuovi in un nuovo Documento' }));
 
     expect(onPromote.mock.calls).toEqual([['description'], ['document']]);
   });
@@ -607,16 +636,24 @@ describe('revealing a Comment', () => {
   it('offers the Reveal action on a Comment the Room does not see', async () => {
     const { onReveal, user } = renderWithReveal({ visibility: 'master' });
 
-    await user.click(screen.getByRole('button', { name: 'Rivela' }));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Rivela' }));
 
     expect(onReveal).toHaveBeenCalled();
   });
 
-  it('offers nothing to reveal on a Room Comment or a deleted one', () => {
-    renderWithReveal({ visibility: 'room' });
-    renderWithReveal({ visibility: 'master', deleted: true });
+  it('offers nothing to reveal on a Room Comment', async () => {
+    const { user } = renderWithReveal({ visibility: 'room' });
+    await openActions(user);
 
-    expect(screen.queryByRole('button', { name: 'Rivela' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Rivela' })).not.toBeInTheDocument();
+  });
+
+  it('offers nothing to reveal on a deleted Comment', async () => {
+    const { user } = renderWithReveal({ visibility: 'master', deleted: true });
+    await openActions(user);
+
+    expect(screen.queryByRole('menuitem', { name: 'Rivela' })).not.toBeInTheDocument();
   });
 
   it('marks a Comment this visit opened as revealed', () => {
@@ -635,10 +672,11 @@ describe('hearing a Comment (spec 30)', () => {
     uninstall = undefined;
   });
 
-  it('offers "Ascolta" only where the browser can speak', () => {
-    render();
+  it('offers "Ascolta" only where the browser can speak', async () => {
+    const { user } = render();
+    await openActions(user);
 
-    expect(screen.queryByRole('button', { name: 'Ascolta' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Ascolta' })).not.toBeInTheDocument();
   });
 
   it('reads who wrote it, then the text, and stops on "Interrompi"', async () => {
@@ -646,12 +684,15 @@ describe('hearing a Comment (spec 30)', () => {
     uninstall = fake.uninstall;
     const { user } = render();
 
-    await user.click(screen.getByRole('button', { name: 'Ascolta' }));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Ascolta' }));
 
     expect(fake.speech.spoken.map((u) => u.text)).toEqual(['Giocatore ha scritto.']);
-    await user.click(screen.getByRole('button', { name: 'Interrompi' }));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Interrompi' }));
     expect(fake.speech.cancel).toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Ascolta' })).toBeInTheDocument();
+    await openActions(user);
+    expect(screen.getByRole('menuitem', { name: 'Ascolta' })).toBeInTheDocument();
   });
 
   it('reads a Comment posted as a Character under the Character', async () => {
@@ -659,7 +700,8 @@ describe('hearing a Comment (spec 30)', () => {
     uninstall = fake.uninstall;
     const { user } = render({ asCharacter: aria }, 'user-1', [aria]);
 
-    await user.click(screen.getByRole('button', { name: 'Ascolta' }));
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Ascolta' }));
 
     expect(fake.speech.spoken[0].text).toBe('Aria ha scritto.');
   });
@@ -669,6 +711,51 @@ describe('hearing a Comment (spec 30)', () => {
     uninstall = fake.uninstall;
     render({ deleted: true, body: '' });
 
-    expect(screen.queryByRole('button', { name: 'Ascolta' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Ascolta' })).not.toBeInTheDocument();
+  });
+});
+
+// Spec 88_3: the link search and "Mentioned in" already lead to.
+describe('copying a link to the Comment', () => {
+  it('copies the address of the Comment and says so', async () => {
+    const { user } = render();
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    await openActions(user);
+
+    await user.click(screen.getByRole('menuitem', { name: 'Copia link al commento' }));
+
+    expect(write).toHaveBeenCalledWith(`${window.location.origin}${window.location.pathname}#comment-comment-1`);
+    await vi.waitFor(() => expect(notifySuccess).toHaveBeenCalledWith('Link al commento copiato'));
+  });
+
+  it('reports a clipboard that refuses', async () => {
+    const { user } = render();
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));
+    await openActions(user);
+
+    await user.click(screen.getByRole('menuitem', { name: 'Copia link al commento' }));
+
+    await vi.waitFor(() => expect(notifyError).toHaveBeenCalled());
+  });
+
+  it('offers no link on a deleted Comment', async () => {
+    const { user } = render({ deleted: true, body: '' });
+    await openActions(user);
+
+    expect(screen.queryByRole('menuitem', { name: 'Copia link al commento' })).not.toBeInTheDocument();
+  });
+});
+
+describe('the delete confirmation', () => {
+  it('closes without deleting on Escape', async () => {
+    const { onDelete, user } = render();
+    await openActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Elimina' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(onDelete).not.toHaveBeenCalled();
   });
 });

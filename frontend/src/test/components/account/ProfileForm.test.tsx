@@ -15,6 +15,7 @@ function profile(overrides: Partial<AccountProfile> = {}): AccountProfile {
     bio: 'Due righe.',
     avatarUrl: null,
     colorPalette: 'standard',
+    documentLayout: 'columns',
     ...overrides,
   };
 }

@@ -20,7 +20,12 @@ export interface AccountProfile extends UserIdentity {
   appAdmin?: boolean;
   /** The map palette this user sees (spec 78); 'standard' when none was picked. */
   colorPalette: ColorPalette;
+  /** How Document pages are laid out (ticket 86); 'columns' unless one column was picked. */
+  documentLayout: DocumentLayout;
 }
+
+/** Two balanced columns on wide screens (the default), or one column. */
+export type DocumentLayout = 'columns' | 'single';
 
 /** The Account page form's values. Blank strings stand for unset fields (see `toProfilePatch`). */
 export interface ProfileFormValues {

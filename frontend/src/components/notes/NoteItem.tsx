@@ -38,6 +38,9 @@ interface NoteItemProps {
   revealed?: boolean;
   /** The Master's Reveal action (spec 22 Decision 1); absent for everyone else. */
   onReveal?: () => void;
+  /** Only the first blocks of its text: the rest continues in the right
+   * column of a Document read in two columns (ticket 86). */
+  blocks?: [number, number?];
 }
 
 /**
@@ -63,6 +66,7 @@ export function NoteItem({
   deleting,
   revealed = false,
   onReveal,
+  blocks,
 }: NoteItemProps) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
@@ -216,7 +220,7 @@ export function NoteItem({
         </Group>
       )}
       {note.description && (
-        <MarkdownText text={note.description} style={{ overflowWrap: 'anywhere' }} />
+        <MarkdownText text={note.description} blocks={blocks} style={{ overflowWrap: 'anywhere' }} />
       )}
 
       <Modal

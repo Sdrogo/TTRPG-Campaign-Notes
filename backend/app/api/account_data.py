@@ -58,6 +58,7 @@ class ExportedProfile(BaseModel):
     bio: str | None
     avatar_url: str | None
     color_palette: str | None
+    document_layout: str | None
     created_at: datetime | None
 
 
@@ -310,6 +311,7 @@ async def export_personal_data(
             bio=profile.bio,
             avatar_url=avatar_urls.get(profile.avatar_path) if profile.avatar_path else None,
             color_palette=profile.color_palette,
+            document_layout=profile.document_layout,
             created_at=row.created_at if row else None,
         ),
         rooms=[

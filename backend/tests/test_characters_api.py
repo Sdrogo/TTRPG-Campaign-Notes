@@ -370,3 +370,36 @@ async def test_my_characters_for_the_composer(
     assert other == []
     assert [c["name"] for c in master] == ["Aria", "Hidden", "Ireena", "zed"]
     assert outsider.status_code == 403
+
+
+async def test_my_characters_carry_what_the_picker_filters_on(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    """Spec 88: subtitle, Tags, player and visibility for the "Post as" picker."""
+    room = await _room(client, make_token)
+    tag = await client.post(
+        f"/rooms/{room.id}/tags", json={"name": "Villains"}, headers=room.master.headers
+    )
+    assert tag.status_code == 201, tag.text
+    tag_id = tag.json()["id"]
+    await _document(client, room, "Kaito", subtitle="Host", tag_ids=[tag_id])
+    secret = await _document(client, room, "Secret", visibility="master")
+    jun = await _document(client, room, "Jun")
+    await _link(client, room, jun, room.player.id)
+
+    master = {
+        c["name"]: c
+        for c in (await client.get(room.mine_url(), headers=room.master.headers)).json()
+    }
+    mine = (await client.get(room.mine_url(), headers=room.player.headers)).json()
+
+    assert master["Kaito"]["subtitle"] == "Host"
+    assert master["Kaito"]["tag_ids"] == [tag_id]
+    assert master["Kaito"]["played_by"] is None
+    assert master["Kaito"]["visibility"] == "room"
+    assert master["Secret"]["visibility"] == "master"
+    assert master["Secret"]["document_id"] == secret
+    assert master["Jun"]["played_by"] == room.player.id
+    assert master["Jun"]["subtitle"] is None and master["Jun"]["tag_ids"] == []
+    assert [c["document_id"] for c in mine] == [jun]
+    assert mine[0]["played_by"] == room.player.id

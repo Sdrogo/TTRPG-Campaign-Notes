@@ -47,3 +47,19 @@ describe('Compact touch targets', () => {
     expect(declarations(touch, '.mantine-Badge-root:has(.compact-touch-target)')).toMatch(/overflow:\s*visible/);
   });
 });
+
+describe('Document in two columns (ticket 86)', () => {
+  it('puts the text on the left, the images and the rest on the right, justified', () => {
+    expect(declarations(css, '.document-body[data-columns]')).toMatch(
+      /grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 1fr\)/,
+    );
+    expect(declarations(css, '.document-body[data-columns] > .document-body-text')).toMatch(/grid-row:\s*1 \/ span 2/);
+    const aside = declarations(css, '.document-body[data-columns] > .document-body-aside');
+    expect(aside).toMatch(/grid-column:\s*2/);
+    expect(aside).toMatch(/float:\s*none/);
+    expect(declarations(css, '.document-body[data-columns] > .document-columns-rest')).toMatch(/grid-row:\s*2/);
+    const text = declarations(css, '.document-body[data-columns] .markdown-text');
+    expect(text).toMatch(/text-align:\s*justify/);
+    expect(text).toMatch(/hyphens:\s*auto/);
+  });
+});
