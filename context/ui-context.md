@@ -971,7 +971,18 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   header with the name, an "Apri il Documento" icon link and a close
   button, then the whole `DocumentView`). The divider is 8 px, a
   `role="separator"` moved by pointer or arrow keys (5% steps), each pane
-  at least 320 px; the ratio is kept in `localStorage` (`splitView.ratio`). Opening or closing
+  at least 320 px; the ratio is kept in `localStorage` (`splitView.ratio`).
+  **Two independent scrolls** (ticket 84, 2026-12-08): open on a page that
+  is not a map page, the split fills the screen below its top edge
+  (`.split-view-independent`, height `100dvh` less its top and the page's
+  bottom padding), the window stops scrolling and each half scrolls on its
+  own (`.split-pane-scroll` on the left, the pane's `aside` on the right),
+  with a visible thin bar on its own right edge and `overscroll-behavior:
+  contain`; the page's scroll moves into the left half on opening and back
+  on closing. Card grids sit in `CardGrid` (`.card-grid-scope`, a CSS size
+  container), so `.documents-grid` takes its columns from the space it has
+  (`@container` 42 / 69 / 114 / 154 / 194em for 2 to 6 columns), not the
+  screen. Opening or closing
   the pane **replaces** the history entry (2026-10-15), so the browser's Back
   leaves the page instead of stepping through pane changes; a reload keeps it.
 

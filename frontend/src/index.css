@@ -838,6 +838,14 @@ html body[data-scroll-locked] {
 /* The Documents list: 1, 2 then 3 columns like the Rooms list, and more on
    very wide screens (Andrea, 2026-10-03: on a 3440px monitor three cards
    were each over 1000px wide, and the square image floor made them huge). */
+/* The grid sits in a `CardGrid` wrapper, the size container its columns ask
+   about (ticket 84): the space the grid has, not the screen, so the left half
+   of the split view drops to fewer columns. The thresholds are the old screen
+   widths less the page's side margins and Index tab (~6em). */
+.card-grid-scope {
+  container-type: inline-size;
+}
+
 .documents-grid {
   display: grid;
   gap: var(--mantine-spacing-lg);
@@ -950,31 +958,31 @@ html body[data-scroll-locked] {
   pointer-events: none;
 }
 
-@media (min-width: 48em) {
+@container (min-width: 42em) {
   .documents-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 75em) {
+@container (min-width: 69em) {
   .documents-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 120em) {
+@container (min-width: 114em) {
   .documents-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 160em) {
+@container (min-width: 154em) {
   .documents-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 200em) {
+@container (min-width: 194em) {
   .documents-grid {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
@@ -1905,4 +1913,23 @@ html body[data-scroll-locked] {
   outline: 2px solid var(--accent-glossary);
   outline-offset: 2px;
   border-radius: 2px;
+}
+
+/* Ticket 84 Decision 4: with a Document open beside the page, each half
+   scrolls on its own, its scrollbar on its own right edge, and the wheel at
+   the end of one half never moves the other or the page. */
+.split-view-independent .split-pane-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.split-view-independent aside {
+  overscroll-behavior: contain;
+}
+
+/* The page's own bar is hidden until it scrolls (`html` above, inherited);
+   the halves' bars always show, so each says it scrolls. */
+.split-view-independent .split-pane-scroll,
+.split-view-independent aside {
+  scrollbar-color: rgb(155 139 163 / 50%) transparent;
 }

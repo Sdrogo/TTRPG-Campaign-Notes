@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CardGrid } from '../components/layout/CardGrid';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Badge,
@@ -6,7 +7,6 @@ import {
   Button,
   Card,
   Group,
-  SimpleGrid,
   Stack,
   Text,
   ThemeIcon,
@@ -108,7 +108,7 @@ function RoomMapsContent({ roomId, currentUserId }: { roomId: string; currentUse
       {maps.data?.length === 0 && (
         <EmptyState icon={<MapTrifoldIcon size={28} weight="duotone" />}>{t('maps.empty')}</EmptyState>
       )}
-      <SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }} spacing="lg" className="maps-page-grid">
+      <CardGrid className="maps-page-grid">
         {maps.data?.map((map, index) => (
           <Card
             key={map.id}
@@ -170,7 +170,7 @@ function RoomMapsContent({ roomId, currentUserId }: { roomId: string; currentUse
             </Stack>
           </Card>
         ))}
-      </SimpleGrid>
+      </CardGrid>
       {showCreate && (
         <MapFormModal
           title={t('maps.create')}

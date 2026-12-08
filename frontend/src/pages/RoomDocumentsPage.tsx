@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { CardGrid } from '../components/layout/CardGrid';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Affix,
@@ -372,7 +373,7 @@ function DocumentsGrid({
   // very wide screens, so a card never grows huge.
   // Grouped, the cards sit under a group heading, one level deeper.
   const cards = (list: Document[], headingOrder: 2 | 3 = 2) => (
-    <Box className="documents-grid">
+    <CardGrid>
       {list.map((document) => (
         <DocumentCard
           key={document.id}
@@ -385,7 +386,7 @@ function DocumentsGrid({
           mentionLinks
         />
       ))}
-    </Box>
+    </CardGrid>
   );
 
   if (groupBy === 'none') {

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CardGrid } from '../layout/CardGrid';
 import { ActionIcon, Box, Button, Card, Group, Menu, Modal, Stack, Text, TextInput } from '@mantine/core';
 import { DotsThreeVerticalIcon, PlusIcon } from '@phosphor-icons/react';
 import { useNavigate } from 'react-router-dom';
@@ -36,7 +37,7 @@ export function LandingEditor({ roomId, sections }: { roomId: string; sections: 
   return (
     <Box className="room-landing-editing">
       <SortableList ids={ids} layout="grid" onMove={(next) => reorder.mutate(next, { onError: notifyError })}>
-        <Box className="documents-grid">
+        <CardGrid>
           {sections.map((section) => (
             <SortableItem key={section.id} id={section.id}>
               {({ ref, style }) => (
@@ -74,7 +75,7 @@ export function LandingEditor({ roomId, sections }: { roomId: string; sections: 
             </SortableItem>
           ))}
           <NewSectionCard roomId={roomId} missingPages={missingPageKinds(sections)} />
-        </Box>
+        </CardGrid>
       </SortableList>
       {editing && <SectionInfoModal roomId={roomId} section={editing} onClose={() => setEditing(null)} />}
       <Modal
