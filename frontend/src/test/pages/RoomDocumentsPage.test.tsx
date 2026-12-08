@@ -220,6 +220,8 @@ describe('who may create a Document', () => {
       const button = await screen.findByRole('button', { name: /Crea Documento/ });
       expect(button.closest('.page-heading')).not.toBeNull();
       expect(screen.getAllByRole('button', { name: /Crea Documento/ })).toHaveLength(1);
+      await userEvent.setup().click(button);
+      expect(await screen.findByRole('dialog', { name: /Crea Documento|Nuovo Documento/ })).toBeInTheDocument();
     } finally {
       restore();
     }

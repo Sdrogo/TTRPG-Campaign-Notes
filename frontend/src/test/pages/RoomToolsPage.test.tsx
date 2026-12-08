@@ -98,6 +98,11 @@ describe('RoomToolsPage', () => {
     expect(screen.getByText(/Accedi/)).toBeInTheDocument();
   });
 
+  it('renders nothing without a Room in the URL', () => {
+    renderWithProviders(<RoomToolsPage />);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('shows the loader while the session loads', () => {
     sessionMock.mockReturnValue({ session: null, loading: true } as SessionState);
     render();

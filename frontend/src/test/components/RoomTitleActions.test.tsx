@@ -101,7 +101,9 @@ describe('RoomTitleActions', () => {
     wideScreen();
     const { user } = render(true, false, { isMaster: true, viewAsMembers: [marco] });
 
-    expect(screen.getByRole('button', { name: 'Invita' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Invita' }));
+    expect(await screen.findByRole('dialog', { name: 'Invita nella Stanza' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Vedi come un membro' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Marco' }));
     expect(navigate).toHaveBeenCalledWith({ search: '?as=u-marco' });
