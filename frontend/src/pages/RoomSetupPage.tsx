@@ -79,7 +79,7 @@ export function RoomSetupPage() {
   return (
     <PageLayout backTo={`/rooms/${roomId}`} backLabel={t('roomLanding.home')} roomId={roomId} showIndex>
       <PageHeading
-        kicker={room.data?.name}
+        crumbs={room.data && [{ label: room.data.name, to: `/rooms/${roomId}` }]}
         title={t('setup.title')}
         actions={
           <Button

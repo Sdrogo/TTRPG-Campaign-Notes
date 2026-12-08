@@ -38,7 +38,10 @@
     "decline": "거절",
     "requestTooLarge": "업로드 크기가 너무 큽니다.",
     "pageError": "이 페이지를 표시하는 중에 문제가 발생했습니다.",
-    "reload": "새로고침"
+    "reload": "새로고침",
+    "actions": "작업",
+    "breadcrumb": "이동 경로",
+    "allTools": "모든 도구"
   },
   "roles": {
     "master": "Master",
@@ -2249,6 +2252,23 @@
       "running": "진행 중: {{value}}",
       "done": "완료(7일): {{value}}",
       "failed": "실패(7일): {{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "공유",
+      "importExport": "가져오기 및 내보내기",
+      "contents": "콘텐츠",
+      "room": "룸",
+      "view": "보기",
+      "export": "내보내기",
+      "import": "가져오기",
+      "map": "지도"
+    },
+    "describe": {
+      "importDocuments": "JSON, Markdown 또는 Obsidian 보관소",
+      "exportRoom": "JSON, Markdown 또는 인쇄용 PDF",
+      "generateMentions": "본문 속 문서 이름을 연결합니다"
     }
   }
 }

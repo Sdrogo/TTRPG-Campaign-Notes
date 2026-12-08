@@ -88,7 +88,7 @@ function RoomMapsContent({ roomId, currentUserId }: { roomId: string; currentUse
       index={{ current: 'page_maps' }}
     >
       <PageHeading
-        kicker={room.data?.name}
+        crumbs={room.data && [{ label: room.data.name, to: `/rooms/${roomId}` }]}
         title={t('maps.title')}
         actions={
           canCreate && (

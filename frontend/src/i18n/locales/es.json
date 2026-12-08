@@ -38,7 +38,10 @@
     "decline": "Rechazar",
     "requestTooLarge": "Esta subida es demasiado grande.",
     "pageError": "Algo salió mal al mostrar esta página.",
-    "reload": "Recargar"
+    "reload": "Recargar",
+    "actions": "Acciones",
+    "breadcrumb": "Ruta de navegación",
+    "allTools": "Todas las herramientas"
   },
   "roles": {
     "master": "Master",
@@ -2306,6 +2309,23 @@
       "running": "En curso: {{value}}",
       "done": "Completadas (7 días): {{value}}",
       "failed": "Fallidas (7 días): {{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "Compartir",
+      "importExport": "Importar y exportar",
+      "contents": "Contenido",
+      "room": "Sala",
+      "view": "Ver",
+      "export": "Exportar",
+      "import": "Importar",
+      "map": "Mapa"
+    },
+    "describe": {
+      "importDocuments": "JSON, Markdown o una bóveda de Obsidian",
+      "exportRoom": "JSON, Markdown o un PDF para imprimir",
+      "generateMentions": "Enlaza los nombres de los Documentos en los textos"
     }
   }
 }

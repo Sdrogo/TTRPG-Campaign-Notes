@@ -1,5 +1,13 @@
-import type { ReactNode } from 'react';
-import { Group, Stack, Text, Title } from '@mantine/core';
+import { Fragment, type ReactNode } from 'react';
+import { Anchor, Group, Stack, Text, Title } from '@mantine/core';
+import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+
+/** One step up the hierarchy in a heading's breadcrumb (ticket 84 Decision 6). */
+export interface Crumb {
+  label: ReactNode;
+  to: string;
+}
 
 interface PageHeadingProps {
   /** The page's name, its one `h1`. */
@@ -9,6 +17,11 @@ interface PageHeadingProps {
    * name (its home page says "Home" there instead, since its title is the Room).
    */
   kicker?: ReactNode;
+  /**
+   * The way up instead of a plain kicker (ticket 84 Decision 6): the pages
+   * above this one, outermost first, each a link, in the kicker's small type.
+   */
+  crumbs?: Crumb[];
   /** Small controls right after the title (an edit switch, a fold toggle). */
   titleAfter?: ReactNode;
   /** A dimmed line under the title. */
@@ -20,7 +33,7 @@ interface PageHeadingProps {
 }
 
 /**
- * Every page's heading row (spec 57c): optional kicker, the `h1` at the h2
+ * Every page's heading row (spec 57c): optional kicker or breadcrumb (ticket 84), the `h1` at the h2
  * size, optional description, the page's actions on the right, and a fine rule
  * underneath. It replaces the three hand-made variants the pages had (kicker +
  * rule, rule only, nothing), so all pages start the same way.
@@ -28,18 +41,42 @@ interface PageHeadingProps {
 export function PageHeading({
   title,
   kicker,
+  crumbs,
   titleAfter,
   description,
   actions,
   'data-tour': dataTour,
 }: PageHeadingProps) {
+  const { t } = useTranslation();
   return (
     <Group justify="space-between" align="flex-end" wrap="wrap" gap="sm" className="page-heading" data-tour={dataTour}>
       <Stack gap={2} style={{ minWidth: 0 }}>
-        {kicker && (
-          <Text size="xs" c="dimmed" tt="uppercase" fw={600} className="page-heading-kicker">
-            {kicker}
+        {crumbs && crumbs.length > 0 ? (
+          <Text
+            component="nav"
+            aria-label={t('common.breadcrumb')}
+            size="xs"
+            c="dimmed"
+            tt="uppercase"
+            fw={600}
+            className="page-heading-kicker page-heading-crumbs"
+          >
+            {crumbs.map((crumb, index) => (
+              <Fragment key={crumb.to}>
+                {index > 0 && <span aria-hidden="true"> › </span>}
+                {/* Going up starts a fresh trail, like the hierarchy it follows. */}
+                <Anchor component={Link} to={crumb.to} inherit c="dimmed" underline="hover">
+                  {crumb.label}
+                </Anchor>
+              </Fragment>
+            ))}
           </Text>
+        ) : (
+          kicker && (
+            <Text size="xs" c="dimmed" tt="uppercase" fw={600} className="page-heading-kicker">
+              {kicker}
+            </Text>
+          )
         )}
         <Group gap="sm" wrap="nowrap" align="center">
           <Title order={1} className="page-heading-title">

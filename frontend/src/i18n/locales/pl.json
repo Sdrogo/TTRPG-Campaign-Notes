@@ -38,7 +38,10 @@
     "decline": "Odrzuć",
     "requestTooLarge": "Przesyłany plik jest za duży.",
     "pageError": "Coś poszło nie tak podczas wyświetlania tej strony.",
-    "reload": "Odśwież"
+    "reload": "Odśwież",
+    "actions": "Akcje",
+    "breadcrumb": "Ścieżka nawigacji",
+    "allTools": "Wszystkie narzędzia"
   },
   "roles": {
     "master": "Master",
@@ -2420,6 +2423,23 @@
       "running": "W toku: {{value}}",
       "done": "Ukończone (7 dni): {{value}}",
       "failed": "Nieudane (7 dni): {{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "Udostępnij",
+      "importExport": "Import i eksport",
+      "contents": "Treści",
+      "room": "Pokój",
+      "view": "Zobacz",
+      "export": "Eksport",
+      "import": "Import",
+      "map": "Mapa"
+    },
+    "describe": {
+      "importDocuments": "JSON, Markdown lub skarbiec Obsidian",
+      "exportRoom": "JSON, Markdown lub PDF do druku",
+      "generateMentions": "Łączy nazwy Dokumentów w tekstach"
     }
   }
 }

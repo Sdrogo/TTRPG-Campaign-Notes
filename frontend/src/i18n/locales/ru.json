@@ -38,7 +38,10 @@
     "decline": "Отклонить",
     "requestTooLarge": "Загружаемые данные слишком велики.",
     "pageError": "При отображении этой страницы что-то пошло не так.",
-    "reload": "Перезагрузить"
+    "reload": "Перезагрузить",
+    "actions": "Действия",
+    "breadcrumb": "Путь",
+    "allTools": "Все инструменты"
   },
   "roles": {
     "master": "Master",
@@ -2420,6 +2423,23 @@
       "running": "Выполняется: {{value}}",
       "done": "Готово (7 дней): {{value}}",
       "failed": "Ошибка (7 дней): {{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "Поделиться",
+      "importExport": "Импорт и экспорт",
+      "contents": "Содержимое",
+      "room": "Комната",
+      "view": "Просмотр",
+      "export": "Экспорт",
+      "import": "Импорт",
+      "map": "Карта"
+    },
+    "describe": {
+      "importDocuments": "JSON, Markdown или хранилище Obsidian",
+      "exportRoom": "JSON, Markdown или PDF для печати",
+      "generateMentions": "Связывает названия документов в текстах"
     }
   }
 }

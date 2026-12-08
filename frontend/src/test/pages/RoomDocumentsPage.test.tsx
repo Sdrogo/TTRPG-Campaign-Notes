@@ -177,7 +177,8 @@ describe('RoomDocumentsPage', () => {
     render();
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Documenti' })).toBeInTheDocument();
-    expect(await screen.findByText('La Cripta', { selector: '.page-heading-kicker' })).toBeInTheDocument();
+    // Ticket 84 Decision 6: the kicker is the way up to the Room's home.
+    expect(await screen.findByRole('link', { name: 'La Cripta' })).toHaveAttribute('href', '/rooms/room-1');
     expect(screen.getByText('Il Cancello')).toBeInTheDocument();
   });
 
@@ -235,7 +236,7 @@ describe('who may create a Document', () => {
     const { user } = render();
     await screen.findByText('Il Cancello');
     await user.click(screen.getByRole('button', { name: 'Azioni per la Stanza La Cripta' }));
-    expect(screen.getByRole('button', { name: 'Importa Documenti' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Importa Documenti/ })).toBeInTheDocument();
   });
 
   it('withholds the import from a Player when the Room forbids creating Documents', async () => {
@@ -246,8 +247,8 @@ describe('who may create a Document', () => {
 
     await user.click(screen.getByRole('button', { name: 'Azioni per la Stanza La Cripta' }));
 
-    expect(screen.getByRole('button', { name: 'Esporta' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Importa Documenti' })).not.toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Esporta la Stanza/ })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /Importa Documenti/ })).not.toBeInTheDocument();
   });
 
   it('opens the create-Document modal', async () => {
@@ -575,13 +576,13 @@ describe('grouping and sorting', () => {
 });
 
 describe("the Room's actions beside the title", () => {
-  it('unfold from the "⋮" at the end of the title row', async () => {
+  it('open from the labelled Actions button at the end of the title row', async () => {
     const { user } = render();
     await screen.findByText('Il Cancello');
 
     await user.click(screen.getByRole('button', { name: 'Azioni per la Stanza La Cripta' }));
 
-    expect(screen.getByRole('button', { name: 'Esci' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Esci' })).toBeInTheDocument();
   });
 
   it('take the user back to their Rooms after leaving', async () => {
@@ -594,7 +595,7 @@ describe("the Room's actions beside the title", () => {
     await screen.findByText('Il Cancello');
 
     await user.click(screen.getByRole('button', { name: 'Azioni per la Stanza La Cripta' }));
-    await user.click(screen.getByRole('button', { name: 'Esci' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Esci' }));
     const dialog = await screen.findByRole('dialog', { name: 'Uscire da "La Cripta"?' });
     await user.click(within(dialog).getByRole('button', { name: 'Esci' }));
 
@@ -605,7 +606,7 @@ describe("the Room's actions beside the title", () => {
 
 // Spec 22b: the Master previews the Room as one of its members, read-only.
 describe('viewing the Room as a member', () => {
-  it('starts from the "⋮" and leaves only reading', async () => {
+  it('starts from the Actions menu and leaves only reading', async () => {
     routes.members = [
       rawMember({ user_id: 'user-1', role: 'master', display_name: 'Io' }),
       rawMember({ user_id: 'user-2', display_name: 'Alice' }),
@@ -620,8 +621,8 @@ describe('viewing the Room as a member', () => {
     await screen.findByText('Il Cancello');
     expect(screen.getByRole('button', { name: /Crea Documento/ })).toBeInTheDocument();
 
+    // On a phone (the tests' screen) the members to view as are inside the Actions menu.
     await user.click(screen.getByRole('button', { name: 'Azioni per la Stanza La Cripta' }));
-    await user.click(screen.getByRole('button', { name: 'Vedi come un membro' }));
     expect(screen.queryByRole('menuitem', { name: 'Io' })).not.toBeInTheDocument();
     await user.click(await screen.findByRole('menuitem', { name: 'Alice' }));
 

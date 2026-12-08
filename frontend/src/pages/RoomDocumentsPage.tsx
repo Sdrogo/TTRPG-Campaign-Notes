@@ -151,7 +151,7 @@ function RoomDocumentsContent({ roomId, currentUserId }: { roomId: string; curre
             every Room page; the Room's actions sit at the end of the row, folded in "⋮". */}
         <PageHeading
           data-tour="room"
-          kicker={room.data?.name}
+          crumbs={room.data && [{ label: room.data.name, to: `/rooms/${roomId}` }]}
           title={t('documents.title')}
           titleAfter={
             (hasControls || canEditGroups) && (

@@ -38,7 +38,10 @@
     "decline": "辞退",
     "requestTooLarge": "アップロードするデータが大きすぎます。",
     "pageError": "このページの表示中に問題が発生しました。",
-    "reload": "再読み込み"
+    "reload": "再読み込み",
+    "actions": "操作",
+    "breadcrumb": "パンくずリスト",
+    "allTools": "すべてのツール"
   },
   "roles": {
     "master": "Master",
@@ -2249,6 +2252,23 @@
       "running": "実行中: {{value}}",
       "done": "完了(7日間): {{value}}",
       "failed": "失敗(7日間): {{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "共有",
+      "importExport": "インポートとエクスポート",
+      "contents": "コンテンツ",
+      "room": "ルーム",
+      "view": "表示",
+      "export": "エクスポート",
+      "import": "インポート",
+      "map": "マップ"
+    },
+    "describe": {
+      "importDocuments": "JSON、Markdown、Obsidianの保管庫",
+      "exportRoom": "JSON、Markdown、印刷用PDF",
+      "generateMentions": "本文中のドキュメント名をリンクします"
     }
   }
 }

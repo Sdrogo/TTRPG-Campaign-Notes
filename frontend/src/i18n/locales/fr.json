@@ -38,7 +38,10 @@
     "decline": "Refuser",
     "requestTooLarge": "Cet envoi est trop volumineux.",
     "pageError": "Un problème est survenu lors de l'affichage de cette page.",
-    "reload": "Recharger"
+    "reload": "Recharger",
+    "actions": "Actions",
+    "breadcrumb": "Fil d'Ariane",
+    "allTools": "Tous les outils"
   },
   "roles": {
     "master": "Master",
@@ -2308,6 +2311,23 @@
       "running": "En cours : {{value}}",
       "done": "Terminées (7 jours) : {{value}}",
       "failed": "Échouées (7 jours) : {{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "Partager",
+      "importExport": "Importer et exporter",
+      "contents": "Contenu",
+      "room": "Salle",
+      "view": "Voir",
+      "export": "Exporter",
+      "import": "Importer",
+      "map": "Carte"
+    },
+    "describe": {
+      "importDocuments": "JSON, Markdown ou un coffre Obsidian",
+      "exportRoom": "JSON, Markdown ou un PDF à imprimer",
+      "generateMentions": "Relie les noms des Documents dans les textes"
     }
   }
 }

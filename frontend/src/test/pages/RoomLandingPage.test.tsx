@@ -92,7 +92,8 @@ describe('RoomLandingPage', () => {
     render();
     expect(screen.getByRole('heading', { level: 1, name: 'Home della Stanza' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { level: 1, name: 'La Cripta' })).toBeInTheDocument();
-    expect(screen.getByText('Home')).toBeInTheDocument();
+    // Ticket 84 Decision 6: the kicker leads up to My Rooms.
+    expect(screen.getByRole('link', { name: 'Le mie Stanze' })).toHaveAttribute('href', '/rooms');
     expect(await screen.findByRole('link', { name: 'Tokyo' })).toHaveAttribute('href', '/rooms/room-1/sections/section-1');
     expect(screen.getByRole('link', { name: 'Documenti' })).toHaveAttribute('href', '/rooms/room-1/documents');
     expect(screen.getByText('Sessioni, Linee e Veli, sondaggi')).toBeInTheDocument();
@@ -144,7 +145,7 @@ describe('RoomLandingPage', () => {
   it('takes the member back to their Rooms after leaving', async () => {
     const user = render();
     await user.click(await screen.findByRole('button', { name: 'Azioni per la Stanza La Cripta' }));
-    await user.click(screen.getByRole('button', { name: 'Esci' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Esci' }));
     const dialog = await screen.findByRole('dialog', { name: 'Uscire da "La Cripta"?' });
     await user.click(within(dialog).getByRole('button', { name: 'Esci' }));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith('/rooms'));

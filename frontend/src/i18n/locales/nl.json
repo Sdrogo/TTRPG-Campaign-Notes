@@ -38,7 +38,10 @@
     "decline": "Weigeren",
     "requestTooLarge": "Deze upload is te groot.",
     "pageError": "Er ging iets mis bij het tonen van deze pagina.",
-    "reload": "Opnieuw laden"
+    "reload": "Opnieuw laden",
+    "actions": "Acties",
+    "breadcrumb": "Kruimelpad",
+    "allTools": "Alle hulpmiddelen"
   },
   "roles": {
     "master": "Master",
@@ -2306,6 +2309,23 @@
       "running": "Bezig: {{value}}",
       "done": "Klaar (7 dagen): {{value}}",
       "failed": "Mislukt (7 dagen): {{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "Delen",
+      "importExport": "Importeren en exporteren",
+      "contents": "Inhoud",
+      "room": "Kamer",
+      "view": "Bekijken",
+      "export": "Exporteren",
+      "import": "Importeren",
+      "map": "Kaart"
+    },
+    "describe": {
+      "importDocuments": "JSON, Markdown of een Obsidian-kluis",
+      "exportRoom": "JSON, Markdown of een pdf om af te drukken",
+      "generateMentions": "Koppelt documentnamen in de teksten"
     }
   }
 }

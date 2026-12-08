@@ -10,6 +10,7 @@ const FRESH_TRAIL = [
   'components/QuickNavMenu.tsx',
   'components/RoomIndex.tsx',
   'components/RoomCard.tsx',
+  'components/PageHeading.tsx',
   'components/PageState.tsx',
   'components/PageErrorBoundary.tsx',
   'components/account/AccountButton.tsx',

@@ -38,7 +38,10 @@
     "decline": "Decline",
     "requestTooLarge": "This upload is too large.",
     "pageError": "Something went wrong while showing this page.",
-    "reload": "Reload"
+    "reload": "Reload",
+    "actions": "Actions",
+    "breadcrumb": "Breadcrumb",
+    "allTools": "All tools"
   },
   "roles": {
     "master": "Master",
@@ -2306,6 +2309,23 @@
       "running": "Running: {{value}}",
       "done": "Done (7 days): {{value}}",
       "failed": "Failed (7 days): {{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "Share",
+      "importExport": "Import and export",
+      "contents": "Contents",
+      "room": "Room",
+      "view": "View",
+      "export": "Export",
+      "import": "Import",
+      "map": "Map"
+    },
+    "describe": {
+      "importDocuments": "JSON, Markdown or an Obsidian vault",
+      "exportRoom": "JSON, Markdown or a PDF to print",
+      "generateMentions": "Links Document names in the texts"
     }
   }
 }

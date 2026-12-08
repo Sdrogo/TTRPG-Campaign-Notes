@@ -59,7 +59,7 @@ function RoomLandingContent({ roomId, currentUserId }: { roomId: string; current
       <DocumentMentionsProvider roomId={roomId} currentUserId={currentUserId}>
       <PageHeading
         data-tour="room-landing"
-        kicker={room.data && t('roomLanding.kicker')}
+        crumbs={room.data && [{ label: t('common.myRooms'), to: '/rooms' }]}
         title={room.data ? room.data.name : t('roomLanding.home')}
         titleAfter={canEdit && <EditModeButton editing={editing} onChange={setEditing} />}
         actions={

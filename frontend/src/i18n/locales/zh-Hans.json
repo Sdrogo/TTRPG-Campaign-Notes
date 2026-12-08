@@ -38,7 +38,10 @@
     "decline": "拒绝",
     "requestTooLarge": "上传的内容过大。",
     "pageError": "显示此页面时出了点问题。",
-    "reload": "重新加载"
+    "reload": "重新加载",
+    "actions": "操作",
+    "breadcrumb": "导航路径",
+    "allTools": "所有工具"
   },
   "roles": {
     "master": "Master",
@@ -2249,6 +2252,23 @@
       "running": "进行中:{{value}}",
       "done": "已完成(7 天):{{value}}",
       "failed": "失败(7 天):{{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "共享",
+      "importExport": "导入和导出",
+      "contents": "内容",
+      "room": "房间",
+      "view": "查看",
+      "export": "导出",
+      "import": "导入",
+      "map": "地图"
+    },
+    "describe": {
+      "importDocuments": "JSON、Markdown 或 Obsidian 库",
+      "exportRoom": "JSON、Markdown 或可打印的 PDF",
+      "generateMentions": "将文本中的文档名称变为链接"
     }
   }
 }

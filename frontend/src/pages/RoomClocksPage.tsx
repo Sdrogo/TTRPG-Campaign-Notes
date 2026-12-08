@@ -217,7 +217,7 @@ function RoomClocksContent({ roomId, currentUserId }: { roomId: string; currentU
     >
       <PageHeading
         data-tour="clocks"
-        kicker={room.data?.name}
+        crumbs={room.data && [{ label: room.data.name, to: `/rooms/${roomId}` }]}
         title={t('clocks.title')}
         description={t('clocks.description')}
         actions={
