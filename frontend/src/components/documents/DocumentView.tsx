@@ -397,18 +397,20 @@ function DocumentPanel({
     <Box className="document-detail-card">
       <Stack gap="md" className="document-detail-shell">
         {/* The breadcrumb and the name (which may wrap and always stays visible), then the
-            badges, read-aloud, "Modifica" and the Actions menu: beside it on a big screen,
-            on the breadcrumb's line on a phone so they never squeeze the name (Andrea,
-            2026-10-29; ticket 84 Decisions 6 and 8). */}
+            badges, read-aloud, "Modifica" and the Actions menu: beside it when there is
+            room, on a row of their own under it otherwise (a phone, a split-view pane), so
+            they never squeeze the name (Andrea, 2026-10-29 and 2026-12-08; ticket 84
+            Decisions 6 and 8). The row wraps on the space it has, not the screen width:
+            see `.document-detail-titles` in index.css. */}
         <Group
           justify="space-between"
           align="flex-start"
-          wrap="nowrap"
+          wrap="wrap"
           preventGrowOverflow={false}
           data-tour="document"
           className="document-detail-heading"
         >
-          <Stack gap={0} style={{ minWidth: 0, flex: 1 }} className="document-detail-titles">
+          <Stack gap={0} style={{ minWidth: 0 }} className="document-detail-titles">
             {crumbs && <Crumbs crumbs={crumbs} />}
             <Title
               order={1}
