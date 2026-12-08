@@ -851,6 +851,55 @@ html body[data-scroll-locked] {
   }
 }
 
+/* Ticket 86: a Document read in two balanced columns (useDocumentColumns).
+   The text starts on the left; the images and info panel head the right
+   column and the rest of the text continues under them
+   (`.document-columns-rest`, where NoteList portals it). A thin rule between
+   the columns, as in the PDF; justified, hyphenated text in the UI language. */
+.document-body[data-columns] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  column-gap: calc(var(--mantine-spacing-xl) * 1.5);
+  align-items: start;
+  background: linear-gradient(var(--border-default), var(--border-default)) center / 1px 100%
+    no-repeat;
+}
+
+.document-body[data-columns] > .document-body-text {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+
+.document-body[data-columns] > .document-body-aside {
+  grid-column: 2;
+  grid-row: 1;
+  float: none;
+  width: auto;
+  margin: 0;
+}
+
+.document-body[data-columns] > .document-columns-rest {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.document-columns-rest > .note-list-rest {
+  padding-top: var(--mantine-spacing-lg);
+}
+
+.document-body[data-columns] .markdown-text {
+  text-align: justify;
+  hyphens: auto;
+}
+
+.note-continued-title {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: var(--mantine-h4-font-size);
+  color: var(--text-muted);
+}
+
 /* The Documents list: 1, 2 then 3 columns like the Rooms list, and more on
    very wide screens (Andrea, 2026-10-03: on a 3440px monitor three cards
    were each over 1000px wide, and the square image floor made them huge). */

@@ -205,6 +205,9 @@ class UserRow(Base):
     # The map palette this user sees (spec 78): 'protan', 'deutan', 'tritan';
     # null is the standard palette. Only the drawing changes, never stored colors.
     color_palette: Mapped[str | None] = mapped_column(String(10))
+    # How Document pages are laid out (ticket 86): 'single' for one column;
+    # null is the default, two balanced columns on wide screens.
+    document_layout: Mapped[str | None] = mapped_column(String(10))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

@@ -137,6 +137,7 @@
       },
       "fieldTooLong": "{field} mag maximaal {max} tekens hebben",
       "unknownPalette": "Onbekend kleurenpalet",
+      "unknownLayout": "Onbekende documentindeling",
       "deletionNotConfirmed": "Typ DELETE om het verwijderen van het account te bevestigen",
       "successorNeeded": "Benoem eerst een andere Master of Admin voordat je het account verwijdert in: {rooms}"
     },

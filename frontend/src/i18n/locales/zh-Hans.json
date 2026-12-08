@@ -369,6 +369,18 @@
         "tritan": "适合难以分辨蓝色的人"
       }
     },
+    "documentLayout": {
+      "title": "文档布局",
+      "description": "在宽屏上阅读文档页面的方式。仅对你生效:其他人保留各自的选择。",
+      "names": {
+        "columns": "两栏",
+        "single": "一栏"
+      },
+      "hints": {
+        "columns": "正文和笔记分为均衡的两栏,图片位于右栏顶部。",
+        "single": "像以前一样,正文在图片旁占满整个宽度。"
+      }
+    },
     "privacy": {
       "title": "你的数据",
       "description": "下载应用保存的有关你的全部数据副本，或删除你的账户。",
@@ -693,7 +705,8 @@
       "selectivePlaceholder": "谁可以看到",
       "relationalLink": "关系链接",
       "relationalLinkHint": "写在这条笔记中的提及会在提及地图上画出箭头"
-    }
+    },
+    "continued": "{{title}}(续)"
   },
   "files": {
     "title": "文件",

@@ -369,6 +369,18 @@
         "tritan": "For weak blue vision"
       }
     },
+    "documentLayout": {
+      "title": "Document layout",
+      "description": "How you read a Document's page on a wide screen. Only for you: everyone else keeps their own choice.",
+      "names": {
+        "columns": "Two columns",
+        "single": "One column"
+      },
+      "hints": {
+        "columns": "Text and Notes in two balanced columns, the images at the top of the right one.",
+        "single": "Text across the whole width beside the images, as before."
+      }
+    },
     "privacy": {
       "title": "Your data",
       "description": "Download a copy of everything the app keeps about you, or delete your account.",
@@ -695,7 +707,8 @@
       "selectivePlaceholder": "Who can see it",
       "relationalLink": "Relational link",
       "relationalLinkHint": "Mentions written in this Note draw arrows on the mention map"
-    }
+    },
+    "continued": "{{title}} (continued)"
   },
   "files": {
     "title": "Files",

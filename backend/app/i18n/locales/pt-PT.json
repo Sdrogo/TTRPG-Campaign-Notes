@@ -137,6 +137,7 @@
       },
       "fieldTooLong": "{field} pode ter no máximo {max} caracteres",
       "unknownPalette": "Paleta de cores desconhecida",
+      "unknownLayout": "Esquema de documento desconhecido",
       "deletionNotConfirmed": "Escreve DELETE para confirmar a eliminação da conta",
       "successorNeeded": "Antes de eliminares a conta, nomeia outro Master ou Administrador em: {rooms}"
     },

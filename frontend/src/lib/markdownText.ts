@@ -202,3 +202,15 @@ function restoreWritten(node: Element, written: string[]) {
     }
   }
 }
+
+/**
+ * Keeps only the top-level blocks `from` to `to` (exclusive; to the end when
+ * absent), counting elements only: a Note split over two columns shows its
+ * first blocks in one and the rest in the other (ticket 86).
+ */
+export function rehypeSliceBlocks(from: number, to?: number) {
+  return () => (tree: HastRoot) => {
+    const blocks = tree.children.filter((child) => child.type === 'element');
+    tree.children = blocks.slice(from, to);
+  };
+}

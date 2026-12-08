@@ -137,6 +137,7 @@
       },
       "fieldTooLong": "{field}は最大{max}文字です",
       "unknownPalette": "不明なカラーパレットです",
+      "unknownLayout": "不明なドキュメントのレイアウトです",
       "deletionNotConfirmed": "アカウントの削除を確認するには、DELETEと入力してください",
       "successorNeeded": "アカウントを削除する前に、次のルームで他の人をMasterまたはAdminにしてください: {rooms}"
     },
