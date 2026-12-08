@@ -68,8 +68,10 @@ them for day‑to‑day implementation use; IDs like `D-01`, `FR-D1`,
 ## Features
 
 ### Landing page and Demo (spec 45, built)
-- `/` is a public landing page for everyone: what Ex Libris is, six
-  feature cards, sign‑in for visitors, "Open my Rooms" once signed in.
+- `/` is a short public landing page for visitors (what Ex Libris is, the
+  Demo, a compact grid of nine features, three steps) and, once signed in,
+  a home with the user's Rooms split "as Master" / "as Player", last opened
+  first (ticket 85). Signing in has its own page, `/login`.
   The Rooms list is at `/rooms`, and a header burger menu jumps between
   the landing page, the Rooms page and each Room (FR-L1).
 - A **Demo** shows the real app pages over a sample Room kept in the

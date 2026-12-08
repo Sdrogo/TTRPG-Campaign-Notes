@@ -88,46 +88,45 @@
     "tagline": "Il taccuino condiviso della tua campagna",
     "intro": "Ex Libris è dove un gruppo di gioco di ruolo scrive insieme la propria campagna: luoghi, personaggi, eventi e segreti, ognuno visibile solo a chi deve conoscerlo.",
     "signIn": "Accedi",
-    "openMyRooms": "Apri le mie Stanze",
     "tryDemo": "Prova la demo",
     "seeInDemo": "Guardalo nella demo",
     "featuresTitle": "Cosa puoi fare",
     "features": {
       "rooms": {
         "title": "Stanze e ruoli",
-        "text": "Una Stanza per ogni campagna. Il Master la guida, i Player entrano con un link, e ogni ruolo vale solo nella sua Stanza."
+        "short": "Una Stanza per campagna, con Master e Player."
       },
       "documents": {
         "title": "Documenti e Note",
-        "text": "Luoghi, personaggi, eventi, oggetti: scrivili come Documenti, aggiungi Note e collegali con menzioni che funzionano nei due sensi."
+        "short": "Luoghi, personaggi ed eventi, collegati da menzioni."
       },
       "visibility": {
         "title": "Visibilità e Rivela",
-        "text": "Nascondi qualsiasi cosa a chiunque. Il Master vede sempre tutto, i Player vedono ciò che è mostrato loro, e Rivela lo apre quando la storia lo richiede."
+        "short": "Ognuno vede solo ciò che deve sapere."
       },
       "comments": {
         "title": "Commenti e discussioni",
-        "text": "Discuti ogni Documento in una discussione di Commenti e risposte, con reazioni, messaggi fissati e interventi nei panni del tuo personaggio."
+        "short": "Discussioni su ogni Documento, anche in personaggio."
       },
       "maps": {
         "title": "Mappe",
-        "text": "Disegna mappe delle relazioni tra Documenti o segna i luoghi su una mappa geografica, e modificale insieme."
+        "short": "Mappe delle relazioni e geografiche, modificate insieme."
       },
       "export": {
         "title": "Esportazione",
-        "text": "Porta la campagna con te: un manuale PDF in tre stili, oppure JSON e Markdown per i tuoi strumenti."
+        "short": "PDF in tre stili, JSON e Markdown."
       },
       "sections": {
         "title": "Sezioni e home della Stanza",
-        "text": "Costruisci la pagina della tua Stanza con le Sezioni: Documenti per Tag, mappe, Sessione 0 e Clock."
+        "short": "Sezioni con Documenti per Tag, mappe e Clock."
       },
       "session": {
         "title": "Sessione 0",
-        "text": "Mettetevi d'accordo su come giocare: Linee e Veli, Stelle e Desideri, domande e sondaggi."
+        "short": "Linee e Veli, domande e sondaggi."
       },
       "clocks": {
         "title": "Clock",
-        "text": "Segui ciò che sta per accadere con Clock a segmenti, in gara o a turni."
+        "short": "Clock a segmenti, in gara o a turni."
       }
     },
     "stepsTitle": "Come funziona",
@@ -136,7 +135,7 @@
       "invite": "Invita i tuoi Player con un link.",
       "write": "Scrivete la campagna insieme, ognuno vede ciò che deve vedere."
     },
-    "signInTitle": "Inizia la tua campagna"
+    "readyToStart": "Vuoi iniziare la tua campagna?"
   },
   "nav": {
     "menu": "Navigazione rapida",
@@ -2342,6 +2341,42 @@
       "invite": "Un link per far entrare nuovi membri",
       "duplicate": "Una copia con Documenti, Note, Tag e mappe",
       "leave": "Esci dalla Stanza e non la vedrai più"
+    }
+  },
+  "login": {
+    "title": "Accedi a Ex Libris",
+    "intro": "Scegli come entrare. Se è la prima volta, l'account si crea da solo.",
+    "backHome": "Torna alla home"
+  },
+  "home": {
+    "greeting": "Ciao, {{name}}",
+    "greetingNoName": "La tua home",
+    "subtitle": "Il taccuino condiviso delle tue campagne",
+    "demoLine": "Vuoi mostrare Ex Libris al tuo gruppo? La demo guidata funziona senza account.",
+    "openDemo": "Apri la demo",
+    "demoGuided": "Prova la demo guidata",
+    "rooms": {
+      "title": "Le tue Stanze",
+      "as": {
+        "master": "Da Master",
+        "player": "Da Player"
+      },
+      "all": "Tutte le Stanze ({{n}})",
+      "count_one": "{{count}} Stanza",
+      "count_other": "{{count}} Stanze",
+      "more_one": "+ altra {{count}}",
+      "more_other": "+ altre {{count}}",
+      "archived_one": "{{count}} Stanza archiviata",
+      "archived_other": "{{count}} Stanze archiviate",
+      "showArchived": "Mostra",
+      "onlyArchived": "Tutte le tue Stanze sono archiviate.",
+      "emptyLead": "Non sei ancora in nessuna Stanza. Una Stanza è una campagna: da Master la crei tu, da Player ci entri con l'invito del tuo Master.",
+      "emptyMasterTitle": "Guidi una campagna?",
+      "emptyMasterText": "Crea una Stanza, poi invita i tuoi Player con un link.",
+      "emptyPlayerTitle": "Giochi in una campagna?",
+      "emptyPlayerText": "Chiedi al Master il link d'invito e aprilo: la Stanza comparirà qui.",
+      "emptyPlayerHint": "Serve il link del Master",
+      "emptyDemo": "Vuoi prima dare un'occhiata?"
     }
   }
 }
