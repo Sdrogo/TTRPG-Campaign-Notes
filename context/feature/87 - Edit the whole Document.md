@@ -17,7 +17,8 @@
   who is not an Owner sees no edit mode, as today.
 - Companion of ticket 86 (Document columns): in edit mode the columns are
   off, so the form reads top to bottom.
-- **Status: proposal, awaiting the product owner's answers.**
+- **Status: answers received 2026-12-08** (Q2-Q6 below); Q1 asked again
+  with a decision card; mockup requested before code.
 
 ## Decisions (proposed)
 
@@ -53,21 +54,29 @@
    Player-only Note seen only by the Master) keeps its slot, as the order
    endpoint does today (`plan_note_order`).
 
-## Open questions
+## Answers (product owner, 2026-12-08)
 
-- Q1. **One save for everything** (Decision 4, a new endpoint, recommended)
-  or the form sends today's requests one after the other (no backend change,
-  but a failure half-way leaves part saved)?
-- Q2. **Single-Note edit from its "⋮"**: drop it (everything goes through
-  "Modifica", proposed), or keep it as a shortcut?
-- Q3. **Drag and drop outside edit mode** too (an Owner drags a Note without
-  opening the form), or only in edit mode (proposed, no accidental moves while
-  reading)?
-- Q4. **Phone**: the same form with the grip (proposed), or reorder only
-  from a wider screen?
-- Q5. Do you want a mockup first, as for ticket 84?
-- Q6. **Concurrent edits**: refuse a stale save (Decision 5, proposed) or
-  keep "last save wins" as today?
+- Q1. "possiamo salvare tutto in queue con retry per evitare di perdere una
+  parte. il motivo che me lo fa dire è per la history del document".
+  Finding: the history already merges saves by the same person within 10
+  minutes into one revision (`MERGE_WINDOW` in `domain/versions.py`), so a
+  queue of today's requests would also leave one revision. What a queue
+  cannot avoid is a partial save when a request is refused (a Note deleted
+  meanwhile, a lost permission) or the tab closes half-way. Proposed again:
+  one all-or-nothing request (Decision 4), which the form **retries by
+  itself** on a network error, keeping the form open. Awaiting the choice.
+- Q2. Single-Note edit leaves the "⋮": yes.
+- Q3. Drag and drop only in edit mode: yes.
+- Q4. Phone: the same form with the grip: yes.
+- Q5. Mockup first: yes.
+- Q6. Refuse a stale save: yes, "ma rendiamolo chiaro nella UI, con un popup
+  o qualcosa di simile". So a **dialog**, not an inline message: "Nel
+  frattempo qualcuno ha salvato questo Documento", what changed (who and
+  when), and three choices: "Copia il mio testo" (puts the form's text on
+  the clipboard as Markdown), "Ricarica e riapplica" (reloads the Document
+  and puts the user's edits back on top, field by field, where the other
+  save did not touch the same field), "Annulla". The form stays open
+  behind it.
 
 ## Units
 

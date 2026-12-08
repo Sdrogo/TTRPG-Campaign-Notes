@@ -16,7 +16,7 @@
   after at 2560px and 1600px, in the project files `document-columns-86/`
   (`*-oggi.png` today, `*-colonne.png` with the preference on; the
   prototype's diff is `prototype.diff`, not merged).
-- **Status: proposal, awaiting the product owner's answers.**
+- **Status: proposal; layout corrected by the product owner on 2026-12-08 (Decision 3), Q1-Q4 still open; mockup to be redone with the new layout.**
 
 ## Decisions (proposed)
 
@@ -30,17 +30,24 @@
    query on the Document, not the screen) at least 80em (~1280px). Below
    that, and on every phone or tablet, the page stays as today, so the
    narrow split pane keeps one column by itself.
-3. **The layout with the preference on**: two areas side by side.
-   - On the right a **fixed 400px column** with the images, the mention map
-     or linked map and the info panel (Played by, Owners, images, PDFs),
-     instead of today's 45% float. It stays in view while the text scrolls
-     (sticky), as long as it is shorter than the screen.
-   - On the left the **description and the Notes flow in columns** like the
-     PDF (`base.css`: `columns`, `column-fill: balance`): each column at
-     least 30em wide (~480px, about 75 characters), so 2 columns from about
-     1400px of text and 3 on a 2560px screen; a thin rule between them, the
-     same as the PDF's. The columns are balanced: a short Document ends with
-     columns of about the same height, a long one fills them in turn.
+3. **The layout with the preference on** (product owner, 2026-12-08: "No,
+   l'incolonnamento deve andare sotto il blocco di immagini, mappe
+   relazionali e il blocco dell'owner, interpretato, immagini e file (che
+   potremmo anche reinterpretare)"): two bands, top to bottom.
+   - **Top band, full width**: the images, the mention map or linked map and
+     the info panel (Played by, Owners, images, PDFs) side by side in one
+     row instead of today's float, each at its natural share of the width.
+     The info panel is redrawn to fit a row: a compact vertical card next to
+     the image and the map rather than a wide strip.
+   - **Bottom band, full width**: the description and the Notes **flow in
+     columns** like the PDF (`base.css`: `columns`, `column-fill:
+     balance`): each column at least 30em wide (~480px, about 75
+     characters), so 2 columns from about 1000px and 4 on a 2560px screen;
+     a thin rule between them, as in the PDF. The columns are balanced: a
+     short Document ends with columns of about the same height, a long one
+     fills them in turn.
+   - A Document with no images, no map and no player keeps a thin top band
+     with just the info panel's actions.
 4. **Stacking rules, from the PDF**: a Note's title never ends a column
    (`break-after: avoid`), a paragraph or list item keeps at least 3 lines
    on each side of a break (`orphans`/`widows`), an image, a table or a code
@@ -58,8 +65,8 @@
   migration but a laptop and a 4K monitor would share nothing.
 - Q2. **Default**: one column for everyone (proposed, nothing changes until
   someone turns it on), or columns on by default on wide screens?
-- Q3. **Column width**: 30em (~75 characters, 3 columns at 2560px,
-  proposed) or wider, 36em (~90 characters, 2 columns at 2560px)? A third
+- Q3. **Column width**: 30em (~75 characters, 4 columns at 2560px,
+  proposed) or wider, 36em (~90 characters, 3 columns at 2560px)? A third
   choice "Numero di colonne: 2 / 3 / automatico" is possible but adds a
   setting.
 - Q4. **Short Documents**: a description of three lines split over three
