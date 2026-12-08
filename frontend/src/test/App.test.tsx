@@ -19,11 +19,13 @@ vi.mock('../pages/RoomDocumentsPage', () => ({ RoomDocumentsPage: () => <div>doc
 vi.mock('../pages/DocumentDetailPage', () => ({ DocumentDetailPage: () => <div>detail</div> }));
 vi.mock('../pages/PrivacyPage', () => ({ PrivacyPage: () => <div>privacy</div> }));
 vi.mock('../pages/DemoPage', () => ({ DemoPage: () => <div>demo</div> }));
+vi.mock('../pages/LoginPage', () => ({ LoginPage: () => <div>login</div> }));
 vi.mock('../pages/RoomMapsPage', () => ({ RoomMapsPage: () => <div>maps</div> }));
 vi.mock('../pages/RelationshipMapPage', () => ({ RelationshipMapPage: () => <div>map</div> }));
 vi.mock('../pages/SessionZeroPage', () => ({ SessionZeroPage: () => <div>session zero</div> }));
 vi.mock('../pages/RoomClocksPage', () => ({ RoomClocksPage: () => <div>clocks</div> }));
 vi.mock('../pages/RoomGlossaryPage', () => ({ RoomGlossaryPage: () => <div>glossary</div> }));
+vi.mock('../pages/RoomToolsPage', () => ({ RoomToolsPage: () => <div>tools</div> }));
 vi.mock('../pages/MentionMapPage', () => ({ MentionMapPage: () => <div>mention map</div> }));
 vi.mock('../pages/RoomLandingPage', () => ({ RoomLandingPage: () => <div>room landing</div> }));
 vi.mock('../pages/RoomSectionPage', () => ({ RoomSectionPage: () => <div>room section</div> }));
@@ -50,10 +52,12 @@ describe('App routes', () => {
     ['/rooms/room-1/documents/doc-1', 'detail'],
     ['/privacy', 'privacy'],
     ['/demo', 'demo'],
+    ['/login', 'login'],
     ['/rooms/room-1/documents/doc-1/mention-map', 'mention map'],
     ['/rooms/room-1/maps', 'maps'],
     ['/rooms/room-1/clocks', 'clocks'],
     ['/rooms/room-1/glossary', 'glossary'],
+    ['/rooms/room-1/tools', 'tools'],
     ['/rooms/room-1/maps/map-1', 'map'],
     ['/rooms/room-1/session-zero', 'session zero'],
     ['/rooms/room-1', 'room landing'],

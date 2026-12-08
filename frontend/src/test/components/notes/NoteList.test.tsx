@@ -430,3 +430,66 @@ describe('history', () => {
     expect(screen.queryByRole('button', { name: /^Storico/ })).not.toBeInTheDocument();
   });
 });
+
+describe('two columns (ticket 86)', () => {
+  function renderColumns(split: { index: number; block: number } | null, rest: HTMLElement | null) {
+    const notes = [
+      note({ description: 'Uno.\n\nDue.\n\nTre.' }),
+      second(),
+      note({ id: 'note-3', title: 'Rifugio', description: 'Una villa.', position: 2 }),
+    ];
+    renderWithProviders(
+      <div data-testid="left">
+        <NoteList
+          roomId="room-1"
+          documentId="doc-1"
+          notes={notes}
+          members={members}
+          canAdd
+          columns={{ split, rest }}
+        />
+      </div>,
+    );
+    return screen.getByTestId('left');
+  }
+
+  it('continues a split Note on the right under its muted title, then the other Notes', () => {
+    const rest = document.body.appendChild(document.createElement('div'));
+    const left = renderColumns({ index: 0, block: 2 }, rest);
+
+    expect(within(left).getAllByRole('heading', { level: 2 })).toHaveLength(1);
+    const kept = left.querySelector('.note-item .markdown-text');
+    expect(kept).toHaveTextContent(/^Uno\.Due\.$/);
+    expect(within(rest).getByText(`${first().title} (continua)`)).toBeInTheDocument();
+    expect(rest.querySelector('.note-continued .markdown-text')).toHaveTextContent(/^Tre\.$/);
+    expect(within(rest).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Trappola',
+      'Rifugio',
+    ]);
+    expect(within(rest).getByRole('button', { name: 'Aggiungi Nota' })).toBeInTheDocument();
+    rest.remove();
+  });
+
+  it('moves a whole Note when the split falls before it', () => {
+    const rest = document.body.appendChild(document.createElement('div'));
+    const left = renderColumns({ index: 1, block: 0 }, rest);
+
+    expect(within(left).getAllByRole('heading', { level: 2 })).toHaveLength(1);
+    expect(rest.querySelector('.note-continued')).toBeNull();
+    expect(within(rest).getAllByRole('heading', { level: 2 })).toHaveLength(2);
+    rest.remove();
+  });
+
+  it('keeps every Note on the left until the right column exists, or for a stale split', () => {
+    expect(within(renderColumns({ index: 1, block: 0 }, null)).getAllByRole('heading', { level: 2 })).toHaveLength(3);
+  });
+
+  it('ignores a split measured on a Note since removed', () => {
+    const rest = document.body.appendChild(document.createElement('div'));
+    const left = renderColumns({ index: 5, block: 1 }, rest);
+
+    expect(within(left).getAllByRole('heading', { level: 2 })).toHaveLength(3);
+    expect(rest).toBeEmptyDOMElement();
+    rest.remove();
+  });
+});

@@ -85,7 +85,7 @@ function RoomSectionContent({ roomId, sectionId, currentUserId }: { roomId: stri
       {section && (
         <>
           <PageHeading
-            kicker={room.data?.name ?? t('roomLanding.home')}
+            crumbs={[{ label: room.data?.name ?? t('roomLanding.home'), to: landingHref(roomId) }]}
             title={canEdit && editing ? <SectionTitleEditor roomId={roomId} section={section} /> : sectionTitle(section)}
             titleAfter={
               canEdit && (

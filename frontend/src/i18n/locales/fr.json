@@ -38,7 +38,10 @@
     "decline": "Refuser",
     "requestTooLarge": "Cet envoi est trop volumineux.",
     "pageError": "Un problème est survenu lors de l'affichage de cette page.",
-    "reload": "Recharger"
+    "reload": "Recharger",
+    "actions": "Actions",
+    "breadcrumb": "Fil d'Ariane",
+    "allTools": "Tous les outils"
   },
   "roles": {
     "master": "Master",
@@ -85,46 +88,45 @@
     "tagline": "Le carnet partagé de ta campagne",
     "intro": "Ex Libris, c'est l'endroit où un groupe de jeu de rôle écrit sa campagne ensemble : lieux, personnages, événements et secrets, chacun visible seulement par ceux qui doivent le connaître.",
     "signIn": "Se connecter",
-    "openMyRooms": "Ouvrir mes Salles",
     "tryDemo": "Essayer la démo",
     "seeInDemo": "Voir dans la démo",
     "featuresTitle": "Ce que tu peux faire",
     "features": {
       "rooms": {
         "title": "Salles et rôles",
-        "text": "Une Salle par campagne. Le Master la mène, les Player la rejoignent avec un lien, et chaque rôle ne vaut que dans sa Salle."
+        "short": "Une Salle par campagne, avec Master et Players."
       },
       "documents": {
         "title": "Documents et Notes",
-        "text": "Lieux, personnages, événements, objets : écris-les comme Documents, ajoute des Notes et relie-les par des mentions qui marchent dans les deux sens."
+        "short": "Lieux, personnages et événements, liés par des mentions."
       },
       "visibility": {
         "title": "Visibilité et Révélation",
-        "text": "Cache n'importe quoi à n'importe qui. Le Master voit toujours tout, les Player voient ce qu'on leur montre, et une Révélation le dévoile quand l'histoire l'exige."
+        "short": "Chacun ne voit que ce qu'il doit savoir."
       },
       "comments": {
         "title": "Commentaires et fils",
-        "text": "Discutez de chaque Document dans un fil de Commentaires et de réponses, avec réactions, épingles et messages en tant que personnage."
+        "short": "Une discussion sur chaque Document, même en personnage."
       },
       "maps": {
         "title": "Cartes",
-        "text": "Dessine des cartes de relations entre Documents ou place des lieux sur une carte géographique, et modifiez-les ensemble."
+        "short": "Cartes de relations et géographiques, modifiées ensemble."
       },
       "export": {
         "title": "Export",
-        "text": "Emporte ta campagne : un manuel PDF en trois styles, ou du JSON et du Markdown pour tes propres outils."
+        "short": "PDF en trois styles, JSON et Markdown."
       },
       "sections": {
         "title": "Sections et accueil de la Salle",
-        "text": "Construisez la page d'accueil de votre Salle avec des Sections : Documents par Tag, cartes, Session 0 et Horloges."
+        "short": "Sections avec Documents par Tag, cartes et Clocks."
       },
       "session": {
         "title": "Session 0",
-        "text": "Mettez-vous d'accord sur la façon de jouer : Lignes et Voiles, Étoiles et Souhaits, questions et sondages."
+        "short": "Lignes et Voiles, questions et sondages."
       },
       "clocks": {
         "title": "Horloges",
-        "text": "Suivez ce qui approche avec des horloges à segments, en course ou à tour de rôle."
+        "short": "Clocks à segments, en course ou à tour de rôle."
       }
     },
     "stepsTitle": "Comment ça marche",
@@ -133,7 +135,7 @@
       "invite": "Invite tes Player avec un lien.",
       "write": "Écrivez la campagne ensemble, chacun voit ce qu'il doit voir."
     },
-    "signInTitle": "Commence ta campagne"
+    "readyToStart": "Envie de commencer votre campagne ?"
   },
   "nav": {
     "menu": "Navigation rapide",
@@ -148,7 +150,9 @@
     "readOnly": "La démo est en lecture seule : connectez-vous pour créer votre propre Salle.",
     "unavailable": "La démo a besoin des données du site, que ce navigateur bloque.",
     "accountNotice": "Dans la démo, il n'y a pas de compte : connectez-vous pour avoir le vôtre.",
-    "restartTour": "Revoir la visite"
+    "restartTour": "Revoir la visite",
+    "short": "Démo",
+    "menu": "Options de la démo"
   },
   "tour": {
     "counter": "{{current}} sur {{total}}",
@@ -365,6 +369,18 @@
         "tritan": "Si tu perçois mal le bleu"
       }
     },
+    "documentLayout": {
+      "title": "Mise en page des Documents",
+      "description": "Comment tu lis la page d'un Document sur un grand écran. Seulement pour toi : les autres gardent leur propre choix.",
+      "names": {
+        "columns": "Deux colonnes",
+        "single": "Une colonne"
+      },
+      "hints": {
+        "columns": "Texte et Notes sur deux colonnes équilibrées, les images en haut de celle de droite.",
+        "single": "Le texte sur toute la largeur à côté des images, comme avant."
+      }
+    },
     "privacy": {
       "title": "Tes données",
       "description": "Télécharge une copie de tout ce que l'app conserve sur toi, ou supprime ton compte.",
@@ -576,8 +592,6 @@
     "noMatchForTags_other": "Aucun Document avec ces Tags.",
     "showAll": "Tout afficher",
     "filterByTag": "Filtrer par Tag",
-    "hideControls": "Masquer les filtres et les paramètres",
-    "showControls": "Afficher les filtres et les paramètres",
     "owners": "Owners",
     "ownersLine": "Owners : {{names}}",
     "addOwner": "Ajouter un Owner",
@@ -654,7 +668,6 @@
   },
   "versions": {
     "action": "Historique",
-    "actionFor": "Historique : {{name}}",
     "title": "Historique : {{name}}",
     "loadFailed": "Impossible de charger l'historique.",
     "empty": "Aucune révision.",
@@ -694,7 +707,8 @@
       "selectivePlaceholder": "Qui peut la voir",
       "relationalLink": "Lien relationnel",
       "relationalLinkHint": "Les mentions écrites dans cette Note tracent des flèches sur la carte des mentions"
-    }
+    },
+    "continued": "{{title}} (suite)"
   },
   "files": {
     "title": "Fichiers",
@@ -718,8 +732,20 @@
     "setPlayer": "Définir le joueur",
     "unlink": "Dissocier {{name}}",
     "postAs": "Écrire en tant que",
-    "yourself": "Toi-même ({{name}})",
-    "writtenBy": "joué par {{name}}"
+    "writtenBy": "joué par {{name}}",
+    "picker": {
+      "trigger": "Écrire en tant que : {{name}}",
+      "you": "Vous-même",
+      "recent": "Récents",
+      "mentioned": "Cités dans ce Document",
+      "all": "Tous, de A à Z",
+      "allTags": "Tous",
+      "searchLabel": "Chercher qui écrit",
+      "searchPlaceholder": "Chercher par nom ou sous-titre…",
+      "noMatch": "Aucun Document trouvé",
+      "keyboardHint": "↑ ↓ pour choisir · Entrée pour confirmer · Échap pour fermer",
+      "hiddenWarning": "Tous les membres ne voient pas ce Document : ceux qui ne le voient pas liront le commentaire comme écrit par {{name}}."
+    }
   },
   "comments": {
     "title": "Commentaires",
@@ -786,13 +812,11 @@
       "authorPlaceholder": "Tous les auteurs",
       "visibilityLabel": "Filtrer par visibilité",
       "visibilityPlaceholder": "Toute visibilité",
-      "hideDeleted": "Masquer les supprimés"
+      "hideDeleted": "Masquer les supprimés",
+      "filters": "Filtres"
     },
     "new": "Nouveau",
     "promotion": {
-      "promote": "Promouvoir",
-      "intoDescription": "Dans la description",
-      "intoDocument": "Dans un nouveau Document",
       "promoted": "Promu",
       "promotedToDescription": "Promu dans la description le {{date}}",
       "promotedToDocument": "Promu dans un nouveau Document le {{date}}",
@@ -807,7 +831,19 @@
       "done": "Commentaire promu",
       "imageErrors": "Commentaire promu, mais certaines images n'ont pas été ajoutées : {{errors}}",
       "notRecorded": "Le Document a été créé, mais la promotion du commentaire n'a pas été enregistrée : {{reason}}"
-    }
+    },
+    "actions": {
+      "label": "Actions du commentaire de {{name}}",
+      "read": "Lire",
+      "organize": "Organiser",
+      "master": "Maître",
+      "copyLink": "Copier le lien du commentaire",
+      "linkCopied": "Lien du commentaire copié",
+      "promoteIntoDescription": "Promouvoir dans la description",
+      "promoteIntoDocument": "Promouvoir dans un nouveau Document"
+    },
+    "newCount": "Nouveaux : {{count}}",
+    "othersSection": "Tous les commentaires"
   },
   "mentions": {
     "listLabel": "Documents et Tags à lier",
@@ -1216,7 +1252,7 @@
       },
       "processors": {
         "title": "Qui les traite, et où",
-        "body": "L'app s'appuie sur ces prestataires, qui traitent les données pour notre compte :\n\n- OVHcloud : les serveurs sur lesquels tourne toute l'app sur exlibris.world (pages, backend, base de données, stockage des fichiers, connexion et outils de surveillance), en France (Strasbourg). Les sauvegardes nocturnes chiffrées de la base de données et des fichiers sont conservées sur un second serveur OVHcloud au Royaume-Uni, que la Commission européenne reconnaît comme pays offrant un niveau de protection adéquat.\n- Supabase : jusqu'à mi-décembre 2026 seulement, la copie de la base de données et des fichiers d'avant le passage de l'app sur ses propres serveurs (novembre 2026), dans l'Union européenne (Francfort, Allemagne). Elle est ensuite supprimée.\n- Google, Discord et GitHub : uniquement pour la connexion que tu choisis, selon leurs propres politiques.\n- Openverse, un projet de WordPress.org : quand tu cherches des images libres pour un Document, la recherche est envoyée par notre serveur, et les aperçus sont chargés par ton navigateur directement depuis Openverse, qui voit donc ton adresse IP.\n\nAucun autre service ne reçoit tes données personnelles."
+        "body": "L'app s'appuie sur ces prestataires, qui traitent les données pour notre compte :\n\n- OVHcloud : les serveurs sur lesquels tourne toute l'app sur exlibris.world (pages, backend, base de données, stockage des fichiers, connexion et outils de surveillance), en France (Strasbourg). Les sauvegardes nocturnes chiffrées de la base de données et des fichiers sont conservées sur un second serveur OVHcloud au Royaume-Uni, que la Commission européenne reconnaît comme pays offrant un niveau de protection adéquat.\n- Google, Discord et GitHub : uniquement pour la connexion que tu choisis, selon leurs propres politiques.\n- Openverse, un projet de WordPress.org : quand tu cherches des images libres pour un Document, la recherche est envoyée par notre serveur, et les aperçus sont chargés par ton navigateur directement depuis Openverse, qui voit donc ton adresse IP.\n\nAucun autre service ne reçoit tes données personnelles."
       },
       "retention": {
         "title": "Combien de temps nous les conservons",
@@ -1840,7 +1876,6 @@
   },
   "roomLanding": {
     "home": "Accueil de la Salle",
-    "kicker": "Accueil",
     "sections": "Sections",
     "pages": {
       "documents": "Documents",
@@ -2308,6 +2343,77 @@
       "running": "En cours : {{value}}",
       "done": "Terminées (7 jours) : {{value}}",
       "failed": "Échouées (7 jours) : {{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "Partager",
+      "importExport": "Importer et exporter",
+      "contents": "Contenu",
+      "room": "Salle",
+      "view": "Voir",
+      "export": "Exporter",
+      "import": "Importer",
+      "map": "Carte"
+    },
+    "describe": {
+      "importDocuments": "JSON, Markdown ou un coffre Obsidian",
+      "exportRoom": "JSON, Markdown ou un PDF à imprimer",
+      "generateMentions": "Relie les noms des Documents dans les textes",
+      "exportDocument": "PDF, Markdown ou un fichier à réimporter",
+      "generateMentionsDocument": "Lier les noms d'autres Documents dans ce texte",
+      "importGeographicMap": "Depuis un fichier JSON de carte géographique",
+      "mentionMapSettings": "Profondeur, copie en carte libre, suppression"
+    }
+  },
+  "tools": {
+    "title": "Outils",
+    "description": "Importer, exporter et gérer la Salle depuis un seul endroit.",
+    "import": "Importer",
+    "export": "Exporter",
+    "open": "Ouvrir",
+    "tags": "Tags et regroupement",
+    "describe": {
+      "tags": "Dans la configuration de la Salle",
+      "invite": "Un lien pour faire entrer de nouveaux membres",
+      "duplicate": "Une copie avec Documents, Notes, Tags et cartes",
+      "leave": "Quitter la Salle ; vous ne la verrez plus"
+    }
+  },
+  "login": {
+    "title": "Se connecter à Ex Libris",
+    "intro": "Choisissez comment vous connecter. La première fois, le compte est créé automatiquement.",
+    "backHome": "Retour à l'accueil"
+  },
+  "home": {
+    "greeting": "Bonjour, {{name}}",
+    "greetingNoName": "Votre accueil",
+    "subtitle": "Le carnet partagé de vos campagnes",
+    "demoLine": "Envie de montrer Ex Libris à votre groupe ? La Démo guidée fonctionne sans compte.",
+    "openDemo": "Ouvrir la Démo",
+    "demoGuided": "Essayer la Démo guidée",
+    "rooms": {
+      "title": "Vos Salles",
+      "as": {
+        "master": "En tant que Master",
+        "player": "En tant que Player"
+      },
+      "all": "Toutes les Salles ({{n}})",
+      "count_one": "{{count}} Salle",
+      "count_other": "{{count}} Salles",
+      "more_one": "+ {{count}} autre",
+      "more_other": "+ {{count}} autres",
+      "archived_one": "{{count}} Salle archivée",
+      "archived_other": "{{count}} Salles archivées",
+      "showArchived": "Afficher",
+      "onlyArchived": "Toutes vos Salles sont archivées.",
+      "emptyLead": "Vous n'êtes encore dans aucune Salle. Une Salle est une campagne : en tant que Master vous la créez, en tant que Player vous la rejoignez avec l'invitation de votre Master.",
+      "emptyMasterTitle": "Vous menez une campagne ?",
+      "emptyMasterText": "Créez une Salle, puis invitez vos Players avec un lien.",
+      "emptyPlayerTitle": "Vous jouez dans une campagne ?",
+      "emptyPlayerText": "Demandez le lien d'invitation au Master et ouvrez-le : la Salle apparaîtra ici.",
+      "emptyPlayerHint": "Il faut le lien du Master",
+      "emptyDemo": "Envie de jeter un œil d'abord ?"
     }
   }
 }

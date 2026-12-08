@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
+import { TrailLink } from '../TrailLink';
 import { Anchor, Badge, Box, Group, HoverCard, Popover, Stack, Text, Title } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { DocumentMentionsContext, useDocumentMentions } from '../../hooks/useDocumentMentions';
 import { MarkdownText } from '../mentions/MarkdownText';
@@ -123,7 +123,7 @@ function PreviewCard({ roomId, entry, tags }: Omit<GlossaryTermPreviewProps, 'ch
           {entry.documents.map((document) => (
             <Anchor
               key={document.id}
-              component={Link}
+              component={TrailLink}
               to={`/rooms/${roomId}/documents/${document.id}`}
               size="sm"
             >
@@ -132,7 +132,7 @@ function PreviewCard({ roomId, entry, tags }: Omit<GlossaryTermPreviewProps, 'ch
           ))}
         </Group>
       )}
-      <Anchor component={Link} to={glossaryEntryHref(roomId, entry.id)} size="xs">
+      <Anchor component={TrailLink} to={glossaryEntryHref(roomId, entry.id)} size="xs">
         {t('glossary.page.openEntry')}
       </Anchor>
     </Stack>

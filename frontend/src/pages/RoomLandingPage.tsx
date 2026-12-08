@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { CardGrid } from '../components/layout/CardGrid';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Box, Text } from '@mantine/core';
+import { Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../hooks/useSession';
 import { useLandingEvents, useRoomSections } from '../hooks/useLanding';
@@ -58,7 +59,7 @@ function RoomLandingContent({ roomId, currentUserId }: { roomId: string; current
       <DocumentMentionsProvider roomId={roomId} currentUserId={currentUserId}>
       <PageHeading
         data-tour="room-landing"
-        kicker={room.data && t('roomLanding.kicker')}
+        crumbs={room.data && [{ label: t('common.myRooms'), to: '/rooms' }]}
         title={room.data ? room.data.name : t('roomLanding.home')}
         titleAfter={canEdit && <EditModeButton editing={editing} onChange={setEditing} />}
         actions={
@@ -85,7 +86,7 @@ function RoomLandingContent({ roomId, currentUserId }: { roomId: string; current
         (canEdit && editing ? (
           <LandingEditor roomId={roomId} sections={sections.data} />
         ) : (
-          <Box className="documents-grid" data-tour="sections">
+          <CardGrid data-tour="sections">
             {sections.data.map((section) => (
               <LandingCard
                 key={section.id}
@@ -99,7 +100,7 @@ function RoomLandingContent({ roomId, currentUserId }: { roomId: string; current
             ))}
             {/* Adding a Section needs no edit mode (spec 60 Decision 15). */}
             {canEdit && <NewSectionCard roomId={roomId} missingPages={missingPageKinds(sections.data)} />}
-          </Box>
+          </CardGrid>
         ))}
       </DocumentMentionsProvider>
     </PageLayout>

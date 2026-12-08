@@ -14,12 +14,18 @@ import {
 } from '../lib/palette';
 import { forgetSession, signOut } from '../lib/auth';
 import { isMembersQueryKey } from './useMembers';
-import type { AccountProfile, ProfilePatch, RawUserIdentity } from '../types/profile';
+import type {
+  AccountProfile,
+  DocumentLayout,
+  ProfilePatch,
+  RawUserIdentity,
+} from '../types/profile';
 
 interface RawAccount extends RawUserIdentity {
   user_id: string;
   app_admin?: boolean;
   color_palette?: string | null;
+  document_layout?: string | null;
 }
 
 function toAccount(raw: RawAccount): AccountProfile {
@@ -28,6 +34,7 @@ function toAccount(raw: RawAccount): AccountProfile {
     userId: raw.user_id,
     appAdmin: raw.app_admin === true,
     colorPalette: paletteFromApi(raw.color_palette),
+    documentLayout: raw.document_layout === 'single' ? 'single' : 'columns',
   };
 }
 
@@ -91,6 +98,21 @@ export function useUpdateColorPalette() {
       // Only when nothing was picked since: a later pick stays drawn.
       if (currentPalette() === palette) applyPalette(context!.previous);
     },
+    onSuccess: applyAccount,
+  });
+}
+
+/** Saves how Document pages are laid out (ticket 86); the default is stored as null. */
+export function useUpdateDocumentLayout() {
+  const applyAccount = useApplyAccount();
+  return useMutation({
+    mutationFn: async (layout: DocumentLayout) =>
+      toAccount(
+        await apiFetch<RawAccount>('/account', {
+          method: 'PATCH',
+          json: { document_layout: layout === 'single' ? 'single' : null },
+        }),
+      ),
     onSuccess: applyAccount,
   });
 }

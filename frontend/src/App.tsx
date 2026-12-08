@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { HomePage } from './pages/HomePage';
 import { MyRoomsPage } from './pages/MyRoomsPage';
 import { useScrollbarReveal } from './hooks/useScrollbarReveal';
+import { useRecordRoomVisit } from './hooks/useRecordRoomVisit';
 import { ViewAsProvider } from './components/ViewAsProvider';
 
 const AcceptInvitePage = lazy(() =>
@@ -44,6 +45,9 @@ const RelationshipMapPage = lazy(() =>
 const RoomClocksPage = lazy(() =>
   import('./pages/RoomClocksPage').then((m) => ({ default: m.RoomClocksPage })),
 );
+const RoomToolsPage = lazy(() =>
+  import('./pages/RoomToolsPage').then((m) => ({ default: m.RoomToolsPage })),
+);
 const RoomGlossaryPage = lazy(() =>
   import('./pages/RoomGlossaryPage').then((m) => ({ default: m.RoomGlossaryPage })),
 );
@@ -56,6 +60,7 @@ const RoomLandingPage = lazy(() =>
 const RoomSectionPage = lazy(() =>
   import('./pages/RoomSectionPage').then((m) => ({ default: m.RoomSectionPage })),
 );
+const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
 const DemoPage = lazy(() => import('./pages/DemoPage').then((m) => ({ default: m.DemoPage })));
 const MentionMapPage = lazy(() =>
   import('./pages/MentionMapPage').then((m) => ({ default: m.MentionMapPage })),
@@ -77,6 +82,8 @@ function App() {
   useTranslation();
   // Every page's scrollbar is hidden until the page scrolls (`index.css`).
   useScrollbarReveal();
+  // The home page lists the Rooms opened last first (ticket 85).
+  useRecordRoomVisit();
   // A page that throws while drawing shows a message instead of a blank
   // screen; any navigation tries again, even to the same path.
   const location = useLocation();
@@ -87,6 +94,7 @@ function App() {
       <Suspense fallback={null}>
       <Routes>
         <Route path="/" element={<HomePage />} />
+        <Route path="/login" element={<LoginPage />} />
         <Route path="/rooms" element={<MyRoomsPage />} />
         <Route path="/account" element={<AccountPage />} />
         <Route path="/admin" element={<AdminPage />} />
@@ -106,7 +114,7 @@ function App() {
         <Route path="/rooms/:roomId/session-zero" element={<SessionZeroPage />} />
         <Route path="/rooms/:roomId/clocks" element={<RoomClocksPage />} />
         <Route path="/rooms/:roomId/glossary" element={<RoomGlossaryPage />} />
-        <Route path="/rooms/:roomId/glossary" element={<RoomGlossaryPage />} />
+        <Route path="/rooms/:roomId/tools" element={<RoomToolsPage />} />
       </Routes>
       </Suspense>
       </PageErrorBoundary>

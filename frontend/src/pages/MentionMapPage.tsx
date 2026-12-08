@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { ActionIcon, Box, Button, Group, Stack, Text, Title, Tooltip } from '@mantine/core';
+import { Box, Button, Group, Stack, Text, Title } from '@mantine/core';
+import { ActionsMenu } from '../components/ActionsMenu';
+import { Crumbs } from '../components/PageHeading';
+import { useRoom } from '../hooks/useRooms';
 import { useMediaQuery } from '@mantine/hooks';
 import { GearIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
@@ -83,6 +86,7 @@ function MentionMapEditor({
   const manage = map.canManage && !readOnly;
   const editable = manage && wide;
   const [settingsOpened, setSettingsOpened] = useState(false);
+  const room = useRoom(roomId, true);
   const autosave = useBoardAutosave<Board, MentionMap>(
     { groups: map.groups, cards: map.cards, arrows: map.arrows },
     map.revision,
@@ -108,6 +112,13 @@ function MentionMapEditor({
     >
       <Group justify="space-between" wrap="nowrap" align="flex-start">
         <Stack gap={0} style={{ minWidth: 0 }}>
+          {/* Ticket 84 Decision 6: the way up, as on every other Room page. */}
+          <Crumbs
+            crumbs={[
+              ...(room.data ? [{ label: room.data.name, to: `/rooms/${roomId}` }] : []),
+              { label: t('documents.title'), to: `/rooms/${roomId}/documents` },
+            ]}
+          />
           <Title order={1} fz="h2" style={{ fontFamily: 'var(--font-display)' }}>
             {documentName}
           </Title>
@@ -127,19 +138,26 @@ function MentionMapEditor({
             </Button>
           )}
           <SplitToggle />
-          {manage && (
-            <Tooltip label={t('maps.settings')} withArrow>
-              <ActionIcon
-                variant="subtle"
-                color="gray"
-                size="lg"
-                aria-label={t('maps.settings')}
-                onClick={() => setSettingsOpened(true)}
-              >
-                <GearIcon size={24} />
-              </ActionIcon>
-            </Tooltip>
-          )}
+          {/* Ticket 84 Decision 8: the same Actions menu as every map page. */}
+          <ActionsMenu
+            aria-label={t('maps.actions', { name: documentName })}
+            groups={[
+              {
+                key: 'map',
+                label: t('actions.groups.map'),
+                items: [
+                  {
+                    key: 'settings',
+                    label: t('maps.settings'),
+                    description: t('actions.describe.mentionMapSettings'),
+                    icon: <GearIcon size={18} />,
+                    onClick: () => setSettingsOpened(true),
+                    hidden: !manage,
+                  },
+                ],
+              },
+            ]}
+          />
         </Group>
       </Group>
       {manage && !wide && (

@@ -38,7 +38,10 @@
     "decline": "辞退",
     "requestTooLarge": "アップロードするデータが大きすぎます。",
     "pageError": "このページの表示中に問題が発生しました。",
-    "reload": "再読み込み"
+    "reload": "再読み込み",
+    "actions": "操作",
+    "breadcrumb": "パンくずリスト",
+    "allTools": "すべてのツール"
   },
   "roles": {
     "master": "Master",
@@ -85,46 +88,45 @@
     "tagline": "キャンペーンの共有ノート",
     "intro": "Ex Libris は、TRPG のグループがキャンペーンを一緒に書き上げる場所です。場所、キャラクター、出来事、秘密を記録し、それぞれ知るべき人だけに見せられます。",
     "signIn": "ログイン",
-    "openMyRooms": "マイルームを開く",
     "tryDemo": "デモを試す",
     "seeInDemo": "デモで見る",
     "featuresTitle": "できること",
     "features": {
       "rooms": {
         "title": "ルームと役割",
-        "text": "キャンペーンごとにひとつのルーム。Master が運営し、Player はリンクから参加します。役割はそのルームの中でだけ有効です。"
+        "short": "キャンペーンごとにルームを1つ、MasterとPlayerで。"
       },
       "documents": {
         "title": "ドキュメントとノート",
-        "text": "場所、キャラクター、出来事、アイテムをドキュメントとして書き、ノートを追加し、双方向に働くメンションでつなげます。"
+        "short": "場所、キャラクター、出来事をメンションでつなぐ。"
       },
       "visibility": {
         "title": "公開範囲と開示",
-        "text": "何でも誰からでも隠せます。Master は常にすべてを見られ、Player は見せられたものだけを見ます。物語が求めるときに開示で公開します。"
+        "short": "それぞれが知るべきことだけを見られます。"
       },
       "comments": {
         "title": "コメントとスレッド",
-        "text": "各ドキュメントについてコメントと返信のスレッドで話し合えます。リアクション、ピン留め、キャラクターとしての投稿も可能です。"
+        "short": "すべてのドキュメントにディスカッション、キャラクターとしても。"
       },
       "maps": {
         "title": "マップ",
-        "text": "ドキュメント同士の関係マップを描いたり、地理マップに場所を置いたりして、みんなで編集できます。"
+        "short": "関係マップと地理マップを一緒に編集。"
       },
       "export": {
         "title": "エクスポート",
-        "text": "キャンペーンを持ち出せます。3 つのスタイルの PDF マニュアル、またはツール向けの JSON と Markdown。"
+        "short": "3つのスタイルのPDF、JSON、Markdown。"
       },
       "sections": {
         "title": "セクションとルームのホーム",
-        "text": "セクションでルームのホームを作ります。タグ別のドキュメント、マップ、セッション0、クロック。"
+        "short": "タグ別のドキュメント、マップ、Clockのセクション。"
       },
       "session": {
         "title": "セッション0",
-        "text": "遊び方を合意します。ライン＆ヴェール、スター＆ウィッシュ、質問、投票。"
+        "short": "ライン&ヴェール、質問、投票。"
       },
       "clocks": {
         "title": "クロック",
-        "text": "分割クロックで迫るものを追います。競争形式でも順番制でも。"
+        "short": "セグメントのClock、競争や順番制も。"
       }
     },
     "stepsTitle": "使い方",
@@ -133,7 +135,7 @@
       "invite": "リンクで Player を招待します。",
       "write": "みんなでキャンペーンを書き、それぞれが見るべきものを見ます。"
     },
-    "signInTitle": "キャンペーンを始めよう"
+    "readyToStart": "キャンペーンを始めましょう"
   },
   "nav": {
     "menu": "クイックナビゲーション",
@@ -148,7 +150,9 @@
     "readOnly": "デモは閲覧のみです。ログインして自分のルームを作成しましょう。",
     "unavailable": "デモにはサイトデータが必要ですが、このブラウザーでブロックされています。",
     "accountNotice": "デモにはアカウントがありません。ログインすると自分のアカウントを持てます。",
-    "restartTour": "ツアーをもう一度"
+    "restartTour": "ツアーをもう一度",
+    "short": "デモ",
+    "menu": "デモのオプション"
   },
   "tour": {
     "counter": "{{current}} / {{total}}",
@@ -365,6 +369,18 @@
         "tritan": "青が見えにくい方向け"
       }
     },
+    "documentLayout": {
+      "title": "ドキュメントのレイアウト",
+      "description": "広い画面でドキュメントのページをどう読むか。あなただけの設定です。他の人はそれぞれの選択を保ちます。",
+      "names": {
+        "columns": "2段組み",
+        "single": "1段組み"
+      },
+      "hints": {
+        "columns": "本文とノートをバランスの取れた2段に。画像は右の段の上に。",
+        "single": "これまでどおり、画像の横に全幅で本文を表示。"
+      }
+    },
     "privacy": {
       "title": "あなたのデータ",
       "description": "アプリが保存しているあなたの情報すべてのコピーをダウンロードするか、アカウントを削除できます。",
@@ -575,8 +591,6 @@
     "noMatchForTags_other": "このタグのドキュメントはありません。",
     "showAll": "すべて表示",
     "filterByTag": "タグで絞り込む",
-    "hideControls": "フィルターと設定を隠す",
-    "showControls": "フィルターと設定を表示",
     "owners": "Owner",
     "ownersLine": "Owner: {{names}}",
     "addOwner": "Ownerを追加",
@@ -652,7 +666,6 @@
   },
   "versions": {
     "action": "履歴",
-    "actionFor": "履歴: {{name}}",
     "title": "履歴: {{name}}",
     "loadFailed": "履歴を読み込めませんでした。",
     "empty": "リビジョンはありません。",
@@ -692,7 +705,8 @@
       "selectivePlaceholder": "見られる人",
       "relationalLink": "関係リンク",
       "relationalLinkHint": "このノートに書かれた言及は言及マップに矢印を描きます"
-    }
+    },
+    "continued": "{{title}}(続き)"
   },
   "files": {
     "title": "ファイル",
@@ -716,8 +730,20 @@
     "setPlayer": "プレイヤーを設定",
     "unlink": "{{name}}との関連付けを解除",
     "postAs": "投稿する名義",
-    "yourself": "自分自身({{name}})",
-    "writtenBy": "演じる人: {{name}}"
+    "writtenBy": "演じる人: {{name}}",
+    "picker": {
+      "trigger": "発言者: {{name}}",
+      "you": "自分",
+      "recent": "最近",
+      "mentioned": "このドキュメントで言及",
+      "all": "すべて（A〜Z）",
+      "allTags": "すべて",
+      "searchLabel": "発言者を検索",
+      "searchPlaceholder": "名前またはサブタイトルで検索…",
+      "noMatch": "ドキュメントが見つかりません",
+      "keyboardHint": "↑ ↓ で選択 · Enter で確定 · Esc で閉じる",
+      "hiddenWarning": "このドキュメントはメンバー全員には見えません。見えない人には {{name}} が書いたコメントとして表示されます。"
+    }
   },
   "comments": {
     "title": "コメント",
@@ -779,13 +805,11 @@
       "authorPlaceholder": "すべての投稿者",
       "visibilityLabel": "公開範囲で絞り込む",
       "visibilityPlaceholder": "すべての公開範囲",
-      "hideDeleted": "削除済みを隠す"
+      "hideDeleted": "削除済みを隠す",
+      "filters": "フィルター"
     },
     "new": "新着",
     "promotion": {
-      "promote": "昇格",
-      "intoDescription": "説明に追加",
-      "intoDocument": "新しいドキュメントに",
       "promoted": "昇格済み",
       "promotedToDescription": "{{date}}に説明へ昇格",
       "promotedToDocument": "{{date}}に新しいドキュメントへ昇格",
@@ -800,7 +824,19 @@
       "done": "コメントを昇格しました",
       "imageErrors": "コメントは昇格されましたが、一部の画像は追加されませんでした: {{errors}}",
       "notRecorded": "ドキュメントは作成されましたが、コメントの昇格は記録されませんでした: {{reason}}"
-    }
+    },
+    "actions": {
+      "label": "{{name}} のコメントの操作",
+      "read": "読む",
+      "organize": "整理",
+      "master": "マスター",
+      "copyLink": "コメントへのリンクをコピー",
+      "linkCopied": "コメントへのリンクをコピーしました",
+      "promoteIntoDescription": "説明に昇格",
+      "promoteIntoDocument": "新しいドキュメントに昇格"
+    },
+    "newCount": "新着: {{count}}",
+    "othersSection": "すべてのコメント"
   },
   "mentions": {
     "listLabel": "リンクするドキュメントとタグ",
@@ -1182,7 +1218,7 @@
       },
       "processors": {
         "title": "取り扱う事業者と場所",
-        "body": "アプリは、私たちに代わってデータを取り扱う次の事業者を利用しています。\n\n- OVHcloud: exlibris.world のアプリ全体(ページ、バックエンド、データベース、ファイルストレージ、ログイン、監視ツール)を動かすサーバー。フランス(ストラスブール)にあります。データベースとファイルの暗号化された夜間バックアップは、英国にある2台目のOVHcloudサーバーに保管されます。英国は欧州委員会が十分な保護水準を有する国と認めています。\n- Supabase: 2026年12月中旬までに限り、アプリが自前のサーバーに移行する前(2026年11月)のデータベースとファイルのコピー。欧州連合(ドイツ、フランクフルト)にあり、その後削除されます。\n- Google、Discord、GitHub: あなたが選んだログインの場合のみ、各社のプライバシーポリシーに従います。\n- Openverse(WordPress.orgのプロジェクト): ドキュメント用のフリー画像を検索すると、検索は私たちのサーバーから送信され、プレビューはあなたのブラウザがOpenverseから直接読み込みます。そのためOpenverseにはあなたのIPアドレスが見えます。\n\nこれ以外のサービスがあなたの個人データを受け取ることはありません。"
+        "body": "アプリは、私たちに代わってデータを取り扱う次の事業者を利用しています。\n\n- OVHcloud: exlibris.world のアプリ全体(ページ、バックエンド、データベース、ファイルストレージ、ログイン、監視ツール)を動かすサーバー。フランス(ストラスブール)にあります。データベースとファイルの暗号化された夜間バックアップは、英国にある2台目のOVHcloudサーバーに保管されます。英国は欧州委員会が十分な保護水準を有する国と認めています。\n- Google、Discord、GitHub: あなたが選んだログインの場合のみ、各社のプライバシーポリシーに従います。\n- Openverse(WordPress.orgのプロジェクト): ドキュメント用のフリー画像を検索すると、検索は私たちのサーバーから送信され、プレビューはあなたのブラウザがOpenverseから直接読み込みます。そのためOpenverseにはあなたのIPアドレスが見えます。\n\nこれ以外のサービスがあなたの個人データを受け取ることはありません。"
       },
       "retention": {
         "title": "保存期間",
@@ -1791,7 +1827,6 @@
   },
   "roomLanding": {
     "home": "ルームのホーム",
-    "kicker": "ホーム",
     "sections": "セクション",
     "pages": {
       "documents": "ドキュメント",
@@ -2249,6 +2284,74 @@
       "running": "実行中: {{value}}",
       "done": "完了(7日間): {{value}}",
       "failed": "失敗(7日間): {{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "共有",
+      "importExport": "インポートとエクスポート",
+      "contents": "コンテンツ",
+      "room": "ルーム",
+      "view": "表示",
+      "export": "エクスポート",
+      "import": "インポート",
+      "map": "マップ"
+    },
+    "describe": {
+      "importDocuments": "JSON、Markdown、Obsidianの保管庫",
+      "exportRoom": "JSON、Markdown、印刷用PDF",
+      "generateMentions": "本文中のドキュメント名をリンクします",
+      "exportDocument": "PDF、Markdown、または再インポート用ファイル",
+      "generateMentionsDocument": "この本文内の他のドキュメント名をリンクする",
+      "importGeographicMap": "地理マップのJSONファイルから",
+      "mentionMapSettings": "深さ、フリーマップとしてコピー、削除"
+    }
+  },
+  "tools": {
+    "title": "ツール",
+    "description": "ルームのインポート、エクスポート、管理をここでまとめて。",
+    "import": "インポート",
+    "export": "エクスポート",
+    "open": "開く",
+    "tags": "タグとグループ分け",
+    "describe": {
+      "tags": "ルームの設定で",
+      "invite": "新しいメンバーを招くリンク",
+      "duplicate": "ドキュメント、ノート、タグ、マップを含むコピー",
+      "leave": "ルームから退出し、以後表示されません"
+    }
+  },
+  "login": {
+    "title": "Ex Librisにログイン",
+    "intro": "ログイン方法を選んでください。初回はアカウントが自動で作成されます。",
+    "backHome": "ホームに戻る"
+  },
+  "home": {
+    "greeting": "こんにちは、{{name}}さん",
+    "greetingNoName": "ホーム",
+    "subtitle": "あなたのキャンペーンの共有ノート",
+    "demoLine": "グループにEx Librisを見せたいですか？ ツアー付きデモはアカウントなしで使えます。",
+    "openDemo": "デモを開く",
+    "demoGuided": "ツアー付きデモを試す",
+    "rooms": {
+      "title": "あなたのルーム",
+      "as": {
+        "master": "Masterとして",
+        "player": "Playerとして"
+      },
+      "all": "すべてのルーム（{{n}}）",
+      "count_other": "{{count}}件のルーム",
+      "more_other": "+ ほか{{count}}件",
+      "archived_other": "アーカイブ済みのルーム{{count}}件",
+      "showArchived": "表示",
+      "onlyArchived": "すべてのルームがアーカイブされています。",
+      "emptyLead": "まだどのルームにも参加していません。ルームはキャンペーンです。Masterなら自分で作成し、PlayerならMasterの招待で参加します。",
+      "emptyMasterTitle": "キャンペーンを運営しますか？",
+      "emptyMasterText": "ルームを作成して、リンクでPlayerを招待しましょう。",
+      "emptyPlayerTitle": "キャンペーンに参加しますか？",
+      "emptyPlayerText": "Masterに招待リンクをもらって開くと、ここにルームが表示されます。",
+      "emptyPlayerHint": "Masterのリンクが必要です",
+      "emptyDemo": "まずは見てみますか？"
     }
   }
 }

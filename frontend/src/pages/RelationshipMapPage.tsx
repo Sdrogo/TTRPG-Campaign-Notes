@@ -1,9 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Badge, Box, Button, Group, Menu, Modal, Stack, Text, Title } from '@mantine/core';
+import { Badge, Box, Button, Group, Modal, Stack, Text, Title } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import {
-  DotsThreeVerticalIcon,
   DownloadSimpleIcon,
   GearIcon,
   MapTrifoldIcon,
@@ -22,7 +21,9 @@ import { FullPageLoader, FullPageMessage, SignInRequired } from '../components/P
 import { SplitToggle } from '../components/maps/SplitToggle';
 import { PageLayout } from '../components/PageLayout';
 import { VisibilityBadge } from '../components/VisibilityBadge';
-import { LabeledActionIcon } from '../components/LabeledActionIcon';
+import { ActionsMenu, type ActionItem } from '../components/ActionsMenu';
+import { Crumbs } from '../components/PageHeading';
+import { useRoom } from '../hooks/useRooms';
 import { MapBoard } from '../components/maps/MapBoard';
 import { MapLegendDialog } from '../components/maps/MapLegendDialog';
 import { legendOf } from '../components/maps/MapLegend';
@@ -228,22 +229,22 @@ function GeoMapEditor({
           />
         )
       }
-      actions={
-        <>
-          <Menu.Item
-            leftSection={<DownloadSimpleIcon size={18} />}
-            disabled={exportMap.isPending}
-            onClick={() => exportMap.mutate(undefined, { onError: (error) => notifyError(error) })}
-          >
-            {t('maps.geo.export')}
-          </Menu.Item>
-          {access.manages && (
-            <Menu.Item leftSection={<MapTrifoldIcon size={18} />} onClick={() => setPlaneOpened(true)}>
-              {t('maps.geo.planeTitle')}
-            </Menu.Item>
-          )}
-        </>
-      }
+      actions={[
+        {
+          key: 'export',
+          label: t('maps.geo.export'),
+          icon: <DownloadSimpleIcon size={18} />,
+          disabled: exportMap.isPending,
+          onClick: () => exportMap.mutate(undefined, { onError: (error) => notifyError(error) }),
+        },
+        {
+          key: 'plane',
+          label: t('maps.geo.planeTitle'),
+          icon: <MapTrifoldIcon size={18} />,
+          onClick: () => setPlaneOpened(true),
+          hidden: !access.manages,
+        },
+      ]}
     >
       <GeographicBoard
         roomId={roomId}
@@ -306,7 +307,8 @@ function MapChrome({
   map: RelationshipMap;
   access: ReturnType<typeof useMapAccess>;
   autosave: { saveState: SaveState; retry: () => void; error: Error | null };
-  actions?: ReactNode;
+  /** The map's own actions, first in its Actions menu (ticket 84 Decision 8). */
+  actions?: ActionItem[];
   /** What the split shows for a geographic map's place (spec 50). */
   renderSide?: (sideId: string) => ReactNode | null;
   children: ReactNode;
@@ -321,7 +323,7 @@ function MapChrome({
   const [descriptionOpen, setDescriptionOpen] = useState(false);
   const { saveState } = autosave;
   const { manages } = access;
-  const hasActions = actions !== undefined || manages;
+  const room = useRoom(roomId, true);
 
   const status: Record<SaveState, string | null> = {
     idle: null,
@@ -337,6 +339,13 @@ function MapChrome({
           menu beside it; under it the description, cut to two lines until a
           tap opens it in full (and another closes it). */}
       <Stack gap={4}>
+        {/* Ticket 84 Decision 6: the way up, as on every other Room page. */}
+        <Crumbs
+          crumbs={[
+            ...(room.data ? [{ label: room.data.name, to: `/rooms/${roomId}` }] : []),
+            { label: t('maps.title'), to: `/rooms/${roomId}/maps` },
+          ]}
+        />
         <Group gap="xs" wrap="nowrap" align="center">
           <Title
             order={1}
@@ -365,29 +374,38 @@ function MapChrome({
               </Button>
             )}
             <SplitToggle />
-            {hasActions && (
-              <Menu position="bottom-end" shadow="md">
-                <Menu.Target>
-                  <LabeledActionIcon variant="subtle" color="gray" size="lg" aria-label={t('maps.actions', { name: map.name })}>
-                    <DotsThreeVerticalIcon size={24} />
-                  </LabeledActionIcon>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  {actions}
-                  {manages && (
-                    <>
-                      <Menu.Item leftSection={<GearIcon size={18} />} onClick={() => setSettingsOpened(true)}>
-                        {t('maps.settings')}
-                      </Menu.Item>
-                      <Menu.Divider />
-                      <Menu.Item color="danger" leftSection={<TrashIcon size={18} />} onClick={() => setDeleteOpened(true)}>
-                        {t('maps.delete')}
-                      </Menu.Item>
-                    </>
-                  )}
-                </Menu.Dropdown>
-              </Menu>
-            )}
+            <ActionsMenu
+              aria-label={t('maps.actions', { name: map.name })}
+              groups={[
+                {
+                  key: 'map',
+                  label: t('actions.groups.map'),
+                  items: [
+                    ...(actions ?? []),
+                    {
+                      key: 'settings',
+                      label: t('maps.settings'),
+                      icon: <GearIcon size={18} />,
+                      onClick: () => setSettingsOpened(true),
+                      hidden: !manages,
+                    },
+                  ],
+                },
+                {
+                  key: 'danger',
+                  items: [
+                    {
+                      key: 'delete',
+                      label: t('maps.delete'),
+                      icon: <TrashIcon size={18} />,
+                      onClick: () => setDeleteOpened(true),
+                      danger: true,
+                      hidden: !manages,
+                    },
+                  ],
+                },
+              ]}
+            />
           </Group>
         </Group>
         {map.description && (

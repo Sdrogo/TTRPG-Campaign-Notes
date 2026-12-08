@@ -42,7 +42,7 @@ describe('the Demo tour', () => {
     expect(json.tour.chapterLabel).toBeTruthy();
     for (const key of ['rooms', 'sections', 'documents', 'visibility', 'comments', 'maps', 'session', 'clocks', 'export']) {
       expect(json.landing.features[key]?.title, key).toBeTruthy();
-      expect(json.landing.features[key]?.text, key).toBeTruthy();
+      expect(json.landing.features[key]?.short, key).toBeTruthy();
     }
   });
 });

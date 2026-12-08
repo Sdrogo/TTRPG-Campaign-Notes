@@ -37,6 +37,7 @@ def profile_from_row(user_id: uuid.UUID, row: UserRow | None) -> UserProfile:
         bio=row.bio,
         avatar_path=row.avatar_path,
         color_palette=row.color_palette,
+        document_layout=row.document_layout,
         google_prefilled=row.profile_prefilled_at is not None,
     )
 
@@ -64,6 +65,7 @@ async def save_profile(session: AsyncSession, profile: UserProfile) -> None:
     row.bio = profile.bio
     row.avatar_path = profile.avatar_path
     row.color_palette = profile.color_palette
+    row.document_layout = profile.document_layout
     await session.flush()
 
 

@@ -63,7 +63,7 @@ describe('AcceptInvitePage', () => {
     render();
 
     expect(screen.getByText('Accedi per unirti a questa Stanza.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Vai al login' })).toHaveAttribute('href', '/#sign-in');
+    expect(screen.getByRole('link', { name: 'Vai al login' })).toHaveAttribute('href', '/login');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

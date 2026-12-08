@@ -38,7 +38,10 @@
     "decline": "Odrzuć",
     "requestTooLarge": "Przesyłany plik jest za duży.",
     "pageError": "Coś poszło nie tak podczas wyświetlania tej strony.",
-    "reload": "Odśwież"
+    "reload": "Odśwież",
+    "actions": "Akcje",
+    "breadcrumb": "Ścieżka nawigacji",
+    "allTools": "Wszystkie narzędzia"
   },
   "roles": {
     "master": "Master",
@@ -85,46 +88,45 @@
     "tagline": "Wspólny notatnik twojej kampanii",
     "intro": "Ex Libris to miejsce, w którym drużyna RPG wspólnie pisze swoją kampanię: miejsca, postacie, wydarzenia i sekrety, każde widoczne tylko dla tych, którzy powinni o nim wiedzieć.",
     "signIn": "Zaloguj się",
-    "openMyRooms": "Otwórz moje pokoje",
     "tryDemo": "Wypróbuj demo",
     "seeInDemo": "Zobacz w demo",
     "featuresTitle": "Co możesz robić",
     "features": {
       "rooms": {
         "title": "Pokoje i role",
-        "text": "Jeden pokój na kampanię. Master go prowadzi, Playerzy dołączają przez link, a każda rola obowiązuje tylko w swoim pokoju."
+        "short": "Jeden Pokój na kampanię, z Masterem i Playerami."
       },
       "documents": {
         "title": "Dokumenty i notatki",
-        "text": "Miejsca, postacie, wydarzenia, przedmioty: zapisz je jako dokumenty, dodaj notatki i połącz je wzmiankami działającymi w obie strony."
+        "short": "Miejsca, postacie i wydarzenia połączone wzmiankami."
       },
       "visibility": {
         "title": "Widoczność i ujawnienie",
-        "text": "Ukryj cokolwiek przed kimkolwiek. Master zawsze widzi wszystko, Playerzy widzą to, co im pokazano, a ujawnienie odsłania treść, gdy wymaga tego fabuła."
+        "short": "Każdy widzi tylko to, co powinien wiedzieć."
       },
       "comments": {
         "title": "Komentarze i wątki",
-        "text": "Omawiajcie każdy dokument w wątku komentarzy i odpowiedzi, z reakcjami, przypięciami i wpisami w roli postaci."
+        "short": "Dyskusja przy każdym Dokumencie, także w roli postaci."
       },
       "maps": {
         "title": "Mapy",
-        "text": "Rysuj mapy relacji między dokumentami albo zaznaczaj miejsca na mapie geograficznej i edytujcie je razem."
+        "short": "Mapy relacji i mapy geograficzne, edytowane wspólnie."
       },
       "export": {
         "title": "Eksport",
-        "text": "Zabierz kampanię ze sobą: podręcznik PDF w trzech stylach albo JSON i Markdown do własnych narzędzi."
+        "short": "PDF w trzech stylach, JSON i Markdown."
       },
       "sections": {
         "title": "Sekcje i strona główna Pokoju",
-        "text": "Zbuduj stronę główną Pokoju z Sekcji: Dokumenty według Tagu, mapy, Sesja 0 i Zegary."
+        "short": "Sekcje z Dokumentami według Tagów, mapy i Clocki."
       },
       "session": {
         "title": "Sesja 0",
-        "text": "Ustalcie, jak gracie: Linie i Zasłony, Gwiazdy i Życzenia, pytania i ankiety."
+        "short": "Linie i Zasłony, pytania i ankiety."
       },
       "clocks": {
         "title": "Zegary",
-        "text": "Śledź to, co nadchodzi, za pomocą zegarów z segmentami, jako wyścig lub na zmianę."
+        "short": "Clocki z segmentami, w wyścigu lub na zmianę."
       }
     },
     "stepsTitle": "Jak to działa",
@@ -133,7 +135,7 @@
       "invite": "Zaproś swoich Playerów linkiem.",
       "write": "Piszcie kampanię razem, każdy widzi to, co powinien."
     },
-    "signInTitle": "Rozpocznij kampanię"
+    "readyToStart": "Gotowi, by zacząć kampanię?"
   },
   "nav": {
     "menu": "Szybka nawigacja",
@@ -148,7 +150,9 @@
     "readOnly": "Demo jest tylko do odczytu: zaloguj się, aby utworzyć własny Pokój.",
     "unavailable": "Demo potrzebuje danych witryny, które ta przeglądarka blokuje.",
     "accountNotice": "W demo nie ma konta: zaloguj się, aby mieć własne.",
-    "restartTour": "Uruchom przewodnik ponownie"
+    "restartTour": "Uruchom przewodnik ponownie",
+    "short": "Demo",
+    "menu": "Opcje wersji demo"
   },
   "tour": {
     "counter": "{{current}} z {{total}}",
@@ -365,6 +369,18 @@
         "tritan": "Przy słabym widzeniu błękitu"
       }
     },
+    "documentLayout": {
+      "title": "Układ Dokumentów",
+      "description": "Jak czytasz stronę Dokumentu na szerokim ekranie. Tylko dla ciebie: inni zachowują własny wybór.",
+      "names": {
+        "columns": "Dwie kolumny",
+        "single": "Jedna kolumna"
+      },
+      "hints": {
+        "columns": "Tekst i Notatki w dwóch zrównoważonych kolumnach, obrazy na górze prawej.",
+        "single": "Tekst na całej szerokości obok obrazów, jak dotąd."
+      }
+    },
     "privacy": {
       "title": "Twoje dane",
       "description": "Pobierz kopię wszystkiego, co aplikacja przechowuje o tobie, albo usuń swoje konto.",
@@ -578,8 +594,6 @@
     "noMatchForTags_other": "Brak dokumentów z tymi tagami.",
     "showAll": "Pokaż wszystkie",
     "filterByTag": "Filtruj według tagu",
-    "hideControls": "Ukryj filtry i ustawienia",
-    "showControls": "Pokaż filtry i ustawienia",
     "owners": "Ownerzy",
     "ownersLine": "Ownerzy: {{names}}",
     "addOwner": "Dodaj Ownera",
@@ -658,7 +672,6 @@
   },
   "versions": {
     "action": "Historia",
-    "actionFor": "Historia: {{name}}",
     "title": "Historia: {{name}}",
     "loadFailed": "Nie udało się wczytać historii.",
     "empty": "Brak wersji.",
@@ -698,7 +711,8 @@
       "selectivePlaceholder": "Kto może ją widzieć",
       "relationalLink": "Link relacyjny",
       "relationalLinkHint": "Wzmianki zapisane w tej Notatce rysują strzałki na mapie wzmianek"
-    }
+    },
+    "continued": "{{title}} (ciąg dalszy)"
   },
   "files": {
     "title": "Pliki",
@@ -722,8 +736,20 @@
     "setPlayer": "Ustaw gracza",
     "unlink": "Odłącz {{name}}",
     "postAs": "Pisz jako",
-    "yourself": "Ty ({{name}})",
-    "writtenBy": "gra: {{name}}"
+    "writtenBy": "gra: {{name}}",
+    "picker": {
+      "trigger": "Pisz jako: {{name}}",
+      "you": "Ty",
+      "recent": "Ostatnie",
+      "mentioned": "Wspomniane w tym Dokumencie",
+      "all": "Wszystkie, od A do Z",
+      "allTags": "Wszystkie",
+      "searchLabel": "Szukaj, kto pisze",
+      "searchPlaceholder": "Szukaj po nazwie lub podtytule…",
+      "noMatch": "Nie znaleziono Dokumentu",
+      "keyboardHint": "↑ ↓ wybierz · Enter zatwierdź · Esc zamknij",
+      "hiddenWarning": "Nie wszyscy członkowie widzą ten Dokument: kto go nie widzi, zobaczy komentarz jako napisany przez {{name}}."
+    }
   },
   "comments": {
     "title": "Komentarze",
@@ -800,13 +826,11 @@
       "authorPlaceholder": "Wszyscy autorzy",
       "visibilityLabel": "Filtruj według widoczności",
       "visibilityPlaceholder": "Każda widoczność",
-      "hideDeleted": "Ukryj usunięte"
+      "hideDeleted": "Ukryj usunięte",
+      "filters": "Filtry"
     },
     "new": "Nowy",
     "promotion": {
-      "promote": "Awansuj",
-      "intoDescription": "Do opisu",
-      "intoDocument": "Do nowego dokumentu",
       "promoted": "Awansowany",
       "promotedToDescription": "Awansowany do opisu {{date}}",
       "promotedToDocument": "Awansowany do nowego dokumentu {{date}}",
@@ -821,7 +845,19 @@
       "done": "Komentarz awansowany",
       "imageErrors": "Komentarz awansowany, ale niektórych obrazów nie dodano: {{errors}}",
       "notRecorded": "Dokument został utworzony, ale awansu komentarza nie zapisano: {{reason}}"
-    }
+    },
+    "actions": {
+      "label": "Akcje komentarza: {{name}}",
+      "read": "Czytaj",
+      "organize": "Porządkuj",
+      "master": "Mistrz",
+      "copyLink": "Kopiuj link do komentarza",
+      "linkCopied": "Skopiowano link do komentarza",
+      "promoteIntoDescription": "Przenieś do opisu",
+      "promoteIntoDocument": "Przenieś do nowego Dokumentu"
+    },
+    "newCount": "Nowe: {{count}}",
+    "othersSection": "Wszystkie komentarze"
   },
   "mentions": {
     "listLabel": "Dokumenty i tagi do powiązania",
@@ -1278,7 +1314,7 @@
       },
       "processors": {
         "title": "Kto je przetwarza i gdzie",
-        "body": "Aplikacja korzysta z tych dostawców, którzy przetwarzają dane w naszym imieniu:\n\n- OVHcloud: serwery, na których działa cała aplikacja pod adresem exlibris.world (strony, backend, baza danych, przechowywanie plików, logowanie i narzędzia monitorowania), we Francji (Strasburg). Szyfrowane nocne kopie zapasowe bazy danych i plików są przechowywane na drugim serwerze OVHcloud w Wielkiej Brytanii, którą Komisja Europejska uznaje za kraj zapewniający odpowiedni poziom ochrony.\n- Supabase: tylko do połowy grudnia 2026 kopia bazy danych i plików sprzed przeniesienia aplikacji na własne serwery (listopad 2026), w Unii Europejskiej (Frankfurt, Niemcy). Potem zostaje usunięta.\n- Google, Discord i GitHub: tylko dla wybranego logowania, zgodnie z ich politykami prywatności.\n- Openverse, projekt WordPress.org: gdy szukasz darmowych obrazów do dokumentu, wyszukiwanie jest wysyłane z naszego serwera, a miniatury są wczytywane przez twoją przeglądarkę bezpośrednio z Openverse, który w ten sposób widzi twój adres IP.\n\nŻadna inna usługa nie otrzymuje twoich danych osobowych."
+        "body": "Aplikacja korzysta z tych dostawców, którzy przetwarzają dane w naszym imieniu:\n\n- OVHcloud: serwery, na których działa cała aplikacja pod adresem exlibris.world (strony, backend, baza danych, przechowywanie plików, logowanie i narzędzia monitorowania), we Francji (Strasburg). Szyfrowane nocne kopie zapasowe bazy danych i plików są przechowywane na drugim serwerze OVHcloud w Wielkiej Brytanii, którą Komisja Europejska uznaje za kraj zapewniający odpowiedni poziom ochrony.\n- Google, Discord i GitHub: tylko dla wybranego logowania, zgodnie z ich politykami prywatności.\n- Openverse, projekt WordPress.org: gdy szukasz darmowych obrazów do dokumentu, wyszukiwanie jest wysyłane z naszego serwera, a miniatury są wczytywane przez twoją przeglądarkę bezpośrednio z Openverse, który w ten sposób widzi twój adres IP.\n\nŻadna inna usługa nie otrzymuje twoich danych osobowych."
       },
       "retention": {
         "title": "Jak długo je przechowujemy",
@@ -1932,7 +1968,6 @@
   },
   "roomLanding": {
     "home": "Strona główna pokoju",
-    "kicker": "Start",
     "sections": "Sekcje",
     "pages": {
       "documents": "Dokumenty",
@@ -2420,6 +2455,83 @@
       "running": "W toku: {{value}}",
       "done": "Ukończone (7 dni): {{value}}",
       "failed": "Nieudane (7 dni): {{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "Udostępnij",
+      "importExport": "Import i eksport",
+      "contents": "Treści",
+      "room": "Pokój",
+      "view": "Zobacz",
+      "export": "Eksport",
+      "import": "Import",
+      "map": "Mapa"
+    },
+    "describe": {
+      "importDocuments": "JSON, Markdown lub skarbiec Obsidian",
+      "exportRoom": "JSON, Markdown lub PDF do druku",
+      "generateMentions": "Łączy nazwy Dokumentów w tekstach",
+      "exportDocument": "PDF, Markdown lub plik do ponownego importu",
+      "generateMentionsDocument": "Połącz nazwy innych Dokumentów w tym tekście",
+      "importGeographicMap": "Z pliku JSON mapy geograficznej",
+      "mentionMapSettings": "Głębokość, kopia jako mapa swobodna, usuwanie"
+    }
+  },
+  "tools": {
+    "title": "Narzędzia",
+    "description": "Importuj, eksportuj i zarządzaj pokojem w jednym miejscu.",
+    "import": "Importuj",
+    "export": "Eksportuj",
+    "open": "Otwórz",
+    "tags": "Tagi i grupowanie",
+    "describe": {
+      "tags": "W ustawieniach pokoju",
+      "invite": "Link, przez który dołączą nowi członkowie",
+      "duplicate": "Kopia z Dokumentami, Notatkami, Tagami i mapami",
+      "leave": "Opuść pokój; nie będziesz go już widzieć"
+    }
+  },
+  "login": {
+    "title": "Zaloguj się do Ex Libris",
+    "intro": "Wybierz sposób logowania. Za pierwszym razem konto utworzy się samo.",
+    "backHome": "Wróć do strony głównej"
+  },
+  "home": {
+    "greeting": "Cześć, {{name}}",
+    "greetingNoName": "Twoja strona główna",
+    "subtitle": "Wspólny notatnik twoich kampanii",
+    "demoLine": "Chcesz pokazać Ex Libris swojej drużynie? Demo z przewodnikiem działa bez konta.",
+    "openDemo": "Otwórz Demo",
+    "demoGuided": "Wypróbuj Demo z przewodnikiem",
+    "rooms": {
+      "title": "Twoje Pokoje",
+      "as": {
+        "master": "Jako Master",
+        "player": "Jako Player"
+      },
+      "all": "Wszystkie Pokoje ({{n}})",
+      "count_one": "{{count}} Pokój",
+      "count_few": "{{count}} Pokoje",
+      "count_many": "{{count}} Pokoi",
+      "count_other": "{{count}} Pokoju",
+      "more_one": "+ jeszcze {{count}}",
+      "more_few": "+ jeszcze {{count}}",
+      "more_many": "+ jeszcze {{count}}",
+      "more_other": "+ jeszcze {{count}}",
+      "archived_one": "{{count}} zarchiwizowany Pokój",
+      "archived_few": "{{count}} zarchiwizowane Pokoje",
+      "archived_many": "{{count}} zarchiwizowanych Pokoi",
+      "archived_other": "{{count}} zarchiwizowanego Pokoju",
+      "showArchived": "Pokaż",
+      "onlyArchived": "Wszystkie twoje Pokoje są zarchiwizowane.",
+      "emptyLead": "Nie jesteś jeszcze w żadnym Pokoju. Pokój to kampania: jako Master go tworzysz, jako Player dołączasz z zaproszeniem od Mastera.",
+      "emptyMasterTitle": "Prowadzisz kampanię?",
+      "emptyMasterText": "Utwórz Pokój, a potem zaproś Playerów linkiem.",
+      "emptyPlayerTitle": "Grasz w kampanii?",
+      "emptyPlayerText": "Poproś Mastera o link z zaproszeniem i otwórz go: Pokój pojawi się tutaj.",
+      "emptyPlayerHint": "Potrzebny link od Mastera",
+      "emptyDemo": "Chcesz się najpierw rozejrzeć?"
     }
   }
 }

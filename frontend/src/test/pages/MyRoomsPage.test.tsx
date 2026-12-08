@@ -33,11 +33,11 @@ describe('MyRoomsPage', () => {
     expect(container.querySelector('.mantine-Loader-root')).toBeInTheDocument();
   });
 
-  it('sends a signed-out visitor to the sign-in block', () => {
+  it('sends a signed-out visitor to the sign-in page, back here afterwards', () => {
     sessionMock.mockReturnValue({ session: null, loading: false } as SessionState);
     renderWithProviders(<MyRoomsPage />, { route: '/rooms' });
 
-    expect(screen.getByRole('link', { name: 'Vai al login' })).toHaveAttribute('href', '/#sign-in');
+    expect(screen.getByRole('link', { name: 'Vai al login' })).toHaveAttribute('href', '/login?next=%2Frooms');
     expect(apiFetch).not.toHaveBeenCalled();
   });
 });

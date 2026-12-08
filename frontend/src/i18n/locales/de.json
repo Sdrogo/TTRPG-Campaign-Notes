@@ -38,7 +38,10 @@
     "decline": "Ablehnen",
     "requestTooLarge": "Dieser Upload ist zu groß.",
     "pageError": "Beim Anzeigen dieser Seite ist etwas schiefgelaufen.",
-    "reload": "Neu laden"
+    "reload": "Neu laden",
+    "actions": "Aktionen",
+    "breadcrumb": "Pfad",
+    "allTools": "Alle Werkzeuge"
   },
   "roles": {
     "master": "Master",
@@ -85,46 +88,45 @@
     "tagline": "Das gemeinsame Notizbuch deiner Kampagne",
     "intro": "In Ex Libris schreibt eine Rollenspielgruppe ihre Kampagne gemeinsam: Orte, Charaktere, Ereignisse und Geheimnisse, jedes nur für die sichtbar, die davon wissen sollen.",
     "signIn": "Anmelden",
-    "openMyRooms": "Meine Räume öffnen",
     "tryDemo": "Demo ausprobieren",
     "seeInDemo": "In der Demo ansehen",
     "featuresTitle": "Was du tun kannst",
     "features": {
       "rooms": {
         "title": "Räume und Rollen",
-        "text": "Ein Raum pro Kampagne. Der Master leitet ihn, Player treten über einen Link bei, und jede Rolle gilt nur in ihrem Raum."
+        "short": "Ein Raum pro Kampagne, mit Master und Playern."
       },
       "documents": {
         "title": "Dokumente und Notizen",
-        "text": "Orte, Charaktere, Ereignisse, Gegenstände: Schreib sie als Dokumente, füge Notizen hinzu und verknüpfe sie mit Erwähnungen, die in beide Richtungen funktionieren."
+        "short": "Orte, Charaktere und Ereignisse, verknüpft durch Erwähnungen."
       },
       "visibility": {
         "title": "Sichtbarkeit und Enthüllung",
-        "text": "Verbirg alles vor jedem. Der Master sieht immer alles, Player sehen, was ihnen gezeigt wird, und eine Enthüllung macht es sichtbar, wenn die Geschichte es verlangt."
+        "short": "Alle sehen nur, was sie wissen sollen."
       },
       "comments": {
         "title": "Kommentare und Diskussionen",
-        "text": "Besprecht jedes Dokument in einer Diskussion aus Kommentaren und Antworten, mit Reaktionen, angehefteten Beiträgen und Beiträgen als Charakter."
+        "short": "Eine Diskussion zu jedem Dokument, auch in der Rolle."
       },
       "maps": {
         "title": "Karten",
-        "text": "Zeichne Beziehungskarten zwischen Dokumenten oder markiere Orte auf einer geografischen Karte, und bearbeitet sie gemeinsam."
+        "short": "Beziehungs- und geografische Karten, gemeinsam bearbeitet."
       },
       "export": {
         "title": "Export",
-        "text": "Nimm die Kampagne mit: ein PDF-Handbuch in drei Stilen oder JSON und Markdown für deine eigenen Werkzeuge."
+        "short": "PDF in drei Stilen, JSON und Markdown."
       },
       "sections": {
         "title": "Abschnitte und Startseite des Raums",
-        "text": "Baue die Startseite deines Raums aus Abschnitten: Dokumente nach Tag, Karten, Session 0 und Uhren."
+        "short": "Abschnitte mit Dokumenten nach Tag, Karten und Clocks."
       },
       "session": {
         "title": "Session 0",
-        "text": "Einigt euch, wie ihr spielt: Linien und Schleier, Sterne und Wünsche, Fragen und Umfragen."
+        "short": "Grenzen & Schleier, Fragen und Umfragen."
       },
       "clocks": {
         "title": "Uhren",
-        "text": "Verfolge, was kommt, mit segmentierten Uhren, als Rennen oder reihum."
+        "short": "Segment-Clocks, im Wettlauf oder abwechselnd."
       }
     },
     "stepsTitle": "So funktioniert es",
@@ -133,7 +135,7 @@
       "invite": "Lade deine Player mit einem Link ein.",
       "write": "Schreibt die Kampagne gemeinsam, jeder sieht, was er sehen soll."
     },
-    "signInTitle": "Starte deine Kampagne"
+    "readyToStart": "Bereit, deine Kampagne zu beginnen?"
   },
   "nav": {
     "menu": "Schnellnavigation",
@@ -148,7 +150,9 @@
     "readOnly": "Die Demo ist schreibgeschützt: Melde dich an, um deinen eigenen Raum zu erstellen.",
     "unavailable": "Die Demo braucht Websitedaten, die dieser Browser blockiert.",
     "accountNotice": "In der Demo gibt es kein Konto: Melde dich an, um dein eigenes zu haben.",
-    "restartTour": "Tour neu starten"
+    "restartTour": "Tour neu starten",
+    "short": "Demo",
+    "menu": "Demo-Optionen"
   },
   "tour": {
     "counter": "{{current}} von {{total}}",
@@ -365,6 +369,18 @@
         "tritan": "Bei Blauschwäche"
       }
     },
+    "documentLayout": {
+      "title": "Dokumentlayout",
+      "description": "Wie du die Seite eines Dokuments auf einem breiten Bildschirm liest. Gilt nur für dich: Alle anderen behalten ihre eigene Wahl.",
+      "names": {
+        "columns": "Zwei Spalten",
+        "single": "Eine Spalte"
+      },
+      "hints": {
+        "columns": "Text und Notizen in zwei ausgeglichenen Spalten, die Bilder oben in der rechten.",
+        "single": "Der Text über die ganze Breite neben den Bildern, wie bisher."
+      }
+    },
     "privacy": {
       "title": "Deine Daten",
       "description": "Lade eine Kopie von allem herunter, was die App über dich speichert, oder lösche dein Konto.",
@@ -576,8 +592,6 @@
     "noMatchForTags_other": "Kein Dokument mit diesen Tags.",
     "showAll": "Alle anzeigen",
     "filterByTag": "Nach Tag filtern",
-    "hideControls": "Filter und Einstellungen ausblenden",
-    "showControls": "Filter und Einstellungen anzeigen",
     "owners": "Owner",
     "ownersLine": "Owner: {{names}}",
     "addOwner": "Owner hinzufügen",
@@ -654,7 +668,6 @@
   },
   "versions": {
     "action": "Verlauf",
-    "actionFor": "Verlauf: {{name}}",
     "title": "Verlauf: {{name}}",
     "loadFailed": "Der Verlauf konnte nicht geladen werden.",
     "empty": "Keine Versionen.",
@@ -694,7 +707,8 @@
       "selectivePlaceholder": "Wer sie sehen kann",
       "relationalLink": "Beziehungslink",
       "relationalLinkHint": "In dieser Notiz geschriebene Erwähnungen zeichnen Pfeile auf der Erwähnungskarte"
-    }
+    },
+    "continued": "{{title}} (Fortsetzung)"
   },
   "files": {
     "title": "Dateien",
@@ -718,8 +732,20 @@
     "setPlayer": "Spieler festlegen",
     "unlink": "{{name}} trennen",
     "postAs": "Schreiben als",
-    "yourself": "Du selbst ({{name}})",
-    "writtenBy": "gespielt von {{name}}"
+    "writtenBy": "gespielt von {{name}}",
+    "picker": {
+      "trigger": "Schreiben als: {{name}}",
+      "you": "Du selbst",
+      "recent": "Zuletzt",
+      "mentioned": "In diesem Dokument erwähnt",
+      "all": "Alle, von A bis Z",
+      "allTags": "Alle",
+      "searchLabel": "Suchen, wer schreibt",
+      "searchPlaceholder": "Nach Name oder Untertitel suchen…",
+      "noMatch": "Kein Dokument gefunden",
+      "keyboardHint": "↑ ↓ zum Wählen · Enter zum Bestätigen · Esc zum Schließen",
+      "hiddenWarning": "Nicht alle Mitglieder sehen dieses Dokument: Wer es nicht sieht, liest den Kommentar als von {{name}} geschrieben."
+    }
   },
   "comments": {
     "title": "Kommentare",
@@ -786,13 +812,11 @@
       "authorPlaceholder": "Alle Autoren",
       "visibilityLabel": "Nach Sichtbarkeit filtern",
       "visibilityPlaceholder": "Jede Sichtbarkeit",
-      "hideDeleted": "Gelöschte ausblenden"
+      "hideDeleted": "Gelöschte ausblenden",
+      "filters": "Filter"
     },
     "new": "Neu",
     "promotion": {
-      "promote": "Übernehmen",
-      "intoDescription": "In die Beschreibung",
-      "intoDocument": "In ein neues Dokument",
       "promoted": "Übernommen",
       "promotedToDescription": "Am {{date}} in die Beschreibung übernommen",
       "promotedToDocument": "Am {{date}} in ein neues Dokument übernommen",
@@ -807,7 +831,19 @@
       "done": "Kommentar übernommen",
       "imageErrors": "Kommentar übernommen, aber einige Bilder wurden nicht hinzugefügt: {{errors}}",
       "notRecorded": "Das Dokument wurde erstellt, aber die Übernahme des Kommentars wurde nicht festgehalten: {{reason}}"
-    }
+    },
+    "actions": {
+      "label": "Aktionen für den Kommentar von {{name}}",
+      "read": "Lesen",
+      "organize": "Ordnen",
+      "master": "Master",
+      "copyLink": "Link zum Kommentar kopieren",
+      "linkCopied": "Link zum Kommentar kopiert",
+      "promoteIntoDescription": "In die Beschreibung übernehmen",
+      "promoteIntoDocument": "In ein neues Dokument übernehmen"
+    },
+    "newCount": "Neu: {{count}}",
+    "othersSection": "Alle Kommentare"
   },
   "mentions": {
     "listLabel": "Dokumente und Tags zum Verlinken",
@@ -1214,7 +1250,7 @@
       },
       "processors": {
         "title": "Wer sie verarbeitet, und wo",
-        "body": "Die App stützt sich auf diese Anbieter, die Daten in unserem Auftrag verarbeiten:\n\n- OVHcloud: die Server, auf denen die ganze App unter exlibris.world läuft (Seiten, Backend, Datenbank, Dateispeicher, Anmeldung und Überwachungswerkzeuge), in Frankreich (Straßburg). Verschlüsselte nächtliche Backups der Datenbank und der Dateien liegen auf einem zweiten OVHcloud-Server im Vereinigten Königreich, das die Europäische Kommission als Land mit angemessenem Schutzniveau anerkennt.\n- Supabase: nur bis Mitte Dezember 2026 die Kopie der Datenbank und der Dateien aus der Zeit vor dem Umzug der App auf ihre eigenen Server (November 2026), in der Europäischen Union (Frankfurt, Deutschland). Danach wird sie gelöscht.\n- Google, Discord und GitHub: nur für die Anmeldung, die du wählst, nach ihren eigenen Datenschutzerklärungen.\n- Openverse, ein Projekt von WordPress.org: Wenn du nach freien Bildern für ein Dokument suchst, wird die Suche von unserem Server gesendet, und die Vorschauen lädt dein Browser direkt von Openverse, das dadurch deine IP-Adresse sieht.\n\nKein anderer Dienst erhält deine personenbezogenen Daten."
+        "body": "Die App stützt sich auf diese Anbieter, die Daten in unserem Auftrag verarbeiten:\n\n- OVHcloud: die Server, auf denen die ganze App unter exlibris.world läuft (Seiten, Backend, Datenbank, Dateispeicher, Anmeldung und Überwachungswerkzeuge), in Frankreich (Straßburg). Verschlüsselte nächtliche Backups der Datenbank und der Dateien liegen auf einem zweiten OVHcloud-Server im Vereinigten Königreich, das die Europäische Kommission als Land mit angemessenem Schutzniveau anerkennt.\n- Google, Discord und GitHub: nur für die Anmeldung, die du wählst, nach ihren eigenen Datenschutzerklärungen.\n- Openverse, ein Projekt von WordPress.org: Wenn du nach freien Bildern für ein Dokument suchst, wird die Suche von unserem Server gesendet, und die Vorschauen lädt dein Browser direkt von Openverse, das dadurch deine IP-Adresse sieht.\n\nKein anderer Dienst erhält deine personenbezogenen Daten."
       },
       "retention": {
         "title": "Wie lange wir sie speichern",
@@ -1838,7 +1874,6 @@
   },
   "roomLanding": {
     "home": "Raum-Startseite",
-    "kicker": "Start",
     "sections": "Bereiche",
     "pages": {
       "documents": "Dokumente",
@@ -2306,6 +2341,77 @@
       "running": "Laufend: {{value}}",
       "done": "Fertig (7 Tage): {{value}}",
       "failed": "Fehlgeschlagen (7 Tage): {{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "Teilen",
+      "importExport": "Import und Export",
+      "contents": "Inhalte",
+      "room": "Raum",
+      "view": "Ansehen",
+      "export": "Exportieren",
+      "import": "Importieren",
+      "map": "Karte"
+    },
+    "describe": {
+      "importDocuments": "JSON, Markdown oder ein Obsidian-Vault",
+      "exportRoom": "JSON, Markdown oder ein PDF zum Drucken",
+      "generateMentions": "Verknüpft Dokumentnamen in den Texten",
+      "exportDocument": "PDF, Markdown oder eine Datei zum erneuten Import",
+      "generateMentionsDocument": "Namen anderer Dokumente in diesem Text verlinken",
+      "importGeographicMap": "Aus einer JSON-Datei einer geografischen Karte",
+      "mentionMapSettings": "Tiefe, als freie Karte kopieren, löschen"
+    }
+  },
+  "tools": {
+    "title": "Werkzeuge",
+    "description": "Den Raum an einem Ort importieren, exportieren und verwalten.",
+    "import": "Importieren",
+    "export": "Exportieren",
+    "open": "Öffnen",
+    "tags": "Tags und Gruppierung",
+    "describe": {
+      "tags": "In der Einrichtung des Raums",
+      "invite": "Ein Link, mit dem neue Mitglieder beitreten",
+      "duplicate": "Eine Kopie mit Dokumenten, Notizen, Tags und Karten",
+      "leave": "Den Raum verlassen; du siehst ihn danach nicht mehr"
+    }
+  },
+  "login": {
+    "title": "Bei Ex Libris anmelden",
+    "intro": "Wähle, wie du dich anmeldest. Beim ersten Mal wird dein Konto automatisch angelegt.",
+    "backHome": "Zurück zur Startseite"
+  },
+  "home": {
+    "greeting": "Hallo, {{name}}",
+    "greetingNoName": "Deine Startseite",
+    "subtitle": "Das gemeinsame Notizbuch deiner Kampagnen",
+    "demoLine": "Möchtest du Ex Libris deiner Gruppe zeigen? Die geführte Demo funktioniert ohne Konto.",
+    "openDemo": "Demo öffnen",
+    "demoGuided": "Geführte Demo ausprobieren",
+    "rooms": {
+      "title": "Deine Räume",
+      "as": {
+        "master": "Als Master",
+        "player": "Als Player"
+      },
+      "all": "Alle Räume ({{n}})",
+      "count_one": "{{count}} Raum",
+      "count_other": "{{count}} Räume",
+      "more_one": "+ {{count}} weiterer",
+      "more_other": "+ {{count}} weitere",
+      "archived_one": "{{count}} archivierter Raum",
+      "archived_other": "{{count}} archivierte Räume",
+      "showArchived": "Anzeigen",
+      "onlyArchived": "Alle deine Räume sind archiviert.",
+      "emptyLead": "Du bist noch in keinem Raum. Ein Raum ist eine Kampagne: Als Master erstellst du ihn, als Player trittst du mit der Einladung deines Masters bei.",
+      "emptyMasterTitle": "Leitest du eine Kampagne?",
+      "emptyMasterText": "Erstelle einen Raum und lade deine Player mit einem Link ein.",
+      "emptyPlayerTitle": "Spielst du in einer Kampagne?",
+      "emptyPlayerText": "Bitte den Master um den Einladungslink und öffne ihn: Der Raum erscheint dann hier.",
+      "emptyPlayerHint": "Du brauchst den Link des Masters",
+      "emptyDemo": "Erst einmal umsehen?"
     }
   }
 }

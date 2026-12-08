@@ -38,7 +38,10 @@
     "decline": "拒绝",
     "requestTooLarge": "上传的内容过大。",
     "pageError": "显示此页面时出了点问题。",
-    "reload": "重新加载"
+    "reload": "重新加载",
+    "actions": "操作",
+    "breadcrumb": "导航路径",
+    "allTools": "所有工具"
   },
   "roles": {
     "master": "Master",
@@ -85,46 +88,45 @@
     "tagline": "你的战役共享笔记本",
     "intro": "Ex Libris 是桌面角色扮演小组共同撰写战役的地方：地点、角色、事件和秘密，每一项都只让该知道的人看到。",
     "signIn": "登录",
-    "openMyRooms": "打开我的房间",
     "tryDemo": "试用演示",
     "seeInDemo": "在演示中查看",
     "featuresTitle": "你可以做什么",
     "features": {
       "rooms": {
         "title": "房间与角色",
-        "text": "每个战役一个房间。Master 主持，Player 通过链接加入，每个角色只在自己的房间内有效。"
+        "short": "每个战役一个房间，有 Master 和 Player。"
       },
       "documents": {
         "title": "文档与笔记",
-        "text": "地点、角色、事件、物品：把它们写成文档，添加笔记，并用双向生效的提及把它们连接起来。"
+        "short": "地点、角色和事件，通过提及相互关联。"
       },
       "visibility": {
         "title": "可见性与揭示",
-        "text": "可以对任何人隐藏任何内容。Master 始终能看到一切，Player 只看到展示给他们的内容，剧情需要时用揭示将其公开。"
+        "short": "每个人只看到应该知道的内容。"
       },
       "comments": {
         "title": "评论与讨论串",
-        "text": "在由评论和回复组成的讨论串中讨论每个文档，支持表情回应、置顶以及以角色身份发言。"
+        "short": "每个文档都有讨论，也可以以角色身份发言。"
       },
       "maps": {
         "title": "地图",
-        "text": "绘制文档之间的关系地图，或在地理地图上标记地点，大家一起编辑。"
+        "short": "关系地图和地理地图，一起编辑。"
       },
       "export": {
         "title": "导出",
-        "text": "把战役带走：三种风格的 PDF 手册，或供你自己的工具使用的 JSON 和 Markdown。"
+        "short": "三种样式的 PDF、JSON 和 Markdown。"
       },
       "sections": {
         "title": "版块与房间主页",
-        "text": "用版块搭建房间主页：按标签的文档、地图、第 0 次会话和进度钟。"
+        "short": "按标签分组的文档、地图和 Clock 区块。"
       },
       "session": {
         "title": "第 0 次会话",
-        "text": "约定怎么玩：底线与面纱、星星与愿望、提问和投票。"
+        "short": "底线与帷幕、问题和投票。"
       },
       "clocks": {
         "title": "进度钟",
-        "text": "用分段进度钟追踪即将发生的事，竞速或轮流皆可。"
+        "short": "分段 Clock，竞速或轮流推进。"
       }
     },
     "stepsTitle": "如何使用",
@@ -133,7 +135,7 @@
       "invite": "用链接邀请你的 Player。",
       "write": "一起撰写战役，每个人看到自己该看到的内容。"
     },
-    "signInTitle": "开始你的战役"
+    "readyToStart": "准备好开始你的战役了吗？"
   },
   "nav": {
     "menu": "快速导航",
@@ -148,7 +150,9 @@
     "readOnly": "演示为只读：登录即可创建你自己的房间。",
     "unavailable": "演示需要网站数据，但此浏览器已将其阻止。",
     "accountNotice": "演示中没有账户：登录即可拥有你自己的账户。",
-    "restartTour": "重新开始导览"
+    "restartTour": "重新开始导览",
+    "short": "演示",
+    "menu": "演示选项"
   },
   "tour": {
     "counter": "第 {{current}} 步，共 {{total}} 步",
@@ -365,6 +369,18 @@
         "tritan": "适合难以分辨蓝色的人"
       }
     },
+    "documentLayout": {
+      "title": "文档布局",
+      "description": "在宽屏上阅读文档页面的方式。仅对你生效:其他人保留各自的选择。",
+      "names": {
+        "columns": "两栏",
+        "single": "一栏"
+      },
+      "hints": {
+        "columns": "正文和笔记分为均衡的两栏,图片位于右栏顶部。",
+        "single": "像以前一样,正文在图片旁占满整个宽度。"
+      }
+    },
     "privacy": {
       "title": "你的数据",
       "description": "下载应用保存的有关你的全部数据副本，或删除你的账户。",
@@ -575,8 +591,6 @@
     "noMatchForTags_other": "没有带有这些标签的文档。",
     "showAll": "显示全部",
     "filterByTag": "按标签筛选",
-    "hideControls": "隐藏筛选和设置",
-    "showControls": "显示筛选和设置",
     "owners": "Owner",
     "ownersLine": "Owner：{{names}}",
     "addOwner": "添加 Owner",
@@ -652,7 +666,6 @@
   },
   "versions": {
     "action": "历史",
-    "actionFor": "历史：{{name}}",
     "title": "历史：{{name}}",
     "loadFailed": "无法加载历史。",
     "empty": "没有修订版本。",
@@ -692,7 +705,8 @@
       "selectivePlaceholder": "谁可以看到",
       "relationalLink": "关系链接",
       "relationalLinkHint": "写在这条笔记中的提及会在提及地图上画出箭头"
-    }
+    },
+    "continued": "{{title}}(续)"
   },
   "files": {
     "title": "文件",
@@ -716,8 +730,20 @@
     "setPlayer": "设置玩家",
     "unlink": "取消关联 {{name}}",
     "postAs": "以此身份发言",
-    "yourself": "你自己（{{name}}）",
-    "writtenBy": "由 {{name}} 扮演"
+    "writtenBy": "由 {{name}} 扮演",
+    "picker": {
+      "trigger": "发言身份：{{name}}",
+      "you": "你自己",
+      "recent": "最近",
+      "mentioned": "本文档中提及",
+      "all": "全部，按字母排序",
+      "allTags": "全部",
+      "searchLabel": "搜索发言身份",
+      "searchPlaceholder": "按名称或副标题搜索…",
+      "noMatch": "未找到文档",
+      "keyboardHint": "↑ ↓ 选择 · Enter 确认 · Esc 关闭",
+      "hiddenWarning": "并非所有成员都能看到此文档：看不到的人会看到这条评论由 {{name}} 撰写。"
+    }
   },
   "comments": {
     "title": "评论",
@@ -779,13 +805,11 @@
       "authorPlaceholder": "所有作者",
       "visibilityLabel": "按可见性筛选",
       "visibilityPlaceholder": "任何可见性",
-      "hideDeleted": "隐藏已删除"
+      "hideDeleted": "隐藏已删除",
+      "filters": "筛选"
     },
     "new": "新",
     "promotion": {
-      "promote": "升级",
-      "intoDescription": "到描述中",
-      "intoDocument": "到新文档",
       "promoted": "已升级",
       "promotedToDescription": "已于 {{date}} 升级到描述中",
       "promotedToDocument": "已于 {{date}} 升级为新文档",
@@ -800,7 +824,19 @@
       "done": "评论已升级",
       "imageErrors": "评论已升级，但部分图片未能添加：{{errors}}",
       "notRecorded": "文档已创建，但评论的升级未被记录：{{reason}}"
-    }
+    },
+    "actions": {
+      "label": "{{name}} 的评论操作",
+      "read": "阅读",
+      "organize": "整理",
+      "master": "主持人",
+      "copyLink": "复制评论链接",
+      "linkCopied": "已复制评论链接",
+      "promoteIntoDescription": "提升到描述",
+      "promoteIntoDocument": "提升为新文档"
+    },
+    "newCount": "新：{{count}}",
+    "othersSection": "全部评论"
   },
   "mentions": {
     "listLabel": "可链接的文档和标签",
@@ -1182,7 +1218,7 @@
       },
       "processors": {
         "title": "谁处理数据，在哪里处理",
-        "body": "本应用依赖以下服务提供方，他们代表我们处理数据：\n\n- OVHcloud：运行 exlibris.world 上整个应用（页面、后端、数据库、文件存储、登录和监控工具）的服务器，位于法国（斯特拉斯堡）。数据库和文件的加密每晚备份保存在位于英国的第二台 OVHcloud 服务器上，欧盟委员会承认英国提供充分的保护水平。\n- Supabase：仅保留至 2026 年 12 月中旬，存放应用迁移到自有服务器（2026 年 11 月）之前的数据库和文件副本，位于欧盟（德国法兰克福），之后将被删除。\n- Google、Discord 和 GitHub：仅用于你所选择的登录，适用其各自的隐私声明。\n- Openverse，WordPress.org 的一个项目：当你为文档搜索免费图片时，搜索由我们的服务器发出，缩略图则由你的浏览器直接从 Openverse 加载，因此 Openverse 会看到你的 IP 地址。\n\n除此之外，没有其他服务会收到你的个人数据。"
+        "body": "本应用依赖以下服务提供方，他们代表我们处理数据：\n\n- OVHcloud：运行 exlibris.world 上整个应用（页面、后端、数据库、文件存储、登录和监控工具）的服务器，位于法国（斯特拉斯堡）。数据库和文件的加密每晚备份保存在位于英国的第二台 OVHcloud 服务器上，欧盟委员会承认英国提供充分的保护水平。\n- Google、Discord 和 GitHub：仅用于你所选择的登录，适用其各自的隐私声明。\n- Openverse，WordPress.org 的一个项目：当你为文档搜索免费图片时，搜索由我们的服务器发出，缩略图则由你的浏览器直接从 Openverse 加载，因此 Openverse 会看到你的 IP 地址。\n\n除此之外，没有其他服务会收到你的个人数据。"
       },
       "retention": {
         "title": "我们保存多久",
@@ -1791,7 +1827,6 @@
   },
   "roomLanding": {
     "home": "房间主页",
-    "kicker": "主页",
     "sections": "版块",
     "pages": {
       "documents": "文档",
@@ -2249,6 +2284,74 @@
       "running": "进行中:{{value}}",
       "done": "已完成(7 天):{{value}}",
       "failed": "失败(7 天):{{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "共享",
+      "importExport": "导入和导出",
+      "contents": "内容",
+      "room": "房间",
+      "view": "查看",
+      "export": "导出",
+      "import": "导入",
+      "map": "地图"
+    },
+    "describe": {
+      "importDocuments": "JSON、Markdown 或 Obsidian 库",
+      "exportRoom": "JSON、Markdown 或可打印的 PDF",
+      "generateMentions": "将文本中的文档名称变为链接",
+      "exportDocument": "PDF、Markdown 或可重新导入的文件",
+      "generateMentionsDocument": "链接此正文中其他文档的名称",
+      "importGeographicMap": "从地理地图 JSON 文件",
+      "mentionMapSettings": "深度、复制为自由地图、删除"
+    }
+  },
+  "tools": {
+    "title": "工具",
+    "description": "在一个地方导入、导出和管理房间。",
+    "import": "导入",
+    "export": "导出",
+    "open": "打开",
+    "tags": "标签与分组",
+    "describe": {
+      "tags": "在房间设置中",
+      "invite": "让新成员加入的链接",
+      "duplicate": "包含文档、笔记、标签和地图的副本",
+      "leave": "离开房间，之后将不再看到它"
+    }
+  },
+  "login": {
+    "title": "登录 Ex Libris",
+    "intro": "选择登录方式。首次登录时会自动创建账户。",
+    "backHome": "返回首页"
+  },
+  "home": {
+    "greeting": "你好，{{name}}",
+    "greetingNoName": "首页",
+    "subtitle": "你的战役共享笔记本",
+    "demoLine": "想向你的团队展示 Ex Libris？带导览的演示无需账户。",
+    "openDemo": "打开演示",
+    "demoGuided": "试用带导览的演示",
+    "rooms": {
+      "title": "你的房间",
+      "as": {
+        "master": "作为 Master",
+        "player": "作为 Player"
+      },
+      "all": "全部房间（{{n}}）",
+      "count_other": "{{count}} 个房间",
+      "more_other": "+ 另外 {{count}} 个",
+      "archived_other": "{{count}} 个已归档房间",
+      "showArchived": "显示",
+      "onlyArchived": "你的所有房间都已归档。",
+      "emptyLead": "你还没有加入任何房间。一个房间就是一个战役：作为 Master 由你创建，作为 Player 通过 Master 的邀请加入。",
+      "emptyMasterTitle": "你在主持战役吗？",
+      "emptyMasterText": "创建一个房间，然后用链接邀请你的 Player。",
+      "emptyPlayerTitle": "你在参与战役吗？",
+      "emptyPlayerText": "向 Master 要邀请链接并打开它：房间会显示在这里。",
+      "emptyPlayerHint": "需要 Master 的链接",
+      "emptyDemo": "想先看看吗？"
     }
   }
 }

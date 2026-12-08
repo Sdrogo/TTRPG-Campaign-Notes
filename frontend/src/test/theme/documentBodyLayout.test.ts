@@ -31,11 +31,10 @@ describe('Document page aside', () => {
 describe('Document page heading on a phone', () => {
   const phone = css.slice(css.indexOf('@media (max-width: 48em) {\n  .document-detail-heading'));
 
-  it('puts the actions on the kicker line instead of a row under the name', () => {
-    expect(declarations(phone, '.document-detail-heading.mantine-Group-root')).toMatch(/display:\s*grid/);
-    expect(declarations(phone, '.document-detail-titles')).toMatch(/display:\s*contents/);
-    expect(declarations(phone, '.document-detail-heading .document-detail-meta')).toMatch(/grid-area:\s*1 \/ 2/);
-    expect(css).not.toMatch(/flex-direction:\s*column;\s*align-items:\s*stretch;/);
+  it('puts the actions on a row of their own under the name (ticket 84)', () => {
+    expect(declarations(phone, '.document-detail-heading.mantine-Group-root')).toMatch(/flex-wrap:\s*wrap/);
+    expect(declarations(phone, '.document-detail-titles')).toMatch(/flex-basis:\s*100%/);
+    expect(declarations(phone, '.document-detail-heading .document-detail-meta')).toMatch(/justify-content:\s*flex-start/);
   });
 });
 
@@ -46,5 +45,21 @@ describe('Compact touch targets', () => {
     expect(declarations(touch, '.compact-touch-target::before')).toMatch(/inset:\s*-8px/);
     // A person chip (a Badge) clips its content, which would cut the "x" ring.
     expect(declarations(touch, '.mantine-Badge-root:has(.compact-touch-target)')).toMatch(/overflow:\s*visible/);
+  });
+});
+
+describe('Document in two columns (ticket 86)', () => {
+  it('puts the text on the left, the images and the rest on the right, justified', () => {
+    expect(declarations(css, '.document-body[data-columns]')).toMatch(
+      /grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 1fr\)/,
+    );
+    expect(declarations(css, '.document-body[data-columns] > .document-body-text')).toMatch(/grid-row:\s*1 \/ span 2/);
+    const aside = declarations(css, '.document-body[data-columns] > .document-body-aside');
+    expect(aside).toMatch(/grid-column:\s*2/);
+    expect(aside).toMatch(/float:\s*none/);
+    expect(declarations(css, '.document-body[data-columns] > .document-columns-rest')).toMatch(/grid-row:\s*2/);
+    const text = declarations(css, '.document-body[data-columns] .markdown-text');
+    expect(text).toMatch(/text-align:\s*justify/);
+    expect(text).toMatch(/hyphens:\s*auto/);
   });
 });

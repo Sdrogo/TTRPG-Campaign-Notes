@@ -93,6 +93,7 @@ export function Backlinks({ roomId, target, members }: BacklinksProps) {
                     <Anchor
                       component={Link}
                       to={backlinkHref(roomId, group.documentId, mention)}
+                      state={backState}
                       size="xs"
                       c="dimmed"
                     >

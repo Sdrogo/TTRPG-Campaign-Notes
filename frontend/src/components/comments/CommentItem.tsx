@@ -1,7 +1,20 @@
 import { useState } from 'react';
-import { Anchor, Badge, Box, Button, Group, Menu, Popover, Stack, Text, Tooltip, UnstyledButton } from '@mantine/core';
-import { Link } from 'react-router-dom';
-import { ArrowFatLineUpIcon, CheckCircleIcon, PushPinIcon } from '@phosphor-icons/react';
+import { TrailLink } from '../TrailLink';
+import { Anchor, Badge, Button, Group, Modal, Stack, Text, Tooltip } from '@mantine/core';
+import {
+  ArrowBendUpLeftIcon,
+  ArrowFatLineUpIcon,
+  CheckCircleIcon,
+  EyeIcon,
+  FilePlusIcon,
+  LinkSimpleIcon,
+  PencilSimpleIcon,
+  PushPinIcon,
+  SpeakerHighIcon,
+  StopIcon,
+  TrashIcon,
+} from '@phosphor-icons/react';
+import { ActionsMenu, type ActionGroup } from '../ActionsMenu';
 import { UserAvatar } from '../UserAvatar';
 import { CharacterAvatar } from '../CharacterAvatar';
 import { ImageThumbnailGrid } from '../ImageThumbnailGrid';
@@ -11,7 +24,7 @@ import { RevealedBadge } from '../RevealedBadge';
 import { CommentComposer } from './CommentComposer';
 import { AddReaction, ReactionChips } from './CommentReactions';
 import { useToggleReaction, type CommentFlag } from '../../hooks/useComments';
-import { notifyError } from '../../lib/notify';
+import { notifyError, notifySuccess } from '../../lib/notify';
 import { MentionText } from '../mentions/MentionText';
 import { displayNameFor, findMember, memberDisplayName } from '../../lib/members';
 import { isEdited } from '../../lib/comments';
@@ -24,6 +37,7 @@ import { commentSpeech, speechSupported } from '../../lib/speech';
 import { useDocumentMentions } from '../../hooks/useDocumentMentions';
 import type { DocumentVisibility } from '../../types/document';
 import type { Member } from '../../types/member';
+import type { Tag } from '../../types/tag';
 import { useTranslation } from 'react-i18next';
 
 interface CommentItemProps {
@@ -67,11 +81,14 @@ interface CommentItemProps {
   isRevealed?: boolean;
   /** The Master's Reveal action (spec 22 Decision 1); absent for everyone else. */
   onReveal?: () => void;
+  /** The Room's Main Tags, for the "Post as" picker while editing (spec 88). */
+  mainTags?: Tag[];
 }
 
 /**
- * One Comment, social-media style: avatar, a bubble with the author's name and
- * text, then a light meta/action line underneath. Edit and delete appear only
+ * One Comment (spec 88_3): avatar, a line with the author's name, time and
+ * badges, the text without a box around it, then reactions, Reply and a
+ * labelled "Azioni" menu with everything else. Edit and delete appear only
  * when the backend's `canEdit`/`canDelete` allow them; a deleted Comment shows
  * as a placeholder. A Comment written as a Character (D-24) leads with the
  * Character's picture and name, linked to its Document, and names the real
@@ -98,6 +115,7 @@ export function CommentItem({
   onPromote,
   isRevealed = false,
   onReveal,
+  mainTags,
 }: CommentItemProps) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
@@ -126,6 +144,114 @@ export function CommentItem({
       {t('comments.you')}
     </Text>
   );
+  const mentions = useDocumentMentions();
+  const reading = useReadAloud(`comment:${comment.id}`, () =>
+    commentSpeech(t('speech.commentBy', { name: shownName }), comment.body, mentions),
+  );
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const live = !comment.deleted;
+
+  // The address search and "Mentioned in" already lead to (spec 20, 21).
+  const copyLink = () => {
+    const url = `${window.location.origin}${window.location.pathname}#comment-${comment.id}`;
+    navigator.clipboard
+      .writeText(url)
+      .then(() => notifySuccess(t('comments.actions.linkCopied')), notifyError);
+  };
+
+  // The rest of a Comment's actions, grouped behind one labelled menu
+  // (spec 88_3, ticket 84 Decision 8); each only when the viewer may use it.
+  const groups: ActionGroup[] = [
+    {
+      key: 'read',
+      label: t('comments.actions.read'),
+      items: [
+        {
+          key: 'listen',
+          label: reading.status === 'idle' ? t('speech.commentListen') : t('speech.commentStop'),
+          icon: reading.status === 'idle' ? <SpeakerHighIcon size={16} /> : <StopIcon size={16} />,
+          onClick: reading.status === 'idle' ? reading.play : reading.stop,
+          hidden: !live || !comment.body.trim() || !speechSupported(),
+        },
+        {
+          key: 'link',
+          label: t('comments.actions.copyLink'),
+          icon: <LinkSimpleIcon size={16} />,
+          onClick: copyLink,
+          hidden: !live,
+        },
+      ],
+    },
+    {
+      key: 'organize',
+      label: t('comments.actions.organize'),
+      items: [
+        {
+          key: 'pin',
+          label: comment.pinnedAt === null ? t('comments.pin') : t('comments.unpin'),
+          icon: <PushPinIcon size={16} />,
+          onClick: () => onSetFlag?.('pin', comment.pinnedAt === null),
+          disabled: settingFlag,
+          hidden: !onSetFlag || !comment.canPin,
+        },
+        {
+          key: 'resolve',
+          label: comment.resolvedAt === null ? t('comments.resolve') : t('comments.reopen'),
+          icon: <CheckCircleIcon size={16} />,
+          onClick: () => onSetFlag?.('resolve', comment.resolvedAt === null),
+          disabled: settingFlag,
+          hidden: !onSetFlag || !comment.canResolve,
+        },
+      ],
+    },
+    {
+      key: 'master',
+      label: t('comments.actions.master'),
+      items: [
+        {
+          key: 'promote-description',
+          label: t('comments.actions.promoteIntoDescription'),
+          icon: <ArrowFatLineUpIcon size={16} />,
+          onClick: () => onPromote?.('description'),
+          hidden: !onPromote || !comment.canPromote,
+        },
+        {
+          key: 'promote-document',
+          label: t('comments.actions.promoteIntoDocument'),
+          icon: <FilePlusIcon size={16} />,
+          onClick: () => onPromote?.('document'),
+          hidden: !onPromote || !comment.canPromote,
+        },
+        {
+          key: 'reveal',
+          label: t('reveal.action'),
+          icon: <EyeIcon size={16} />,
+          onClick: onReveal,
+          hidden: !onReveal || !live || comment.visibility === 'room',
+        },
+      ],
+    },
+    {
+      key: 'change',
+      items: [
+        {
+          key: 'edit',
+          label: t('common.edit'),
+          icon: <PencilSimpleIcon size={16} />,
+          onClick: () => setEditing(true),
+          hidden: !comment.canEdit || readOnly,
+        },
+        {
+          key: 'delete',
+          label: t('common.delete'),
+          icon: <TrashIcon size={16} />,
+          onClick: () => setConfirmingDelete(true),
+          danger: true,
+          hidden: !comment.canDelete || readOnly,
+        },
+      ],
+    },
+  ];
 
   return (
     <Group
@@ -133,6 +259,8 @@ export function CommentItem({
       align="flex-start"
       gap="sm"
       wrap="nowrap"
+      className="comment-item"
+      data-glow={glowing || undefined}
       data-testid="comment-item"
     >
       {character ? (
@@ -142,12 +270,13 @@ export function CommentItem({
       )}
       <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
         {inReplyTo && (
-          <Text size="xs" c="dimmed" pl="xs">
+          <Text size="xs" c="dimmed">
             {t('comments.inReplyTo', { name: inReplyTo })}
           </Text>
         )}
         {editing ? (
           <CommentComposer
+            roomId={roomId}
             members={members}
             currentUserId={currentUserId}
             submitLabel={t('common.save')}
@@ -161,6 +290,7 @@ export function CommentItem({
             }}
             existingImages={comment.images}
             characters={editCharacters}
+            mainTags={mainTags}
             // The current level and grants stay pickable even when the parent
             // was narrowed since: keeping them is not a change.
             visibilityLevels={
@@ -182,45 +312,43 @@ export function CommentItem({
             autoFocus
           />
         ) : (
-          <Box
-            className="comment-bubble"
-            data-glow={glowing || undefined}
-            px="sm"
-            py={8}
-            // Always the full width of the thread, however short the text.
-            w="100%"
-            style={{
-              background: 'var(--bg-raised)',
-              border: '1px solid var(--border-default)',
-              borderRadius: 'var(--mantine-radius-md)',
-            }}
-          >
-            <Group gap="xs" wrap="wrap">
+          <>
+            <Group gap={8} wrap="wrap" align="baseline" className="comment-head">
               {character ? (
-                <Group gap={6} wrap="wrap">
+                <>
                   <Anchor
-                    component={Link}
+                    component={TrailLink}
                     to={`/rooms/${roomId}/documents/${character.documentId}`}
                     size="sm"
-                    fw={600}
-                    c="var(--accent-primary)"
+                    fw={700}
+                    c="var(--text-primary)"
+                    className="comment-character-name"
                     style={{ overflowWrap: 'anywhere' }}
                   >
                     {character.name}
                   </Anchor>
-                  <Group gap={4} wrap="nowrap">
-                    <UserAvatar user={author} size={16} />
-                    <Text size="xs" c="dimmed">
-                      {t('characters.writtenBy', { name: authorName })}
-                      {you}
-                    </Text>
-                  </Group>
-                </Group>
+                  <Text size="xs" c="dimmed">
+                    {t('characters.writtenBy', { name: authorName })}
+                    {you}
+                  </Text>
+                </>
               ) : (
-                <Text size="sm" fw={600} style={{ overflowWrap: 'anywhere' }}>
+                <Text size="sm" fw={700} style={{ overflowWrap: 'anywhere' }}>
                   {authorName}
                   {you}
                 </Text>
+              )}
+              <Tooltip label={formatAbsoluteTime(comment.createdAt)} withArrow>
+                <Text size="xs" c="dimmed" component="time" dateTime={comment.createdAt}>
+                  {formatRelativeTime(comment.createdAt)}
+                </Text>
+              </Tooltip>
+              {isEdited(comment) && (
+                <Tooltip label={t('comments.editedAt', { date: formatAbsoluteTime(comment.updatedAt) })} withArrow>
+                  <Text size="xs" c="dimmed">
+                    {t('comments.edited')}
+                  </Text>
+                </Tooltip>
               )}
               {comment.visibility !== 'room' && (
                 <VisibilityBadge visibility={comment.visibility} size="xs" />
@@ -270,7 +398,7 @@ export function CommentItem({
                 {t('comments.deleted')}
               </Text>
             ) : (
-              <Stack gap="xs">
+              <Stack gap="xs" className="comment-body">
                 <MentionText
                   text={comment.body}
                   members={members}
@@ -280,111 +408,73 @@ export function CommentItem({
                 <CommentImages images={comment.images} authorName={shownName} />
               </Stack>
             )}
-          </Box>
-        )}
-
-        {!editing && !comment.deleted && (
-          <ReactionChips
-            reactions={comment.reactions}
-            members={members}
-            onToggle={onToggleReaction}
-            disabled={readOnly || toggleReaction.isPending}
-          />
-        )}
-
-        {!editing && (
-          <Group gap="sm" pl="xs">
-            <Tooltip label={formatAbsoluteTime(comment.createdAt)} withArrow>
-              <Text size="xs" c="dimmed" component="time" dateTime={comment.createdAt}>
-                {formatRelativeTime(comment.createdAt)}
-              </Text>
-            </Tooltip>
-            {isEdited(comment) && (
-              <Tooltip label={t('comments.editedAt', { date: formatAbsoluteTime(comment.updatedAt) })} withArrow>
-                <Text size="xs" c="dimmed">
-                  {t('comments.edited')}
-                </Text>
-              </Tooltip>
-            )}
-            {!comment.deleted && !readOnly && (
-              <AddReaction
-                reactions={comment.reactions}
-                onToggle={onToggleReaction}
-                disabled={toggleReaction.isPending}
+            <Group gap={4} wrap="wrap" className="comment-actions">
+              {live && (
+                <ReactionChips
+                  reactions={comment.reactions}
+                  members={members}
+                  onToggle={onToggleReaction}
+                  disabled={readOnly || toggleReaction.isPending}
+                />
+              )}
+              {live && !readOnly && (
+                <AddReaction
+                  reactions={comment.reactions}
+                  onToggle={onToggleReaction}
+                  disabled={toggleReaction.isPending}
+                />
+              )}
+              {onReply && live && (
+                <Button
+                  variant="subtle"
+                  color="gray"
+                  size="compact-sm"
+                  leftSection={<ArrowBendUpLeftIcon size={16} />}
+                  onClick={onReply}
+                >
+                  {t('comments.reply')}
+                </Button>
+              )}
+              <ActionsMenu
+                compact
+                groups={groups}
+                aria-label={t('comments.actions.label', { name: shownName })}
               />
-            )}
-            {onReply && !comment.deleted && (
-              <CommentAction onClick={onReply}>{t('comments.reply')}</CommentAction>
-            )}
-            {!comment.deleted && comment.body.trim() && speechSupported() && (
-              <ReadCommentAction comment={comment} authorName={shownName} />
-            )}
-            {comment.canEdit && !readOnly && (
-              <CommentAction onClick={() => setEditing(true)}>{t('common.edit')}</CommentAction>
-            )}
-            {onSetFlag && comment.canPin && (
-              <CommentAction
-                disabled={settingFlag}
-                onClick={() => onSetFlag('pin', comment.pinnedAt === null)}
-              >
-                {comment.pinnedAt === null ? t('comments.pin') : t('comments.unpin')}
-              </CommentAction>
-            )}
-            {onSetFlag && comment.canResolve && (
-              <CommentAction
-                disabled={settingFlag}
-                onClick={() => onSetFlag('resolve', comment.resolvedAt === null)}
-              >
-                {comment.resolvedAt === null ? t('comments.resolve') : t('comments.reopen')}
-              </CommentAction>
-            )}
-            {onPromote && comment.canPromote && <PromoteCommentAction onPromote={onPromote} />}
-            {onReveal && !comment.deleted && comment.visibility !== 'room' && (
-              <CommentAction onClick={onReveal}>{t('reveal.action')}</CommentAction>
-            )}
-            {comment.canDelete && !readOnly && (
-              <DeleteCommentAction
-                onConfirm={onDelete}
-                loading={deleting}
-                imageCount={comment.images.length}
-              />
-            )}
-          </Group>
+            </Group>
+          </>
         )}
       </Stack>
+      <Modal
+        opened={confirmingDelete}
+        onClose={() => setConfirmingDelete(false)}
+        title={t('comments.deleteConfirm')}
+        size="sm"
+        centered
+      >
+        <Stack gap="sm">
+          {comment.images.length > 0 && (
+            <Text size="sm" c="dimmed">
+              {t('comments.deleteImagesWarning')}
+            </Text>
+          )}
+          <Group gap="xs" justify="flex-end">
+            <Button variant="subtle" color="gray" onClick={() => setConfirmingDelete(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              color="danger"
+              loading={deleting}
+              onClick={() => {
+                setConfirmingDelete(false);
+                onDelete();
+              }}
+            >
+              {t('common.delete')}
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
     </Group>
-  );
-}
-
-interface CommentActionProps {
-  children: string;
-  onClick: () => void;
-  disabled?: boolean;
-}
-
-function CommentAction({ children, onClick, disabled = false }: CommentActionProps) {
-  return (
-    <UnstyledButton onClick={onClick} disabled={disabled}>
-      <Text size="xs" fw={600} c="dimmed" className="comment-action">
-        {children}
-      </Text>
-    </UnstyledButton>
-  );
-}
-
-// "Ascolta" (spec 30 Decision 3): reads this Comment aloud, and becomes
-// "Interrompi" while it plays. A Comment is short, so a text action stays a
-// single toggle, without the Pause the icon controls have.
-function ReadCommentAction({ comment, authorName }: { comment: Comment; authorName: string }) {
-  const { t } = useTranslation();
-  const mentions = useDocumentMentions();
-  const reading = useReadAloud(`comment:${comment.id}`, () =>
-    commentSpeech(t('speech.commentBy', { name: authorName }), comment.body, mentions),
-  );
-  return reading.status === 'idle' ? (
-    <CommentAction onClick={reading.play}>{t('speech.commentListen')}</CommentAction>
-  ) : (
-    <CommentAction onClick={reading.stop}>{t('speech.commentStop')}</CommentAction>
   );
 }
 
@@ -418,7 +508,7 @@ function PromotedBadge({
     >
       {comment.promotedDocumentId ? (
         <Anchor
-          component={Link}
+          component={TrailLink}
           to={`/rooms/${roomId}/documents/${comment.promotedDocumentId}`}
           aria-label={t('comments.promotion.openDocument')}
           lh={0}
@@ -432,78 +522,6 @@ function PromotedBadge({
   );
 }
 
-// "Promote": into the Document's description, or into a new Document.
-function PromoteCommentAction({ onPromote }: { onPromote: (target: PromotionTarget) => void }) {
-  const { t } = useTranslation();
-  return (
-    <Menu position="bottom-start" withArrow shadow="md">
-      <Menu.Target>
-        <UnstyledButton>
-          <Text size="xs" fw={600} c="dimmed" className="comment-action">
-            {t('comments.promotion.promote')}
-          </Text>
-        </UnstyledButton>
-      </Menu.Target>
-      <Menu.Dropdown>
-        <Menu.Item onClick={() => onPromote('description')}>
-          {t('comments.promotion.intoDescription')}
-        </Menu.Item>
-        <Menu.Item onClick={() => onPromote('document')}>
-          {t('comments.promotion.intoDocument')}
-        </Menu.Item>
-      </Menu.Dropdown>
-    </Menu>
-  );
-}
-
-interface DeleteCommentActionProps {
-  onConfirm: () => void;
-  loading: boolean;
-  imageCount: number;
-}
-
-function DeleteCommentAction({ onConfirm, loading, imageCount }: DeleteCommentActionProps) {
-  const { t } = useTranslation();
-  const [opened, setOpened] = useState(false);
-
-  return (
-    <Popover opened={opened} onChange={setOpened} position="bottom-start" withArrow shadow="md">
-      <Popover.Target>
-        <UnstyledButton onClick={() => setOpened((current) => !current)}>
-          <Text size="xs" fw={600} c="dimmed" className="comment-action">
-            {t('common.delete')}
-          </Text>
-        </UnstyledButton>
-      </Popover.Target>
-      <Popover.Dropdown>
-        <Stack gap="xs">
-          <Text size="sm">{t('comments.deleteConfirm')}</Text>
-          {imageCount > 0 && (
-            <Text size="xs" c="dimmed" maw={240}>
-              {t('comments.deleteImagesWarning')}
-            </Text>
-          )}
-          <Group gap="xs" justify="flex-end">
-            <Button size="xs" variant="subtle" color="gray" onClick={() => setOpened(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button
-              size="xs"
-              color="danger"
-              loading={loading}
-              onClick={() => {
-                setOpened(false);
-                onConfirm();
-              }}
-            >
-              {t('common.delete')}
-            </Button>
-          </Group>
-        </Stack>
-      </Popover.Dropdown>
-    </Popover>
-  );
-}
 
 function CommentImages({ images, authorName }: { images: Comment['images']; authorName: string }) {
   const { t } = useTranslation();

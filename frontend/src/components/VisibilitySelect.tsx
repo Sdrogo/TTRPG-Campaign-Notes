@@ -10,6 +10,11 @@ interface VisibilitySelectProps extends Omit<SelectProps, 'data' | 'value' | 'on
   onChange: (value: DocumentVisibility) => void;
   /** The levels offered, in their usual order; all of them by default. */
   levels?: DocumentVisibility[];
+  /**
+   * The field shows only the level's short name ("Stanza"), the list keeps
+   * the full description: the compact Comment composer (spec 88).
+   */
+  compact?: boolean;
 }
 
 /**
@@ -22,6 +27,7 @@ export function VisibilitySelect({
   value,
   onChange,
   levels = LEVELS,
+  compact = false,
   ...props
 }: VisibilitySelectProps) {
   const { t } = useTranslation();
@@ -37,10 +43,16 @@ export function VisibilitySelect({
           : t(`visibility.commentOption.${level}`),
   }));
 
+  const long = new Map<string, string>(data.map((option) => [option.value, option.label]));
   return (
     <Select
       {...props}
-      data={data}
+      data={
+        compact
+          ? data.map((option) => ({ value: option.value, label: t(`visibility.level.${option.value}`) }))
+          : data
+      }
+      renderOption={compact ? ({ option }) => long.get(option.value) : undefined}
       value={value}
       onChange={(next) => next && onChange(next as DocumentVisibility)}
       allowDeselect={false}

@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Badge, Box, Button, Divider, Group, Loader, Stack, Text, Title } from '@mantine/core';
+import { Badge, Box, Button, Group, Loader, Stack, Text, Title } from '@mantine/core';
 import { ChatCircleDotsIcon, PushPinIcon } from '@phosphor-icons/react';
 import { CommentComposer } from './CommentComposer';
 import { CommentItem } from './CommentItem';
 import { CommentThread } from './CommentThread';
 import { CommentToolbar } from './CommentToolbar';
-import { UserAvatar } from '../UserAvatar';
 import { PageCard } from '../PageCard';
 import {
   useComments,
@@ -15,7 +14,9 @@ import {
   useSetCommentFlag,
   type CommentFlag,
 } from '../../hooks/useComments';
-import { useDocumentVisit } from '../../hooks/useDocuments';
+import { useDocument, useDocumentVisit } from '../../hooks/useDocuments';
+import { useTags } from '../../hooks/useTags';
+import { POST_AS_SEARCH_FROM, mentionedDocumentIds, pushRecentPostAs } from '../../lib/postAs';
 import { useRevealComment, useRevealedInVisit } from '../../hooks/useReveals';
 import { useReadOnly } from '../../hooks/useViewAs';
 import { RevealModal } from '../RevealModal';
@@ -36,7 +37,6 @@ import {
   splitPinned,
   topLevelComments,
 } from '../../lib/comments';
-import { findMember } from '../../lib/members';
 import { notifyError, notifySuccess } from '../../lib/notify';
 import type { Document, DocumentVisibility } from '../../types/document';
 import type { BranchState, Comment, CommentFilters, CommentNode, PromotionTarget } from '../../types/comment';
@@ -107,6 +107,7 @@ export function CommentSection({
   const readOnly = useReadOnly();
   const newSince = useDocumentVisit(roomId, documentId, comments.isSuccess && !readOnly);
   const isNew = (comment: Comment) => isNewComment(comment, newSince, currentUserId);
+  const newCount = (comments.data ?? []).filter(isNew).length;
   const revealed = useRevealedInVisit(roomId, documentId);
   const revealComment = useRevealComment(roomId, documentId);
   // The Comment the Master is revealing (spec 22).
@@ -174,6 +175,30 @@ export function CommentSection({
       .finally(() => setFlagging((current) => current.filter((id) => id !== commentId)));
   };
   const characters = myCharacters.data ?? [];
+  // The "Post as" picker's filters and "Mentioned in this Document" (spec
+  // 88), read only when the list is long enough to show them; the Document
+  // is the page's own, already cached.
+  const largePicker = characters.length + 1 >= POST_AS_SEARCH_FROM;
+  const tags = useTags(roomId, largePicker);
+  const mainTags = useMemo(
+    () =>
+      (tags.data ?? [])
+        .filter((tag) => tag.mainPosition !== null)
+        .sort((a, b) => Number(a.mainPosition) - Number(b.mainPosition)),
+    [tags.data],
+  );
+  const openDocument = useDocument(roomId, documentId, largePicker);
+  const mentionedIds = useMemo(() => {
+    const document = openDocument.data;
+    if (!document) return [];
+    const mentioned = mentionedDocumentIds([document.description, ...document.notes.map((note) => note.description)]);
+    return [documentId, ...mentioned.filter((id) => id !== documentId)];
+  }, [openDocument.data, documentId]);
+  // Remembers the speaker for next time: the last choice and the recent list.
+  const rememberPostAs = (asDocumentId: string | null | undefined) => {
+    saveLastPostAs(roomId, asDocumentId ?? null);
+    pushRecentPostAs(roomId, asDocumentId ?? null);
+  };
   const revealing = revealingId === null ? undefined : byId.get(revealingId);
   // The last "Post as" choice in this Room, if the viewer may still use it.
   const lastPostAs = readLastPostAs(roomId);
@@ -188,6 +213,7 @@ export function CommentSection({
         comment={comment}
         members={members}
         characters={characters}
+        mainTags={mainTags}
         currentUserId={currentUserId}
         updating={savingId === comment.id}
         onUpdate={(values, onDone) =>
@@ -219,10 +245,14 @@ export function CommentSection({
       {replyingTo === comment.id && (
         <Box pl={{ base: 'md', sm: 'xl' }}>
           <CommentComposer
+            roomId={roomId}
             members={members}
             currentUserId={currentUserId}
             submitLabel={t('comments.reply')}
             bodyLabel={t('comments.replyLabel', { name: commentShownName(comment, members) })}
+            replyTo={t('comments.replyLabel', { name: commentShownName(comment, members) })}
+            mainTags={mainTags}
+            mentionedIds={mentionedIds}
             submitting={postingParent === comment.id}
             initialValues={{
               ...EMPTY_COMMENT_VALUES,
@@ -241,7 +271,7 @@ export function CommentSection({
                 {
                   onSuccess: (result) => {
                     reportImageErrors(result);
-                    saveLastPostAs(roomId, values.asDocumentId ?? null);
+                    rememberPostAs(values.asDocumentId);
                     setReplyingTo(null);
                     // The new reply must show, even in a collapsed branch.
                     setBranch(comment.id, 'open');
@@ -282,6 +312,16 @@ export function CommentSection({
               {all.length}
             </Badge>
           )}
+          {newCount > 0 && (
+            <Badge variant="filled" color="accent">
+              {t('comments.newCount', { count: newCount })}
+            </Badge>
+          )}
+          {all.length > 0 && (
+            <Box className="document-thread-tools">
+              <CommentToolbar filters={filters} onChange={setFilters} authorOptions={authorOptions} />
+            </Box>
+          )}
         </Group>
 
         {comments.isLoading ? (
@@ -301,7 +341,6 @@ export function CommentSection({
           </Stack>
         ) : (
           <Stack gap="md">
-            <CommentToolbar filters={filters} onChange={setFilters} authorOptions={authorOptions} />
             {shown.length < topLevelCount && (
               <Text size="xs" c="dimmed">
                 {t('comments.filteredCount', { shown: shown.length, count: topLevelCount })}
@@ -336,10 +375,14 @@ export function CommentSection({
                       </Text>
                     </Group>
                     {pinned.map(renderBranch)}
-                    {others.length > 0 && <Divider />}
                   </Stack>
                 )}
                 <Stack gap="md" data-testid="comment-list">
+                  {pinned.length > 0 && others.length > 0 && (
+                    <Text size="xs" fw={600} c="dimmed" tt="uppercase">
+                      {t('comments.othersSection')}
+                    </Text>
+                  )}
                   {others.map(renderBranch)}
                 </Stack>
               </>
@@ -347,45 +390,43 @@ export function CommentSection({
           </Stack>
         )}
 
-        {!readOnly && <Divider />}
-
         {!readOnly && (
-          <Group align="flex-start" gap="sm" wrap="nowrap" data-testid="new-comment">
-            <UserAvatar user={findMember(members, currentUserId)} size="md" mt={2} />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              {/* Mounted once the Characters are known, so the composer starts
-                  on the remembered "Post as" choice. */}
-              {myCharacters.isLoading ? (
-                <Loader color="accent" size="sm" />
-              ) : (
-                <CommentComposer
-                  members={members}
-                  currentUserId={currentUserId}
-                  submitLabel={t('comments.publish')}
-                  submitting={postingParent === null}
-                  initialValues={{
-                    ...EMPTY_COMMENT_VALUES,
-                    visibility: defaultVisibility,
-                    asDocumentId: initialPostAs,
-                  }}
-                  characters={characters}
-                  onSubmit={(values, reset) =>
-                    saveComment.mutate(
-                      { values },
-                      {
-                        onSuccess: (result) => {
-                          reportImageErrors(result);
-                          saveLastPostAs(roomId, values.asDocumentId ?? null);
-                          reset();
-                        },
-                        onError: notifyError,
+          <Box data-testid="new-comment">
+            {/* Mounted once the Characters are known, so the composer starts
+                on the remembered "Post as" choice. */}
+            {myCharacters.isLoading ? (
+              <Loader color="accent" size="sm" />
+            ) : (
+              <CommentComposer
+                roomId={roomId}
+                members={members}
+                currentUserId={currentUserId}
+                submitLabel={t('comments.publish')}
+                submitting={postingParent === null}
+                initialValues={{
+                  ...EMPTY_COMMENT_VALUES,
+                  visibility: defaultVisibility,
+                  asDocumentId: initialPostAs,
+                }}
+                characters={characters}
+                mainTags={mainTags}
+                mentionedIds={mentionedIds}
+                onSubmit={(values, reset) =>
+                  saveComment.mutate(
+                    { values },
+                    {
+                      onSuccess: (result) => {
+                        reportImageErrors(result);
+                        rememberPostAs(values.asDocumentId);
+                        reset();
                       },
-                    )
-                  }
-                />
-              )}
-            </div>
-          </Group>
+                      onError: notifyError,
+                    },
+                  )
+                }
+              />
+            )}
+          </Box>
         )}
       </Stack>
       {revealing && revealFrom && (

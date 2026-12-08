@@ -38,7 +38,10 @@
     "decline": "Decline",
     "requestTooLarge": "This upload is too large.",
     "pageError": "Something went wrong while showing this page.",
-    "reload": "Reload"
+    "reload": "Reload",
+    "actions": "Actions",
+    "breadcrumb": "Breadcrumb",
+    "allTools": "All tools"
   },
   "roles": {
     "master": "Master",
@@ -85,46 +88,45 @@
     "tagline": "The shared notebook of your campaign",
     "intro": "Ex Libris is where a tabletop RPG group writes its campaign together: places, characters, events and secrets, each one seen only by the players who should know it.",
     "signIn": "Sign in",
-    "openMyRooms": "Open my Rooms",
     "tryDemo": "Try the demo",
     "seeInDemo": "See it in the demo",
     "featuresTitle": "What you can do",
     "features": {
       "rooms": {
         "title": "Rooms and roles",
-        "text": "One Room per campaign. The Master runs it, Players join with a link, and each role holds only inside its Room."
+        "short": "One Room per campaign, with Master and Players."
       },
       "documents": {
         "title": "Documents and Notes",
-        "text": "Places, characters, events, objects: write them as Documents, add Notes, and link them with mentions that work both ways."
+        "short": "Places, characters and events, linked by mentions."
       },
       "visibility": {
         "title": "Visibility and Reveal",
-        "text": "Hide anything from anyone. The Master always sees everything, Players see what is shown to them, and a Reveal opens it up when the story calls for it."
+        "short": "Everyone sees only what they should know."
       },
       "comments": {
         "title": "Comments and threads",
-        "text": "Discuss every Document in a thread of Comments and replies, with reactions, pins and posts in character."
+        "short": "A discussion on every Document, in character too."
       },
       "maps": {
         "title": "Maps",
-        "text": "Draw relationship maps between Documents or pin places on a geographic map, and edit them together."
+        "short": "Relationship and geographic maps, edited together."
       },
       "export": {
         "title": "Export",
-        "text": "Take the campaign with you: a PDF manual in three styles, or JSON and Markdown for your own tools."
+        "short": "PDF in three styles, JSON and Markdown."
       },
       "sections": {
         "title": "Sections and the Room home",
-        "text": "Build your Room's landing page with Sections: Documents by Tag, maps, Session 0 and Clocks."
+        "short": "Sections with Documents by Tag, maps and Clocks."
       },
       "session": {
         "title": "Session 0",
-        "text": "Agree how to play: Lines and Veils, Stars and Wishes, questions and polls."
+        "short": "Lines & Veils, questions and polls."
       },
       "clocks": {
         "title": "Clocks",
-        "text": "Track what is coming with segmented clocks, as a race or in turns."
+        "short": "Segment Clocks, racing or taking turns."
       }
     },
     "stepsTitle": "How it works",
@@ -133,7 +135,7 @@
       "invite": "Invite your players with a link.",
       "write": "Write the campaign together, each of you seeing what you should."
     },
-    "signInTitle": "Start your campaign"
+    "readyToStart": "Ready to start your campaign?"
   },
   "nav": {
     "menu": "Quick navigation",
@@ -148,7 +150,9 @@
     "readOnly": "The demo is read-only: sign in to create your own Room.",
     "unavailable": "The demo needs site storage, which this browser is blocking.",
     "accountNotice": "In the demo there is no account: sign in to have your own.",
-    "restartTour": "Restart tour"
+    "restartTour": "Restart tour",
+    "short": "Demo",
+    "menu": "Demo options"
   },
   "tour": {
     "counter": "{{current}} of {{total}}",
@@ -365,6 +369,18 @@
         "tritan": "For weak blue vision"
       }
     },
+    "documentLayout": {
+      "title": "Document layout",
+      "description": "How you read a Document's page on a wide screen. Only for you: everyone else keeps their own choice.",
+      "names": {
+        "columns": "Two columns",
+        "single": "One column"
+      },
+      "hints": {
+        "columns": "Text and Notes in two balanced columns, the images at the top of the right one.",
+        "single": "Text across the whole width beside the images, as before."
+      }
+    },
     "privacy": {
       "title": "Your data",
       "description": "Download a copy of everything the app keeps about you, or delete your account.",
@@ -576,8 +592,6 @@
     "noMatchForTags_other": "No Documents with these Tags.",
     "showAll": "Show all",
     "filterByTag": "Filter by Tag",
-    "hideControls": "Hide filters and settings",
-    "showControls": "Show filters and settings",
     "owners": "Owners",
     "ownersLine": "Owners: {{names}}",
     "addOwner": "Add Owner",
@@ -654,7 +668,6 @@
   },
   "versions": {
     "action": "History",
-    "actionFor": "History: {{name}}",
     "title": "History: {{name}}",
     "loadFailed": "Couldn't load the history.",
     "empty": "No revisions.",
@@ -694,7 +707,8 @@
       "selectivePlaceholder": "Who can see it",
       "relationalLink": "Relational link",
       "relationalLinkHint": "Mentions written in this Note draw arrows on the mention map"
-    }
+    },
+    "continued": "{{title}} (continued)"
   },
   "files": {
     "title": "Files",
@@ -718,8 +732,20 @@
     "setPlayer": "Set player",
     "unlink": "Unlink {{name}}",
     "postAs": "Post as",
-    "yourself": "Yourself ({{name}})",
-    "writtenBy": "played by {{name}}"
+    "writtenBy": "played by {{name}}",
+    "picker": {
+      "trigger": "Post as: {{name}}",
+      "you": "Yourself",
+      "recent": "Recent",
+      "mentioned": "Mentioned in this Document",
+      "all": "All, A to Z",
+      "allTags": "All",
+      "searchLabel": "Search who posts",
+      "searchPlaceholder": "Search by name or subtitle…",
+      "noMatch": "No Document found",
+      "keyboardHint": "↑ ↓ to choose · Enter to confirm · Esc to close",
+      "hiddenWarning": "Not every member sees this Document: those who don't will read the Comment as written by {{name}}."
+    }
   },
   "comments": {
     "title": "Comments",
@@ -786,13 +812,11 @@
       "authorPlaceholder": "All authors",
       "visibilityLabel": "Filter by visibility",
       "visibilityPlaceholder": "Any visibility",
-      "hideDeleted": "Hide deleted"
+      "hideDeleted": "Hide deleted",
+      "filters": "Filters"
     },
     "new": "New",
     "promotion": {
-      "promote": "Promote",
-      "intoDescription": "Into the description",
-      "intoDocument": "Into a new Document",
       "promoted": "Promoted",
       "promotedToDescription": "Promoted into the description on {{date}}",
       "promotedToDocument": "Promoted into a new Document on {{date}}",
@@ -807,7 +831,19 @@
       "done": "Comment promoted",
       "imageErrors": "Comment promoted, but some images weren't added: {{errors}}",
       "notRecorded": "The Document was created, but the Comment's promotion wasn't recorded: {{reason}}"
-    }
+    },
+    "actions": {
+      "label": "Actions for {{name}}'s Comment",
+      "read": "Read",
+      "organize": "Organize",
+      "master": "Master",
+      "copyLink": "Copy link to Comment",
+      "linkCopied": "Link to the Comment copied",
+      "promoteIntoDescription": "Promote into the description",
+      "promoteIntoDocument": "Promote into a new Document"
+    },
+    "newCount": "New: {{count}}",
+    "othersSection": "All Comments"
   },
   "mentions": {
     "listLabel": "Documents and Tags to link",
@@ -1214,7 +1250,7 @@
       },
       "processors": {
         "title": "Who processes it, and where",
-        "body": "The app relies on these providers, which process data on our behalf:\n\n- OVHcloud: the servers that run the whole app at exlibris.world (its pages, backend, database, file storage, sign-in and monitoring tools), in France (Strasbourg). Encrypted nightly backups of the database and files are kept on a second OVHcloud server in the United Kingdom, which the European Commission recognises as offering adequate protection.\n- Supabase: until mid-December 2026 only, the copy of the database and files from before the app moved to its own servers (November 2026), in the European Union (Frankfurt, Germany). It is then deleted.\n- Google, Discord and GitHub: only for the sign-in you choose, under their own privacy policies.\n- Openverse, a WordPress.org project: when you search free images for a Document, the search is sent by our server, and the previews are loaded by your browser directly from Openverse, which therefore sees your IP address.\n\nNo other service receives your personal data."
+        "body": "The app relies on these providers, which process data on our behalf:\n\n- OVHcloud: the servers that run the whole app at exlibris.world (its pages, backend, database, file storage, sign-in and monitoring tools), in France (Strasbourg). Encrypted nightly backups of the database and files are kept on a second OVHcloud server in the United Kingdom, which the European Commission recognises as offering adequate protection.\n- Google, Discord and GitHub: only for the sign-in you choose, under their own privacy policies.\n- Openverse, a WordPress.org project: when you search free images for a Document, the search is sent by our server, and the previews are loaded by your browser directly from Openverse, which therefore sees your IP address.\n\nNo other service receives your personal data."
       },
       "retention": {
         "title": "How long we keep it",
@@ -1838,7 +1874,6 @@
   },
   "roomLanding": {
     "home": "Room home",
-    "kicker": "Home",
     "sections": "Sections",
     "pages": {
       "documents": "Documents",
@@ -2306,6 +2341,77 @@
       "running": "Running: {{value}}",
       "done": "Done (7 days): {{value}}",
       "failed": "Failed (7 days): {{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "Share",
+      "importExport": "Import and export",
+      "contents": "Contents",
+      "room": "Room",
+      "view": "View",
+      "export": "Export",
+      "import": "Import",
+      "map": "Map"
+    },
+    "describe": {
+      "importDocuments": "JSON, Markdown or an Obsidian vault",
+      "exportRoom": "JSON, Markdown or a PDF to print",
+      "generateMentions": "Links Document names in the texts",
+      "exportDocument": "PDF, Markdown or a file to import again",
+      "generateMentionsDocument": "Link the names of other Documents in this text",
+      "importGeographicMap": "From a geographic map JSON file",
+      "mentionMapSettings": "Depth, copy as a free map, deletion"
+    }
+  },
+  "tools": {
+    "title": "Tools",
+    "description": "Import, export and manage the Room from one place.",
+    "import": "Import",
+    "export": "Export",
+    "open": "Open",
+    "tags": "Tags and grouping",
+    "describe": {
+      "tags": "In the Room's setup",
+      "invite": "A link that lets new members in",
+      "duplicate": "A copy with Documents, Notes, Tags and maps",
+      "leave": "Leave the Room; you will no longer see it"
+    }
+  },
+  "login": {
+    "title": "Sign in to Ex Libris",
+    "intro": "Choose how to sign in. The first time, your account is created for you.",
+    "backHome": "Back to home"
+  },
+  "home": {
+    "greeting": "Hi, {{name}}",
+    "greetingNoName": "Your home",
+    "subtitle": "The shared notebook of your campaigns",
+    "demoLine": "Want to show Ex Libris to your group? The guided Demo works without an account.",
+    "openDemo": "Open the Demo",
+    "demoGuided": "Try the guided Demo",
+    "rooms": {
+      "title": "Your Rooms",
+      "as": {
+        "master": "As Master",
+        "player": "As Player"
+      },
+      "all": "All Rooms ({{n}})",
+      "count_one": "{{count}} Room",
+      "count_other": "{{count}} Rooms",
+      "more_one": "+ {{count}} more",
+      "more_other": "+ {{count}} more",
+      "archived_one": "{{count}} archived Room",
+      "archived_other": "{{count}} archived Rooms",
+      "showArchived": "Show",
+      "onlyArchived": "All your Rooms are archived.",
+      "emptyLead": "You're not in any Room yet. A Room is a campaign: as Master you create it, as Player you join with your Master's invite.",
+      "emptyMasterTitle": "Running a campaign?",
+      "emptyMasterText": "Create a Room, then invite your Players with a link.",
+      "emptyPlayerTitle": "Playing in a campaign?",
+      "emptyPlayerText": "Ask the Master for the invite link and open it: the Room will show up here.",
+      "emptyPlayerHint": "You need the Master's link",
+      "emptyDemo": "Want to look around first?"
     }
   }
 }

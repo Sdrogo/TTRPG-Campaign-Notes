@@ -494,8 +494,17 @@ function answer(path: string, viewer: Viewer): Answer {
       return ok(
         viewer
           .documents()
-          .filter((doc) => doc.played_by === viewer.id)
-          .map((doc) => ({ document_id: doc.id, name: doc.name, image_url: doc.image })),
+          // The Master may write as any Document (D-24), a Player as theirs.
+          .filter((doc) => viewer.isMaster || doc.played_by === viewer.id)
+          .map((doc) => ({
+            document_id: doc.id,
+            name: doc.name,
+            image_url: doc.image,
+            subtitle: doc.subtitle,
+            tag_ids: doc.tag_ids,
+            played_by: doc.played_by,
+            visibility: doc.visibility,
+          })),
       );
     case 'search':
       return ok(search(viewer, url.searchParams));

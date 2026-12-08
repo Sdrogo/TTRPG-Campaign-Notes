@@ -38,7 +38,10 @@
     "decline": "Rifiuta",
     "requestTooLarge": "Questo caricamento è troppo grande.",
     "pageError": "Qualcosa è andato storto nel mostrare questa pagina.",
-    "reload": "Ricarica"
+    "reload": "Ricarica",
+    "actions": "Azioni",
+    "breadcrumb": "Percorso",
+    "allTools": "Tutti gli strumenti"
   },
   "roles": {
     "master": "Master",
@@ -85,46 +88,45 @@
     "tagline": "Il taccuino condiviso della tua campagna",
     "intro": "Ex Libris è dove un gruppo di gioco di ruolo scrive insieme la propria campagna: luoghi, personaggi, eventi e segreti, ognuno visibile solo a chi deve conoscerlo.",
     "signIn": "Accedi",
-    "openMyRooms": "Apri le mie Stanze",
     "tryDemo": "Prova la demo",
     "seeInDemo": "Guardalo nella demo",
     "featuresTitle": "Cosa puoi fare",
     "features": {
       "rooms": {
         "title": "Stanze e ruoli",
-        "text": "Una Stanza per ogni campagna. Il Master la guida, i Player entrano con un link, e ogni ruolo vale solo nella sua Stanza."
+        "short": "Una Stanza per campagna, con Master e Player."
       },
       "documents": {
         "title": "Documenti e Note",
-        "text": "Luoghi, personaggi, eventi, oggetti: scrivili come Documenti, aggiungi Note e collegali con menzioni che funzionano nei due sensi."
+        "short": "Luoghi, personaggi ed eventi, collegati da menzioni."
       },
       "visibility": {
         "title": "Visibilità e Rivela",
-        "text": "Nascondi qualsiasi cosa a chiunque. Il Master vede sempre tutto, i Player vedono ciò che è mostrato loro, e Rivela lo apre quando la storia lo richiede."
+        "short": "Ognuno vede solo ciò che deve sapere."
       },
       "comments": {
         "title": "Commenti e discussioni",
-        "text": "Discuti ogni Documento in una discussione di Commenti e risposte, con reazioni, messaggi fissati e interventi nei panni del tuo personaggio."
+        "short": "Discussioni su ogni Documento, anche in personaggio."
       },
       "maps": {
         "title": "Mappe",
-        "text": "Disegna mappe delle relazioni tra Documenti o segna i luoghi su una mappa geografica, e modificale insieme."
+        "short": "Mappe delle relazioni e geografiche, modificate insieme."
       },
       "export": {
         "title": "Esportazione",
-        "text": "Porta la campagna con te: un manuale PDF in tre stili, oppure JSON e Markdown per i tuoi strumenti."
+        "short": "PDF in tre stili, JSON e Markdown."
       },
       "sections": {
         "title": "Sezioni e home della Stanza",
-        "text": "Costruisci la pagina della tua Stanza con le Sezioni: Documenti per Tag, mappe, Sessione 0 e Clock."
+        "short": "Sezioni con Documenti per Tag, mappe e Clock."
       },
       "session": {
         "title": "Sessione 0",
-        "text": "Mettetevi d'accordo su come giocare: Linee e Veli, Stelle e Desideri, domande e sondaggi."
+        "short": "Linee e Veli, domande e sondaggi."
       },
       "clocks": {
         "title": "Clock",
-        "text": "Segui ciò che sta per accadere con Clock a segmenti, in gara o a turni."
+        "short": "Clock a segmenti, in gara o a turni."
       }
     },
     "stepsTitle": "Come funziona",
@@ -133,7 +135,7 @@
       "invite": "Invita i tuoi Player con un link.",
       "write": "Scrivete la campagna insieme, ognuno vede ciò che deve vedere."
     },
-    "signInTitle": "Inizia la tua campagna"
+    "readyToStart": "Vuoi iniziare la tua campagna?"
   },
   "nav": {
     "menu": "Navigazione rapida",
@@ -148,7 +150,9 @@
     "readOnly": "La demo è in sola lettura: accedi per creare la tua Stanza.",
     "unavailable": "La demo ha bisogno dei dati del sito, che questo browser blocca.",
     "accountNotice": "Nella demo non c'è un account: accedi per avere il tuo.",
-    "restartTour": "Rivedi il tour"
+    "restartTour": "Rivedi il tour",
+    "short": "Demo",
+    "menu": "Opzioni della demo"
   },
   "tour": {
     "counter": "{{current}} di {{total}}",
@@ -365,6 +369,18 @@
         "tritan": "Per chi vede poco il blu"
       }
     },
+    "documentLayout": {
+      "title": "Layout dei Documenti",
+      "description": "Come leggi la pagina di un Documento su uno schermo largo. Vale solo per te: gli altri tengono la propria scelta.",
+      "names": {
+        "columns": "Due colonne",
+        "single": "Una colonna"
+      },
+      "hints": {
+        "columns": "Testo e Note in due colonne bilanciate, le immagini in cima a quella destra.",
+        "single": "Il testo su tutta la larghezza accanto alle immagini, come prima."
+      }
+    },
     "privacy": {
       "title": "I tuoi dati",
       "description": "Scarica una copia di tutto ciò che l'app conserva su di te, oppure elimina il tuo account.",
@@ -576,8 +592,6 @@
     "noMatchForTags_other": "Nessun Documento con questi Tag.",
     "showAll": "Mostra tutti",
     "filterByTag": "Filtra per Tag",
-    "hideControls": "Nascondi filtri e impostazioni",
-    "showControls": "Mostra filtri e impostazioni",
     "owners": "Owner",
     "ownersLine": "Owner: {{names}}",
     "addOwner": "Aggiungi Owner",
@@ -654,7 +668,6 @@
   },
   "versions": {
     "action": "Storico",
-    "actionFor": "Storico: {{name}}",
     "title": "Storico: {{name}}",
     "loadFailed": "Impossibile caricare lo storico.",
     "empty": "Nessuna revisione.",
@@ -694,7 +707,8 @@
       "selectivePlaceholder": "Chi può vederla",
       "relationalLink": "Link relazionale",
       "relationalLinkHint": "Le menzioni scritte in questa Nota disegnano frecce nella mappa delle menzioni"
-    }
+    },
+    "continued": "{{title}} (continua)"
   },
   "files": {
     "title": "File",
@@ -718,8 +732,20 @@
     "setPlayer": "Imposta giocatore",
     "unlink": "Scollega {{name}}",
     "postAs": "Scrivi come",
-    "yourself": "Te stesso ({{name}})",
-    "writtenBy": "interpretato da {{name}}"
+    "writtenBy": "interpretato da {{name}}",
+    "picker": {
+      "trigger": "Scrivi come: {{name}}",
+      "you": "Te stesso",
+      "recent": "Recenti",
+      "mentioned": "Citati in questo Documento",
+      "all": "Tutti, dalla A alla Z",
+      "allTags": "Tutti",
+      "searchLabel": "Cerca chi scrive",
+      "searchPlaceholder": "Cerca per nome o sottotitolo…",
+      "noMatch": "Nessun Documento trovato",
+      "keyboardHint": "↑ ↓ per scegliere · Invio per confermare · Esc per chiudere",
+      "hiddenWarning": "Non tutti i membri vedono questo Documento: chi non lo vede leggerà il commento come scritto da {{name}}."
+    }
   },
   "comments": {
     "title": "Commenti",
@@ -786,13 +812,11 @@
       "authorPlaceholder": "Tutti gli autori",
       "visibilityLabel": "Filtra per visibilità",
       "visibilityPlaceholder": "Ogni visibilità",
-      "hideDeleted": "Nascondi eliminati"
+      "hideDeleted": "Nascondi eliminati",
+      "filters": "Filtri"
     },
     "new": "Nuovo",
     "promotion": {
-      "promote": "Promuovi",
-      "intoDescription": "Nella descrizione",
-      "intoDocument": "In un nuovo Documento",
       "promoted": "Promosso",
       "promotedToDescription": "Promosso nella descrizione il {{date}}",
       "promotedToDocument": "Promosso in un nuovo Documento il {{date}}",
@@ -807,7 +831,19 @@
       "done": "Commento promosso",
       "imageErrors": "Commento promosso, ma alcune immagini non sono state aggiunte: {{errors}}",
       "notRecorded": "Il Documento è stato creato, ma la promozione del commento non è stata registrata: {{reason}}"
-    }
+    },
+    "actions": {
+      "label": "Azioni per il commento di {{name}}",
+      "read": "Leggi",
+      "organize": "Organizza",
+      "master": "Master",
+      "copyLink": "Copia link al commento",
+      "linkCopied": "Link al commento copiato",
+      "promoteIntoDescription": "Promuovi nella descrizione",
+      "promoteIntoDocument": "Promuovi in un nuovo Documento"
+    },
+    "newCount": "Nuovi: {{count}}",
+    "othersSection": "Tutti i commenti"
   },
   "mentions": {
     "listLabel": "Documenti e Tag da collegare",
@@ -1214,7 +1250,7 @@
       },
       "processors": {
         "title": "Chi li tratta, e dove",
-        "body": "L'app si appoggia a questi fornitori, che trattano i dati per nostro conto:\n\n- OVHcloud: i server su cui gira tutta l'app su exlibris.world (pagine, backend, database, archiviazione dei file, accesso e strumenti di monitoraggio), in Francia (Strasburgo). I backup notturni cifrati del database e dei file sono conservati su un secondo server OVHcloud nel Regno Unito, che la Commissione europea riconosce come paese con un livello di protezione adeguato.\n- Supabase: solo fino a metà dicembre 2026, la copia del database e dei file di prima del passaggio dell'app ai suoi server (novembre 2026), nell'Unione Europea (Francoforte, Germania). Poi viene cancellata.\n- Google, Discord e GitHub: solo per l'accesso che scegli, secondo le loro informative.\n- Openverse, un progetto di WordPress.org: quando cerchi immagini libere per un Documento, la ricerca viene inviata dal nostro server, e le anteprime vengono caricate dal tuo browser direttamente da Openverse, che quindi vede il tuo indirizzo IP.\n\nNessun altro servizio riceve i tuoi dati personali."
+        "body": "L'app si appoggia a questi fornitori, che trattano i dati per nostro conto:\n\n- OVHcloud: i server su cui gira tutta l'app su exlibris.world (pagine, backend, database, archiviazione dei file, accesso e strumenti di monitoraggio), in Francia (Strasburgo). I backup notturni cifrati del database e dei file sono conservati su un secondo server OVHcloud nel Regno Unito, che la Commissione europea riconosce come paese con un livello di protezione adeguato.\n- Google, Discord e GitHub: solo per l'accesso che scegli, secondo le loro informative.\n- Openverse, un progetto di WordPress.org: quando cerchi immagini libere per un Documento, la ricerca viene inviata dal nostro server, e le anteprime vengono caricate dal tuo browser direttamente da Openverse, che quindi vede il tuo indirizzo IP.\n\nNessun altro servizio riceve i tuoi dati personali."
       },
       "retention": {
         "title": "Per quanto tempo li conserviamo",
@@ -1838,7 +1874,6 @@
   },
   "roomLanding": {
     "home": "Home della Stanza",
-    "kicker": "Home",
     "sections": "Sezioni",
     "pages": {
       "documents": "Documenti",
@@ -2306,6 +2341,77 @@
       "running": "In corso: {{value}}",
       "done": "Completati (7 giorni): {{value}}",
       "failed": "Falliti (7 giorni): {{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "Condividi",
+      "importExport": "Importa ed esporta",
+      "contents": "Contenuti",
+      "room": "Stanza",
+      "view": "Vedi",
+      "export": "Esporta",
+      "import": "Importa",
+      "map": "Mappa"
+    },
+    "describe": {
+      "importDocuments": "JSON, Markdown o vault Obsidian",
+      "exportRoom": "JSON, Markdown o PDF da stampare",
+      "generateMentions": "Collega i nomi dei Documenti nei testi",
+      "exportDocument": "PDF, Markdown o file da reimportare",
+      "generateMentionsDocument": "Collega i nomi di altri Documenti in questo testo",
+      "importGeographicMap": "Da un file JSON di mappa geografica",
+      "mentionMapSettings": "Profondità, copia come mappa libera, eliminazione"
+    }
+  },
+  "tools": {
+    "title": "Strumenti",
+    "description": "Importa, esporta e gestisci la Stanza da un posto solo.",
+    "import": "Importa",
+    "export": "Esporta",
+    "open": "Apri",
+    "tags": "Tag e raggruppamenti",
+    "describe": {
+      "tags": "Nell'impostazione della Stanza",
+      "invite": "Un link per far entrare nuovi membri",
+      "duplicate": "Una copia con Documenti, Note, Tag e mappe",
+      "leave": "Esci dalla Stanza e non la vedrai più"
+    }
+  },
+  "login": {
+    "title": "Accedi a Ex Libris",
+    "intro": "Scegli come entrare. Se è la prima volta, l'account si crea da solo.",
+    "backHome": "Torna alla home"
+  },
+  "home": {
+    "greeting": "Ciao, {{name}}",
+    "greetingNoName": "La tua home",
+    "subtitle": "Il taccuino condiviso delle tue campagne",
+    "demoLine": "Vuoi mostrare Ex Libris al tuo gruppo? La demo guidata funziona senza account.",
+    "openDemo": "Apri la demo",
+    "demoGuided": "Prova la demo guidata",
+    "rooms": {
+      "title": "Le tue Stanze",
+      "as": {
+        "master": "Da Master",
+        "player": "Da Player"
+      },
+      "all": "Tutte le Stanze ({{n}})",
+      "count_one": "{{count}} Stanza",
+      "count_other": "{{count}} Stanze",
+      "more_one": "+ altra {{count}}",
+      "more_other": "+ altre {{count}}",
+      "archived_one": "{{count}} Stanza archiviata",
+      "archived_other": "{{count}} Stanze archiviate",
+      "showArchived": "Mostra",
+      "onlyArchived": "Tutte le tue Stanze sono archiviate.",
+      "emptyLead": "Non sei ancora in nessuna Stanza. Una Stanza è una campagna: da Master la crei tu, da Player ci entri con l'invito del tuo Master.",
+      "emptyMasterTitle": "Guidi una campagna?",
+      "emptyMasterText": "Crea una Stanza, poi invita i tuoi Player con un link.",
+      "emptyPlayerTitle": "Giochi in una campagna?",
+      "emptyPlayerText": "Chiedi al Master il link d'invito e aprilo: la Stanza comparirà qui.",
+      "emptyPlayerHint": "Serve il link del Master",
+      "emptyDemo": "Vuoi prima dare un'occhiata?"
     }
   }
 }

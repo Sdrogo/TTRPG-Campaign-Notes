@@ -1,3 +1,4 @@
+import type { Character } from '../types/character';
 // Raw API payloads, in the snake_case shape the backend actually sends.
 // Hooks are the layer that converts these, so the fixtures must stay in wire
 // form - building them in camelCase would test the mapping against itself.
@@ -110,6 +111,20 @@ export function rawComment(overrides: Record<string, unknown> = {}) {
     promoted_to: null,
     promoted_document_id: null,
     can_promote: false,
+    ...overrides,
+  };
+}
+
+/** A Character as the app holds it (spec 88 fields default to none, Room). */
+export function character(overrides: Partial<Character> = {}): Character {
+  return {
+    documentId: 'doc-2',
+    name: 'Aria',
+    imageUrl: null,
+    subtitle: null,
+    tagIds: [],
+    playedBy: null,
+    visibility: 'room',
     ...overrides,
   };
 }

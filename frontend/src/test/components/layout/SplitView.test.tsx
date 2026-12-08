@@ -41,9 +41,61 @@ describe('SplitView (spec 37 Decision 3)', () => {
     expect(holder.parentElement!.style.position).toBe('relative');
   });
 
-  it('lets the right pane grow with the page without fitRight', () => {
+  // Ticket 84 Decision 4: open without fitRight, each half scrolls on its own and the window stays put.
+  it('fills the screen below its top and lets each half scroll on its own', () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 120, width: 1000 } as DOMRect);
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    vi.stubGlobal('scrollY', 300);
     renderWithProviders(<SplitView left={<p>Mappa</p>} right={<p>Thorn</p>} />);
-    expect(screen.getByText('Thorn').parentElement!.style.position).toBe('');
+    const holder = screen.getByText('Thorn').parentElement!;
+    const split = holder.parentElement!;
+    const left = screen.getByText('Mappa').parentElement!;
+
+    expect(holder.style.position).toBe('');
+    expect(holder.style.getPropertyValue('--split-pane-max-height')).toBe('100%');
+    expect(split).toHaveClass('split-view-independent');
+    expect(split.style.height).toBe('calc(100dvh - 120px - var(--mantine-spacing-md))');
+    expect(left).toHaveClass('split-pane-scroll');
+    // The page's scroll moves into the left half.
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    expect(left.scrollTop).toBe(300);
+  });
+
+  it('measures again when the window is resized', () => {
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 120, width: 1000 } as DOMRect);
+    vi.stubGlobal('scrollTo', vi.fn());
+    renderWithProviders(<SplitView left={<p>Mappa</p>} right={<p>Thorn</p>} />);
+    rect.mockReturnValue({ left: 0, top: 80, width: 1000 } as DOMRect);
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(screen.getByText('Thorn').parentElement!.parentElement!.style.height).toBe(
+      'calc(100dvh - 80px - var(--mantine-spacing-md))',
+    );
+  });
+
+  it('gives the scroll of the left half back to the page on closing', () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => callback());
+    const { rerender } = renderWithProviders(<SplitView left={<p>Mappa</p>} right={<p>Thorn</p>} />);
+    const left = screen.getByText('Mappa').parentElement!;
+    left.scrollTop = 640;
+
+    rerender(<SplitView left={<p>Mappa</p>} />);
+
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 640);
+    expect(left).not.toHaveClass('split-pane-scroll');
+    expect(left.parentElement!.style.height).toBe('');
+  });
+
+  it('leaves the page alone while closed', () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    renderWithProviders(<SplitView left={<p>Mappa</p>} />);
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(screen.getByText('Mappa').parentElement!.parentElement).not.toHaveClass('split-view-independent');
   });
 
   it('fits a width remembered on a wider screen, without forgetting it', () => {

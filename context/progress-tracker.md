@@ -38,8 +38,8 @@ Full history is archived; read it only when you need that detail:
 - **No more Vercel, Render or Supabase** (ticket 73, 2026-11-16 → 11-18):
   frontend, API, sign-in, files and database run on two OVH VPSes
   (production in Strasbourg, staging on the Erith VPS). Both Supabase
-  projects are paused, to be deleted about mid-December 2026 after a last
-  dump.
+  projects were **deleted by the product owner on 2026-12-05**; the
+  Supabase line is out of the privacy notice (12 languages, no migration).
 - **Release state** (2026-11-29): `main` has everything but #393 (ticket 80,
   PR #394 open for the release, no migration). Releases since the last
   condensing: #357, #365, #373 (2026-11-24), #379 (2026-11-27: 77/77b, 78;
@@ -49,9 +49,8 @@ Full history is archived; read it only when you need that detail:
   locally (a tag pushed from a session does not work). Dependabot PRs land
   on `main`: merge `main` into `staging` before opening a release PR.
 - **Waiting on the product owner**: the external clean-up of ticket 73
-  (Supabase deletion in December with its dumps on the servers, old OAuth
-  redirect URLs at Google/Discord/GitHub, dropping Supabase from the privacy
-  notice once deleted); GitHub private vulnerability reporting (72); review
+  (the `supabase-*.dump` files on the servers, old OAuth redirect URLs at
+  Google/Discord/GitHub); GitHub private vulnerability reporting (72); review
   of 55 (Room landing); 52 live updates to test with two browsers; legal
   review of `/privacy` and the DPA with OVHcloud (spec 31, on hold).
   Keeping shared content anonymised after an account deletion is the
@@ -83,7 +82,10 @@ pending here and remind the product owner to label the release PR.
   confirm with `alembic current` or the *Migrate database* button if in
   doubt. Before: `c6f1a9d3e7b2` on 2026-11-18 (release PR #349).
 - **Pending**: `b8e2d5f1a3c7` (ticket 82) once PR #415 merges: staging by
-  the label, production with the next release PR (label it). Before: none. Release PR #394 (ticket 80) has no migration. Releases
+  the label, production with the next release PR (label it).
+  `a6d3f8c2e5b1` (ticket 86, `users.document_layout`, after `b8e2d5f1a3c7`)
+  on PR #430, labelled `db-migration`: staging on merge, production with the
+  next release PR. Before: none. Release PR #394 (ticket 80) has no migration. Releases
   #333, #335, #341, #343, #345, #351, #357, #365, #373, #385, #387 and #394
   had no migration; ticket 73 step 5 moved each database as it was with
   `deploy/db-setup.sh` (dump, restore, row-count check).
@@ -253,6 +255,11 @@ image search, read aloud, GDPR (10-01 → 10-10). See the older archives.
 
 ## Next Up
 
+- **88, Document comments and "Post as" picker** (confirmed and BUILT 2026-12-08 on PR #431, no migration): searchable "Post as" picker with Main Tag chips, sections (recent, mentioned here, A-Z), thumbnails and a preview pane; one-line composer; Comments without boxes and a labelled Actions menu. See `context/feature/88 - Document comments and Post as picker.md`.
+- **87, Edit the whole Document** (proposal 2026-12-08, Q1-Q6 answered, mockup awaiting the product owner's OK): "Modifica" edits the Document and every Note in one form, Notes reordered by drag and drop, deleted and added inside it, one save (new all-or-nothing endpoint). See `context/feature/87 - Edit the whole Document.md`.
+- **86, Document columns** (layout set and Q1-Q4 answered 2026-12-08; **built 2026-12-08**, PR #430 into staging, migration `a6d3f8c2e5b1` with the `db-migration` label: staging on merge, production with the next release): per-account `users.document_layout`, two balanced columns by default on the Document page (text left, images heading the right column, split by paragraph with "(continua)", justified), one column while editing, beside a pane, below 1000px or when chosen on the Account page. See `context/feature/86 - Document columns.md`.
+- **85, Home page with my Rooms** (mockups approved 2026-12-08, variant A, "implementiamolo"; **built 2026-12-08**, frontend only, no migration): signed-in `/` is a home with "Le tue Stanze" split Da Master / Da Player (last opened first, on this device), the visitor landing is shorter (features as a compact grid to the tour steps), sign-in has its own page `/login` that every "Accedi" leads to, back to the page that asked after signing in. See `context/feature/85 - Home page with my Rooms.md`.
+- **84, UI and UX alignment** (mockups approved 2026-12-08, **built 2026-12-08**, PR #428 into staging, frontend only, no migration; differences in the ticket's "As built"): labelled grouped Actions menus instead of icon rows, a Room Tools page, breadcrumb kickers and `PageHeading` on every Room page, split view with two independent scrolls and grids sized by their container, back arrow trail on 15 more links (back stays hierarchical and leaves the split pane as before, product owner's choices), Create Document in the heading from `sm`, visible Documents filters, one-line Demo banner on a phone, square badges. See `context/feature/84 - UI and UX alignment.md`.
 - **82, Retro without Lines and Veils** (ticket confirmed 2026-12-03, **built 2026-12-03**, PR #415 into staging, migration `b8e2d5f1a3c7` with the `db-migration` label: staging on merge, production with the next release): a Retro step can be unlinked from Lines & Veils in "Modifica tappe" (full-width board, no promote), default linked, copied by carry-over; column titles 60 → 500, post-its 500 → 2000. Not built: the switch while composing a chain and in the header menu. See `context/feature/82 - Retro without Lines and Veils.md`.
 - **81, Faster image loading** (ticket merged 2026-12-01 in #399, confirmed; A-C built 2026-12-01, no migration; E Cache-Control rewrite not done, needs OK; no thumbnails, no bundling): production Section page measured at 148 images, 20 MB, 45 s; card carousels load every slide. Proposal: only the visible slide and its neighbours get a `src`, our own near-screen observer, `fetchpriority`; optional `Cache-Control` rewrite for old objects at `max-age=3600`. A-C released in #400. Real cause found 2026-12-01: `cubic` on a lossy route; BBR on the production VPS made files 3-4x faster (set by hand, see architecture.md → Environments). **To do (product owner)**: make it permanent on production (the two files) and apply it on staging, which still runs `cubic`. See `context/feature/81 - Faster image loading.md`.
 - **80, Faster Room PDF** (ticket confirmed 2026-11-29, PR #393 merged into staging, release PR #394, no migration): layout decisions per chapter in parallel processes (`PDF_RENDER_PROCESSES`), same pages (golden test), benchmark scripts; synthetic 150-Document Room 65 s → 30 s with 3 processes. **To do**: try in production with heavy Rooms (Beszel: time and memory), then maybe merge layouts, CJK fonts on demand. First production measurement (2026-11-30, a large Room): about 4 min instead of 5, 2 cores busy at the peak (few or one dominant chapter), then one core for the final layout; memory 550 MB to 1.35 GB of 7.6 GB. Per-phase timing logs (PR #397, in production 2026-12-01): a large Room took 137 s to decide (5 chapters, the largest 100 Documents) and 99 s for the final layout and PDF; the 140 images took only 6.8 s, so the image work is not the cost. **Next (Andrea agreed 2026-12-01)**: the big chapter's layouts cut in pieces laid out in parallel (80b), same pages (golden test with 2, 3 and 7 pieces); synthetic lopsided Room 52 s to 32 s. In production (2026-12-01) decisions 137 s to 64 s, PDF about 2 min 50 s; page 100 then showed a row of two spilling (cross-references measured without page numbers in a piece): fixed with a fixed "000" page while measuring and a final check that splits and lays out again. See `context/feature/80 - Faster Room PDF.md`.
@@ -299,12 +306,11 @@ image search, read aloud, GDPR (10-01 → 10-10). See the older archives.
   `status/backup-last-ok` (Docker had made the folder, and a file in it, as
   root, which failed the runs at their last line). Left: confirm tonight's
   03:30 (prod) and 05:00 (vault) runs.
-- **73, external clean-up** (product owner): delete both Supabase projects
-  about mid-December 2026 after a last dump (and the `supabase-*.dump`
-  files on the servers), remove the old OAuth redirect URLs at Google,
-  Discord and GitHub, finish removing GitHub environments other than
-  `vps-production`, `vps-staging`, `migrate-production-approval`; then drop
-  Supabase from the privacy notice.
+- **73, external clean-up** (product owner): both Supabase projects deleted
+  2026-12-05 and the privacy notice no longer names Supabase. Left: delete
+  the `supabase-*.dump` files on the servers, remove the old OAuth redirect
+  URLs at Google, Discord and GitHub, finish removing GitHub environments
+  other than `vps-production`, `vps-staging`, `migrate-production-approval`.
 - **72, left**: turn on GitHub private vulnerability reporting.
 - **46b, Dichiarazione d'Intenti invitation**: a Room's invitation opens its
   DDI read-only with "accept and join" (product owner, 2026-10-27). Ticket

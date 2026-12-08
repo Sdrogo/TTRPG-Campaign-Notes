@@ -385,7 +385,8 @@ describe('while the Demo is on', () => {
     setViewAsUser('d3e0c0de-0000-4000-8000-000000000002');
     try {
       await expect(apiFetch('/rooms/demo/characters/mine')).resolves.toHaveLength(1);
-      await expect(apiFetch('/rooms/demo/characters/mine', { ignoreViewAs: true })).resolves.toEqual([]);
+      // The Master (not previewing) may write as every Document (D-24).
+      await expect(apiFetch('/rooms/demo/characters/mine', { ignoreViewAs: true })).resolves.not.toHaveLength(1);
     } finally {
       setViewAsUser(null);
     }

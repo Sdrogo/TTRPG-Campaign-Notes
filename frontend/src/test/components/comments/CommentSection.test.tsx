@@ -3,14 +3,17 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { apiFetch } from '../../../lib/apiClient';
 import { notifyError } from '../../../lib/notify';
-import { rawCharacter, rawComment, rawDocumentRead } from '../../fixtures';
+import { rawCharacter, rawComment, rawDocument, rawDocumentRead, rawNote } from '../../fixtures';
 import i18n from '../../../i18n';
 import { renderWithProviders } from '../../utils';
 import { CommentSection } from '../../../components/comments/CommentSection';
 import type { Member } from '../../../types/member';
 
 vi.mock('../../../lib/apiClient', () => ({ apiFetch: vi.fn() }));
-vi.mock('../../../lib/notify', () => ({ notifyError: vi.fn(), notifySuccess: vi.fn() }));
+vi.mock('../../../lib/notify', () => ({
+  notifyError: vi.fn(),
+  notifySuccess: vi.fn(),
+}));
 
 const fetchMock = vi.mocked(apiFetch);
 
@@ -55,7 +58,11 @@ function mockRoutes(
 
 const members = [
   member(),
-  member({ userId: 'user-2', displayName: 'Master', email: 'master@example.com' }),
+  member({
+    userId: 'user-2',
+    displayName: 'Master',
+    email: 'master@example.com',
+  }),
 ];
 
 function render(route?: string) {
@@ -67,6 +74,33 @@ function render(route?: string) {
 }
 
 const composer = () => screen.getByRole('combobox', { name: 'Testo del commento' });
+
+// Opens the "Azioni" menu of the Comment showing `body` (the first one when
+// left out) and, with `name`, picks that action (spec 88_3).
+async function openActions(user: ReturnType<typeof userEvent.setup>, body?: string) {
+  const scope = body
+    ? within(screen.getByText(body).closest<HTMLElement>('[data-testid="comment-item"]')!)
+    : screen;
+  const [button] = await scope.findAllByRole('button', {
+    name: /^Azioni per il commento di/,
+  });
+  await user.click(button);
+}
+
+async function chooseAction(user: ReturnType<typeof userEvent.setup>, name: string, body?: string) {
+  await openActions(user, body);
+  await user.click(await screen.findByRole('menuitem', { name }));
+}
+
+// The state of one action, read with its menu open and then closed again.
+async function actionItem(user: ReturnType<typeof userEvent.setup>, name: string, body?: string) {
+  await openActions(user, body);
+  const item = await screen.findByRole('menuitem', { name });
+  const disabled = item.hasAttribute('disabled') || item.getAttribute('data-disabled') === 'true';
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+  return { disabled };
+}
 
 beforeEach(() => {
   fetchMock.mockReset();
@@ -95,7 +129,10 @@ describe('CommentSection', () => {
   });
 
   it('makes the Comments another member just changed glow (spec 52_3)', async () => {
-    mockRoutes([rawComment(), rawComment({ id: 'comment-2', body: 'Secondo', author_id: 'user-2' })]);
+    mockRoutes([
+      rawComment(),
+      rawComment({ id: 'comment-2', body: 'Secondo', author_id: 'user-2' }),
+    ]);
     renderWithProviders(
       <CommentSection
         roomId="room-1"
@@ -107,7 +144,7 @@ describe('CommentSection', () => {
     );
 
     await waitFor(() => expect(screen.getAllByTestId('comment-item')).toHaveLength(2));
-    const bubbles = document.querySelectorAll('.comment-bubble');
+    const bubbles = document.querySelectorAll('.comment-item');
     expect(bubbles[0]).not.toHaveAttribute('data-glow');
     expect(bubbles[1]).toHaveAttribute('data-glow', 'true');
   });
@@ -187,7 +224,7 @@ describe('CommentSection', () => {
     const { user } = render();
     await waitFor(() => expect(screen.getAllByTestId('comment-item')).toHaveLength(1));
 
-    await user.click(screen.getByText('Modifica'));
+    await chooseAction(user, 'Modifica');
     await user.click(screen.getByRole('button', { name: 'Salva' }));
 
     expect(screen.getByRole('button', { name: /Pubblica/ })).not.toHaveAttribute(
@@ -195,7 +232,9 @@ describe('CommentSection', () => {
       'true',
     );
     resolvePatch(rawComment());
-    await waitFor(() => expect(screen.getByText('Modifica')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Salva' })).not.toBeInTheDocument(),
+    );
   });
 
   it('reports a failed post', async () => {
@@ -277,17 +316,19 @@ describe('filtering', () => {
     const { user } = render();
     await waitFor(() => expect(screen.getAllByTestId('comment-item')).toHaveLength(1));
 
+    await user.click(screen.getByRole('button', { name: /Filtri/ }));
     await user.click(screen.getByRole('combobox', { name: 'Filtra per autore' }));
     expect(screen.getByRole('option', { name: 'Utente sconosciuto' })).toBeInTheDocument();
 
     await i18n.changeLanguage('en');
-    await user.click(screen.getByRole('combobox', { name: 'Filter by author' }));
+    await user.click(await screen.findByRole('combobox', { name: 'Filter by author' }));
     expect(await screen.findByRole('option', { name: 'Unknown user' })).toBeInTheDocument();
   });
 
   it('filters by author', async () => {
     const { user } = await renderWithComments();
 
+    await user.click(screen.getByRole('button', { name: /Filtri/ }));
     await user.click(screen.getByRole('combobox', { name: 'Filtra per autore' }));
     await user.click(screen.getByRole('option', { name: 'Master' }));
 
@@ -306,8 +347,10 @@ describe('editing from the list', () => {
     const { user } = render();
     await waitFor(() => expect(screen.getAllByTestId('comment-item')).toHaveLength(1));
 
-    await user.click(screen.getByText('Modifica'));
-    const editor = screen.getAllByRole('combobox', { name: 'Testo del commento' })[0];
+    await chooseAction(user, 'Modifica');
+    const editor = screen.getAllByRole('combobox', {
+      name: 'Testo del commento',
+    })[0];
     await user.clear(editor);
     await user.type(editor, 'Nuovo testo');
     await user.click(screen.getByRole('button', { name: 'Salva' }));
@@ -323,18 +366,20 @@ describe('editing from the list', () => {
     mockRoutes([rawComment()], () => Promise.resolve(rawComment()));
     const { user } = render();
     await waitFor(() => expect(screen.getAllByTestId('comment-item')).toHaveLength(1));
-    await user.click(screen.getByText('Modifica'));
+    await chooseAction(user, 'Modifica');
 
     await user.click(screen.getByRole('button', { name: 'Salva' }));
 
-    await waitFor(() => expect(screen.getByText('Modifica')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Salva' })).not.toBeInTheDocument(),
+    );
   });
 
   it('reports a rejected edit', async () => {
     mockRoutes([rawComment()], () => Promise.reject(new Error('Only the author can edit')));
     const { user } = render();
     await waitFor(() => expect(screen.getAllByTestId('comment-item')).toHaveLength(1));
-    await user.click(screen.getByText('Modifica'));
+    await chooseAction(user, 'Modifica');
 
     await user.click(screen.getByRole('button', { name: 'Salva' }));
 
@@ -348,8 +393,12 @@ describe('deleting from the list', () => {
     const { user } = render();
     await waitFor(() => expect(screen.getAllByTestId('comment-item')).toHaveLength(1));
 
-    await user.click(screen.getByText('Elimina'));
-    await user.click(screen.getAllByRole('button', { name: 'Elimina' }).at(-1)!);
+    await chooseAction(user, 'Elimina');
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Elimina',
+      }),
+    );
 
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/documents/doc-1/comments/comment-1', {
@@ -364,8 +413,12 @@ describe('deleting from the list', () => {
     await waitFor(() => expect(screen.getAllByTestId('comment-item')).toHaveLength(1));
 
     fetchMock.mockRejectedValue(new Error('Only the author or the Master'));
-    await user.click(screen.getByText('Elimina'));
-    await user.click(screen.getAllByRole('button', { name: 'Elimina' }).at(-1)!);
+    await chooseAction(user, 'Elimina');
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Elimina',
+      }),
+    );
 
     await waitFor(() => expect(notifyError).toHaveBeenCalled());
   });
@@ -381,13 +434,12 @@ describe('deleting from the list', () => {
     const { user } = render();
     await waitFor(() => expect(screen.getAllByTestId('comment-item')).toHaveLength(2));
 
-    await user.click(screen.getAllByText('Elimina')[0]);
-    // Only the trigger for comment-1's own popover is open, so exactly one
-    // "Elimina" button isn't a list-row trigger (those carry `.comment-action`).
-    const confirmButtons = screen
-      .getAllByRole('button', { name: 'Elimina' })
-      .filter((button) => !button.querySelector('.comment-action'));
-    await user.click(confirmButtons[0]);
+    await chooseAction(user, 'Elimina', 'Ricordate il sigillo.');
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Elimina',
+      }),
+    );
 
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/documents/doc-1/comments/comment-1', {
@@ -400,7 +452,7 @@ describe('deleting from the list', () => {
 });
 
 describe('posting in character', () => {
-  const postAs = () => screen.getByRole('combobox', { name: 'Scrivi come' });
+  const postAs = () => screen.getByRole('button', { name: /^Scrivi come/ });
 
   it('offers no "Post as" to someone with no Character', async () => {
     mockRoutes([]);
@@ -408,7 +460,7 @@ describe('posting in character', () => {
     await screen.findByText(/Nessun commento ancora/);
 
     await waitFor(() => expect(composer()).toBeInTheDocument());
-    expect(screen.queryByRole('combobox', { name: 'Scrivi come' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Scrivi come/ })).not.toBeInTheDocument();
   });
 
   it('writes as a Character and remembers the choice for the Room', async () => {
@@ -429,19 +481,21 @@ describe('posting in character', () => {
     const { user } = render();
     await screen.findByText(/Nessun commento ancora/);
 
-    expect(await screen.findByRole('combobox', { name: 'Scrivi come' })).toHaveValue(
-      'Te stesso (Giocatore)',
-    );
+    expect(
+      await screen.findByRole('button', { name: 'Scrivi come: Giocatore' }),
+    ).toBeInTheDocument();
     await user.click(postAs());
-    await user.click(screen.getByRole('option', { name: 'Aria' }));
+    await user.click(screen.getByRole('option', { name: /Aria/ }));
     await user.type(composer(), 'Salve.');
     await user.click(screen.getByRole('button', { name: /Pubblica/ }));
 
     await waitFor(() => expect(localStorage.getItem('postAs:room-1')).toBe('doc-2'));
     expect(writes[0]).toEqual(expect.objectContaining({ as_document_id: 'doc-2' }));
+    // Remembered among this device's recent speakers too (spec 88_1, D3).
+    expect(JSON.parse(localStorage.getItem('postAsRecent:room-1')!)).toEqual(['doc-2']);
     // The composer clears but keeps writing as Aria.
     await waitFor(() => expect(composer()).toHaveValue(''));
-    expect(postAs()).toHaveValue('Aria');
+    expect(postAs()).toHaveAccessibleName('Scrivi come: Aria');
   });
 
   it('starts on the Character last used in this Room', async () => {
@@ -449,7 +503,7 @@ describe('posting in character', () => {
     mockRoutes([], undefined, [rawCharacter()]);
     render();
 
-    expect(await screen.findByRole('combobox', { name: 'Scrivi come' })).toHaveValue('Aria');
+    expect(await screen.findByRole('button', { name: 'Scrivi come: Aria' })).toBeInTheDocument();
   });
 
   it('forgets a remembered Character the author may no longer write as', async () => {
@@ -457,9 +511,9 @@ describe('posting in character', () => {
     mockRoutes([], undefined, [rawCharacter()]);
     render();
 
-    expect(await screen.findByRole('combobox', { name: 'Scrivi come' })).toHaveValue(
-      'Te stesso (Giocatore)',
-    );
+    expect(
+      await screen.findByRole('button', { name: 'Scrivi come: Giocatore' }),
+    ).toBeInTheDocument();
   });
 
   it('shows the Character a Comment was written as', async () => {
@@ -481,7 +535,12 @@ describe('CommentSection replies (spec 19)', () => {
   it('nests replies under what they answer and counts top-level Comments', async () => {
     mockRoutes([
       rawComment({ id: 'top', body: 'Chi va là?' }),
-      rawComment({ id: 'answer', body: 'Un amico.', parent_id: 'top', author_id: 'user-2' }),
+      rawComment({
+        id: 'answer',
+        body: 'Un amico.',
+        parent_id: 'top',
+        author_id: 'user-2',
+      }),
       rawComment({ id: 'other', body: 'Altro', author_id: 'user-2' }),
     ]);
     const { user } = render();
@@ -500,9 +559,19 @@ describe('CommentSection replies (spec 19)', () => {
   it('says whom a reply answers past the third level', async () => {
     mockRoutes([
       rawComment({ id: 'l1', body: 'Uno' }),
-      rawComment({ id: 'l2', body: 'Due', parent_id: 'l1', author_id: 'user-2' }),
+      rawComment({
+        id: 'l2',
+        body: 'Due',
+        parent_id: 'l1',
+        author_id: 'user-2',
+      }),
       rawComment({ id: 'l3', body: 'Tre', parent_id: 'l2' }),
-      rawComment({ id: 'l4', body: 'Quattro', parent_id: 'l3', author_id: 'user-2' }),
+      rawComment({
+        id: 'l4',
+        body: 'Quattro',
+        parent_id: 'l3',
+        author_id: 'user-2',
+      }),
     ]);
     render();
 
@@ -518,7 +587,7 @@ describe('CommentSection replies (spec 19)', () => {
 
     expect(replyBox()).toHaveAccessibleName('Risposta a Master');
     expect(screen.getAllByRole('combobox', { name: 'Visibilità del commento' })[0]).toHaveValue(
-      'Stanza (tutti i membri)',
+      'Stanza',
     );
     mockRoutes([rawComment({ id: 'top' })], () => Promise.resolve(rawComment({ id: 'r' })));
     await user.type(replyBox(), 'Un amico.');
@@ -536,7 +605,9 @@ describe('CommentSection replies (spec 19)', () => {
         },
       }),
     );
-    await waitFor(() => expect(screen.queryByRole('combobox', { name: /^Risposta a / })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole('combobox', { name: /^Risposta a / })).toBeNull(),
+    );
   });
 
   // VR-04: a reply to a narrower Comment is never offered Room, and starts
@@ -553,8 +624,10 @@ describe('CommentSection replies (spec 19)', () => {
     const { user } = render();
     await user.click(await screen.findByText('Rispondi'));
 
-    const visibility = screen.getAllByRole('combobox', { name: 'Visibilità del commento' })[0];
-    expect(visibility).toHaveValue('Selettivo (tu, Master e chi scegli)');
+    const visibility = screen.getAllByRole('combobox', {
+      name: 'Visibilità del commento',
+    })[0];
+    expect(visibility).toHaveValue('Selettivo');
     await user.click(visibility);
     expect(screen.queryByRole('option', { name: 'Stanza (tutti i membri)' })).toBeNull();
     expect(screen.getByRole('option', { name: 'Privato (tu + Master)' })).toBeInTheDocument();
@@ -563,7 +636,13 @@ describe('CommentSection replies (spec 19)', () => {
   it('closes the reply composer on cancel, and never offers Reply on a deleted Comment', async () => {
     mockRoutes([
       rawComment({ id: 'top' }),
-      rawComment({ id: 'gone', deleted: true, body: '', can_edit: false, can_delete: false }),
+      rawComment({
+        id: 'gone',
+        deleted: true,
+        body: '',
+        can_edit: false,
+        can_delete: false,
+      }),
     ]);
     const { user } = render();
     await waitFor(() => expect(screen.getAllByTestId('comment-item')).toHaveLength(2));
@@ -588,12 +667,22 @@ describe('CommentSection replies (spec 19)', () => {
   // Editing a reply keeps to its parent's audience too.
   it("limits a reply's edit to its parent's visibility", async () => {
     mockRoutes([
-      rawComment({ id: 'top', author_id: 'user-2', visibility: 'private', can_edit: false }),
-      rawComment({ id: 'mine', parent_id: 'top', visibility: 'private', body: 'Segreto' }),
+      rawComment({
+        id: 'top',
+        author_id: 'user-2',
+        visibility: 'private',
+        can_edit: false,
+      }),
+      rawComment({
+        id: 'mine',
+        parent_id: 'top',
+        visibility: 'private',
+        body: 'Segreto',
+      }),
     ]);
     const { user } = render();
     await screen.findByText('Segreto');
-    await user.click(screen.getByText('Modifica'));
+    await chooseAction(user, 'Modifica', 'Segreto');
 
     await user.click(screen.getAllByRole('combobox', { name: 'Visibilità del commento' })[0]);
     expect(screen.queryByRole('option', { name: 'Stanza (tutti i membri)' })).toBeNull();
@@ -605,13 +694,25 @@ describe('CommentSection replies (spec 19)', () => {
 describe('new since the last visit', () => {
   const before = '2026-09-21T12:00:00Z';
   const after = '2026-09-22T12:00:00Z';
-  const lastVisit = rawDocumentRead({ previous_read_at: '2026-09-22T00:00:00Z' });
+  const lastVisit = rawDocumentRead({
+    previous_read_at: '2026-09-22T00:00:00Z',
+  });
 
   it('records the visit once and marks only what others posted since', async () => {
     mockRoutes(
       [
-        rawComment({ id: 'old', author_id: 'user-2', body: 'Vecchio', created_at: before }),
-        rawComment({ id: 'fresh', author_id: 'user-2', body: 'Fresco', created_at: after }),
+        rawComment({
+          id: 'old',
+          author_id: 'user-2',
+          body: 'Vecchio',
+          created_at: before,
+        }),
+        rawComment({
+          id: 'fresh',
+          author_id: 'user-2',
+          body: 'Fresco',
+          created_at: after,
+        }),
         rawComment({ id: 'mine', body: 'Mio', created_at: after }),
       ],
       undefined,
@@ -639,7 +740,13 @@ describe('new since the last visit', () => {
 
   it('opens a long branch hiding a new reply, and counts it once closed', async () => {
     const reply = (id: string, created_at = before) =>
-      rawComment({ id, parent_id: 'top', author_id: 'user-2', body: `Risposta ${id}`, created_at });
+      rawComment({
+        id,
+        parent_id: 'top',
+        author_id: 'user-2',
+        body: `Risposta ${id}`,
+        created_at,
+      });
     mockRoutes(
       [
         rawComment({ id: 'top', body: 'Domanda', created_at: before }),
@@ -670,7 +777,11 @@ describe('pinned and resolved (spec 19c)', () => {
   // toolbar's newest-first sort.
   it('lists pinned Comments in their own section before the rest', async () => {
     mockRoutes([
-      rawComment({ id: 'c-old', body: 'Vecchio', created_at: '2026-09-20T10:00:00Z' }),
+      rawComment({
+        id: 'c-old',
+        body: 'Vecchio',
+        created_at: '2026-09-20T10:00:00Z',
+      }),
       rawComment({
         id: 'c-pin-late',
         body: 'Fissato dopo',
@@ -686,7 +797,9 @@ describe('pinned and resolved (spec 19c)', () => {
     ]);
     render();
 
-    const section = await screen.findByRole('region', { name: 'Commenti fissati' });
+    const section = await screen.findByRole('region', {
+      name: 'Commenti fissati',
+    });
     const pinnedBodies = within(section)
       .getAllByTestId('comment-item')
       .map((item) => item.textContent);
@@ -712,12 +825,14 @@ describe('pinned and resolved (spec 19c)', () => {
     });
     const { user } = render();
 
-    await user.click(await screen.findByRole('button', { name: 'Fissa' }));
+    await chooseAction(user, 'Fissa');
 
     expect(await screen.findByRole('region', { name: 'Commenti fissati' })).toBeInTheDocument();
     expect(writes).toEqual([`${COMMENTS}/comment-1/pin`]);
-    expect(fetchMock).toHaveBeenCalledWith(`${COMMENTS}/comment-1/pin`, { method: 'POST' });
-    expect(screen.getByRole('button', { name: 'Togli dai fissati' })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(`${COMMENTS}/comment-1/pin`, {
+      method: 'POST',
+    });
+    await actionItem(user, 'Togli dai fissati');
   });
 
   it('disables only the actions of the Comment being pinned', async () => {
@@ -730,14 +845,11 @@ describe('pinned and resolved (spec 19c)', () => {
     );
     const { user } = render();
 
-    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Fissa' })).toHaveLength(2));
-    await user.click(screen.getAllByRole('button', { name: 'Fissa' })[0]);
+    await screen.findByText('Due');
+    await chooseAction(user, 'Fissa', 'Uno');
 
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole('button', { name: 'Fissa' }).map((b) => b.hasAttribute('disabled')),
-      ).toEqual([true, false]),
-    );
+    expect(await actionItem(user, 'Fissa', 'Uno')).toEqual({ disabled: true });
+    expect(await actionItem(user, 'Fissa', 'Due')).toEqual({ disabled: false });
   });
 
   // Two changes on different Comments overlap: the first one's outcome still
@@ -762,18 +874,24 @@ describe('pinned and resolved (spec 19c)', () => {
     expect(await screen.findByText("L'oste.")).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Nascondi risposte' }));
     await user.click(screen.getByRole('button', { name: 'Mostra 1 risposta' }));
-    await user.click(screen.getByRole('button', { name: 'Segna come risolto' }));
-    await user.click(screen.getByRole('button', { name: 'Fissa' }));
-    expect(screen.getByRole('button', { name: 'Segna come risolto' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Fissa' })).toBeDisabled();
+    await chooseAction(user, 'Segna come risolto', 'Uno');
+    await chooseAction(user, 'Fissa', 'Tre');
+    expect(await actionItem(user, 'Segna come risolto', 'Uno')).toEqual({
+      disabled: true,
+    });
+    expect(await actionItem(user, 'Fissa', 'Tre')).toEqual({ disabled: true });
 
-    finishResolve({ ...parent, resolved_at: '2026-10-02T12:00:00Z', resolved_by: 'user-1' });
+    finishResolve({
+      ...parent,
+      resolved_at: '2026-10-02T12:00:00Z',
+      resolved_by: 'user-1',
+    });
     failPin(new Error('Un Documento può avere al massimo 3 Commenti fissati'));
 
     // The resolve still collapses its branch, the pin's failure is reported.
     await waitFor(() => expect(screen.queryByText("L'oste.")).not.toBeInTheDocument());
     await waitFor(() => expect(notifyError).toHaveBeenCalledTimes(1));
-    expect(screen.getByRole('button', { name: 'Fissa' })).toBeEnabled();
+    expect(await actionItem(user, 'Fissa', 'Tre')).toEqual({ disabled: false });
   });
 
   it('reports a refused pin', async () => {
@@ -782,17 +900,25 @@ describe('pinned and resolved (spec 19c)', () => {
     );
     const { user } = render();
 
-    await user.click(await screen.findByRole('button', { name: 'Fissa' }));
+    await chooseAction(user, 'Fissa');
 
     await waitFor(() => expect(notifyError).toHaveBeenCalled());
   });
 
   // Decision 4: a resolved branch starts collapsed and says it's resolved.
   it('collapses a resolved branch, and resolving one by hand collapses it', async () => {
-    const parent = rawComment({ id: 'c-1', body: 'Chi ha la chiave?', can_resolve: true });
+    const parent = rawComment({
+      id: 'c-1',
+      body: 'Chi ha la chiave?',
+      can_resolve: true,
+    });
     const reply = rawComment({ id: 'c-2', body: "L'oste.", parent_id: 'c-1' });
     mockRoutes([parent, reply], () =>
-      Promise.resolve({ ...parent, resolved_at: '2026-10-02T12:00:00Z', resolved_by: 'user-1' }),
+      Promise.resolve({
+        ...parent,
+        resolved_at: '2026-10-02T12:00:00Z',
+        resolved_by: 'user-1',
+      }),
     );
     const { user } = render();
 
@@ -800,12 +926,14 @@ describe('pinned and resolved (spec 19c)', () => {
     // Opened by hand first: resolving still collapses it.
     await user.click(screen.getByRole('button', { name: 'Nascondi risposte' }));
     await user.click(screen.getByRole('button', { name: 'Mostra 1 risposta' }));
-    await user.click(screen.getByRole('button', { name: 'Segna come risolto' }));
+    await chooseAction(user, 'Segna come risolto', 'Chi ha la chiave?');
 
     expect(await screen.findByText('Risolto')).toBeInTheDocument();
     expect(screen.queryByText("L'oste.")).not.toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith(`${COMMENTS}/c-1/resolve`, { method: 'POST' });
-    expect(screen.getByRole('button', { name: 'Riapri' })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(`${COMMENTS}/c-1/resolve`, {
+      method: 'POST',
+    });
+    await actionItem(user, 'Riapri', 'Chi ha la chiave?');
     // Still reachable by hand.
     await user.click(screen.getByRole('button', { name: 'Mostra 1 risposta' }));
     expect(screen.getByText("L'oste.")).toBeInTheDocument();
@@ -826,10 +954,12 @@ describe('pinned and resolved (spec 19c)', () => {
 
     expect(await screen.findByText('Risolto')).toBeInTheDocument();
     expect(screen.queryByText("L'oste.")).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Riapri' }));
+    await chooseAction(user, 'Riapri');
 
     expect(await screen.findByText("L'oste.")).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith(`${COMMENTS}/c-1/resolve`, { method: 'DELETE' });
+    expect(fetchMock).toHaveBeenCalledWith(`${COMMENTS}/c-1/resolve`, {
+      method: 'DELETE',
+    });
   });
 });
 
@@ -848,8 +978,7 @@ describe('promotion (spec 19c)', () => {
     );
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole('button', { name: 'Promuovi' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'In un nuovo Documento' }));
+    await chooseAction(user, 'Promuovi in un nuovo Documento');
 
     expect(onPromote).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'comment-1' }),
@@ -874,7 +1003,11 @@ describe('CommentSection anchors', () => {
       resolved_by: 'user-1',
     });
     const reply = rawComment({ id: 'c-2', body: "L'oste.", parent_id: 'c-1' });
-    const deeper = rawComment({ id: 'c-3', body: 'Davvero?', parent_id: 'c-2' });
+    const deeper = rawComment({
+      id: 'c-3',
+      body: 'Davvero?',
+      parent_id: 'c-2',
+    });
     mockRoutes([parent, reply, deeper]);
 
     render('/rooms/room-1/documents/doc-1#comment-c-3');
@@ -914,7 +1047,11 @@ describe('CommentSection anchors', () => {
 
 // Spec 22: the Master reveals a Comment; what the visit opened is marked.
 describe('revealing in the Thread', () => {
-  const master = member({ userId: 'user-2', displayName: 'Master', role: 'master' });
+  const master = member({
+    userId: 'user-2',
+    displayName: 'Master',
+    role: 'master',
+  });
   const reader = member({ userId: 'user-3', displayName: 'Lettore' });
   const roomDocument = {
     id: 'doc-1',
@@ -951,7 +1088,7 @@ describe('revealing in the Thread', () => {
     mockRoutes([rawComment({ visibility: 'master' })], reveal);
     const user = renderAsMaster();
 
-    await user.click(await screen.findByRole('button', { name: 'Rivela' }));
+    await chooseAction(user, 'Rivela');
     const dialog = screen.getByRole('dialog', { name: 'Rivela "il commento"' });
     await user.click(within(dialog).getByRole('radio', { name: 'A tutta la Stanza' }));
     // The author already sees it.
@@ -959,7 +1096,9 @@ describe('revealing in the Thread', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Rivela' }));
 
     await waitFor(() =>
-      expect(reveal).toHaveBeenCalledWith('/rooms/room-1/documents/doc-1/comments/comment-1/reveal'),
+      expect(reveal).toHaveBeenCalledWith(
+        '/rooms/room-1/documents/doc-1/comments/comment-1/reveal',
+      ),
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
@@ -968,9 +1107,13 @@ describe('revealing in the Thread', () => {
     mockRoutes([rawComment({ visibility: 'master' })], () => Promise.reject(new Error('no')));
     const user = renderAsMaster();
 
-    await user.click(await screen.findByRole('button', { name: 'Rivela' }));
+    await chooseAction(user, 'Rivela');
     await user.click(screen.getByRole('radio', { name: 'A tutta la Stanza' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Rivela' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Rivela',
+      }),
+    );
 
     await waitFor(() => expect(notifyError).toHaveBeenCalled());
     await user.click(screen.getByRole('button', { name: 'Annulla' }));
@@ -984,8 +1127,10 @@ describe('revealing in the Thread', () => {
 
     const composerBox = await screen.findByTestId('new-comment');
     expect(
-      await within(composerBox).findByRole('combobox', { name: 'Visibilità del commento' }),
-    ).toHaveValue('Privato (tu + Master)');
+      await within(composerBox).findByRole('combobox', {
+        name: 'Visibilità del commento',
+      }),
+    ).toHaveValue('Privato');
   });
 
   it('marks the Comments this visit opened as revealed', async () => {
@@ -1002,5 +1147,54 @@ describe('revealing in the Thread', () => {
     await waitFor(() => expect(screen.getAllByText('Rivelato')).toHaveLength(1));
     const items = screen.getAllByTestId('comment-item');
     expect(within(items[1]).getByText('Rivelato')).toBeInTheDocument();
+  });
+});
+
+// Spec 88_1: with the whole Room to write as, the picker gets the Main Tags
+// and what the open Document mentions.
+describe('the large "Post as" picker', () => {
+  const MENTIONED = '33333333-3333-4333-8333-333333333333';
+  const NOTED = '44444444-4444-4444-8444-444444444444';
+
+  it('offers the Main Tags in order and the Documents mentioned here', async () => {
+    const characters = [
+      rawCharacter({ document_id: MENTIONED, name: 'Kaito', tag_ids: ['npc'] }),
+      rawCharacter({ document_id: NOTED, name: 'Bar', tag_ids: ['place'] }),
+      ...['Uno', 'Due', 'Tre', 'Quattro', 'Cinque'].map((name, i) =>
+        rawCharacter({ document_id: `d-${i}`, name }),
+      ),
+    ];
+    fetchMock.mockImplementation((path: string) => {
+      if (path === '/rooms/room-1/characters/mine') return Promise.resolve(characters);
+      if (path === READ) return Promise.resolve(rawDocumentRead());
+      if (path === '/rooms/room-1/tags') {
+        return Promise.resolve([
+          { id: 'place', name: 'Luogo', category: null, main_position: 2 },
+          { id: 'free', name: 'Libero', category: null, main_position: null },
+          { id: 'npc', name: 'NPC', category: null, main_position: 1 },
+        ]);
+      }
+      if (path === '/rooms/room-1/documents/doc-1') {
+        return Promise.resolve(
+          rawDocument({
+            description: `Vedi #[Kaito](doc:${MENTIONED})`,
+            notes: [rawNote({ description: `Al #[Bar](doc:${NOTED})` })],
+          }),
+        );
+      }
+      return Promise.resolve([]);
+    });
+    const { user } = render();
+
+    await user.click(await screen.findByRole('button', { name: /^Scrivi come/ }));
+
+    const chips = await screen.findAllByRole('button', { pressed: false });
+    expect(chips.map((chip) => chip.textContent)).toEqual(['NPC1', 'Luogo1']);
+    const mentioned = await screen.findByRole('group', { name: 'Citati in questo Documento' });
+    expect(
+      within(mentioned)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual([expect.stringContaining('Kaito'), expect.stringContaining('Bar')]);
   });
 });

@@ -89,7 +89,8 @@ lists, Comments, Notes, forms), `md` 18px, `lg` 20px, `xl` 22px. Headings
 h1-h3 keep Mantine's 34 / 26 / 22px (larger display sizes were rejected in
 PR #252); h4 20px, h5 18px, h6 16px, so a small heading is never smaller
 than the text under it. Badges are 11 / 12 / 13 / 15px (`xs`-`lg`) on
-20-30px heights (`index.css`).
+20-30px heights (`index.css`), and square at the 4px `sm` radius everywhere
+(ticket 84 Decision 13, `--badge-radius` on `.mantine-Badge-root`).
 
 **Heading levels follow the page outline, not the look** (2026-10-03,
 Andrea's accessibility audit: "heading levels should only increase by
@@ -165,9 +166,27 @@ other icon set.
   kicker. Data loading inside a drawn page shows `SectionLoader` (centered,
   48px above and below), never a bare `Loader` in the flow; an empty list
   shows `EmptyState` (dashed transparent card, icon, dimmed text). The page's
-  main action sits in the heading, except "Create Document", which floats at
-  the bottom right on every screen (product owner, 2026-11-02). A page with the Room Index tab keeps a 40px (48px from
+  main action sits in the heading; "Create Document" too from `sm`, and it
+  floats at the bottom right only on a phone (ticket 84 Decision 10, which
+  replaces the 2026-11-02 "floats on every screen"). A page with the Room Index tab keeps a 40px (48px from
   `sm`) left padding so the tab never covers it.
+- **Breadcrumb and Actions menu** (ticket 84, 2026-12-08): the kicker is a
+  breadcrumb (`PageHeading`'s `crumbs`, or `Crumbs` on its own on the
+  Document and map pages): the pages above, outermost first, as dimmed
+  links separated by "›", in a `nav` labelled "Percorso". Room pages show
+  the Room; the Document and the mention map "Room › Documents"; a map
+  "Room › Maps"; the Room home "My Rooms". A heading has at most one filled
+  button (New map, New clock, New term, Modifica, Create Document) and at
+  most two labelled default buttons ("Vedi come", "Invita", "Anteprima"),
+  then one `ActionsMenu`: a default "Azioni" button (toolbox icon, caret)
+  opening a 300px menu of labelled groups (`Menu.Label`), items with an
+  icon, a name and, where useful, one dimmed line on what they do, the
+  destructive ones last in `danger`, and on Room pages a last link "Tutti gli
+  strumenti" to the Room's Tools page (`/rooms/:roomId/tools`: four cards,
+  Import, Export, Contents, Room, each row with its own button, shown only
+  to who may use it). Icon rows and "⋮" menus in page headings are gone; a
+  card keeps its "⋮". Links that open a Room page from inside a page use
+  `TrailLink`, so the back arrow returns there.
 
 - **App shell**: persistent top navbar (Room name + role badge for
   the current user + account menu) over a two/three-column body,
@@ -181,7 +200,7 @@ other icon set.
   whatever sits on either side never moves it. **On the left, the quick
   navigation burger** (spec 45, 2026-10-25), then the back arrow: the burger
   (`QuickNavMenu`, Mantine `Burger` + `Menu`, `bottom-start`, 260px) lists
-  Home (the landing page `/`), My Rooms (`/rooms`) and "Rooms", the user's
+  Home (`/`: the landing, or the home with the user's Rooms, ticket 85), My Rooms (`/rooms`) and "Rooms", the user's
   active Rooms alphabetically with a 22px `Avatar` (Room image or initials),
   the current Room checked, inline under a `Menu.Label` on every screen
   (product owner, 2026-10-25: no side sub-menu on desktop), scrolling past
@@ -340,6 +359,21 @@ other icon set.
   (spec 07.1, shared via `lib/images.ts::imageFrameSize`), so a portrait
   image isn't stretched into the fixed-height box's full width. Its
   delete/favorite controls and the fullscreen viewer are unchanged.
+  **Two columns on a wide page** (ticket 86, 2026-12-08, the reader's
+  default, "Una colonna" on the Account page turns it off): on the
+  Document's own page at least 1000px wide, not while editing and not with
+  a Document open beside it, `.document-body[data-columns]` is a two-column
+  grid with a 1px rule in the gap: the text (description, then Notes) on
+  the left, the aside (images, maps, info panel) at the top of the right
+  column, and under it `.document-columns-rest`, where `NoteList` portals
+  the Notes past the split. `useDocumentColumns` measures with the whole
+  text on the left and splits at the paragraph that evens the columns best
+  (`lib/documentColumns.ts`), also inside a Note, never right after a
+  heading; a split Note continues under its title in muted italics
+  ("La maledizione (continua)", `.note-continued-title`), its text sliced by
+  `MarkdownText blocks`. Text in the columns is justified and hyphenated.
+  It measures again on resize, when the images change height and when the
+  Document changes. A text no taller than the aside stays whole on the left.
   The detail surface follows the archive hierarchy introduced on the lists:
   a small "Documents" folio label leads into the title and subtitle (h1/h2
   from sm, h2/h3 on a phone, as before),
@@ -432,6 +466,19 @@ other icon set.
   picker, URL popover) and previews them as removable 72px thumbnails
   before posting. Deletion confirms in a small popover, like image
   deletion, and warns when the Comment's images will go too.
+- **Comments after ticket 88** (2026-12-08; supersedes the bubble, meta-line
+  text actions, "Promuovi" menu and delete popover described above): no
+  bubble, each Comment is a `.comment-item` row (avatar, name line, text
+  capped at 78ch, hover tint). Under the text: reactions, a `compact-sm`
+  "Rispondi" button and a compact `ActionsMenu` labelled "Azioni" (groups
+  Leggi, Organizza, Master, then Modifica/Elimina; label hidden on a phone).
+  Delete confirms in a centered modal. The Thread heading holds the count,
+  a "Nuovi: N" badge and the toolbar (search, sort, "Filtri" popover with a
+  count badge). The composer is one line (`PostAsPicker` chip, text, icon
+  buttons, compact `VisibilitySelect`, Pubblica) that expands while
+  writing. `PostAsPicker`: square 40px thumbnails (lazy), Main Tag chips
+  (`.post-as-chip`, square), group titles uppercase dimmed `xs`, preview
+  pane 260px on desktop, bottom `Drawer` on a phone.
 - **Mentions** (built 2026-09-22, `components/mentions/`, specs
   `06 - Quick navigation` and `06_1 - Quick navigation refnment`):
   wherever a user writes free text (Document description, Comment body)
@@ -565,10 +612,10 @@ other icon set.
   single flat grid spec 07 already had.
   **Page title and controls** (2026-10-03, Andrea): the `h1` is just the
   Room's name (no "Documents —"); the row of filters and settings under it
-  **starts collapsed** (the caret beside the title opens it), except when the
-  page opens already filtered by `?tag=`, where it starts open so the active
-  filter shows. **Creating a Document** is a round floating "+" at the bottom
-  right (`Affix`, 56px filled `ActionIcon`, `aria-label` "Create Document"),
+  is **always in view** (ticket 84 Decision 11; it started collapsed behind a
+  caret until then), with "N gruppi" as a default button at its end for the
+  Administrator. **Creating a Document** is a filled button in the heading
+  from `sm`, and a floating button at the bottom right on a phone (`Affix`),
   with a 64px spacer under the list so it never covers the last cards.
   **The Room's actions sit at the end of the title row** (same day, Andrea):
   `RoomTitleActions` shows the Room card's actions — setup and invite for
@@ -762,6 +809,9 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   from `sm`), each with the palette name, a hint and 16 swatches of 14 px in
   its own shades; the checked card has the accent border (no fading, so the
   swatches stay true). The pick is drawn at once and saved on the account.
+- **Account page, "Layout dei Documenti"** (ticket 86, after "Colori delle
+  mappe"): two `Radio.Card`s, "Due colonne" (default) and "Una colonna",
+  name and hint each; saved on the account (`document_layout`).
 - **Account page**: "Inviti alle Stanze" (only while some wait) comes
   right after the page title, "Amici" after "Profilo". Each person is a
   `FriendRow`: `md` avatar, name, pronouns or a detail line, the email only
@@ -971,31 +1021,70 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   header with the name, an "Apri il Documento" icon link and a close
   button, then the whole `DocumentView`). The divider is 8 px, a
   `role="separator"` moved by pointer or arrow keys (5% steps), each pane
-  at least 320 px; the ratio is kept in `localStorage` (`splitView.ratio`). Opening or closing
+  at least 320 px; the ratio is kept in `localStorage` (`splitView.ratio`).
+  **Two independent scrolls** (ticket 84, 2026-12-08): open on a page that
+  is not a map page, the split fills the screen below its top edge
+  (`.split-view-independent`, height `100dvh` less its top and the page's
+  bottom padding), the window stops scrolling and each half scrolls on its
+  own (`.split-pane-scroll` on the left, the pane's `aside` on the right),
+  with a visible thin bar on its own right edge and `overscroll-behavior:
+  contain`; the page's scroll moves into the left half on opening and back
+  on closing. Card grids sit in `CardGrid` (`.card-grid-scope`, a CSS size
+  container), so `.documents-grid` takes its columns from the space it has
+  (`@container` 42 / 69 / 114 / 154 / 194em for 2 to 6 columns), not the
+  screen. Opening or closing
   the pane **replaces** the history entry (2026-10-15), so the browser's Back
   leaves the page instead of stepping through pane changes; a reload keeps it.
 
-## Landing page (spec 45_1)
+## Landing page, home and sign-in page (spec 45_1, ticket 85)
 
-- `/` is the landing page for everyone (`LandingPage`); the Rooms list moved
-  to `/rooms` (`MyRoomsPage`). Signed out it has its own top bar (32px logo
-  from `/favicon.svg`, app name, `LanguageSelector`, a default "Sign in"
-  button that scrolls to the sign-in block); signed in it has the
-  `AppHeader`, whose centered app name links to `/`.
-- One `Container size="lg"` column, sections 64px apart: hero (96px logo,
-  `h1` 40/56px, tagline `xl`, intro dimmed at most 640px wide, one filled
-  button: "Sign in" signed out, "Open my Rooms" signed in), "What you can
-  do" (six bordered `Card`s, 1/2/3 columns at base/sm/md, a 32px duotone
-  muted icon, `h4` title, dimmed `sm` text; no accent, it is decoration),
-  "How it works" (an `ol` of three steps with a large muted display-font
-  number), the sign-in block (`#sign-in`, signed out only: `SignInButtons`,
-  Google filled), and a footer with the privacy link.
-- "Go to sign in" links (`SignInRequired`, the invite page) point to
-  `/#sign-in`; the page scrolls there on load.
-- Screenshots: `landing-page/` in the project files.
-- The hero has two buttons side by side: "Try the demo" (filled, a plain
-  `<a href="/demo">`, since entering the Demo is a full page load) and
-  "Sign in" / "Open my Rooms" (default variant).
+- `/` (`HomePage`) shows the visitor's landing (`LandingPage`) or, signed in,
+  the home with the user's Rooms (`SignedInHome`); the full Rooms list stays
+  at `/rooms` (`MyRoomsPage`). Signing in has its own page, `/login`
+  (`LoginPage`).
+- **Visitor top bar** (`PublicTopBar`): 32px logo from `/favicon.svg` and the
+  app name (a link to `/`), `LanguageSelector`, a default "Accedi" button to
+  `/login` (left out on `/login`). Signed in, the `AppHeader`.
+- **Landing** (ticket 85_2): one `Container size="lg"` column. Hero with no
+  logo: `h1` at 2.125rem (1.75rem below `sm`), the intro dimmed at most 620px,
+  "Prova la demo" (filled, a plain `<a href="/demo">`, since entering the Demo
+  is a full page load) and "Accedi" (default, to `/login`). Section titles in
+  the display font at `h4` size with a fine rule to the right. "Cosa puoi
+  fare": nine entries in a container grid (3 columns from 640px, else 2),
+  each a link to its Demo tour step with a 22px muted icon, the title in the
+  display font and one dimmed line (hidden below `sm`). "Come funziona": an
+  `ol` of three short steps in one row, numbered in the mono accent. A slim
+  bordered line "Vuoi iniziare la tua campagna?" with a small filled "Accedi",
+  then the footer with the privacy link. No provider buttons on the landing.
+- **Home** (ticket 85_1): `PageHeading` "Ciao, {name}" (no name: "La tua
+  home"), description "Il taccuino condiviso delle tue campagne", actions
+  "Prova la demo" (subtle gray, from `sm`) and "Crea Stanza" (filled, the
+  `CreateRoomModal`). Then the **"Le tue Stanze" card** (`HomeRoomsCard`, a
+  bordered `Paper`, `container-type: inline-size`): header (`h2` at `h3` size,
+  "Tutte le Stanze (n)" accent link to `/rooms`), columns "Da Master" and
+  "Da Player" (16px icon, uppercase `xs` label, square outline count badge),
+  side by side from a 640px card with a vertical rule, else stacked; a role
+  with no Room is left out. Rows: 44px square thumbnail (the Room image,
+  `object-fit: cover`, or the initial in the display font on `--bg-raised`),
+  name in the display font 1.0625rem, game system dimmed `sm`, an outline
+  "Admin" badge, a muted caret; the whole row links to `/rooms/:id`, hover on
+  `--bg-raised`. At most 5 rows (3 below `sm`), then "+ altre n" to `/rooms`.
+  Order: last opened on this device first (`lib/recentRooms.ts`), the rest by
+  name. Archived Rooms only as "n Stanze archiviate" in the footer. With no
+  Room: the lead text and two bordered choices on `--bg-base` ("Guidi una
+  campagna?" with "Crea Stanza", "Giochi in una campagna?" with a "Serve il
+  link del Master" badge), footer "Prova la demo guidata". Below the card a
+  slim line to the Demo; footer with privacy.
+- **Sign-in page** (ticket 85_3): the visitor top bar without "Accedi", one
+  centred bordered `Paper` at most 420px: 48px logo, `h1` at `h2` size "Accedi
+  a Ex Libris", one dimmed line, a red `Alert` when `?signInError=1`, the
+  provider buttons full width (Google filled, D-07), then "Torna alla home"
+  and Privacy over a fine rule.
+- Every "Accedi" (landing, Demo banner and tour end, invite and friend pages,
+  `SignInRequired`) goes to `/login`; `SignInRequired` adds `?next=` with the
+  page it was shown on. `/#sign-in` and `/?signInError=1` redirect there.
+- Screenshots: `home-redesign/built/` in the project files (mockups in
+  `home-redesign/`).
 
 ## Room landing page (spec 55)
 
@@ -1112,7 +1201,9 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   "view as" preview banner it replaces): a flask icon and "Demo: a sample
   campaign, read-only.", then "View as" + a `SegmentedControl` (Master /
   Marco / Giulia, `xs`), "Exit demo" (default) and "Sign in" (filled),
-  `compact-sm`. It wraps onto two or three lines on a phone.
+  `compact-sm`. On a phone it is one line (ticket 84 Decision 12): a flask,
+  "Demo", the `SegmentedControl` and a "⋮" holding Restart tour, Exit demo
+  and Sign in.
 - All the real controls stay visible; a write shows the read-only notice
   where that action shows its errors (form error or `notifyError` toast).
 - The Account page shows a `FullPageMessage` ("there is no account in the
