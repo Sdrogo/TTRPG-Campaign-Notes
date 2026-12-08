@@ -19,7 +19,7 @@
 - **Status: proposal; layout set by the product owner on 2026-12-08
   (Decision 3, fourth version), Q1, Q2 and Q4 still open. Earlier, rejected
   mockups: `v1/` (right column), `v2/` (media band on top), `v3/` (columns
-  only past the float: "mezza nota è rimasta sotto il blocco immagine").**
+  only past the float: "mezza nota è rimasta sotto il blocco immagine"); then split only between whole Notes, unbalanced.**
 
 ## Decisions (proposed)
 
@@ -42,16 +42,24 @@
      info panel at the top (as today's float, but as wide as the column),
      then the remaining Notes.
    - A thin rule between the columns; "Aggiungi Nota" under both.
-   - **The split falls between whole Notes**, never inside one, at the
-     Note boundary that makes the two columns closest in height (the
-     right column counts the images and the panel). The columns may end at
-     different heights. The description always stays at the top left.
+   - **The columns are balanced** (product owner, 2026-12-08: "il
+     paragrafo La maledizione dovrebbe essere mostrato mezzo su una colonna
+     e mezza sull'altra"): the split falls at the paragraph boundary that
+     makes the two columns closest in height (the right column counts the
+     images and the panel), also inside a Note. The rest of a split Note
+     opens the right column, under the images, with its title repeated in
+     muted italics, "La maledizione (continua)". The columns may still end
+     at different heights, since a paragraph is never cut. The description
+     always stays at the top left.
+   - **Reading only**: in edit mode (ticket 87's form) the page is one
+     column, as today.
    - How: `DocumentView` measures the heights (description, each Note, the
      media block; again on resize and when images load, `ResizeObserver`)
      and renders the Notes in two lists. Reading order stays left then
      right, so read aloud and the PDF are unchanged.
-4. **Stacking rules**: a Note never breaks across the columns (unlike the
-   PDF), so no Note continues under the images without its title.
+4. **Stacking rules**: a break falls only between paragraphs, list items
+   or blocks, never inside one; a Note's title never ends the left column
+   (break before the Note instead).
 5. **Unchanged**: the heading, Tags, "Mentioned in" and the Comments stay
    full width under the columns; editing a Document or a Note (forms)
    switches the columns off while the form is open; read aloud, mentions,
@@ -64,7 +72,7 @@
   migration but a laptop and a 4K monitor would share nothing.
 - Q2. **Default**: one column for everyone (proposed, nothing changes until
   someone turns it on), or columns on by default on wide screens?
-- Q3. ~~Column width~~: answered, two columns, split between whole Notes.
+- Q3. ~~Column width~~: answered, two columns, balanced by paragraph.
 - Q4. **Short Documents**: when the text is not longer than the images and
   the panel, two columns only leave a hole. Proposed: the columns start
   only when the text is taller than the media block; otherwise the page
@@ -89,7 +97,7 @@
 
 - Profile: the preference saves, reads back, and null is one column.
 - Document page: with the preference on and a wide Document, the media
-  block heads the right column and the Notes split at the most even whole-
-  Note boundary; with a short text (Q4), a narrow Document, the split pane,
+  block heads the right column and the text splits at the most even
+  paragraph boundary, a split Note continuing with "(continua)"; with a short text (Q4), a narrow Document, the split pane,
   editing, or the preference off, nothing changes.
 - The split function, on its own: boundaries, ties, no Notes, one Note.
