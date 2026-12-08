@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { TrailLink } from '../TrailLink';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Accordion,
@@ -292,7 +293,7 @@ function AnswersByPlayer({
                 )}
                 {document && (
                   <Button
-                    component={Link}
+                    component={TrailLink}
                     to={`/rooms/${roomId}/documents/${document.documentId}`}
                     size="compact-sm"
                     variant="light"

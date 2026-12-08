@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { TrailLink } from '../components/TrailLink';
 import { useParams, useSearchParams } from 'react-router-dom';
 import {
   Anchor,
@@ -20,7 +21,6 @@ import {
   PlusIcon,
   TrashIcon,
 } from '@phosphor-icons/react';
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../hooks/useSession';
 import { useDocuments } from '../hooks/useDocuments';
@@ -258,7 +258,7 @@ function EntryCard({ roomId, entry, tags, focused, canManage, onEdit, onDelete }
               </Badge>
             ))}
             {entry.documents.map((document) => (
-              <Anchor key={document.id} component={Link} to={`/rooms/${roomId}/documents/${document.id}`} size="sm">
+              <Anchor key={document.id} component={TrailLink} to={`/rooms/${roomId}/documents/${document.id}`} size="sm">
                 {document.name}
               </Anchor>
             ))}

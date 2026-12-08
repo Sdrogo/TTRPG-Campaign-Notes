@@ -1,6 +1,6 @@
 import { useState } from 'react';
+import { TrailLink } from '../TrailLink';
 import { Anchor, Badge, Box, Button, Group, Menu, Popover, Stack, Text, Tooltip, UnstyledButton } from '@mantine/core';
-import { Link } from 'react-router-dom';
 import { ArrowFatLineUpIcon, CheckCircleIcon, PushPinIcon } from '@phosphor-icons/react';
 import { UserAvatar } from '../UserAvatar';
 import { CharacterAvatar } from '../CharacterAvatar';
@@ -199,7 +199,7 @@ export function CommentItem({
               {character ? (
                 <Group gap={6} wrap="wrap">
                   <Anchor
-                    component={Link}
+                    component={TrailLink}
                     to={`/rooms/${roomId}/documents/${character.documentId}`}
                     size="sm"
                     fw={600}
@@ -418,7 +418,7 @@ function PromotedBadge({
     >
       {comment.promotedDocumentId ? (
         <Anchor
-          component={Link}
+          component={TrailLink}
           to={`/rooms/${roomId}/documents/${comment.promotedDocumentId}`}
           aria-label={t('comments.promotion.openDocument')}
           lh={0}

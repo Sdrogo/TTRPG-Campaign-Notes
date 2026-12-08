@@ -1,5 +1,5 @@
 import { Anchor, Text, type TextProps } from '@mantine/core';
-import { Link } from 'react-router-dom';
+import { TrailLink } from '../TrailLink';
 import { DocumentMentionPreview } from './DocumentMentionPreview';
 import { DocumentOpenMenu } from '../documents/DocumentOpenMenu';
 import { useDocumentMentions } from '../../hooks/useDocumentMentions';
@@ -60,7 +60,7 @@ export function MentionSegmentView({ segment, linked = true, members }: MentionS
   if (mentions && (linked === true || (linked === 'documents' && segment.kind === 'document'))) {
     const link = (
       <Anchor
-        component={Link}
+        component={TrailLink}
         to={mentionHref(mentions.roomId, segment)}
         inherit
         c="var(--accent-primary)"

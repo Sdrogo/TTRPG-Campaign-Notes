@@ -1,5 +1,5 @@
 import { Anchor, Group, Text } from '@mantine/core';
-import { Link } from 'react-router-dom';
+import { TrailLink } from './TrailLink';
 import { documentsWithTagsHref } from '../lib/documentMentions';
 import type { Tag } from '../types/tag';
 
@@ -32,7 +32,7 @@ export function TagList({ tags, tagIds, roomId }: TagListProps) {
         roomId ? (
           <Anchor
             key={tag.id}
-            component={Link}
+            component={TrailLink}
             to={documentsWithTagsHref(roomId, [tag.id])}
             size="xs"
             c="var(--accent-primary)"

@@ -230,6 +230,42 @@ describe('AppHeader', () => {
       await waitFor(() => expect(navigate).toHaveBeenCalledWith('/rooms/r1/maps/m1', { replace: true, state: { restoreScroll: true } }));
     });
 
+    // Ticket 84 Decision 3: with a Document open beside the page, back closes it first.
+    it('closes the split pane first, keeping the trail and the other parameters', async () => {
+      const trail = { from: '/rooms/r1/sections/s1' };
+      render(
+        <MantineProvider theme={theme} forceColorScheme="dark" env="test">
+          <QueryClientProvider client={createTestQueryClient()}>
+            <MemoryRouter initialEntries={[{ pathname: '/rooms/r1/documents', search: '?tag=t1&side=d1', state: trail }]}>
+              <AppHeader backTo="/rooms/r1" backLabel="Home" />
+            </MemoryRouter>
+          </QueryClientProvider>
+        </MantineProvider>,
+      );
+      const user = userEvent.setup();
+
+      await user.click(screen.getByRole('button', { name: /Back|Indietro/ }));
+
+      expect(navigate).toHaveBeenCalledWith({ search: '?tag=t1' }, { replace: true, state: trail });
+    });
+
+    it('closes a pane that is the only parameter, leaving no search', async () => {
+      render(
+        <MantineProvider theme={theme} forceColorScheme="dark" env="test">
+          <QueryClientProvider client={createTestQueryClient()}>
+            <MemoryRouter initialEntries={[{ pathname: '/rooms/r1/maps/m1', search: '?side=' }]}>
+              <AppHeader backTo="/rooms/r1/maps" backLabel="Mappe" />
+            </MemoryRouter>
+          </QueryClientProvider>
+        </MantineProvider>,
+      );
+      const user = userEvent.setup();
+
+      await user.click(screen.getByRole('button', { name: 'Mappe' }));
+
+      expect(navigate).toHaveBeenCalledWith({ search: '' }, { replace: true, state: null });
+    });
+
     function renderOpenedFrom(state: unknown) {
       render(
         <MantineProvider theme={theme} forceColorScheme="dark" env="test">
