@@ -578,8 +578,6 @@
     "noMatchForTags_other": "このタグのドキュメントはありません。",
     "showAll": "すべて表示",
     "filterByTag": "タグで絞り込む",
-    "hideControls": "フィルターと設定を隠す",
-    "showControls": "フィルターと設定を表示",
     "owners": "Owner",
     "ownersLine": "Owner: {{names}}",
     "addOwner": "Ownerを追加",
@@ -655,7 +653,6 @@
   },
   "versions": {
     "action": "履歴",
-    "actionFor": "履歴: {{name}}",
     "title": "履歴: {{name}}",
     "loadFailed": "履歴を読み込めませんでした。",
     "empty": "リビジョンはありません。",
@@ -1794,7 +1791,6 @@
   },
   "roomLanding": {
     "home": "ルームのホーム",
-    "kicker": "ホーム",
     "sections": "セクション",
     "pages": {
       "documents": "ドキュメント",

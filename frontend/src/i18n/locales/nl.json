@@ -579,8 +579,6 @@
     "noMatchForTags_other": "Geen Document met deze Tags.",
     "showAll": "Alles tonen",
     "filterByTag": "Filteren op Tag",
-    "hideControls": "Filters en instellingen verbergen",
-    "showControls": "Filters en instellingen tonen",
     "owners": "Owners",
     "ownersLine": "Owners: {{names}}",
     "addOwner": "Owner toevoegen",
@@ -657,7 +655,6 @@
   },
   "versions": {
     "action": "Geschiedenis",
-    "actionFor": "Geschiedenis: {{name}}",
     "title": "Geschiedenis: {{name}}",
     "loadFailed": "De geschiedenis kon niet worden geladen.",
     "empty": "Geen versies.",
@@ -1841,7 +1838,6 @@
   },
   "roomLanding": {
     "home": "Kamerstart",
-    "kicker": "Start",
     "sections": "Secties",
     "pages": {
       "documents": "Documenten",

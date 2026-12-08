@@ -11,9 +11,8 @@ import {
   Stack,
   Text,
   Switch,
-  UnstyledButton,
 } from '@mantine/core';
-import { BooksIcon, CaretDownIcon, CaretRightIcon, PlusIcon, UsersThreeIcon } from '@phosphor-icons/react';
+import { BooksIcon, CaretDownIcon, PlusIcon, UsersThreeIcon } from '@phosphor-icons/react';
 import { useSession } from '../hooks/useSession';
 import { useDocuments } from '../hooks/useDocuments';
 import { useTags } from '../hooks/useTags';
@@ -44,6 +43,7 @@ import {
 } from '../lib/documentGrouping';
 import { DEFAULT_SORT, sortDocuments, type DocumentSort } from '../lib/documentSorting';
 import { canCreateDocuments, canManageTags } from '../lib/roomPermissions';
+import { useMediaQuery } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
 import type { Document } from '../types/document';
 import type { Member } from '../types/member';
@@ -97,7 +97,7 @@ function RoomDocumentsContent({ roomId, currentUserId }: { roomId: string; curre
   // The filters/settings row below the title starts collapsed (Andrea,
   // 2026-10-03), unless the page opens already filtered by Tag - then the
   // filter that's narrowing the list is shown. The title always stays.
-  const [controlsExpanded, setControlsExpanded] = useState(() => searchParams.has('tag'));
+  const wide = useMediaQuery('(min-width: 48em)', true);
   const tagFilter = searchParams.getAll('tag');
   const groupBy = (searchParams.get('groupBy') as DocumentGroupBy | null) ?? DEFAULT_GROUP_BY;
   const sort = (searchParams.get('sort') as DocumentSort | null) ?? DEFAULT_SORT;
@@ -153,30 +153,14 @@ function RoomDocumentsContent({ roomId, currentUserId }: { roomId: string; curre
           data-tour="room"
           crumbs={room.data && [{ label: room.data.name, to: `/rooms/${roomId}` }]}
           title={t('documents.title')}
-          titleAfter={
-            (hasControls || canEditGroups) && (
-              <Group gap="xs" wrap="nowrap">
-              {hasControls && (
-              <UnstyledButton
-                onClick={() => setControlsExpanded((current) => !current)}
-                aria-expanded={controlsExpanded}
-                aria-label={controlsExpanded ? t('documents.hideControls') : t('documents.showControls')}
-                c="dimmed"
-                className="documents-controls-toggle"
-              >
-                {controlsExpanded ? (
-                  <CaretDownIcon size={18} aria-hidden="true" />
-                ) : (
-                  <CaretRightIcon size={18} aria-hidden="true" />
-                )}
-              </UnstyledButton>
-              )}
-              {canEditGroups && <RoomGroupsChip roomId={roomId} tags={tags.data ?? []} mainItems={mainItems.data ?? []} />}
-              </Group>
-            )
-          }
           actions={
             <>
+              {/* Ticket 84 Decision 10: in the heading from sm, like New map or New clock. */}
+              {canCreateDocument && wide && (
+                <Button leftSection={<PlusIcon size={18} />} onClick={() => setCreateOpened(true)}>
+                  {t('documents.create')}
+                </Button>
+              )}
               {room.data && me && !readOnly && (
                 <RoomTitleActions
                   roomId={roomId}
@@ -194,9 +178,9 @@ function RoomDocumentsContent({ roomId, currentUserId }: { roomId: string; curre
         />
         {/* The user's PDFs still being made or not yet taken (spec 23b); not while previewing as a member. */}
         {!readOnly && <RoomPdfExports roomId={roomId} userId={currentUserId} />}
-        {/* The primary creation action floats on every screen, within reach while
-            browsing a long archive (product owner, 2026-11-02, spec 57 Decision 4). */}
-        {canCreateDocument && (
+        {/* On a phone the creation action floats, within reach while browsing a long
+            archive once the heading has scrolled away (ticket 84 Decision 10). */}
+        {canCreateDocument && !wide && (
           <Affix position={{ bottom: 24, right: 24 }} zIndex={150}>
             <Button
               size="md"
@@ -209,8 +193,8 @@ function RoomDocumentsContent({ roomId, currentUserId }: { roomId: string; curre
             </Button>
           </Affix>
         )}
-        {hasControls && (
-          <Collapse expanded={controlsExpanded}>
+        {/* Ticket 84 Decision 11: the filters are always in view, no toggle. */}
+        {(hasControls || canEditGroups) && (
             <Group gap="sm" align="flex-end" wrap="wrap" className="documents-controls-panel">
               {isMaster && room.data && (
                 <Switch
@@ -235,7 +219,7 @@ function RoomDocumentsContent({ roomId, currentUserId }: { roomId: string; curre
                     value={groupBy}
                     onChange={(value) => value && setParam('groupBy', value, DEFAULT_GROUP_BY)}
                     allowDeselect={false}
-                    w={{ base: '100%', sm: 220 }}
+                    w={{ base: 'calc(50% - var(--mantine-spacing-sm) / 2)', sm: 250 }}
                   />
                   <Select
                     aria-label={t('documents.sortLabel')}
@@ -243,12 +227,12 @@ function RoomDocumentsContent({ roomId, currentUserId }: { roomId: string; curre
                     value={sort}
                     onChange={(value) => value && setParam('sort', value, DEFAULT_SORT)}
                     allowDeselect={false}
-                    w={{ base: '100%', sm: 180 }}
+                    w={{ base: 'calc(50% - var(--mantine-spacing-sm) / 2)', sm: 180 }}
                   />
                 </Group>
               )}
+              {canEditGroups && <RoomGroupsChip roomId={roomId} tags={tags.data ?? []} mainItems={mainItems.data ?? []} />}
             </Group>
-          </Collapse>
         )}
         {documents.isLoading && <SectionLoader />}
         {documents.isError && <Text c="red">{t('documents.loadError')}</Text>}
@@ -285,7 +269,7 @@ function RoomDocumentsContent({ roomId, currentUserId }: { roomId: string; curre
           />
         )}
         {/* Room under the last cards, so the floating "+" never covers them. */}
-        {canCreateDocument && <Box h={64} aria-hidden="true" />}
+        {canCreateDocument && !wide && <Box h={64} aria-hidden="true" />}
 
         <CreateDocumentModal
           opened={createOpened}
@@ -315,9 +299,8 @@ function RoomGroupsChip({ roomId, tags, mainItems }: { roomId: string; tags: Tag
       title={t('roomLanding.edit.groups')}
       target={
         <Button
-          size="compact-sm"
-          variant="light"
-          leftSection={<UsersThreeIcon size={14} />}
+          variant="default"
+          leftSection={<UsersThreeIcon size={18} />}
           rightSection={<CaretDownIcon size={12} />}
           onClick={() => setOpened(true)}
         >

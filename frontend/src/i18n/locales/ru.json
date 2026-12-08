@@ -581,8 +581,6 @@
     "noMatchForTags_other": "Нет Документов с этими Тегами.",
     "showAll": "Показать все",
     "filterByTag": "Фильтр по Тегу",
-    "hideControls": "Скрыть фильтры и настройки",
-    "showControls": "Показать фильтры и настройки",
     "owners": "Owner",
     "ownersLine": "Owner: {{names}}",
     "addOwner": "Добавить Owner",
@@ -661,7 +659,6 @@
   },
   "versions": {
     "action": "История",
-    "actionFor": "История: {{name}}",
     "title": "История: {{name}}",
     "loadFailed": "Не удалось загрузить историю.",
     "empty": "Версий нет.",
@@ -1935,7 +1932,6 @@
   },
   "roomLanding": {
     "home": "Главная комнаты",
-    "kicker": "Главная",
     "sections": "Разделы",
     "pages": {
       "documents": "Документы",

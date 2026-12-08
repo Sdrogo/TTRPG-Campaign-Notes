@@ -579,8 +579,6 @@
     "noMatchForTags_other": "Aucun Document avec ces Tags.",
     "showAll": "Tout afficher",
     "filterByTag": "Filtrer par Tag",
-    "hideControls": "Masquer les filtres et les paramètres",
-    "showControls": "Afficher les filtres et les paramètres",
     "owners": "Owners",
     "ownersLine": "Owners : {{names}}",
     "addOwner": "Ajouter un Owner",
@@ -657,7 +655,6 @@
   },
   "versions": {
     "action": "Historique",
-    "actionFor": "Historique : {{name}}",
     "title": "Historique : {{name}}",
     "loadFailed": "Impossible de charger l'historique.",
     "empty": "Aucune révision.",
@@ -1843,7 +1840,6 @@
   },
   "roomLanding": {
     "home": "Accueil de la Salle",
-    "kicker": "Accueil",
     "sections": "Sections",
     "pages": {
       "documents": "Documents",

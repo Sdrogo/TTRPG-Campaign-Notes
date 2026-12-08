@@ -578,8 +578,6 @@
     "noMatchForTags_other": "没有带有这些标签的文档。",
     "showAll": "显示全部",
     "filterByTag": "按标签筛选",
-    "hideControls": "隐藏筛选和设置",
-    "showControls": "显示筛选和设置",
     "owners": "Owner",
     "ownersLine": "Owner：{{names}}",
     "addOwner": "添加 Owner",
@@ -655,7 +653,6 @@
   },
   "versions": {
     "action": "历史",
-    "actionFor": "历史：{{name}}",
     "title": "历史：{{name}}",
     "loadFailed": "无法加载历史。",
     "empty": "没有修订版本。",
@@ -1794,7 +1791,6 @@
   },
   "roomLanding": {
     "home": "房间主页",
-    "kicker": "主页",
     "sections": "版块",
     "pages": {
       "documents": "文档",

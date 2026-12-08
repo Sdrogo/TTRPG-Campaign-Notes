@@ -579,8 +579,6 @@
     "noMatchForTags_other": "Kein Dokument mit diesen Tags.",
     "showAll": "Alle anzeigen",
     "filterByTag": "Nach Tag filtern",
-    "hideControls": "Filter und Einstellungen ausblenden",
-    "showControls": "Filter und Einstellungen anzeigen",
     "owners": "Owner",
     "ownersLine": "Owner: {{names}}",
     "addOwner": "Owner hinzufügen",
@@ -657,7 +655,6 @@
   },
   "versions": {
     "action": "Verlauf",
-    "actionFor": "Verlauf: {{name}}",
     "title": "Verlauf: {{name}}",
     "loadFailed": "Der Verlauf konnte nicht geladen werden.",
     "empty": "Keine Versionen.",
@@ -1841,7 +1838,6 @@
   },
   "roomLanding": {
     "home": "Raum-Startseite",
-    "kicker": "Start",
     "sections": "Bereiche",
     "pages": {
       "documents": "Dokumente",

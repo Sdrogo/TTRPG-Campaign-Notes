@@ -578,8 +578,6 @@
     "noMatchForTags_other": "이 태그의 문서가 없습니다.",
     "showAll": "모두 보기",
     "filterByTag": "태그로 필터",
-    "hideControls": "필터와 설정 숨기기",
-    "showControls": "필터와 설정 보기",
     "owners": "Owner",
     "ownersLine": "Owner: {{names}}",
     "addOwner": "Owner 추가",
@@ -655,7 +653,6 @@
   },
   "versions": {
     "action": "기록",
-    "actionFor": "기록: {{name}}",
     "title": "기록: {{name}}",
     "loadFailed": "기록을 불러오지 못했습니다.",
     "empty": "버전이 없습니다.",
@@ -1794,7 +1791,6 @@
   },
   "roomLanding": {
     "home": "룸 홈",
-    "kicker": "홈",
     "sections": "섹션",
     "pages": {
       "documents": "문서",

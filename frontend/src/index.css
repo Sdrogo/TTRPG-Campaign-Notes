@@ -828,33 +828,9 @@ html body[data-scroll-locked] {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.documents-controls-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--mantine-radius-sm);
-  transition:
-    color 120ms ease,
-    border-color 120ms ease,
-    background-color 120ms ease;
-}
-
-.documents-controls-toggle:hover,
-.documents-controls-toggle:focus-visible {
-  color: var(--text-primary);
-  border-color: var(--accent-primary);
-  background: var(--bg-raised);
-}
-
+/* Ticket 84 Decision 11: the filters are a plain row under the heading, always in view. */
 .documents-controls-panel {
-  padding: var(--mantine-spacing-md);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-default);
-  border-left: 2px solid var(--text-muted);
-  border-radius: var(--mantine-radius-md);
+  row-gap: var(--mantine-spacing-xs);
 }
 
 .documents-create-action {
@@ -1231,7 +1207,6 @@ html body[data-scroll-locked] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .documents-controls-toggle,
   .document-group-toggle,
   .block-heading-toggle,
   .document-card,

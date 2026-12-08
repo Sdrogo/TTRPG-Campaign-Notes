@@ -579,8 +579,6 @@
     "noMatchForTags_other": "Ningún Documento con estas Etiquetas.",
     "showAll": "Mostrar todos",
     "filterByTag": "Filtrar por Etiqueta",
-    "hideControls": "Ocultar filtros y ajustes",
-    "showControls": "Mostrar filtros y ajustes",
     "owners": "Owner",
     "ownersLine": "Owner: {{names}}",
     "addOwner": "Añadir Owner",
@@ -657,7 +655,6 @@
   },
   "versions": {
     "action": "Historial",
-    "actionFor": "Historial: {{name}}",
     "title": "Historial: {{name}}",
     "loadFailed": "No se pudo cargar el historial.",
     "empty": "Ninguna revisión.",
@@ -1841,7 +1838,6 @@
   },
   "roomLanding": {
     "home": "Inicio de la Sala",
-    "kicker": "Inicio",
     "sections": "Secciones",
     "pages": {
       "documents": "Documentos",
