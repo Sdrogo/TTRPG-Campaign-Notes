@@ -609,6 +609,15 @@ html body[data-scroll-locked] {
 .document-detail-heading {
   padding-bottom: var(--mantine-spacing-lg);
   border-bottom: 1px solid var(--border-default);
+  row-gap: var(--mantine-spacing-sm);
+}
+
+/* The name asks for at least 22rem beside the buttons: when the heading has
+   less room than that plus the buttons (a phone, either half of the split
+   view), the buttons wrap to a row of their own under the name instead of
+   squeezing it into a column of syllables (Andrea, 2026-12-08). */
+.document-detail-titles {
+  flex: 1 1 22rem;
 }
 
 /* The sizes the title and subtitle had before the editorial pass (h2/h3 on a
@@ -642,11 +651,6 @@ html body[data-scroll-locked] {
    them, as in the ticket 84 mockup (Decision 8): the labelled buttons no longer
    fit beside the breadcrumb. */
 @media (max-width: 48em) {
-  .document-detail-heading.mantine-Group-root {
-    flex-wrap: wrap;
-    row-gap: var(--mantine-spacing-sm);
-  }
-
   .document-detail-titles {
     flex-basis: 100%;
   }
