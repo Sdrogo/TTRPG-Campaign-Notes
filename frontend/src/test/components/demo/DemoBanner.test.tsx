@@ -97,7 +97,7 @@ describe('DemoBanner', () => {
 
     setDemoMode(true);
     await user.click(screen.getByRole('button', { name: 'Accedi' }));
-    expect(assign).toHaveBeenLastCalledWith('/#sign-in');
+    expect(assign).toHaveBeenLastCalledWith('/login');
     expect(isDemoMode()).toBe(false);
   });
 
@@ -151,6 +151,6 @@ describe('DemoBanner on a phone', () => {
     setDemoMode(true);
     await user.click(screen.getByRole('button', { name: 'Opzioni della demo' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Accedi' }));
-    expect(assign).toHaveBeenLastCalledWith('/#sign-in');
+    expect(assign).toHaveBeenLastCalledWith('/login');
   });
 });

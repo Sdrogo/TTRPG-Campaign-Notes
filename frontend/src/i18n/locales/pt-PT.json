@@ -88,46 +88,45 @@
     "tagline": "O caderno partilhado da tua campanha",
     "intro": "O Ex Libris é onde um grupo de RPG escreve a sua campanha em conjunto: locais, personagens, acontecimentos e segredos, cada um visível só para quem o deve conhecer.",
     "signIn": "Iniciar sessão",
-    "openMyRooms": "Abrir as minhas Salas",
     "tryDemo": "Experimentar a demo",
     "seeInDemo": "Ver na demo",
     "featuresTitle": "O que podes fazer",
     "features": {
       "rooms": {
         "title": "Salas e funções",
-        "text": "Uma Sala por campanha. O Master conduz, os Player entram com uma ligação, e cada função vale só dentro da sua Sala."
+        "short": "Uma Sala por campanha, com Master e Players."
       },
       "documents": {
         "title": "Documentos e Notas",
-        "text": "Locais, personagens, acontecimentos, objetos: escreve-os como Documentos, acrescenta Notas e liga-os com menções que funcionam nos dois sentidos."
+        "short": "Lugares, personagens e eventos, ligados por menções."
       },
       "visibility": {
         "title": "Visibilidade e Revelação",
-        "text": "Esconde o que quiseres de quem quiseres. O Master vê sempre tudo, os Player veem o que lhes é mostrado, e uma Revelação abre-o quando a história o pede."
+        "short": "Cada um vê só o que deve saber."
       },
       "comments": {
         "title": "Comentários e conversas",
-        "text": "Discutam cada Documento numa conversa de Comentários e respostas, com reações, mensagens afixadas e mensagens na pele da personagem."
+        "short": "Uma discussão em cada Documento, também em personagem."
       },
       "maps": {
         "title": "Mapas",
-        "text": "Desenha mapas de relações entre Documentos ou marca locais num mapa geográfico, e editem-nos em conjunto."
+        "short": "Mapas de relações e geográficos, editados em conjunto."
       },
       "export": {
         "title": "Exportação",
-        "text": "Leva a campanha contigo: um manual em PDF com três estilos, ou JSON e Markdown para as tuas ferramentas."
+        "short": "PDF em três estilos, JSON e Markdown."
       },
       "sections": {
         "title": "Secções e página inicial da Sala",
-        "text": "Construa a página inicial da sua Sala com Secções: Documentos por Tag, mapas, Sessão 0 e Relógios."
+        "short": "Secções com Documentos por Tag, mapas e Clocks."
       },
       "session": {
         "title": "Sessão 0",
-        "text": "Combinem como jogar: Linhas e Véus, Estrelas e Desejos, perguntas e sondagens."
+        "short": "Linhas e Véus, perguntas e sondagens."
       },
       "clocks": {
         "title": "Relógios",
-        "text": "Acompanhe o que se aproxima com relógios de segmentos, em corrida ou por turnos."
+        "short": "Clocks por segmentos, em corrida ou por turnos."
       }
     },
     "stepsTitle": "Como funciona",
@@ -136,7 +135,7 @@
       "invite": "Convida os teus Player com uma ligação.",
       "write": "Escrevam a campanha em conjunto, cada um vê o que deve ver."
     },
-    "signInTitle": "Começa a tua campanha"
+    "readyToStart": "Vamos começar a tua campanha?"
   },
   "nav": {
     "menu": "Navegação rápida",
@@ -2344,6 +2343,42 @@
       "invite": "Uma ligação para deixar entrar novos membros",
       "duplicate": "Uma cópia com Documentos, Notas, Etiquetas e mapas",
       "leave": "Sai da Sala; deixas de a ver"
+    }
+  },
+  "login": {
+    "title": "Entrar no Ex Libris",
+    "intro": "Escolhe como entrar. Da primeira vez, a conta é criada automaticamente.",
+    "backHome": "Voltar ao início"
+  },
+  "home": {
+    "greeting": "Olá, {{name}}",
+    "greetingNoName": "O teu início",
+    "subtitle": "O caderno partilhado das tuas campanhas",
+    "demoLine": "Queres mostrar o Ex Libris ao teu grupo? A Demo guiada funciona sem conta.",
+    "openDemo": "Abrir a Demo",
+    "demoGuided": "Experimentar a Demo guiada",
+    "rooms": {
+      "title": "As tuas Salas",
+      "as": {
+        "master": "Como Master",
+        "player": "Como Player"
+      },
+      "all": "Todas as Salas ({{n}})",
+      "count_one": "{{count}} Sala",
+      "count_other": "{{count}} Salas",
+      "more_one": "+ {{count}} outra",
+      "more_other": "+ {{count}} outras",
+      "archived_one": "{{count}} Sala arquivada",
+      "archived_other": "{{count}} Salas arquivadas",
+      "showArchived": "Mostrar",
+      "onlyArchived": "Todas as tuas Salas estão arquivadas.",
+      "emptyLead": "Ainda não estás em nenhuma Sala. Uma Sala é uma campanha: como Master crias tu, como Player entras com o convite do teu Master.",
+      "emptyMasterTitle": "Diriges uma campanha?",
+      "emptyMasterText": "Cria uma Sala e depois convida os teus Players com uma ligação.",
+      "emptyPlayerTitle": "Jogas numa campanha?",
+      "emptyPlayerText": "Pede ao Master a ligação de convite e abre-a: a Sala aparece aqui.",
+      "emptyPlayerHint": "Precisas da ligação do Master",
+      "emptyDemo": "Queres dar uma vista de olhos primeiro?"
     }
   }
 }

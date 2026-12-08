@@ -88,46 +88,45 @@
     "tagline": "Wspólny notatnik twojej kampanii",
     "intro": "Ex Libris to miejsce, w którym drużyna RPG wspólnie pisze swoją kampanię: miejsca, postacie, wydarzenia i sekrety, każde widoczne tylko dla tych, którzy powinni o nim wiedzieć.",
     "signIn": "Zaloguj się",
-    "openMyRooms": "Otwórz moje pokoje",
     "tryDemo": "Wypróbuj demo",
     "seeInDemo": "Zobacz w demo",
     "featuresTitle": "Co możesz robić",
     "features": {
       "rooms": {
         "title": "Pokoje i role",
-        "text": "Jeden pokój na kampanię. Master go prowadzi, Playerzy dołączają przez link, a każda rola obowiązuje tylko w swoim pokoju."
+        "short": "Jeden Pokój na kampanię, z Masterem i Playerami."
       },
       "documents": {
         "title": "Dokumenty i notatki",
-        "text": "Miejsca, postacie, wydarzenia, przedmioty: zapisz je jako dokumenty, dodaj notatki i połącz je wzmiankami działającymi w obie strony."
+        "short": "Miejsca, postacie i wydarzenia połączone wzmiankami."
       },
       "visibility": {
         "title": "Widoczność i ujawnienie",
-        "text": "Ukryj cokolwiek przed kimkolwiek. Master zawsze widzi wszystko, Playerzy widzą to, co im pokazano, a ujawnienie odsłania treść, gdy wymaga tego fabuła."
+        "short": "Każdy widzi tylko to, co powinien wiedzieć."
       },
       "comments": {
         "title": "Komentarze i wątki",
-        "text": "Omawiajcie każdy dokument w wątku komentarzy i odpowiedzi, z reakcjami, przypięciami i wpisami w roli postaci."
+        "short": "Dyskusja przy każdym Dokumencie, także w roli postaci."
       },
       "maps": {
         "title": "Mapy",
-        "text": "Rysuj mapy relacji między dokumentami albo zaznaczaj miejsca na mapie geograficznej i edytujcie je razem."
+        "short": "Mapy relacji i mapy geograficzne, edytowane wspólnie."
       },
       "export": {
         "title": "Eksport",
-        "text": "Zabierz kampanię ze sobą: podręcznik PDF w trzech stylach albo JSON i Markdown do własnych narzędzi."
+        "short": "PDF w trzech stylach, JSON i Markdown."
       },
       "sections": {
         "title": "Sekcje i strona główna Pokoju",
-        "text": "Zbuduj stronę główną Pokoju z Sekcji: Dokumenty według Tagu, mapy, Sesja 0 i Zegary."
+        "short": "Sekcje z Dokumentami według Tagów, mapy i Clocki."
       },
       "session": {
         "title": "Sesja 0",
-        "text": "Ustalcie, jak gracie: Linie i Zasłony, Gwiazdy i Życzenia, pytania i ankiety."
+        "short": "Linie i Zasłony, pytania i ankiety."
       },
       "clocks": {
         "title": "Zegary",
-        "text": "Śledź to, co nadchodzi, za pomocą zegarów z segmentami, jako wyścig lub na zmianę."
+        "short": "Clocki z segmentami, w wyścigu lub na zmianę."
       }
     },
     "stepsTitle": "Jak to działa",
@@ -136,7 +135,7 @@
       "invite": "Zaproś swoich Playerów linkiem.",
       "write": "Piszcie kampanię razem, każdy widzi to, co powinien."
     },
-    "signInTitle": "Rozpocznij kampanię"
+    "readyToStart": "Gotowi, by zacząć kampanię?"
   },
   "nav": {
     "menu": "Szybka nawigacja",
@@ -2456,6 +2455,48 @@
       "invite": "Link, przez który dołączą nowi członkowie",
       "duplicate": "Kopia z Dokumentami, Notatkami, Tagami i mapami",
       "leave": "Opuść pokój; nie będziesz go już widzieć"
+    }
+  },
+  "login": {
+    "title": "Zaloguj się do Ex Libris",
+    "intro": "Wybierz sposób logowania. Za pierwszym razem konto utworzy się samo.",
+    "backHome": "Wróć do strony głównej"
+  },
+  "home": {
+    "greeting": "Cześć, {{name}}",
+    "greetingNoName": "Twoja strona główna",
+    "subtitle": "Wspólny notatnik twoich kampanii",
+    "demoLine": "Chcesz pokazać Ex Libris swojej drużynie? Demo z przewodnikiem działa bez konta.",
+    "openDemo": "Otwórz Demo",
+    "demoGuided": "Wypróbuj Demo z przewodnikiem",
+    "rooms": {
+      "title": "Twoje Pokoje",
+      "as": {
+        "master": "Jako Master",
+        "player": "Jako Player"
+      },
+      "all": "Wszystkie Pokoje ({{n}})",
+      "count_one": "{{count}} Pokój",
+      "count_few": "{{count}} Pokoje",
+      "count_many": "{{count}} Pokoi",
+      "count_other": "{{count}} Pokoju",
+      "more_one": "+ jeszcze {{count}}",
+      "more_few": "+ jeszcze {{count}}",
+      "more_many": "+ jeszcze {{count}}",
+      "more_other": "+ jeszcze {{count}}",
+      "archived_one": "{{count}} zarchiwizowany Pokój",
+      "archived_few": "{{count}} zarchiwizowane Pokoje",
+      "archived_many": "{{count}} zarchiwizowanych Pokoi",
+      "archived_other": "{{count}} zarchiwizowanego Pokoju",
+      "showArchived": "Pokaż",
+      "onlyArchived": "Wszystkie twoje Pokoje są zarchiwizowane.",
+      "emptyLead": "Nie jesteś jeszcze w żadnym Pokoju. Pokój to kampania: jako Master go tworzysz, jako Player dołączasz z zaproszeniem od Mastera.",
+      "emptyMasterTitle": "Prowadzisz kampanię?",
+      "emptyMasterText": "Utwórz Pokój, a potem zaproś Playerów linkiem.",
+      "emptyPlayerTitle": "Grasz w kampanii?",
+      "emptyPlayerText": "Poproś Mastera o link z zaproszeniem i otwórz go: Pokój pojawi się tutaj.",
+      "emptyPlayerHint": "Potrzebny link od Mastera",
+      "emptyDemo": "Chcesz się najpierw rozejrzeć?"
     }
   }
 }

@@ -88,46 +88,45 @@
     "tagline": "你的战役共享笔记本",
     "intro": "Ex Libris 是桌面角色扮演小组共同撰写战役的地方：地点、角色、事件和秘密，每一项都只让该知道的人看到。",
     "signIn": "登录",
-    "openMyRooms": "打开我的房间",
     "tryDemo": "试用演示",
     "seeInDemo": "在演示中查看",
     "featuresTitle": "你可以做什么",
     "features": {
       "rooms": {
         "title": "房间与角色",
-        "text": "每个战役一个房间。Master 主持，Player 通过链接加入，每个角色只在自己的房间内有效。"
+        "short": "每个战役一个房间，有 Master 和 Player。"
       },
       "documents": {
         "title": "文档与笔记",
-        "text": "地点、角色、事件、物品：把它们写成文档，添加笔记，并用双向生效的提及把它们连接起来。"
+        "short": "地点、角色和事件，通过提及相互关联。"
       },
       "visibility": {
         "title": "可见性与揭示",
-        "text": "可以对任何人隐藏任何内容。Master 始终能看到一切，Player 只看到展示给他们的内容，剧情需要时用揭示将其公开。"
+        "short": "每个人只看到应该知道的内容。"
       },
       "comments": {
         "title": "评论与讨论串",
-        "text": "在由评论和回复组成的讨论串中讨论每个文档，支持表情回应、置顶以及以角色身份发言。"
+        "short": "每个文档都有讨论，也可以以角色身份发言。"
       },
       "maps": {
         "title": "地图",
-        "text": "绘制文档之间的关系地图，或在地理地图上标记地点，大家一起编辑。"
+        "short": "关系地图和地理地图，一起编辑。"
       },
       "export": {
         "title": "导出",
-        "text": "把战役带走：三种风格的 PDF 手册，或供你自己的工具使用的 JSON 和 Markdown。"
+        "short": "三种样式的 PDF、JSON 和 Markdown。"
       },
       "sections": {
         "title": "版块与房间主页",
-        "text": "用版块搭建房间主页：按标签的文档、地图、第 0 次会话和进度钟。"
+        "short": "按标签分组的文档、地图和 Clock 区块。"
       },
       "session": {
         "title": "第 0 次会话",
-        "text": "约定怎么玩：底线与面纱、星星与愿望、提问和投票。"
+        "short": "底线与帷幕、问题和投票。"
       },
       "clocks": {
         "title": "进度钟",
-        "text": "用分段进度钟追踪即将发生的事，竞速或轮流皆可。"
+        "short": "分段 Clock，竞速或轮流推进。"
       }
     },
     "stepsTitle": "如何使用",
@@ -136,7 +135,7 @@
       "invite": "用链接邀请你的 Player。",
       "write": "一起撰写战役，每个人看到自己该看到的内容。"
     },
-    "signInTitle": "开始你的战役"
+    "readyToStart": "准备好开始你的战役了吗？"
   },
   "nav": {
     "menu": "快速导航",
@@ -2285,6 +2284,39 @@
       "invite": "让新成员加入的链接",
       "duplicate": "包含文档、笔记、标签和地图的副本",
       "leave": "离开房间，之后将不再看到它"
+    }
+  },
+  "login": {
+    "title": "登录 Ex Libris",
+    "intro": "选择登录方式。首次登录时会自动创建账户。",
+    "backHome": "返回首页"
+  },
+  "home": {
+    "greeting": "你好，{{name}}",
+    "greetingNoName": "首页",
+    "subtitle": "你的战役共享笔记本",
+    "demoLine": "想向你的团队展示 Ex Libris？带导览的演示无需账户。",
+    "openDemo": "打开演示",
+    "demoGuided": "试用带导览的演示",
+    "rooms": {
+      "title": "你的房间",
+      "as": {
+        "master": "作为 Master",
+        "player": "作为 Player"
+      },
+      "all": "全部房间（{{n}}）",
+      "count_other": "{{count}} 个房间",
+      "more_other": "+ 另外 {{count}} 个",
+      "archived_other": "{{count}} 个已归档房间",
+      "showArchived": "显示",
+      "onlyArchived": "你的所有房间都已归档。",
+      "emptyLead": "你还没有加入任何房间。一个房间就是一个战役：作为 Master 由你创建，作为 Player 通过 Master 的邀请加入。",
+      "emptyMasterTitle": "你在主持战役吗？",
+      "emptyMasterText": "创建一个房间，然后用链接邀请你的 Player。",
+      "emptyPlayerTitle": "你在参与战役吗？",
+      "emptyPlayerText": "向 Master 要邀请链接并打开它：房间会显示在这里。",
+      "emptyPlayerHint": "需要 Master 的链接",
+      "emptyDemo": "想先看看吗？"
     }
   }
 }

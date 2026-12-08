@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Button, Center, Loader, Stack, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
+import { loginPath } from '../lib/pendingInvite';
 
 // Full-viewport placeholders shared by every routed page: loading, and a
 // message with an optional way out (sign in, go back, ...).
@@ -49,11 +50,15 @@ export function FullPageMessage({ children, actionLabel, actionTo }: FullPageMes
   );
 }
 
-/** The message for a signed-out visitor, with a link to the landing page's sign-in block. */
+/**
+ * The message for a signed-out visitor, with a link to the sign-in page that
+ * comes back here afterwards (ticket 85 Decision 13).
+ */
 export function SignInRequired({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
+  const { pathname, search } = useLocation();
   return (
-    <FullPageMessage actionLabel={t('common.goToLogin')} actionTo="/#sign-in">
+    <FullPageMessage actionLabel={t('common.goToLogin')} actionTo={loginPath(`${pathname}${search}`)}>
       {children}
     </FullPageMessage>
   );

@@ -47,10 +47,20 @@ describe('FullPageMessage', () => {
 });
 
 describe('SignInRequired', () => {
-  it('points at the login route', () => {
+  it('points at the sign-in page', () => {
     renderWithProviders(<SignInRequired>Accedi per vedere questa stanza</SignInRequired>);
 
     expect(screen.getByText('Accedi per vedere questa stanza')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Vai al login' })).toHaveAttribute('href', '/#sign-in');
+    expect(screen.getByRole('link', { name: 'Vai al login' })).toHaveAttribute('href', '/login');
+  });
+
+  // Ticket 85 Decision 13: the sign-in comes back to the page that asked for it.
+  it('passes the page it is shown on as the way back', () => {
+    renderWithProviders(<SignInRequired>Accedi</SignInRequired>, { route: '/rooms/r1/documents?tag=t1' });
+
+    expect(screen.getByRole('link', { name: 'Vai al login' })).toHaveAttribute(
+      'href',
+      '/login?next=%2Frooms%2Fr1%2Fdocuments%3Ftag%3Dt1',
+    );
   });
 });

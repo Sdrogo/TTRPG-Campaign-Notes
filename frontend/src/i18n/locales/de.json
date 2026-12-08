@@ -88,46 +88,45 @@
     "tagline": "Das gemeinsame Notizbuch deiner Kampagne",
     "intro": "In Ex Libris schreibt eine Rollenspielgruppe ihre Kampagne gemeinsam: Orte, Charaktere, Ereignisse und Geheimnisse, jedes nur für die sichtbar, die davon wissen sollen.",
     "signIn": "Anmelden",
-    "openMyRooms": "Meine Räume öffnen",
     "tryDemo": "Demo ausprobieren",
     "seeInDemo": "In der Demo ansehen",
     "featuresTitle": "Was du tun kannst",
     "features": {
       "rooms": {
         "title": "Räume und Rollen",
-        "text": "Ein Raum pro Kampagne. Der Master leitet ihn, Player treten über einen Link bei, und jede Rolle gilt nur in ihrem Raum."
+        "short": "Ein Raum pro Kampagne, mit Master und Playern."
       },
       "documents": {
         "title": "Dokumente und Notizen",
-        "text": "Orte, Charaktere, Ereignisse, Gegenstände: Schreib sie als Dokumente, füge Notizen hinzu und verknüpfe sie mit Erwähnungen, die in beide Richtungen funktionieren."
+        "short": "Orte, Charaktere und Ereignisse, verknüpft durch Erwähnungen."
       },
       "visibility": {
         "title": "Sichtbarkeit und Enthüllung",
-        "text": "Verbirg alles vor jedem. Der Master sieht immer alles, Player sehen, was ihnen gezeigt wird, und eine Enthüllung macht es sichtbar, wenn die Geschichte es verlangt."
+        "short": "Alle sehen nur, was sie wissen sollen."
       },
       "comments": {
         "title": "Kommentare und Diskussionen",
-        "text": "Besprecht jedes Dokument in einer Diskussion aus Kommentaren und Antworten, mit Reaktionen, angehefteten Beiträgen und Beiträgen als Charakter."
+        "short": "Eine Diskussion zu jedem Dokument, auch in der Rolle."
       },
       "maps": {
         "title": "Karten",
-        "text": "Zeichne Beziehungskarten zwischen Dokumenten oder markiere Orte auf einer geografischen Karte, und bearbeitet sie gemeinsam."
+        "short": "Beziehungs- und geografische Karten, gemeinsam bearbeitet."
       },
       "export": {
         "title": "Export",
-        "text": "Nimm die Kampagne mit: ein PDF-Handbuch in drei Stilen oder JSON und Markdown für deine eigenen Werkzeuge."
+        "short": "PDF in drei Stilen, JSON und Markdown."
       },
       "sections": {
         "title": "Abschnitte und Startseite des Raums",
-        "text": "Baue die Startseite deines Raums aus Abschnitten: Dokumente nach Tag, Karten, Session 0 und Uhren."
+        "short": "Abschnitte mit Dokumenten nach Tag, Karten und Clocks."
       },
       "session": {
         "title": "Session 0",
-        "text": "Einigt euch, wie ihr spielt: Linien und Schleier, Sterne und Wünsche, Fragen und Umfragen."
+        "short": "Grenzen & Schleier, Fragen und Umfragen."
       },
       "clocks": {
         "title": "Uhren",
-        "text": "Verfolge, was kommt, mit segmentierten Uhren, als Rennen oder reihum."
+        "short": "Segment-Clocks, im Wettlauf oder abwechselnd."
       }
     },
     "stepsTitle": "So funktioniert es",
@@ -136,7 +135,7 @@
       "invite": "Lade deine Player mit einem Link ein.",
       "write": "Schreibt die Kampagne gemeinsam, jeder sieht, was er sehen soll."
     },
-    "signInTitle": "Starte deine Kampagne"
+    "readyToStart": "Bereit, deine Kampagne zu beginnen?"
   },
   "nav": {
     "menu": "Schnellnavigation",
@@ -2342,6 +2341,42 @@
       "invite": "Ein Link, mit dem neue Mitglieder beitreten",
       "duplicate": "Eine Kopie mit Dokumenten, Notizen, Tags und Karten",
       "leave": "Den Raum verlassen; du siehst ihn danach nicht mehr"
+    }
+  },
+  "login": {
+    "title": "Bei Ex Libris anmelden",
+    "intro": "Wähle, wie du dich anmeldest. Beim ersten Mal wird dein Konto automatisch angelegt.",
+    "backHome": "Zurück zur Startseite"
+  },
+  "home": {
+    "greeting": "Hallo, {{name}}",
+    "greetingNoName": "Deine Startseite",
+    "subtitle": "Das gemeinsame Notizbuch deiner Kampagnen",
+    "demoLine": "Möchtest du Ex Libris deiner Gruppe zeigen? Die geführte Demo funktioniert ohne Konto.",
+    "openDemo": "Demo öffnen",
+    "demoGuided": "Geführte Demo ausprobieren",
+    "rooms": {
+      "title": "Deine Räume",
+      "as": {
+        "master": "Als Master",
+        "player": "Als Player"
+      },
+      "all": "Alle Räume ({{n}})",
+      "count_one": "{{count}} Raum",
+      "count_other": "{{count}} Räume",
+      "more_one": "+ {{count}} weiterer",
+      "more_other": "+ {{count}} weitere",
+      "archived_one": "{{count}} archivierter Raum",
+      "archived_other": "{{count}} archivierte Räume",
+      "showArchived": "Anzeigen",
+      "onlyArchived": "Alle deine Räume sind archiviert.",
+      "emptyLead": "Du bist noch in keinem Raum. Ein Raum ist eine Kampagne: Als Master erstellst du ihn, als Player trittst du mit der Einladung deines Masters bei.",
+      "emptyMasterTitle": "Leitest du eine Kampagne?",
+      "emptyMasterText": "Erstelle einen Raum und lade deine Player mit einem Link ein.",
+      "emptyPlayerTitle": "Spielst du in einer Kampagne?",
+      "emptyPlayerText": "Bitte den Master um den Einladungslink und öffne ihn: Der Raum erscheint dann hier.",
+      "emptyPlayerHint": "Du brauchst den Link des Masters",
+      "emptyDemo": "Erst einmal umsehen?"
     }
   }
 }
