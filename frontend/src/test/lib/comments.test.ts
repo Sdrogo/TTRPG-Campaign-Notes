@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { character } from '../fixtures';
 import {
   DEFAULT_COMMENT_FILTERS,
   applyCommentFilters,
@@ -392,7 +393,7 @@ describe('reply visibility (Decision 2, VR-04)', () => {
     expect(commentShownName(comment('x'), members)).toBe('zed@example.com');
     expect(
       commentShownName(
-        comment('x', { asCharacter: { documentId: 'd', name: 'Aria', imageUrl: null } }),
+        comment('x', { asCharacter: character({ documentId: 'd' }) }),
         members,
       ),
     ).toBe('Aria');

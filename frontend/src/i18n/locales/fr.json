@@ -732,8 +732,20 @@
     "setPlayer": "Définir le joueur",
     "unlink": "Dissocier {{name}}",
     "postAs": "Écrire en tant que",
-    "yourself": "Toi-même ({{name}})",
-    "writtenBy": "joué par {{name}}"
+    "writtenBy": "joué par {{name}}",
+    "picker": {
+      "trigger": "Écrire en tant que : {{name}}",
+      "you": "Vous-même",
+      "recent": "Récents",
+      "mentioned": "Cités dans ce Document",
+      "all": "Tous, de A à Z",
+      "allTags": "Tous",
+      "searchLabel": "Chercher qui écrit",
+      "searchPlaceholder": "Chercher par nom ou sous-titre…",
+      "noMatch": "Aucun Document trouvé",
+      "keyboardHint": "↑ ↓ pour choisir · Entrée pour confirmer · Échap pour fermer",
+      "hiddenWarning": "Tous les membres ne voient pas ce Document : ceux qui ne le voient pas liront le commentaire comme écrit par {{name}}."
+    }
   },
   "comments": {
     "title": "Commentaires",
@@ -800,13 +812,11 @@
       "authorPlaceholder": "Tous les auteurs",
       "visibilityLabel": "Filtrer par visibilité",
       "visibilityPlaceholder": "Toute visibilité",
-      "hideDeleted": "Masquer les supprimés"
+      "hideDeleted": "Masquer les supprimés",
+      "filters": "Filtres"
     },
     "new": "Nouveau",
     "promotion": {
-      "promote": "Promouvoir",
-      "intoDescription": "Dans la description",
-      "intoDocument": "Dans un nouveau Document",
       "promoted": "Promu",
       "promotedToDescription": "Promu dans la description le {{date}}",
       "promotedToDocument": "Promu dans un nouveau Document le {{date}}",
@@ -821,7 +831,19 @@
       "done": "Commentaire promu",
       "imageErrors": "Commentaire promu, mais certaines images n'ont pas été ajoutées : {{errors}}",
       "notRecorded": "Le Document a été créé, mais la promotion du commentaire n'a pas été enregistrée : {{reason}}"
-    }
+    },
+    "actions": {
+      "label": "Actions du commentaire de {{name}}",
+      "read": "Lire",
+      "organize": "Organiser",
+      "master": "Maître",
+      "copyLink": "Copier le lien du commentaire",
+      "linkCopied": "Lien du commentaire copié",
+      "promoteIntoDescription": "Promouvoir dans la description",
+      "promoteIntoDocument": "Promouvoir dans un nouveau Document"
+    },
+    "newCount": "Nouveaux : {{count}}",
+    "othersSection": "Tous les commentaires"
   },
   "mentions": {
     "listLabel": "Documents et Tags à lier",

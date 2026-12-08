@@ -732,8 +732,20 @@
     "setPlayer": "Spieler festlegen",
     "unlink": "{{name}} trennen",
     "postAs": "Schreiben als",
-    "yourself": "Du selbst ({{name}})",
-    "writtenBy": "gespielt von {{name}}"
+    "writtenBy": "gespielt von {{name}}",
+    "picker": {
+      "trigger": "Schreiben als: {{name}}",
+      "you": "Du selbst",
+      "recent": "Zuletzt",
+      "mentioned": "In diesem Dokument erwähnt",
+      "all": "Alle, von A bis Z",
+      "allTags": "Alle",
+      "searchLabel": "Suchen, wer schreibt",
+      "searchPlaceholder": "Nach Name oder Untertitel suchen…",
+      "noMatch": "Kein Dokument gefunden",
+      "keyboardHint": "↑ ↓ zum Wählen · Enter zum Bestätigen · Esc zum Schließen",
+      "hiddenWarning": "Nicht alle Mitglieder sehen dieses Dokument: Wer es nicht sieht, liest den Kommentar als von {{name}} geschrieben."
+    }
   },
   "comments": {
     "title": "Kommentare",
@@ -800,13 +812,11 @@
       "authorPlaceholder": "Alle Autoren",
       "visibilityLabel": "Nach Sichtbarkeit filtern",
       "visibilityPlaceholder": "Jede Sichtbarkeit",
-      "hideDeleted": "Gelöschte ausblenden"
+      "hideDeleted": "Gelöschte ausblenden",
+      "filters": "Filter"
     },
     "new": "Neu",
     "promotion": {
-      "promote": "Übernehmen",
-      "intoDescription": "In die Beschreibung",
-      "intoDocument": "In ein neues Dokument",
       "promoted": "Übernommen",
       "promotedToDescription": "Am {{date}} in die Beschreibung übernommen",
       "promotedToDocument": "Am {{date}} in ein neues Dokument übernommen",
@@ -821,7 +831,19 @@
       "done": "Kommentar übernommen",
       "imageErrors": "Kommentar übernommen, aber einige Bilder wurden nicht hinzugefügt: {{errors}}",
       "notRecorded": "Das Dokument wurde erstellt, aber die Übernahme des Kommentars wurde nicht festgehalten: {{reason}}"
-    }
+    },
+    "actions": {
+      "label": "Aktionen für den Kommentar von {{name}}",
+      "read": "Lesen",
+      "organize": "Ordnen",
+      "master": "Master",
+      "copyLink": "Link zum Kommentar kopieren",
+      "linkCopied": "Link zum Kommentar kopiert",
+      "promoteIntoDescription": "In die Beschreibung übernehmen",
+      "promoteIntoDocument": "In ein neues Dokument übernehmen"
+    },
+    "newCount": "Neu: {{count}}",
+    "othersSection": "Alle Kommentare"
   },
   "mentions": {
     "listLabel": "Dokumente und Tags zum Verlinken",

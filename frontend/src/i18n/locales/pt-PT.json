@@ -732,8 +732,20 @@
     "setPlayer": "Definir jogador",
     "unlink": "Desligar {{name}}",
     "postAs": "Escrever como",
-    "yourself": "Tu próprio ({{name}})",
-    "writtenBy": "interpretado por {{name}}"
+    "writtenBy": "interpretado por {{name}}",
+    "picker": {
+      "trigger": "Escrever como: {{name}}",
+      "you": "Tu próprio",
+      "recent": "Recentes",
+      "mentioned": "Citados neste Documento",
+      "all": "Todos, de A a Z",
+      "allTags": "Todos",
+      "searchLabel": "Procurar quem escreve",
+      "searchPlaceholder": "Procurar por nome ou subtítulo…",
+      "noMatch": "Nenhum Documento encontrado",
+      "keyboardHint": "↑ ↓ para escolher · Enter para confirmar · Esc para fechar",
+      "hiddenWarning": "Nem todos os membros veem este Documento: quem não o vê lerá o comentário como escrito por {{name}}."
+    }
   },
   "comments": {
     "title": "Comentários",
@@ -800,13 +812,11 @@
       "authorPlaceholder": "Todos os autores",
       "visibilityLabel": "Filtrar por visibilidade",
       "visibilityPlaceholder": "Qualquer visibilidade",
-      "hideDeleted": "Ocultar eliminados"
+      "hideDeleted": "Ocultar eliminados",
+      "filters": "Filtros"
     },
     "new": "Novo",
     "promotion": {
-      "promote": "Promover",
-      "intoDescription": "Para a descrição",
-      "intoDocument": "Para um novo Documento",
       "promoted": "Promovido",
       "promotedToDescription": "Promovido para a descrição em {{date}}",
       "promotedToDocument": "Promovido para um novo Documento em {{date}}",
@@ -821,7 +831,19 @@
       "done": "Comentário promovido",
       "imageErrors": "Comentário promovido, mas algumas imagens não foram adicionadas: {{errors}}",
       "notRecorded": "O Documento foi criado, mas a promoção do comentário não foi registada: {{reason}}"
-    }
+    },
+    "actions": {
+      "label": "Ações do comentário de {{name}}",
+      "read": "Ler",
+      "organize": "Organizar",
+      "master": "Mestre",
+      "copyLink": "Copiar ligação para o comentário",
+      "linkCopied": "Ligação para o comentário copiada",
+      "promoteIntoDescription": "Promover para a descrição",
+      "promoteIntoDocument": "Promover para um novo Documento"
+    },
+    "newCount": "Novos: {{count}}",
+    "othersSection": "Todos os comentários"
   },
   "mentions": {
     "listLabel": "Documentos e Tags a ligar",

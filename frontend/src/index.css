@@ -805,6 +805,267 @@ html body[data-scroll-locked] {
   border-bottom: 1px solid var(--border-default);
 }
 
+/* Spec 88_3: search, sort and Filtri at the heading's right; on a phone
+   they take their own full-width row under the title. */
+.document-thread-tools {
+  margin-left: auto;
+}
+.comment-toolbar-search {
+  width: 240px;
+}
+@media (max-width: 48em) {
+  .document-thread-tools {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+  .comment-toolbar-search {
+    flex: 1;
+    width: auto;
+  }
+}
+
+/* A Comment without a box (spec 88_3): its own spacing, a light hover, and
+   lines kept to a readable length however wide the screen. */
+.comment-item {
+  padding: 6px 8px;
+  margin: 0 -8px;
+  border-radius: var(--mantine-radius-md);
+  transition: background-color 120ms ease;
+}
+.comment-item:hover {
+  background: color-mix(in srgb, var(--bg-raised) 55%, transparent);
+}
+.comment-body {
+  max-width: 78ch;
+}
+.comment-character-name {
+  text-decoration: underline dotted var(--text-muted);
+  text-underline-offset: 3px;
+}
+
+/* The compact composer (spec 88_2): one bordered line until there is text,
+   then the text grows and the tools move to a bar underneath. */
+.comment-composer {
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--bg-base);
+}
+.comment-composer:focus-within {
+  border-color: color-mix(in srgb, var(--accent-primary) 45%, var(--border-default));
+}
+.comment-composer-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+}
+.comment-composer[data-expanded] .comment-composer-line {
+  align-items: flex-start;
+}
+.comment-composer-text {
+  flex: 1;
+  min-width: 0;
+}
+.comment-composer-text textarea {
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+.comment-composer-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--border-default);
+}
+.comment-composer-reply-to {
+  min-width: 0;
+}
+@media (max-width: 48em) {
+  .comment-composer-extra {
+    display: none;
+  }
+  .comment-composer[data-expanded] .comment-composer-line {
+    flex-wrap: wrap;
+  }
+  .comment-composer[data-expanded] .comment-composer-text {
+    flex-basis: 100%;
+  }
+  .comment-composer-reply-to {
+    display: none;
+  }
+  .comment-composer-text textarea::placeholder {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* "Post as" (spec 88_1): the speaker chip and its picker. */
+.post-as-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  max-width: 200px;
+  height: 32px;
+  padding: 0 8px 0 4px;
+  border-radius: 16px;
+  border: 1px solid var(--mantine-color-default-border);
+  background: var(--bg-raised);
+  color: var(--text-primary);
+}
+.post-as-trigger[data-open],
+.post-as-trigger:focus-visible {
+  border-color: var(--accent-primary);
+}
+.post-as-trigger-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 48em) {
+  .post-as-trigger {
+    max-width: 150px;
+  }
+  .post-as-head {
+    padding: 4px 0 8px;
+  }
+  /* A Comment's "Azioni" is just "⋯" on a phone, so its actions keep one line. */
+  .comment-actions .actions-menu-label {
+    display: none;
+  }
+}
+.post-as-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.post-as-picker[data-preview] {
+  grid-template-columns: minmax(0, 1fr) 260px;
+}
+.post-as-main {
+  min-height: 0;
+}
+.post-as-head {
+  padding: 12px 12px 8px;
+  border-bottom: 1px solid var(--border-default);
+}
+.post-as-chips {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.post-as-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: var(--mantine-radius-sm);
+  border: 1px solid var(--mantine-color-default-border);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.post-as-chip[data-on] {
+  background: var(--text-primary);
+  border-color: var(--text-primary);
+  color: var(--bg-base);
+}
+.post-as-chip-count {
+  font-weight: 400;
+  opacity: 0.75;
+}
+.post-as-list {
+  padding: 4px 6px 8px;
+  outline: none;
+}
+.post-as-list[data-large] {
+  max-height: 420px;
+  overflow-y: auto;
+}
+.post-as-sheet .post-as-list[data-large] {
+  max-height: none;
+}
+.post-as-group {
+  padding: 10px 8px 4px;
+  letter-spacing: 0.08em;
+}
+.post-as-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: var(--mantine-radius-md);
+  cursor: pointer;
+}
+.post-as-row[data-active] {
+  background: var(--bg-raised);
+}
+.post-as-row[aria-selected='true'] {
+  box-shadow: inset 3px 0 0 var(--accent-primary);
+}
+.post-as-row mark {
+  background: none;
+  color: var(--accent-strong);
+  font-weight: 800;
+}
+.post-as-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--mantine-radius-md);
+  overflow: hidden;
+  background: var(--bg-raised);
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+.post-as-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.post-as-foot {
+  padding: 8px 12px;
+  border-top: 1px solid var(--border-default);
+}
+.post-as-preview {
+  border-left: 1px solid var(--border-default);
+  background: color-mix(in srgb, var(--bg-raised) 50%, var(--bg-surface));
+  padding: 14px;
+}
+.post-as-preview-image {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--mantine-radius-md);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-raised);
+}
+.post-as-preview-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.post-as-preview-name {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.post-as-warning {
+  font-size: var(--mantine-font-size-xs);
+  background: color-mix(in srgb, var(--state-warning) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--state-warning) 45%, transparent);
+  border-radius: var(--mantine-radius-sm);
+  padding: 8px;
+}
+
 .document-body-aside {
   order: 1;
 }
@@ -1477,7 +1738,7 @@ html body[data-scroll-locked] {
 }
 
 /* Spec 52_3: a Comment another member just added or edited glows once. */
-.comment-bubble[data-glow] {
+.comment-item[data-glow] {
   animation: comment-glow 1.5s ease-out;
 }
 @keyframes comment-glow {
@@ -1489,7 +1750,7 @@ html body[data-scroll-locked] {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .comment-bubble[data-glow] {
+  .comment-item[data-glow] {
     animation: none;
   }
 }

@@ -732,8 +732,20 @@
     "setPlayer": "Speler instellen",
     "unlink": "{{name}} ontkoppelen",
     "postAs": "Schrijven als",
-    "yourself": "Jezelf ({{name}})",
-    "writtenBy": "gespeeld door {{name}}"
+    "writtenBy": "gespeeld door {{name}}",
+    "picker": {
+      "trigger": "Schrijven als: {{name}}",
+      "you": "Jijzelf",
+      "recent": "Recent",
+      "mentioned": "Genoemd in dit Document",
+      "all": "Alle, van A tot Z",
+      "allTags": "Alle",
+      "searchLabel": "Zoek wie schrijft",
+      "searchPlaceholder": "Zoek op naam of ondertitel…",
+      "noMatch": "Geen Document gevonden",
+      "keyboardHint": "↑ ↓ om te kiezen · Enter om te bevestigen · Esc om te sluiten",
+      "hiddenWarning": "Niet elk lid ziet dit Document: wie het niet ziet, leest de reactie als geschreven door {{name}}."
+    }
   },
   "comments": {
     "title": "Opmerkingen",
@@ -800,13 +812,11 @@
       "authorPlaceholder": "Alle auteurs",
       "visibilityLabel": "Filteren op zichtbaarheid",
       "visibilityPlaceholder": "Elke zichtbaarheid",
-      "hideDeleted": "Verwijderde verbergen"
+      "hideDeleted": "Verwijderde verbergen",
+      "filters": "Filters"
     },
     "new": "Nieuw",
     "promotion": {
-      "promote": "Promoten",
-      "intoDescription": "In de beschrijving",
-      "intoDocument": "In een nieuw Document",
       "promoted": "Gepromoot",
       "promotedToDescription": "Gepromoot naar de beschrijving op {{date}}",
       "promotedToDocument": "Gepromoot naar een nieuw Document op {{date}}",
@@ -821,7 +831,19 @@
       "done": "Opmerking gepromoot",
       "imageErrors": "Opmerking gepromoot, maar sommige afbeeldingen zijn niet toegevoegd: {{errors}}",
       "notRecorded": "Het Document is gemaakt, maar de promotie van de opmerking is niet vastgelegd: {{reason}}"
-    }
+    },
+    "actions": {
+      "label": "Acties voor de reactie van {{name}}",
+      "read": "Lezen",
+      "organize": "Ordenen",
+      "master": "Master",
+      "copyLink": "Link naar reactie kopiëren",
+      "linkCopied": "Link naar de reactie gekopieerd",
+      "promoteIntoDescription": "Promoveren naar de beschrijving",
+      "promoteIntoDocument": "Promoveren naar een nieuw Document"
+    },
+    "newCount": "Nieuw: {{count}}",
+    "othersSection": "Alle reacties"
   },
   "mentions": {
     "listLabel": "Documenten en Tags om te koppelen",

@@ -6,6 +6,7 @@ import { CommentComposer } from '../../../components/comments/CommentComposer';
 import type { CommentFormValues } from '../../../types/comment';
 import type { Member } from '../../../types/member';
 import type { StoredImage } from '../../../types/image';
+import { character } from '../../fixtures';
 
 function member(overrides: Partial<Member> = {}): Member {
   return {
@@ -30,6 +31,7 @@ function render(props: Partial<Parameters<typeof CommentComposer>[0]> = {}) {
   const onSubmit = vi.fn();
   renderWithProviders(
     <CommentComposer
+      roomId="room-1"
       members={members}
       currentUserId="user-1"
       submitLabel="Pubblica"
@@ -49,9 +51,46 @@ describe('CommentComposer', () => {
     render();
 
     expect(body()).toHaveValue('');
-    expect(screen.getByRole('combobox', { name: 'Visibilità del commento' })).toHaveValue(
-      'Stanza (tutti i membri)',
+    // The compact field shows the short name; the list keeps the long one.
+    expect(screen.getByRole('combobox', { name: 'Visibilità del commento' })).toHaveValue('Stanza');
+  });
+
+  it('is one line until there is text, then grows with a bar of tools (spec 88_2)', async () => {
+    const { user } = render();
+    const form = body().closest('form')!;
+
+    expect(form).not.toHaveAttribute('data-expanded');
+    await user.type(body(), 'Ciao');
+    expect(form).toHaveAttribute('data-expanded');
+  });
+
+  it('names who a reply answers in its bar', () => {
+    render({ replyTo: 'Risposta a Marco', onCancel: vi.fn() });
+
+    expect(screen.getByText('Risposta a Marco')).toBeInTheDocument();
+  });
+
+  it('offers "Post as" only when there is someone to write as', async () => {
+    const { onSubmit, user } = render({
+      roomId: 'room-1',
+      characters: [character({ documentId: 'doc-2', name: 'Aria' })],
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Scrivi come: Giocatore' }));
+    await user.click(screen.getByRole('option', { name: /Aria/ }));
+    await user.type(body(), 'Salve.');
+    await user.click(submitButton());
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ asDocumentId: 'doc-2' }),
+      expect.any(Function),
     );
+  });
+
+  it('has no "Post as" without Characters', () => {
+    render();
+
+    expect(screen.queryByRole('button', { name: /Scrivi come/ })).not.toBeInTheDocument();
   });
 
   it('cannot submit an empty Comment', () => {

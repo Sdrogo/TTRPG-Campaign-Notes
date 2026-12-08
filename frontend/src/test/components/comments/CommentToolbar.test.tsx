@@ -23,7 +23,36 @@ function render(filters: Partial<CommentFilters> = {}) {
   return { onChange, user: userEvent.setup() };
 }
 
+// Authors, visibility and "hide deleted" sit behind "Filtri" (spec 88_3).
+async function openFilters(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: /Filtri/ }));
+}
+
 describe('CommentToolbar', () => {
+  it('counts the filters that are on, not the query or the sort', () => {
+    render({ query: 'x', sort: 'oldest', authorId: 'user-2', visibility: 'master', hideDeleted: true });
+
+    expect(screen.getByRole('button', { name: /Filtri/ })).toHaveTextContent('3');
+  });
+
+  it('shows no count while no filter is on', () => {
+    render({ query: 'x' });
+
+    expect(screen.getByRole('button', { name: /Filtri/ })).toHaveTextContent(/^Filtri$/);
+  });
+
+  it('offers the sort inside Filtri too, for a phone', async () => {
+    const { onChange, user } = render();
+    await openFilters(user);
+
+    const sorts = screen.getAllByRole('combobox', { name: 'Ordina commenti', hidden: true });
+    expect(sorts).toHaveLength(2);
+    await user.click(sorts[1]);
+    await user.click(screen.getAllByText('Per autore').at(-1)!);
+
+    expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_COMMENT_FILTERS, sort: 'author' });
+  });
+
   it('reports a search query', async () => {
     const { onChange, user } = render();
 
@@ -43,6 +72,7 @@ describe('CommentToolbar', () => {
 
   it('reports an author filter', async () => {
     const { onChange, user } = render();
+    await openFilters(user);
 
     await user.click(screen.getByRole('combobox', { name: 'Filtra per autore' }));
     await user.click(screen.getByText('Master'));
@@ -52,6 +82,7 @@ describe('CommentToolbar', () => {
 
   it('reports a visibility filter', async () => {
     const { onChange, user } = render();
+    await openFilters(user);
 
     await user.click(screen.getByRole('combobox', { name: 'Filtra per visibilità' }));
     await user.click(screen.getByText('Solo Master'));
@@ -61,6 +92,7 @@ describe('CommentToolbar', () => {
 
   it('reports the hide-deleted toggle', async () => {
     const { onChange, user } = render();
+    await openFilters(user);
 
     await user.click(screen.getByLabelText('Nascondi eliminati'));
 
@@ -68,14 +100,16 @@ describe('CommentToolbar', () => {
   });
 
   // Nothing to reset when nothing is filtered.
-  it('hides the reset button while no filter is active', () => {
-    render();
+  it('hides the reset button while no filter is active', async () => {
+    const { user } = render();
+    await openFilters(user);
 
     expect(screen.queryByRole('button', { name: /Azzera filtri/ })).not.toBeInTheDocument();
   });
 
-  it('shows the reset button once a filter is active', () => {
-    render({ hideDeleted: true });
+  it('shows the reset button once a filter is active', async () => {
+    const { user } = render({ hideDeleted: true });
+    await openFilters(user);
 
     expect(screen.getByRole('button', { name: /Azzera filtri/ })).toBeInTheDocument();
   });
@@ -84,6 +118,7 @@ describe('CommentToolbar', () => {
   // throw away the order the reader chose.
   it('keeps the chosen sort order when resetting the filters', async () => {
     const { onChange, user } = render({ sort: 'author', query: 'sigillo', hideDeleted: true });
+    await openFilters(user);
 
     await user.click(screen.getByRole('button', { name: /Azzera filtri/ }));
 

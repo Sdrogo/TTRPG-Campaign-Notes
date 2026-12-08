@@ -732,8 +732,20 @@
     "setPlayer": "Set player",
     "unlink": "Unlink {{name}}",
     "postAs": "Post as",
-    "yourself": "Yourself ({{name}})",
-    "writtenBy": "played by {{name}}"
+    "writtenBy": "played by {{name}}",
+    "picker": {
+      "trigger": "Post as: {{name}}",
+      "you": "Yourself",
+      "recent": "Recent",
+      "mentioned": "Mentioned in this Document",
+      "all": "All, A to Z",
+      "allTags": "All",
+      "searchLabel": "Search who posts",
+      "searchPlaceholder": "Search by name or subtitle…",
+      "noMatch": "No Document found",
+      "keyboardHint": "↑ ↓ to choose · Enter to confirm · Esc to close",
+      "hiddenWarning": "Not every member sees this Document: those who don't will read the Comment as written by {{name}}."
+    }
   },
   "comments": {
     "title": "Comments",
@@ -800,13 +812,11 @@
       "authorPlaceholder": "All authors",
       "visibilityLabel": "Filter by visibility",
       "visibilityPlaceholder": "Any visibility",
-      "hideDeleted": "Hide deleted"
+      "hideDeleted": "Hide deleted",
+      "filters": "Filters"
     },
     "new": "New",
     "promotion": {
-      "promote": "Promote",
-      "intoDescription": "Into the description",
-      "intoDocument": "Into a new Document",
       "promoted": "Promoted",
       "promotedToDescription": "Promoted into the description on {{date}}",
       "promotedToDocument": "Promoted into a new Document on {{date}}",
@@ -821,7 +831,19 @@
       "done": "Comment promoted",
       "imageErrors": "Comment promoted, but some images weren't added: {{errors}}",
       "notRecorded": "The Document was created, but the Comment's promotion wasn't recorded: {{reason}}"
-    }
+    },
+    "actions": {
+      "label": "Actions for {{name}}'s Comment",
+      "read": "Read",
+      "organize": "Organize",
+      "master": "Master",
+      "copyLink": "Copy link to Comment",
+      "linkCopied": "Link to the Comment copied",
+      "promoteIntoDescription": "Promote into the description",
+      "promoteIntoDocument": "Promote into a new Document"
+    },
+    "newCount": "New: {{count}}",
+    "othersSection": "All Comments"
   },
   "mentions": {
     "listLabel": "Documents and Tags to link",

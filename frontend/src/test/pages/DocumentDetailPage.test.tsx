@@ -108,7 +108,7 @@ function render() {
 
 /** Opens the Document's Actions menu (ticket 84 Decision 8). */
 async function openActions(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole('button', { name: /^Azioni per(?! la Nota)/ }));
+  await user.click(await screen.findByRole('button', { name: /^Azioni per(?! la Nota| il commento)/ }));
 }
 
 const editButton = () => screen.getByRole('button', { name: 'Modifica' });
@@ -389,7 +389,7 @@ describe('on a phone', () => {
   it('shows "Modifica" beside the Actions menu, with the rest inside it', async () => {
     const { user } = render();
 
-    const menu = await screen.findByRole('button', { name: /^Azioni per(?! la Nota)/ });
+    const menu = await screen.findByRole('button', { name: /^Azioni per(?! la Nota| il commento)/ });
     expect(menu).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('button', { name: 'Modifica' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: /Esporta il Documento/ })).not.toBeInTheDocument();
@@ -404,7 +404,7 @@ describe('on a phone', () => {
     routes.members = [rawMember({ user_id: 'user-1', role: 'player' })];
     const { user } = render();
 
-    await user.click(await screen.findByRole('button', { name: /^Azioni per(?! la Nota)/ }));
+    await user.click(await screen.findByRole('button', { name: /^Azioni per(?! la Nota| il commento)/ }));
     expect(screen.queryByRole('button', { name: 'Modifica' })).not.toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: /^Storico/ })).not.toBeInTheDocument();
   });
@@ -1192,10 +1192,25 @@ describe('promoting a Comment (spec 19c)', () => {
     );
   });
 
+  // Promotion sits in the Comment's "Azioni" menu (spec 88_3).
+  async function promote(
+    user: ReturnType<typeof userEvent.setup>,
+    target: 'Nella descrizione' | 'In un nuovo Documento',
+  ) {
+    await user.click(await screen.findByRole('button', { name: /^Azioni per il commento di/ }));
+    await user.click(
+      await screen.findByRole('menuitem', {
+        name:
+          target === 'Nella descrizione'
+            ? 'Promuovi nella descrizione'
+            : 'Promuovi in un nuovo Documento',
+      }),
+    );
+  }
+
   async function startPromotion(target: 'Nella descrizione' | 'In un nuovo Documento') {
     const { user } = render();
-    await user.click(await screen.findByRole('button', { name: 'Promuovi' }));
-    await user.click(await screen.findByRole('menuitem', { name: target }));
+    await promote(user, target);
     return user;
   }
 
@@ -1215,8 +1230,7 @@ describe('promoting a Comment (spec 19c)', () => {
     await user.click(screen.getAllByRole('button', { name: 'Modifica' })[0]);
     await user.type(screen.getByRole('textbox', { name: /^Nome/ }), ' antico');
 
-    await user.click(await screen.findByRole('button', { name: 'Promuovi' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Nella descrizione' }));
+    await promote(user, 'Nella descrizione');
 
     expect(screen.getByRole('textbox', { name: /^Nome/ })).toHaveValue('Il Cancello antico');
     expect(screen.getByRole('combobox', { name: /Descrizione/ })).toHaveValue(
