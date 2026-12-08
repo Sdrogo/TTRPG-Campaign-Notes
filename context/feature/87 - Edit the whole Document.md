@@ -15,11 +15,14 @@
 - Who: the Document's Owners and the Master, who already edit, reorder and
   delete every Note they see (`_ensure_manager` in `api/notes.py`). A Player
   who is not an Owner sees no edit mode, as today.
+- Mockup (2026-12-08): project files `document-edit-87/` (`index.html`,
+  `desk-modifica.png`, `phone-modifica.png`, `desk-conflitto.png`,
+  `phone-conflitto.png`).
 - Companion of ticket 86 (Document columns): in edit mode the columns are
   off, so the form reads top to bottom.
 - **Status: answers received 2026-12-08** (Q2-Q6 below); Q1 asked again
-  with a decision card and settled: one save with retry; mockup requested
-  before code.
+  with a decision card and settled: one save with retry; mockup in `document-edit-87/`, awaiting the
+  product owner's OK.
 
 ## Decisions (proposed)
 

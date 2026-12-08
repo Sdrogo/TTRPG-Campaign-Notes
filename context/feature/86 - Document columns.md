@@ -16,7 +16,7 @@
   after at 2560px and 1600px, in the project files `document-columns-86/`
   (`*-oggi.png` today, `*-colonne.png` with the preference on; the
   prototype's diff is `prototype.diff`, not merged).
-- **Status: proposal; layout corrected by the product owner on 2026-12-08 (Decision 3), Q1-Q4 still open; mockup to be redone with the new layout.**
+- **Status: proposal; layout corrected by the product owner on 2026-12-08 (Decision 3), Q1-Q4 still open; mockup redone with the new layout (the first one is in `document-columns-86/v1/`).**
 
 ## Decisions (proposed)
 
