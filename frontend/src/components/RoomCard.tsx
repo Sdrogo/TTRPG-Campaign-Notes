@@ -114,6 +114,8 @@ export function RoomCard({ myRoom, currentUserId }: RoomCardProps) {
               </LabeledActionIcon>
             </Menu.Target>
             <Menu.Dropdown>
+              {/* Ticket 84 Decision 8: the same group label as the Room's Actions menu. */}
+              {hasOtherActions && <Menu.Label>{t('actions.groups.room')}</Menu.Label>}
               {canSetup && (
                 <Menu.Item
                   component={Link}

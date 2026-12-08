@@ -169,6 +169,31 @@ owner; Decision 9 is the product owner's choice on the decision card.
 13. **Square badges everywhere**: Clock group kinds and `RoleTag` use the
     app's 4px radius like the other badges.
 
+## As built (2026-12-08)
+
+All seven units are built on the same PR, frontend only, no migration.
+Where the build differs from the Decisions above:
+
+- Decision 3 (back closes the split pane first) was dropped on the product
+  owner's word ("il punto 2 non mi convince"): the back arrow stays as before.
+- `ActionsMenu` keeps its "Azioni" label on a phone too (Decision 8 said icon
+  only below `sm`): the labelled button fits beside the filled one.
+- Document: on a phone the badges, read aloud, "Modifica" and Actions sit on
+  a row under the name (as in the mockup), not on the breadcrumb's line.
+- Map page: Actions holds Export (geographic), the map plane, Settings, then
+  Delete. Mention map: Actions holds Settings (depth, copy, delete stay in
+  that dialog); its breadcrumb is "Room › Documents", since its title is the
+  Document's name.
+- Clocks: "Nuovo clock" filled; Rules and New group both in Actions.
+- Glossary and the Tools page have no Glossary import: it does not exist yet
+  (ticket 79 left it out). The Glossary's Actions holds "All tools" only.
+- Session 0: `PageHeading` with the breadcrumb and a visible "Sessione 0"
+  above the session row (picker, timer, publish, "Nuova sessione"); Delete
+  moved from the "⋮" to Actions; the step row keeps "Modifica tappe".
+- Tools page: "Tags and grouping" links to the setup (Administrator or
+  Master); a member previewed through "View as" sees the export only.
+- Room card: its "⋮" gains the "Stanza" group label.
+
 ## Not in scope
 
 - The back arrow following browser history (proposed, declined on
