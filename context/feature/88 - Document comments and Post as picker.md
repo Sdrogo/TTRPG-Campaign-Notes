@@ -1,7 +1,6 @@
 # 88 - Document comments and "Post as" picker
 
-Status: **proposal, mockups in review** (2026-12-08). No code until the
-product owner confirms the mockups and the open questions.
+Status: **confirmed** (2026-12-08, product owner answered Q1-Q4), building.
 
 Mockups: `/mnt/project-files/document-comments-88/index.html` (project
 files), screens 0-6 on desktop and phone, PNGs `desk-*.png` / `phone-*.png`,
@@ -104,16 +103,15 @@ loads. No migration.
    stays folded as one line (who resolved it, how many replies, "Apri").
 6. New and glowing Comments keep the accent bar on the left.
 
-## Open questions
+## Decisions (product owner, 2026-12-08)
 
-- Q1: should "Mentioned in this Document" also include the Documents that
-  mention this one (backlinks), or only the ones it mentions?
-- Q2: keep the composer at the bottom (today) or move it above the list?
-  Proposal: bottom, as in a chat.
-- Q3: recent speakers per device (localStorage, like today's last choice) or
-  per account (needs a column)? Proposal: per device.
-- Q4: should the Master's list hide Documents that are places/events?
-  Proposal: no, keep all (D-24 says any Document), the Main Tag chips cover it.
+- D1 (was Q1): "Mentioned in this Document" stays as proposed: the Document
+  itself and the Documents it mentions, no backlinks.
+- D2 (was Q2): the composer stays at the bottom and grows as you write, so
+  long Comments stay readable while being written.
+- D3 (was Q3): recent speakers per device (localStorage), no migration.
+- D4 (was Q4): the Master keeps every Document (D-24); the Main Tag chips
+  narrow it.
 
 ## Tests
 
