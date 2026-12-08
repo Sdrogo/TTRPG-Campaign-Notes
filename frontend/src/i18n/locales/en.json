@@ -88,46 +88,45 @@
     "tagline": "The shared notebook of your campaign",
     "intro": "Ex Libris is where a tabletop RPG group writes its campaign together: places, characters, events and secrets, each one seen only by the players who should know it.",
     "signIn": "Sign in",
-    "openMyRooms": "Open my Rooms",
     "tryDemo": "Try the demo",
     "seeInDemo": "See it in the demo",
     "featuresTitle": "What you can do",
     "features": {
       "rooms": {
         "title": "Rooms and roles",
-        "text": "One Room per campaign. The Master runs it, Players join with a link, and each role holds only inside its Room."
+        "short": "One Room per campaign, with Master and Players."
       },
       "documents": {
         "title": "Documents and Notes",
-        "text": "Places, characters, events, objects: write them as Documents, add Notes, and link them with mentions that work both ways."
+        "short": "Places, characters and events, linked by mentions."
       },
       "visibility": {
         "title": "Visibility and Reveal",
-        "text": "Hide anything from anyone. The Master always sees everything, Players see what is shown to them, and a Reveal opens it up when the story calls for it."
+        "short": "Everyone sees only what they should know."
       },
       "comments": {
         "title": "Comments and threads",
-        "text": "Discuss every Document in a thread of Comments and replies, with reactions, pins and posts in character."
+        "short": "A discussion on every Document, in character too."
       },
       "maps": {
         "title": "Maps",
-        "text": "Draw relationship maps between Documents or pin places on a geographic map, and edit them together."
+        "short": "Relationship and geographic maps, edited together."
       },
       "export": {
         "title": "Export",
-        "text": "Take the campaign with you: a PDF manual in three styles, or JSON and Markdown for your own tools."
+        "short": "PDF in three styles, JSON and Markdown."
       },
       "sections": {
         "title": "Sections and the Room home",
-        "text": "Build your Room's landing page with Sections: Documents by Tag, maps, Session 0 and Clocks."
+        "short": "Sections with Documents by Tag, maps and Clocks."
       },
       "session": {
         "title": "Session 0",
-        "text": "Agree how to play: Lines and Veils, Stars and Wishes, questions and polls."
+        "short": "Lines & Veils, questions and polls."
       },
       "clocks": {
         "title": "Clocks",
-        "text": "Track what is coming with segmented clocks, as a race or in turns."
+        "short": "Segment Clocks, racing or taking turns."
       }
     },
     "stepsTitle": "How it works",
@@ -136,7 +135,7 @@
       "invite": "Invite your players with a link.",
       "write": "Write the campaign together, each of you seeing what you should."
     },
-    "signInTitle": "Start your campaign"
+    "readyToStart": "Ready to start your campaign?"
   },
   "nav": {
     "menu": "Quick navigation",
@@ -2342,6 +2341,42 @@
       "invite": "A link that lets new members in",
       "duplicate": "A copy with Documents, Notes, Tags and maps",
       "leave": "Leave the Room; you will no longer see it"
+    }
+  },
+  "login": {
+    "title": "Sign in to Ex Libris",
+    "intro": "Choose how to sign in. The first time, your account is created for you.",
+    "backHome": "Back to home"
+  },
+  "home": {
+    "greeting": "Hi, {{name}}",
+    "greetingNoName": "Your home",
+    "subtitle": "The shared notebook of your campaigns",
+    "demoLine": "Want to show Ex Libris to your group? The guided Demo works without an account.",
+    "openDemo": "Open the Demo",
+    "demoGuided": "Try the guided Demo",
+    "rooms": {
+      "title": "Your Rooms",
+      "as": {
+        "master": "As Master",
+        "player": "As Player"
+      },
+      "all": "All Rooms ({{n}})",
+      "count_one": "{{count}} Room",
+      "count_other": "{{count}} Rooms",
+      "more_one": "+ {{count}} more",
+      "more_other": "+ {{count}} more",
+      "archived_one": "{{count}} archived Room",
+      "archived_other": "{{count}} archived Rooms",
+      "showArchived": "Show",
+      "onlyArchived": "All your Rooms are archived.",
+      "emptyLead": "You're not in any Room yet. A Room is a campaign: as Master you create it, as Player you join with your Master's invite.",
+      "emptyMasterTitle": "Running a campaign?",
+      "emptyMasterText": "Create a Room, then invite your Players with a link.",
+      "emptyPlayerTitle": "Playing in a campaign?",
+      "emptyPlayerText": "Ask the Master for the invite link and open it: the Room will show up here.",
+      "emptyPlayerHint": "You need the Master's link",
+      "emptyDemo": "Want to look around first?"
     }
   }
 }

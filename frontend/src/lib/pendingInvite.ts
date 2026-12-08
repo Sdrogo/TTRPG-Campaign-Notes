@@ -67,8 +67,8 @@ export function clearPendingFriendCode(): void {
 
 /**
  * Remembers that a sign-in button was just pressed, so the round trip back to
- * the site origin goes on to the Rooms list instead of the landing page (spec
- * 45, Decision 2).
+ * the site origin can go on to the page the sign-in started from (spec 45,
+ * ticket 85 Decision 14).
  */
 export function markSigningIn(): void {
   save(SIGN_IN_KEY, '1');
@@ -82,4 +82,43 @@ export function readSigningIn(): boolean {
 /** Forgets the started sign-in once the user is signed in. */
 export function clearSigningIn(): void {
   clear(SIGN_IN_KEY);
+}
+
+const NEXT_KEY = 'pendingSignInNext';
+
+/**
+ * Whether `path` is a page of this site, safe to send the user to after
+ * signing in: a path starting with one `/`, never another origin (`//host`,
+ * `/\host`) and never the sign-in page itself.
+ */
+export function isSafeNextPath(path: string | null | undefined): path is string {
+  return (
+    typeof path === 'string' &&
+    path.startsWith('/') &&
+    !path.startsWith('//') &&
+    !path.startsWith('/\\') &&
+    !path.startsWith('/login')
+  );
+}
+
+/** Remembers the page to go back to once the sign-in round trip is over (ticket 85 Decision 14). */
+export function savePendingNext(path: string | null | undefined): void {
+  if (isSafeNextPath(path)) save(NEXT_KEY, path);
+  else clear(NEXT_KEY);
+}
+
+/** The page saved before sign-in, if any and if still safe. */
+export function readPendingNext(): string | null {
+  const path = read(NEXT_KEY);
+  return isSafeNextPath(path) ? path : null;
+}
+
+/** Forgets the page saved before sign-in. */
+export function clearPendingNext(): void {
+  clear(NEXT_KEY);
+}
+
+/** The sign-in page's link, coming back to `next` afterwards when it is a page of this site. */
+export function loginPath(next?: string | null): string {
+  return isSafeNextPath(next) && next !== '/' ? `/login?next=${encodeURIComponent(next)}` : '/login';
 }

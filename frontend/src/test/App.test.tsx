@@ -19,6 +19,7 @@ vi.mock('../pages/RoomDocumentsPage', () => ({ RoomDocumentsPage: () => <div>doc
 vi.mock('../pages/DocumentDetailPage', () => ({ DocumentDetailPage: () => <div>detail</div> }));
 vi.mock('../pages/PrivacyPage', () => ({ PrivacyPage: () => <div>privacy</div> }));
 vi.mock('../pages/DemoPage', () => ({ DemoPage: () => <div>demo</div> }));
+vi.mock('../pages/LoginPage', () => ({ LoginPage: () => <div>login</div> }));
 vi.mock('../pages/RoomMapsPage', () => ({ RoomMapsPage: () => <div>maps</div> }));
 vi.mock('../pages/RelationshipMapPage', () => ({ RelationshipMapPage: () => <div>map</div> }));
 vi.mock('../pages/SessionZeroPage', () => ({ SessionZeroPage: () => <div>session zero</div> }));
@@ -51,6 +52,7 @@ describe('App routes', () => {
     ['/rooms/room-1/documents/doc-1', 'detail'],
     ['/privacy', 'privacy'],
     ['/demo', 'demo'],
+    ['/login', 'login'],
     ['/rooms/room-1/documents/doc-1/mention-map', 'mention map'],
     ['/rooms/room-1/maps', 'maps'],
     ['/rooms/room-1/clocks', 'clocks'],

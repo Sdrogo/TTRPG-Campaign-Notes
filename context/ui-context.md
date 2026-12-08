@@ -200,7 +200,7 @@ other icon set.
   whatever sits on either side never moves it. **On the left, the quick
   navigation burger** (spec 45, 2026-10-25), then the back arrow: the burger
   (`QuickNavMenu`, Mantine `Burger` + `Menu`, `bottom-start`, 260px) lists
-  Home (the landing page `/`), My Rooms (`/rooms`) and "Rooms", the user's
+  Home (`/`: the landing, or the home with the user's Rooms, ticket 85), My Rooms (`/rooms`) and "Rooms", the user's
   active Rooms alphabetically with a 22px `Avatar` (Room image or initials),
   the current Room checked, inline under a `Menu.Label` on every screen
   (product owner, 2026-10-25: no side sub-menu on desktop), scrolling past
@@ -1005,27 +1005,55 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   the pane **replaces** the history entry (2026-10-15), so the browser's Back
   leaves the page instead of stepping through pane changes; a reload keeps it.
 
-## Landing page (spec 45_1)
+## Landing page, home and sign-in page (spec 45_1, ticket 85)
 
-- `/` is the landing page for everyone (`LandingPage`); the Rooms list moved
-  to `/rooms` (`MyRoomsPage`). Signed out it has its own top bar (32px logo
-  from `/favicon.svg`, app name, `LanguageSelector`, a default "Sign in"
-  button that scrolls to the sign-in block); signed in it has the
-  `AppHeader`, whose centered app name links to `/`.
-- One `Container size="lg"` column, sections 64px apart: hero (96px logo,
-  `h1` 40/56px, tagline `xl`, intro dimmed at most 640px wide, one filled
-  button: "Sign in" signed out, "Open my Rooms" signed in), "What you can
-  do" (six bordered `Card`s, 1/2/3 columns at base/sm/md, a 32px duotone
-  muted icon, `h4` title, dimmed `sm` text; no accent, it is decoration),
-  "How it works" (an `ol` of three steps with a large muted display-font
-  number), the sign-in block (`#sign-in`, signed out only: `SignInButtons`,
-  Google filled), and a footer with the privacy link.
-- "Go to sign in" links (`SignInRequired`, the invite page) point to
-  `/#sign-in`; the page scrolls there on load.
-- Screenshots: `landing-page/` in the project files.
-- The hero has two buttons side by side: "Try the demo" (filled, a plain
-  `<a href="/demo">`, since entering the Demo is a full page load) and
-  "Sign in" / "Open my Rooms" (default variant).
+- `/` (`HomePage`) shows the visitor's landing (`LandingPage`) or, signed in,
+  the home with the user's Rooms (`SignedInHome`); the full Rooms list stays
+  at `/rooms` (`MyRoomsPage`). Signing in has its own page, `/login`
+  (`LoginPage`).
+- **Visitor top bar** (`PublicTopBar`): 32px logo from `/favicon.svg` and the
+  app name (a link to `/`), `LanguageSelector`, a default "Accedi" button to
+  `/login` (left out on `/login`). Signed in, the `AppHeader`.
+- **Landing** (ticket 85_2): one `Container size="lg"` column. Hero with no
+  logo: `h1` at 2.125rem (1.75rem below `sm`), the intro dimmed at most 620px,
+  "Prova la demo" (filled, a plain `<a href="/demo">`, since entering the Demo
+  is a full page load) and "Accedi" (default, to `/login`). Section titles in
+  the display font at `h4` size with a fine rule to the right. "Cosa puoi
+  fare": nine entries in a container grid (3 columns from 640px, else 2),
+  each a link to its Demo tour step with a 22px muted icon, the title in the
+  display font and one dimmed line (hidden below `sm`). "Come funziona": an
+  `ol` of three short steps in one row, numbered in the mono accent. A slim
+  bordered line "Vuoi iniziare la tua campagna?" with a small filled "Accedi",
+  then the footer with the privacy link. No provider buttons on the landing.
+- **Home** (ticket 85_1): `PageHeading` "Ciao, {name}" (no name: "La tua
+  home"), description "Il taccuino condiviso delle tue campagne", actions
+  "Prova la demo" (subtle gray, from `sm`) and "Crea Stanza" (filled, the
+  `CreateRoomModal`). Then the **"Le tue Stanze" card** (`HomeRoomsCard`, a
+  bordered `Paper`, `container-type: inline-size`): header (`h2` at `h3` size,
+  "Tutte le Stanze (n)" accent link to `/rooms`), columns "Da Master" and
+  "Da Player" (16px icon, uppercase `xs` label, square outline count badge),
+  side by side from a 640px card with a vertical rule, else stacked; a role
+  with no Room is left out. Rows: 44px square thumbnail (the Room image,
+  `object-fit: cover`, or the initial in the display font on `--bg-raised`),
+  name in the display font 1.0625rem, game system dimmed `sm`, an outline
+  "Admin" badge, a muted caret; the whole row links to `/rooms/:id`, hover on
+  `--bg-raised`. At most 5 rows (3 below `sm`), then "+ altre n" to `/rooms`.
+  Order: last opened on this device first (`lib/recentRooms.ts`), the rest by
+  name. Archived Rooms only as "n Stanze archiviate" in the footer. With no
+  Room: the lead text and two bordered choices on `--bg-base` ("Guidi una
+  campagna?" with "Crea Stanza", "Giochi in una campagna?" with a "Serve il
+  link del Master" badge), footer "Prova la demo guidata". Below the card a
+  slim line to the Demo; footer with privacy.
+- **Sign-in page** (ticket 85_3): the visitor top bar without "Accedi", one
+  centred bordered `Paper` at most 420px: 48px logo, `h1` at `h2` size "Accedi
+  a Ex Libris", one dimmed line, a red `Alert` when `?signInError=1`, the
+  provider buttons full width (Google filled, D-07), then "Torna alla home"
+  and Privacy over a fine rule.
+- Every "Accedi" (landing, Demo banner and tour end, invite and friend pages,
+  `SignInRequired`) goes to `/login`; `SignInRequired` adds `?next=` with the
+  page it was shown on. `/#sign-in` and `/?signInError=1` redirect there.
+- Screenshots: `home-redesign/built/` in the project files (mockups in
+  `home-redesign/`).
 
 ## Room landing page (spec 55)
 

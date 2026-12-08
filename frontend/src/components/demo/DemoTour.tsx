@@ -195,7 +195,7 @@ export function DemoTour() {
                 size="compact-sm"
                 onClick={() => {
                   setTourStep(null);
-                  exitDemo('/#sign-in');
+                  exitDemo('/login');
                 }}
               >
                 {t('tour.signIn')}
