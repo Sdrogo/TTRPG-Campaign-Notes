@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { CardGrid } from '../layout/CardGrid';
 import { ActionIcon, Badge, Box, Collapse, Group, Loader, Stack, Text, Title, UnstyledButton } from '@mantine/core';
 import { CaretDownIcon, CaretRightIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
@@ -65,7 +66,7 @@ export function SectionBlock({ roomId, block, heading, content, isMaster, bar, p
   // A tool block is a `ToolBlock` (spec 60), a Clocks block a `ClockBlock` (spec 61).
   if ((empty && !isMaster) || content?.kind === 'tool' || content?.kind === 'clocks') return null;
 
-  const grid = (cards: ReactNode[]) => <Box className="documents-grid">{cards}</Box>;
+  const grid = (cards: ReactNode[]) => <CardGrid>{cards}</CardGrid>;
   const sessionCard = (item: SessionZeroItem) => {
     switch (item.kind) {
       case 'session':

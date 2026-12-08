@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CardGrid } from '../components/layout/CardGrid';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Badge,
@@ -6,7 +7,6 @@ import {
   Button,
   Card,
   Group,
-  SimpleGrid,
   Stack,
   Text,
   ThemeIcon,
@@ -34,6 +34,7 @@ import { canCreateDocuments } from '../lib/roomPermissions';
 import { formatRelativeTime } from '../lib/time';
 import { useBackState } from '../lib/backNav';
 import { PageHeading } from '../components/PageHeading';
+import { ActionsMenu } from '../components/ActionsMenu';
 import { EmptyState } from '../components/EmptyState';
 
 /**
@@ -88,19 +89,36 @@ function RoomMapsContent({ roomId, currentUserId }: { roomId: string; currentUse
       index={{ current: 'page_maps' }}
     >
       <PageHeading
-        kicker={room.data?.name}
+        crumbs={room.data && [{ label: room.data.name, to: `/rooms/${roomId}` }]}
         title={t('maps.title')}
         actions={
-          canCreate && (
-            <>
-              <Button variant="default" leftSection={<FileArrowUpIcon size={18} />} onClick={() => setImporting(true)}>
-                {t('maps.import.button')}
-              </Button>
+          <>
+            {/* Ticket 84 Decision 8: one filled action, the rest in the grouped menu. */}
+            {canCreate && (
               <Button leftSection={<PlusIcon size={18} />} onClick={() => setCreating(true)}>
                 {t('maps.create')}
               </Button>
-            </>
-          )
+            )}
+            <ActionsMenu
+              groups={[
+                {
+                  key: 'import',
+                  label: t('actions.groups.import'),
+                  items: [
+                    {
+                      key: 'importMap',
+                      label: t('maps.import.button'),
+                      description: t('actions.describe.importGeographicMap'),
+                      icon: <FileArrowUpIcon size={18} />,
+                      onClick: () => setImporting(true),
+                      hidden: !canCreate,
+                    },
+                  ],
+                },
+              ]}
+              footer={{ label: t('common.allTools'), to: `/rooms/${roomId}/tools`, state: backState }}
+            />
+          </>
         }
       />
       {maps.isPending && <SectionLoader />}
@@ -108,7 +126,7 @@ function RoomMapsContent({ roomId, currentUserId }: { roomId: string; currentUse
       {maps.data?.length === 0 && (
         <EmptyState icon={<MapTrifoldIcon size={28} weight="duotone" />}>{t('maps.empty')}</EmptyState>
       )}
-      <SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }} spacing="lg" className="maps-page-grid">
+      <CardGrid className="maps-page-grid">
         {maps.data?.map((map, index) => (
           <Card
             key={map.id}
@@ -170,7 +188,7 @@ function RoomMapsContent({ roomId, currentUserId }: { roomId: string; currentUse
             </Stack>
           </Card>
         ))}
-      </SimpleGrid>
+      </CardGrid>
       {showCreate && (
         <MapFormModal
           title={t('maps.create')}

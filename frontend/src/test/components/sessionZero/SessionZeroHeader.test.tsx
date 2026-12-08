@@ -19,9 +19,10 @@ afterEach(() => {
 });
 
 describe('SessionZeroHeader', () => {
-  it('shows the title, and no timer to a Player while there is none', () => {
+  // Ticket 84 Decision 6: the page heading above holds the h1 now.
+  it('leaves the title to the page heading, and shows no timer to a Player while there is none', () => {
     renderBoard(<SessionZeroHeader readAtMs={NOW} onPick={vi.fn()} />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Sessione 0' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
     expect(screen.queryByRole('timer')).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });

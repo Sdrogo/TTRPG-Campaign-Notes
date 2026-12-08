@@ -38,7 +38,10 @@
     "decline": "Odrzuć",
     "requestTooLarge": "Przesyłany plik jest za duży.",
     "pageError": "Coś poszło nie tak podczas wyświetlania tej strony.",
-    "reload": "Odśwież"
+    "reload": "Odśwież",
+    "actions": "Akcje",
+    "breadcrumb": "Ścieżka nawigacji",
+    "allTools": "Wszystkie narzędzia"
   },
   "roles": {
     "master": "Master",
@@ -148,7 +151,9 @@
     "readOnly": "Demo jest tylko do odczytu: zaloguj się, aby utworzyć własny Pokój.",
     "unavailable": "Demo potrzebuje danych witryny, które ta przeglądarka blokuje.",
     "accountNotice": "W demo nie ma konta: zaloguj się, aby mieć własne.",
-    "restartTour": "Uruchom przewodnik ponownie"
+    "restartTour": "Uruchom przewodnik ponownie",
+    "short": "Demo",
+    "menu": "Opcje wersji demo"
   },
   "tour": {
     "counter": "{{current}} z {{total}}",
@@ -578,8 +583,6 @@
     "noMatchForTags_other": "Brak dokumentów z tymi tagami.",
     "showAll": "Pokaż wszystkie",
     "filterByTag": "Filtruj według tagu",
-    "hideControls": "Ukryj filtry i ustawienia",
-    "showControls": "Pokaż filtry i ustawienia",
     "owners": "Ownerzy",
     "ownersLine": "Ownerzy: {{names}}",
     "addOwner": "Dodaj Ownera",
@@ -658,7 +661,6 @@
   },
   "versions": {
     "action": "Historia",
-    "actionFor": "Historia: {{name}}",
     "title": "Historia: {{name}}",
     "loadFailed": "Nie udało się wczytać historii.",
     "empty": "Brak wersji.",
@@ -1932,7 +1934,6 @@
   },
   "roomLanding": {
     "home": "Strona główna pokoju",
-    "kicker": "Start",
     "sections": "Sekcje",
     "pages": {
       "documents": "Dokumenty",
@@ -2420,6 +2421,41 @@
       "running": "W toku: {{value}}",
       "done": "Ukończone (7 dni): {{value}}",
       "failed": "Nieudane (7 dni): {{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "Udostępnij",
+      "importExport": "Import i eksport",
+      "contents": "Treści",
+      "room": "Pokój",
+      "view": "Zobacz",
+      "export": "Eksport",
+      "import": "Import",
+      "map": "Mapa"
+    },
+    "describe": {
+      "importDocuments": "JSON, Markdown lub skarbiec Obsidian",
+      "exportRoom": "JSON, Markdown lub PDF do druku",
+      "generateMentions": "Łączy nazwy Dokumentów w tekstach",
+      "exportDocument": "PDF, Markdown lub plik do ponownego importu",
+      "generateMentionsDocument": "Połącz nazwy innych Dokumentów w tym tekście",
+      "importGeographicMap": "Z pliku JSON mapy geograficznej",
+      "mentionMapSettings": "Głębokość, kopia jako mapa swobodna, usuwanie"
+    }
+  },
+  "tools": {
+    "title": "Narzędzia",
+    "description": "Importuj, eksportuj i zarządzaj pokojem w jednym miejscu.",
+    "import": "Importuj",
+    "export": "Eksportuj",
+    "open": "Otwórz",
+    "tags": "Tagi i grupowanie",
+    "describe": {
+      "tags": "W ustawieniach pokoju",
+      "invite": "Link, przez który dołączą nowi członkowie",
+      "duplicate": "Kopia z Dokumentami, Notatkami, Tagami i mapami",
+      "leave": "Opuść pokój; nie będziesz go już widzieć"
     }
   }
 }

@@ -38,7 +38,10 @@
     "decline": "Weigeren",
     "requestTooLarge": "Deze upload is te groot.",
     "pageError": "Er ging iets mis bij het tonen van deze pagina.",
-    "reload": "Opnieuw laden"
+    "reload": "Opnieuw laden",
+    "actions": "Acties",
+    "breadcrumb": "Kruimelpad",
+    "allTools": "Alle hulpmiddelen"
   },
   "roles": {
     "master": "Master",
@@ -148,7 +151,9 @@
     "readOnly": "De demo is alleen-lezen: log in om je eigen Kamer te maken.",
     "unavailable": "De demo heeft sitegegevens nodig, die deze browser blokkeert.",
     "accountNotice": "In de demo is er geen account: log in om je eigen account te hebben.",
-    "restartTour": "Rondleiding opnieuw"
+    "restartTour": "Rondleiding opnieuw",
+    "short": "Demo",
+    "menu": "Demo-opties"
   },
   "tour": {
     "counter": "{{current}} van {{total}}",
@@ -576,8 +581,6 @@
     "noMatchForTags_other": "Geen Document met deze Tags.",
     "showAll": "Alles tonen",
     "filterByTag": "Filteren op Tag",
-    "hideControls": "Filters en instellingen verbergen",
-    "showControls": "Filters en instellingen tonen",
     "owners": "Owners",
     "ownersLine": "Owners: {{names}}",
     "addOwner": "Owner toevoegen",
@@ -654,7 +657,6 @@
   },
   "versions": {
     "action": "Geschiedenis",
-    "actionFor": "Geschiedenis: {{name}}",
     "title": "Geschiedenis: {{name}}",
     "loadFailed": "De geschiedenis kon niet worden geladen.",
     "empty": "Geen versies.",
@@ -1838,7 +1840,6 @@
   },
   "roomLanding": {
     "home": "Kamerstart",
-    "kicker": "Start",
     "sections": "Secties",
     "pages": {
       "documents": "Documenten",
@@ -2306,6 +2307,41 @@
       "running": "Bezig: {{value}}",
       "done": "Klaar (7 dagen): {{value}}",
       "failed": "Mislukt (7 dagen): {{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "Delen",
+      "importExport": "Importeren en exporteren",
+      "contents": "Inhoud",
+      "room": "Kamer",
+      "view": "Bekijken",
+      "export": "Exporteren",
+      "import": "Importeren",
+      "map": "Kaart"
+    },
+    "describe": {
+      "importDocuments": "JSON, Markdown of een Obsidian-kluis",
+      "exportRoom": "JSON, Markdown of een pdf om af te drukken",
+      "generateMentions": "Koppelt documentnamen in de teksten",
+      "exportDocument": "PDF, Markdown of een bestand om opnieuw te importeren",
+      "generateMentionsDocument": "Koppel de namen van andere Documenten in deze tekst",
+      "importGeographicMap": "Uit een JSON-bestand van een geografische kaart",
+      "mentionMapSettings": "Diepte, kopiëren als vrije kaart, verwijderen"
+    }
+  },
+  "tools": {
+    "title": "Hulpmiddelen",
+    "description": "Importeer, exporteer en beheer de Kamer vanaf één plek.",
+    "import": "Importeren",
+    "export": "Exporteren",
+    "open": "Openen",
+    "tags": "Tags en groepering",
+    "describe": {
+      "tags": "In de instellingen van de Kamer",
+      "invite": "Een link om nieuwe leden binnen te laten",
+      "duplicate": "Een kopie met Documenten, Notities, Tags en kaarten",
+      "leave": "Verlaat de Kamer; je ziet hem daarna niet meer"
     }
   }
 }

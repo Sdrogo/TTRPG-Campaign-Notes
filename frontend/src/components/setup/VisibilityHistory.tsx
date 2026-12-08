@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { TrailLink } from '../TrailLink';
 import {
   Anchor,
   Badge,
@@ -13,7 +14,6 @@ import {
   Title,
 } from '@mantine/core';
 import { ArrowRightIcon } from '@phosphor-icons/react';
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { VisibilityBadge } from '../VisibilityBadge';
 import { useVisibilityHistory } from '../../hooks/useReveals';
@@ -168,7 +168,7 @@ function What({ roomId, entry }: { roomId: string; entry: HistoryEntry }) {
   const anchor = entry.commentId ? `#comment-${entry.commentId}` : '';
   return (
     <Anchor
-      component={Link}
+      component={TrailLink}
       to={`/rooms/${roomId}/documents/${entry.documentId}${anchor}`}
       size="sm"
       style={{ overflowWrap: 'anywhere' }}

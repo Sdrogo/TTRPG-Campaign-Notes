@@ -284,14 +284,16 @@ describe('MentionMapPage', () => {
   it('opens the settings to its manager, and redraws after a depth change', async () => {
     const { user } = render();
     expect(await screen.findByTestId('board')).toHaveTextContent('card-2@400');
-    await user.click(await screen.findByRole('button', { name: 'Impostazioni della mappa' }));
+    await user.click(await screen.findByRole('button', { name: /^Azioni per/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /Impostazioni della mappa/ }));
     expect(await screen.findByRole('button', { name: 'Copia come mappa libera' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
     await vi.waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Copia come mappa libera' })).not.toBeInTheDocument(),
     );
 
-    await user.click(screen.getByRole('button', { name: 'Impostazioni della mappa' }));
+    await user.click(screen.getByRole('button', { name: /^Azioni per/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /Impostazioni della mappa/ }));
     await user.click(screen.getByRole('radio', { name: '1' }));
     await screen.findByRole('status');
     await user.click(screen.getByRole('button', { name: 'Salva' }));
@@ -302,7 +304,7 @@ describe('MentionMapPage', () => {
     wideScreen();
     render(true);
     expect(await screen.findByTestId('board')).toHaveAttribute('data-editable', 'false');
-    expect(screen.queryByRole('button', { name: 'Impostazioni della mappa' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Azioni per/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/sola lettura/)).not.toBeInTheDocument();
   });
 

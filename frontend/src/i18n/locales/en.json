@@ -38,7 +38,10 @@
     "decline": "Decline",
     "requestTooLarge": "This upload is too large.",
     "pageError": "Something went wrong while showing this page.",
-    "reload": "Reload"
+    "reload": "Reload",
+    "actions": "Actions",
+    "breadcrumb": "Breadcrumb",
+    "allTools": "All tools"
   },
   "roles": {
     "master": "Master",
@@ -148,7 +151,9 @@
     "readOnly": "The demo is read-only: sign in to create your own Room.",
     "unavailable": "The demo needs site storage, which this browser is blocking.",
     "accountNotice": "In the demo there is no account: sign in to have your own.",
-    "restartTour": "Restart tour"
+    "restartTour": "Restart tour",
+    "short": "Demo",
+    "menu": "Demo options"
   },
   "tour": {
     "counter": "{{current}} of {{total}}",
@@ -576,8 +581,6 @@
     "noMatchForTags_other": "No Documents with these Tags.",
     "showAll": "Show all",
     "filterByTag": "Filter by Tag",
-    "hideControls": "Hide filters and settings",
-    "showControls": "Show filters and settings",
     "owners": "Owners",
     "ownersLine": "Owners: {{names}}",
     "addOwner": "Add Owner",
@@ -654,7 +657,6 @@
   },
   "versions": {
     "action": "History",
-    "actionFor": "History: {{name}}",
     "title": "History: {{name}}",
     "loadFailed": "Couldn't load the history.",
     "empty": "No revisions.",
@@ -1838,7 +1840,6 @@
   },
   "roomLanding": {
     "home": "Room home",
-    "kicker": "Home",
     "sections": "Sections",
     "pages": {
       "documents": "Documents",
@@ -2306,6 +2307,41 @@
       "running": "Running: {{value}}",
       "done": "Done (7 days): {{value}}",
       "failed": "Failed (7 days): {{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "Share",
+      "importExport": "Import and export",
+      "contents": "Contents",
+      "room": "Room",
+      "view": "View",
+      "export": "Export",
+      "import": "Import",
+      "map": "Map"
+    },
+    "describe": {
+      "importDocuments": "JSON, Markdown or an Obsidian vault",
+      "exportRoom": "JSON, Markdown or a PDF to print",
+      "generateMentions": "Links Document names in the texts",
+      "exportDocument": "PDF, Markdown or a file to import again",
+      "generateMentionsDocument": "Link the names of other Documents in this text",
+      "importGeographicMap": "From a geographic map JSON file",
+      "mentionMapSettings": "Depth, copy as a free map, deletion"
+    }
+  },
+  "tools": {
+    "title": "Tools",
+    "description": "Import, export and manage the Room from one place.",
+    "import": "Import",
+    "export": "Export",
+    "open": "Open",
+    "tags": "Tags and grouping",
+    "describe": {
+      "tags": "In the Room's setup",
+      "invite": "A link that lets new members in",
+      "duplicate": "A copy with Documents, Notes, Tags and maps",
+      "leave": "Leave the Room; you will no longer see it"
     }
   }
 }

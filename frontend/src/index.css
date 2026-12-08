@@ -555,11 +555,11 @@ html body[data-scroll-locked] {
   gap: var(--mantine-spacing-md);
 }
 
+/* The Document sits on the page like every other page, with no card around
+   it (ticket 84 Decision 6): its heading is the page heading. */
 .document-detail-card {
-  overflow: hidden;
-  background: var(--bg-surface);
-  border-top: 2px solid var(--border-default);
-  box-shadow: 0 18px 48px rgb(0 0 0 / 14%);
+  width: 100%;
+  min-width: 0;
 }
 
 .document-detail-shell {
@@ -597,47 +597,23 @@ html body[data-scroll-locked] {
   }
 }
 
-/* On a phone the actions sit on a line of their own, top right, instead of a row
-   of their own under the name; the name and subtitle below keep the full width
-   (Andrea, 2026-10-29). */
+/* On a phone the breadcrumb, name and subtitle keep the full width, and the
+   badges, read-aloud, "Modifica" and Actions follow on a row of their own under
+   them, as in the ticket 84 mockup (Decision 8): the labelled buttons no longer
+   fit beside the breadcrumb. */
 @media (max-width: 48em) {
   .document-detail-heading.mantine-Group-root {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: var(--mantine-spacing-xs);
+    flex-wrap: wrap;
+    row-gap: var(--mantine-spacing-sm);
   }
 
   .document-detail-titles {
-    display: contents;
+    flex-basis: 100%;
   }
 
   .document-detail-heading .document-detail-meta {
-    grid-area: 1 / 2;
+    justify-content: flex-start;
   }
-
-  .document-detail-title,
-  .document-detail-subtitle {
-    grid-column: 1 / -1;
-  }
-
-  .document-detail-title {
-    margin-top: var(--mantine-spacing-xs);
-  }
-}
-
-.document-detail-meta {
-  padding: 3px;
-  background: var(--bg-raised);
-  border: 1px solid var(--border-default);
-  border-radius: var(--mantine-radius-md);
-}
-
-.document-detail-mobile-actions {
-  padding: var(--mantine-spacing-xs);
-  background: var(--bg-raised);
-  border: 1px solid var(--border-default);
-  border-radius: var(--mantine-radius-md);
 }
 
 .document-body-text {
@@ -838,39 +814,23 @@ html body[data-scroll-locked] {
 /* The Documents list: 1, 2 then 3 columns like the Rooms list, and more on
    very wide screens (Andrea, 2026-10-03: on a 3440px monitor three cards
    were each over 1000px wide, and the square image floor made them huge). */
+/* The grid sits in a `CardGrid` wrapper, the size container its columns ask
+   about (ticket 84): the space the grid has, not the screen, so the left half
+   of the split view drops to fewer columns. The thresholds are the old screen
+   widths less the page's side margins and Index tab (~6em). */
+.card-grid-scope {
+  container-type: inline-size;
+}
+
 .documents-grid {
   display: grid;
   gap: var(--mantine-spacing-lg);
   grid-template-columns: minmax(0, 1fr);
 }
 
-.documents-controls-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--mantine-radius-sm);
-  transition:
-    color 120ms ease,
-    border-color 120ms ease,
-    background-color 120ms ease;
-}
-
-.documents-controls-toggle:hover,
-.documents-controls-toggle:focus-visible {
-  color: var(--text-primary);
-  border-color: var(--accent-primary);
-  background: var(--bg-raised);
-}
-
+/* Ticket 84 Decision 11: the filters are a plain row under the heading, always in view. */
 .documents-controls-panel {
-  padding: var(--mantine-spacing-md);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-default);
-  border-left: 2px solid var(--text-muted);
-  border-radius: var(--mantine-radius-md);
+  row-gap: var(--mantine-spacing-xs);
 }
 
 .documents-create-action {
@@ -950,31 +910,31 @@ html body[data-scroll-locked] {
   pointer-events: none;
 }
 
-@media (min-width: 48em) {
+@container (min-width: 42em) {
   .documents-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 75em) {
+@container (min-width: 69em) {
   .documents-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 120em) {
+@container (min-width: 114em) {
   .documents-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 160em) {
+@container (min-width: 154em) {
   .documents-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 200em) {
+@container (min-width: 194em) {
   .documents-grid {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
@@ -1247,7 +1207,6 @@ html body[data-scroll-locked] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .documents-controls-toggle,
   .document-group-toggle,
   .block-heading-toggle,
   .document-card,
@@ -1737,7 +1696,9 @@ html body[data-scroll-locked] {
 
 /* Spec 49 Decision 3: badges follow the text, two pixels larger per size than
    Mantine's 9-13px, and tall enough for a 14px icon. */
+/* Ticket 84 Decision 13: every badge is square, at the app's 4px radius. */
 .mantine-Badge-root {
+  --badge-radius: var(--mantine-radius-sm);
   --badge-fz-xs: 11px;
   --badge-fz-sm: 12px;
   --badge-fz-md: 13px;
@@ -1905,4 +1866,23 @@ html body[data-scroll-locked] {
   outline: 2px solid var(--accent-glossary);
   outline-offset: 2px;
   border-radius: 2px;
+}
+
+/* Ticket 84 Decision 4: with a Document open beside the page, each half
+   scrolls on its own, its scrollbar on its own right edge, and the wheel at
+   the end of one half never moves the other or the page. */
+.split-view-independent .split-pane-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.split-view-independent aside {
+  overscroll-behavior: contain;
+}
+
+/* The page's own bar is hidden until it scrolls (`html` above, inherited);
+   the halves' bars always show, so each says it scrolls. */
+.split-view-independent .split-pane-scroll,
+.split-view-independent aside {
+  scrollbar-color: rgb(155 139 163 / 50%) transparent;
 }

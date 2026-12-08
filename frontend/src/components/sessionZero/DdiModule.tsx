@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { TrailLink } from '../TrailLink';
 import { Alert, Badge, Box, Button, Group, Loader, Paper, Select, Stack, Text, Title } from '@mantine/core';
 import { CheckIcon } from '@phosphor-icons/react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -220,7 +220,7 @@ function DdiDocument({ roomId, documentId }: { roomId: string; documentId: strin
             {name}
           </Title>
           <Button
-            component={Link}
+            component={TrailLink}
             to={`/rooms/${roomId}/documents/${documentId}`}
             size="compact-sm"
             variant="light"

@@ -7,13 +7,11 @@ import {
   NumberInput,
   Stack,
   Text,
-  Title,
   UnstyledButton,
-  VisuallyHidden,
 } from '@mantine/core';
-import { DotsThreeVerticalIcon, PaperPlaneTiltIcon, TimerIcon } from '@phosphor-icons/react';
+import { PaperPlaneTiltIcon, TimerIcon, TrashIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
-import { LabeledActionIcon } from '../LabeledActionIcon';
+import { ActionsMenu } from '../ActionsMenu';
 import {
   MAX_CARDS_PER_BOARD,
   TIMER_MAX_MIN,
@@ -41,8 +39,8 @@ interface SessionZeroHeaderProps extends TimerChipProps {
  * Everything above the boards on one line (spec 46d Decision 4): the session
  * selector, which names the page, the timer chip, "Publish drafts (N)" while
  * the viewer has some and, on the right for the Master, "New session" and a
- * "⋮" to delete the Session 0. Wraps on a phone. The page's `h1` is for
- * screen readers only: the selector already says which session this is.
+ * the Actions menu to delete the Session 0 (ticket 84). Wraps on a phone. The
+ * page's `h1` is the page heading above (ticket 84 Decision 6).
  */
 export function SessionZeroHeader({ readAtMs, onPick }: SessionZeroHeaderProps) {
   const { t } = useTranslation();
@@ -52,27 +50,30 @@ export function SessionZeroHeader({ readAtMs, onPick }: SessionZeroHeaderProps) 
   const open = board.rounds.find((round) => round.id === board.roundId)?.closedAt === null;
   return (
     <Group gap="xs" className="sz-header" data-tour="session-zero">
-      <VisuallyHidden>
-        <Title order={1}>{t('sessionZero.title')}</Title>
-      </VisuallyHidden>
       <SessionPicker onPick={onPick} />
       <TimerChip readAtMs={readAtMs} />
       {writable && open && <PublishAll />}
       {manage && (
         <Group gap="xs" wrap="nowrap" ml="auto">
           {open && <NewSession />}
-          <Menu position="bottom-end" shadow="md">
-            <Menu.Target>
-              <LabeledActionIcon variant="subtle" color="gray" aria-label={t('sessionZero.actions')}>
-                <DotsThreeVerticalIcon size={24} />
-              </LabeledActionIcon>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Item color="danger" onClick={() => setDeleting(true)}>
-                {t('sessionZero.delete.action')}
-              </Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
+          {/* Ticket 84 Decision 8: the grouped Actions menu of every page. */}
+          <ActionsMenu
+            aria-label={t('sessionZero.actions')}
+            groups={[
+              {
+                key: 'danger',
+                items: [
+                  {
+                    key: 'delete',
+                    label: t('sessionZero.delete.action'),
+                    icon: <TrashIcon size={18} />,
+                    onClick: () => setDeleting(true),
+                    danger: true,
+                  },
+                ],
+              },
+            ]}
+          />
         </Group>
       )}
       {deleting && (

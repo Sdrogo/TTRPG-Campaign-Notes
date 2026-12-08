@@ -38,7 +38,10 @@
     "decline": "거절",
     "requestTooLarge": "업로드 크기가 너무 큽니다.",
     "pageError": "이 페이지를 표시하는 중에 문제가 발생했습니다.",
-    "reload": "새로고침"
+    "reload": "새로고침",
+    "actions": "작업",
+    "breadcrumb": "이동 경로",
+    "allTools": "모든 도구"
   },
   "roles": {
     "master": "Master",
@@ -148,7 +151,9 @@
     "readOnly": "데모는 읽기 전용입니다. 로그인하여 나만의 룸을 만드세요.",
     "unavailable": "데모에는 사이트 데이터가 필요하지만 이 브라우저가 차단하고 있습니다.",
     "accountNotice": "데모에는 계정이 없습니다. 로그인하면 나만의 계정을 가질 수 있습니다.",
-    "restartTour": "투어 다시 보기"
+    "restartTour": "투어 다시 보기",
+    "short": "데모",
+    "menu": "데모 옵션"
   },
   "tour": {
     "counter": "{{current}} / {{total}}",
@@ -575,8 +580,6 @@
     "noMatchForTags_other": "이 태그의 문서가 없습니다.",
     "showAll": "모두 보기",
     "filterByTag": "태그로 필터",
-    "hideControls": "필터와 설정 숨기기",
-    "showControls": "필터와 설정 보기",
     "owners": "Owner",
     "ownersLine": "Owner: {{names}}",
     "addOwner": "Owner 추가",
@@ -652,7 +655,6 @@
   },
   "versions": {
     "action": "기록",
-    "actionFor": "기록: {{name}}",
     "title": "기록: {{name}}",
     "loadFailed": "기록을 불러오지 못했습니다.",
     "empty": "버전이 없습니다.",
@@ -1791,7 +1793,6 @@
   },
   "roomLanding": {
     "home": "룸 홈",
-    "kicker": "홈",
     "sections": "섹션",
     "pages": {
       "documents": "문서",
@@ -2249,6 +2250,41 @@
       "running": "진행 중: {{value}}",
       "done": "완료(7일): {{value}}",
       "failed": "실패(7일): {{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "공유",
+      "importExport": "가져오기 및 내보내기",
+      "contents": "콘텐츠",
+      "room": "룸",
+      "view": "보기",
+      "export": "내보내기",
+      "import": "가져오기",
+      "map": "지도"
+    },
+    "describe": {
+      "importDocuments": "JSON, Markdown 또는 Obsidian 보관소",
+      "exportRoom": "JSON, Markdown 또는 인쇄용 PDF",
+      "generateMentions": "본문 속 문서 이름을 연결합니다",
+      "exportDocument": "PDF, Markdown 또는 다시 가져올 파일",
+      "generateMentionsDocument": "이 본문에서 다른 문서 이름을 연결합니다",
+      "importGeographicMap": "지리 지도 JSON 파일에서",
+      "mentionMapSettings": "깊이, 자유 지도로 복사, 삭제"
+    }
+  },
+  "tools": {
+    "title": "도구",
+    "description": "한곳에서 룸을 가져오고, 내보내고, 관리합니다.",
+    "import": "가져오기",
+    "export": "내보내기",
+    "open": "열기",
+    "tags": "태그와 그룹",
+    "describe": {
+      "tags": "룸 설정에서",
+      "invite": "새 멤버를 들이는 링크",
+      "duplicate": "문서, 노트, 태그, 지도가 담긴 사본",
+      "leave": "룸에서 나가면 더 이상 보이지 않습니다"
     }
   }
 }

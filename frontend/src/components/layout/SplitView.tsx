@@ -15,6 +15,11 @@ const DIVIDER_WIDTH = 8;
  * remounts what the left one shows (a map keeps its zoom, spec 58).
  * With `fitRight`, the right pane takes the left one's height and no more
  * (`--split-pane-max-height`, read by the panes).
+ *
+ * Without it, an open split fills the screen below its top edge and each half
+ * scrolls on its own, with its own scrollbar on its own right edge, the
+ * window no longer scrolling (ticket 84 Decision 4); the page's scroll
+ * position carries over to the left half on opening and back on closing.
  */
 export function SplitView({
   left,
@@ -38,6 +43,28 @@ export function SplitView({
   const [width, setWidth] = useState(0);
   const shown = clampRatio(ratio, width);
   const open = right !== null;
+  const independent = open && !fitRight;
+  // How far the split starts below the top of the screen while it scrolls on its own.
+  const [top, setTop] = useState(0);
+  const leftPane = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!independent) return;
+    const element = container.current!;
+    const carried = window.scrollY;
+    window.scrollTo(0, 0);
+    const measure = () => setTop(element.getBoundingClientRect().top);
+    measure();
+    leftPane.current!.scrollTop = carried;
+    window.addEventListener('resize', measure);
+    const left = leftPane.current!;
+    return () => {
+      window.removeEventListener('resize', measure);
+      const back = left.scrollTop;
+      // After the halves are back in the page's flow.
+      requestAnimationFrame(() => window.scrollTo(0, back));
+    };
+  }, [independent]);
 
   useLayoutEffect(() => {
     const element = container.current!;
@@ -74,9 +101,21 @@ export function SplitView({
   };
 
   return (
-    <Box ref={container} style={{ display: 'flex', alignItems: 'stretch', width: '100%' }}>
+    <Box
+      ref={container}
+      className={independent ? 'split-view split-view-independent' : 'split-view'}
+      style={{
+        display: 'flex',
+        alignItems: 'stretch',
+        width: '100%',
+        // Down to the page's bottom padding, so the window has nothing left to scroll.
+        height: independent ? `calc(100dvh - ${top}px - var(--mantine-spacing-md))` : undefined,
+      }}
+    >
       <Box
+        ref={leftPane}
         pr={open ? 8 : 0}
+        className={independent ? 'split-pane-scroll' : undefined}
         style={{
           width: open ? `calc(${shown * 100}% - ${DIVIDER_WIDTH / 2}px)` : '100%',
           minWidth: 0,
@@ -130,7 +169,8 @@ export function SplitView({
               </Box>
             </Box>
           ) : (
-            <Box pl={8} style={{ flex: 1, minWidth: 0 }}>
+            // The pane's own box scrolls (`DocumentSidePane`), at the half's full height.
+            <Box pl={8} style={{ flex: 1, minWidth: 0, ['--split-pane-max-height' as string]: '100%' }}>
               {right}
             </Box>
           )}

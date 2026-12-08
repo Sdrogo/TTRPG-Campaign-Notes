@@ -1,5 +1,5 @@
 import { Anchor, Group, Stack, Text } from '@mantine/core';
-import { Link } from 'react-router-dom';
+import { TrailLink } from '../TrailLink';
 import { useTranslation } from 'react-i18next';
 import { useMyReveals } from '../../hooks/useReveals';
 import { formatRelativeTime } from '../../lib/time';
@@ -34,7 +34,7 @@ export function RevealsSection() {
           <Group key={reveal.id} component="li" justify="space-between" wrap="nowrap" gap="sm">
             <Stack gap={0} style={{ minWidth: 0 }}>
               <Anchor
-                component={Link}
+                component={TrailLink}
                 to={`/rooms/${reveal.roomId}/documents/${reveal.documentId}${anchor(reveal)}`}
                 fw={600}
                 style={{ overflowWrap: 'anywhere' }}

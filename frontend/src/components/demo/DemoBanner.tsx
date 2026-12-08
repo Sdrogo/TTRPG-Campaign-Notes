@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { Button, Group, SegmentedControl, Text } from '@mantine/core';
-import { FlaskIcon } from '@phosphor-icons/react';
+import { Button, Group, Menu, SegmentedControl, Text } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
+import { DotsThreeVerticalIcon, FlaskIcon } from '@phosphor-icons/react';
+import { LabeledActionIcon } from '../LabeledActionIcon';
 import { useQueryClient } from '@tanstack/react-query';
 import { matchPath, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +25,8 @@ const PREVIEW_PAGES = ['/rooms/:roomId/documents/*', '/rooms/:roomId/maps/*'];
  * The bar under the top bar while the Demo is on (spec 45_2, Decision 13):
  * what this is, who the visitor sees the Room as (the Master, or a Player
  * through spec 22b's preview), the guided tour (spec 45_3) and the ways out.
+ * On a phone it keeps to one line (ticket 84 Decision 12): "Demo", the viewer
+ * switch and a "⋮" holding the tour and the ways out.
  */
 export function DemoBanner() {
   const { t, i18n } = useTranslation();
@@ -30,6 +34,7 @@ export function DemoBanner() {
   const queryClient = useQueryClient();
   const viewAs = useViewAs();
   const goToStep = useGoToTourStep();
+  const wide = useMediaQuery('(min-width: 48em)', true);
 
   // The sample content follows the UI language (Italian or English): a
   // change of language reloads it.
@@ -49,6 +54,49 @@ export function DemoBanner() {
     window.location.assign(userId === 'master' ? pathname : `${pathname}?${VIEW_AS_PARAM}=${userId}`);
   };
 
+  const viewerSwitch = (
+    <SegmentedControl
+      size="xs"
+      aria-labelledby={wide ? 'demo-view-as' : undefined}
+      aria-label={wide ? undefined : t('demo.viewAs')}
+      value={viewAs?.userId ?? 'master'}
+      onChange={switchTo}
+      data={[
+        { value: 'master', label: t('roles.master') },
+        ...DEMO_PLAYERS.map((player) => ({ value: player.id, label: player.name })),
+      ]}
+    />
+  );
+
+  if (!wide) {
+    return (
+      <Group className="demo-banner" role="status" justify="space-between" gap="xs" px="sm" py={6} wrap="nowrap">
+        <Group gap={6} wrap="nowrap">
+          <FlaskIcon size={20} aria-hidden="true" style={{ flexShrink: 0 }} />
+          <Text size="sm" fw={600} title={t('demo.banner')}>
+            {t('demo.short')}
+          </Text>
+        </Group>
+        <Group gap={4} wrap="nowrap" data-tour="view-as">
+          {viewerSwitch}
+          <Menu position="bottom-end" shadow="md">
+            <Menu.Target>
+              <LabeledActionIcon variant="subtle" color="gray" aria-label={t('demo.menu')}>
+                <DotsThreeVerticalIcon size={20} />
+              </LabeledActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item onClick={() => goToStep(0)}>{t('demo.restartTour')}</Menu.Item>
+              <Menu.Item onClick={() => exitDemo('/')}>{t('demo.exit')}</Menu.Item>
+              <Menu.Item onClick={() => exitDemo('/#sign-in')}>{t('landing.signIn')}</Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
+        </Group>
+        <DemoTour />
+      </Group>
+    );
+  }
+
   return (
     <Group className="demo-banner" role="status" justify="space-between" gap="xs" px="sm" py={6}>
       <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
@@ -62,16 +110,7 @@ export function DemoBanner() {
           <Text size="sm" c="dimmed" component="span" id="demo-view-as">
             {t('demo.viewAs')}
           </Text>
-          <SegmentedControl
-            size="xs"
-            aria-labelledby="demo-view-as"
-            value={viewAs?.userId ?? 'master'}
-            onChange={switchTo}
-            data={[
-              { value: 'master', label: t('roles.master') },
-              ...DEMO_PLAYERS.map((player) => ({ value: player.id, label: player.name })),
-            ]}
-          />
+          {viewerSwitch}
         </Group>
         <Button size="compact-sm" variant="default" onClick={() => goToStep(0)}>
           {t('demo.restartTour')}

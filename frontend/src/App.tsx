@@ -44,6 +44,9 @@ const RelationshipMapPage = lazy(() =>
 const RoomClocksPage = lazy(() =>
   import('./pages/RoomClocksPage').then((m) => ({ default: m.RoomClocksPage })),
 );
+const RoomToolsPage = lazy(() =>
+  import('./pages/RoomToolsPage').then((m) => ({ default: m.RoomToolsPage })),
+);
 const RoomGlossaryPage = lazy(() =>
   import('./pages/RoomGlossaryPage').then((m) => ({ default: m.RoomGlossaryPage })),
 );
@@ -106,7 +109,7 @@ function App() {
         <Route path="/rooms/:roomId/session-zero" element={<SessionZeroPage />} />
         <Route path="/rooms/:roomId/clocks" element={<RoomClocksPage />} />
         <Route path="/rooms/:roomId/glossary" element={<RoomGlossaryPage />} />
-        <Route path="/rooms/:roomId/glossary" element={<RoomGlossaryPage />} />
+        <Route path="/rooms/:roomId/tools" element={<RoomToolsPage />} />
       </Routes>
       </Suspense>
       </PageErrorBoundary>
