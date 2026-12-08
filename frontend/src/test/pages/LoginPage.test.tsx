@@ -36,6 +36,14 @@ beforeEach(() => {
 });
 
 describe('LoginPage (ticket 85_3)', () => {
+  it('waits on a loader while the session is resolving', () => {
+    sessionMock.mockReturnValue({ session: null, loading: true } as SessionState);
+
+    const { container } = renderLogin();
+
+    expect(container.querySelector('.mantine-Loader-root')).toBeInTheDocument();
+  });
+
   it('offers every enabled provider, Google filled first', () => {
     renderLogin();
 

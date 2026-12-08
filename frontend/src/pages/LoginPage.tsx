@@ -53,7 +53,7 @@ export function LoginPage() {
                 {t('auth.signInFailed')}
               </Alert>
             )}
-            <SignInButtons fullWidth />
+            <SignInButtons />
             <Group justify="space-between" pt="sm" className="login-panel-footer">
               <Anchor component={Link} to="/" size="sm" c="dimmed">
                 <Group gap={6} wrap="nowrap" component="span">

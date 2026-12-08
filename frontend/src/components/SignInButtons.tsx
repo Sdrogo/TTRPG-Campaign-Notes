@@ -9,12 +9,7 @@ import { signIn } from '../lib/auth';
  * one remembers that a sign-in is under way, so the return to the site
  * origin can go on to the page it started from (ticket 85).
  */
-interface SignInButtonsProps {
-  /** Fill the width of the panel they sit in (the sign-in page) instead of 320 px. */
-  fullWidth?: boolean;
-}
-
-export function SignInButtons({ fullWidth = false }: SignInButtonsProps) {
+export function SignInButtons() {
   const { t } = useTranslation();
 
   const signInWith = (provider: AuthProvider) => {
@@ -25,7 +20,7 @@ export function SignInButtons({ fullWidth = false }: SignInButtonsProps) {
   };
 
   return (
-    <Stack gap="sm" w="100%" maw={fullWidth ? undefined : 320}>
+    <Stack gap="sm" w="100%">
       {AUTH_PROVIDERS.map((provider) => (
         <Button
           key={provider.id}

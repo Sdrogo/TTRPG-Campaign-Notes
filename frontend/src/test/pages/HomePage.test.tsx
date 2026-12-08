@@ -1,4 +1,5 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '../../lib/apiClient';
@@ -281,5 +282,53 @@ describe('HomePage for a signed-in user (ticket 85_1)', () => {
     expect(screen.getAllByRole('button', { name: 'Crea Stanza' })).toHaveLength(2);
     expect(screen.getByRole('link', { name: 'Prova la demo guidata' })).toHaveAttribute('href', '/demo');
     expect(screen.queryByRole('link', { name: /Tutte le Stanze/ })).not.toBeInTheDocument();
+  });
+
+  it('shows each Room image as its thumbnail', async () => {
+    signedIn();
+    serve([myRoom('r1', 'Con immagine', { room: { image_url: 'https://img.example/r1.webp' } })]);
+    const { container } = renderHome();
+
+    await screen.findByRole('region', { name: 'Da Master' });
+    expect(container.querySelector('img.home-room-thumb')).toHaveAttribute('src', 'https://img.example/r1.webp');
+  });
+
+  it('says so when every Room is archived', async () => {
+    signedIn();
+    serve([myRoom('r1', 'Vecchia', { room: { status: 'archived' } })]);
+    renderHome();
+
+    expect(await screen.findByText('Tutte le tue Stanze sono archiviate.')).toBeInTheDocument();
+    expect(screen.getByText('1 Stanza archiviata')).toBeInTheDocument();
+  });
+
+  it('says when the Rooms cannot be loaded', async () => {
+    signedIn();
+    fetchMock.mockImplementation(async (path: string) => {
+      if (path === '/rooms') throw new Error('down');
+      return [];
+    });
+    renderHome();
+
+    expect(await screen.findByText('Errore nel caricamento delle Stanze.')).toBeInTheDocument();
+    // No profile name yet: the plain heading.
+    expect(screen.getByRole('heading', { level: 1, name: 'La tua home' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['the heading', 0],
+    ['the empty card', 1],
+  ])('opens the Create Room dialog from %s', async (_where, index) => {
+    const user = userEvent.setup();
+    signedIn();
+    serve([]);
+    renderHome();
+
+    await screen.findByRole('heading', { name: 'Guidi una campagna?' });
+    await user.click(screen.getAllByRole('button', { name: 'Crea Stanza' })[index]);
+    expect(await screen.findByRole('dialog', { name: 'Crea una Stanza' })).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });

@@ -30,6 +30,9 @@ describe('recentRooms (ticket 85 Decision 5)', () => {
     localStorage.setItem('ttrpg.recentRooms', '{not json');
     expect(readRecentRooms()).toEqual([]);
 
+    localStorage.setItem('ttrpg.recentRooms', '{}');
+    expect(readRecentRooms()).toEqual([]);
+
     localStorage.setItem('ttrpg.recentRooms', JSON.stringify(['a', 3, null]));
     expect(readRecentRooms()).toEqual(['a']);
   });
