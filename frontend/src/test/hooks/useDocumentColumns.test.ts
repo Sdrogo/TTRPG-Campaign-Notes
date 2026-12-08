@@ -23,9 +23,10 @@ function sized(element: HTMLElement, size: () => { width?: number; height?: numb
 
 let width = 1600;
 let asideHeight = 300;
+let textHeight = 1000;
 const body = sized(document.createElement('div'), () => ({ width }));
 const aside = sized(document.createElement('div'), () => ({ height: asideHeight }));
-const text = sized(document.createElement('div'), () => ({ height: 1000 }));
+const text = sized(document.createElement('div'), () => ({ height: textHeight }));
 text.innerHTML = '<div class="note-item"></div><div class="note-item"></div>';
 const [noteA, noteB] = Array.from(text.querySelectorAll<HTMLElement>('.note-item'));
 sized(noteA, () => ({ top: 100 }));
@@ -46,6 +47,7 @@ beforeEach(() => {
   callbacks = [];
   width = 1600;
   asideHeight = 300;
+  textHeight = 1000;
   vi.stubGlobal('ResizeObserver', ResizeObserverMock);
 });
 
@@ -77,6 +79,18 @@ describe('useDocumentColumns (ticket 86)', () => {
     expect(result.current.split).toEqual({ index: 1, block: 0 });
 
     asideHeight = 2000;
+    resize();
+    expect(result.current.split).toBeNull();
+  });
+
+  it('measures again when the text itself changes height, not for its own split', () => {
+    const { result } = render();
+    resize();
+    resize();
+    expect(result.current.split).toEqual({ index: 1, block: 0 });
+
+    // A web font or an image in a Note: the text grows, the split moves.
+    textHeight = 400;
     resize();
     expect(result.current.split).toBeNull();
   });

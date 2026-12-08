@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { chooseSplit, COLUMNS_MIN_WIDTH, splitCandidates, type NoteSplit } from '../lib/documentColumns';
 
 // The space between the images and the text under them, as in index.css
@@ -32,33 +32,49 @@ export function useDocumentColumns(
   const columns = enabled && layout.wide;
   // Until measured for this layout and content, the whole text is on the left.
   const fresh = measured?.round === layout.round && measured.content === content;
+  // The text heights this hook's own renders produce (the whole text on the
+  // left, then split): any other height is the text itself changing (a web
+  // font, an image in a Note, a Note edited in place) and is measured again.
+  const ownHeights = useRef<number[]>([]);
 
   useLayoutEffect(() => {
     const bodyElement = body.current;
     const asideElement = aside.current;
-    if (!enabled || !bodyElement || !asideElement) return;
+    const textElement = text.current;
+    if (!enabled || !bodyElement || !asideElement || !textElement) return;
     let width = -1;
     let asideHeight = -1;
     const observer = new ResizeObserver(() => {
       const nextWidth = bodyElement.getBoundingClientRect().width;
       const nextAsideHeight = asideElement.getBoundingClientRect().height;
-      if (nextWidth === width && nextAsideHeight === asideHeight) return;
+      const textHeight = textElement.getBoundingClientRect().height;
+      if (
+        nextWidth === width &&
+        nextAsideHeight === asideHeight &&
+        ownHeights.current.includes(textHeight)
+      ) {
+        return;
+      }
       width = nextWidth;
       asideHeight = nextAsideHeight;
+      ownHeights.current = [];
       setLayout((current) => ({ wide: nextWidth >= COLUMNS_MIN_WIDTH, round: current.round + 1 }));
     });
     observer.observe(bodyElement);
     observer.observe(asideElement);
+    observer.observe(textElement);
     return () => observer.disconnect();
-  }, [enabled, body, aside]);
+  }, [enabled, body, text, aside]);
 
   // Measures the page as rendered with the whole text on the left.
   useLayoutEffect(() => {
     if (!columns || fresh) return;
     const textElement = text.current!;
+    const textHeight = textElement.getBoundingClientRect().height;
+    ownHeights.current.push(textHeight);
     const split = chooseSplit(
       splitCandidates(textElement),
-      textElement.getBoundingClientRect().height,
+      textHeight,
       aside.current!.getBoundingClientRect().height,
       REST_GAP,
     );
@@ -68,5 +84,11 @@ export function useDocumentColumns(
     setMeasured({ round: layout.round, content, split });
   }, [columns, fresh, layout.round, content, text, aside]);
 
-  return { columns, split: columns && fresh ? measured.split : null };
+  // Once split, the left column's new height is this hook's own too.
+  const split = columns && fresh ? measured.split : null;
+  useLayoutEffect(() => {
+    if (split) ownHeights.current.push(text.current!.getBoundingClientRect().height);
+  }, [split, text]);
+
+  return { columns, split };
 }

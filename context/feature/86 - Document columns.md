@@ -119,4 +119,7 @@
 - The columns are off while the Document is edited and whenever a pane is
   open (`?side=`), on the Document page too, not only inside the pane.
 - Inline single-Note editing (until ticket 87 removes it) stays possible in
-  either column; the split is measured again when the Document changes.
+  either column. The split is measured again when the Document changes and
+  when the text changes height by itself (a web font, an image in a Note, a
+  Note edited in place): the hook observes the text too and ignores the
+  heights its own split produces.
