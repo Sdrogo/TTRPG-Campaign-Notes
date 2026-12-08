@@ -51,6 +51,12 @@
      muted italics, "La maledizione (continua)". The columns may still end
      at different heights, since a paragraph is never cut. The description
      always stays at the top left.
+   - **Justified text** (product owner, 2026-12-08: "userei anche la
+     disposizione giustificata del testo"): descriptions and Notes in the
+     columns are `text-align: justify` with `hyphens: auto` (the browser
+     hyphenates in the UI language, already set on `<html lang>`), so the
+     narrower columns don't open gaps between words. Headings, lists'
+     bullets and the info panel stay left-aligned.
    - **Reading only**: in edit mode (ticket 87's form) the page is one
      column, as today.
    - How: `DocumentView` measures the heights (description, each Note, the
