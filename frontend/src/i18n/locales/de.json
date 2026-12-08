@@ -151,7 +151,9 @@
     "readOnly": "Die Demo ist schreibgeschützt: Melde dich an, um deinen eigenen Raum zu erstellen.",
     "unavailable": "Die Demo braucht Websitedaten, die dieser Browser blockiert.",
     "accountNotice": "In der Demo gibt es kein Konto: Melde dich an, um dein eigenes zu haben.",
-    "restartTour": "Tour neu starten"
+    "restartTour": "Tour neu starten",
+    "short": "Demo",
+    "menu": "Demo-Optionen"
   },
   "tour": {
     "counter": "{{current}} von {{total}}",

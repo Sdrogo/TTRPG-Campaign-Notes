@@ -151,7 +151,9 @@
     "readOnly": "La demo es de solo lectura: inicia sesión para crear tu propia Sala.",
     "unavailable": "La demo necesita los datos del sitio, que este navegador bloquea.",
     "accountNotice": "En la demo no hay cuenta: inicia sesión para tener la tuya.",
-    "restartTour": "Repetir el tour"
+    "restartTour": "Repetir el tour",
+    "short": "Demo",
+    "menu": "Opciones de la demo"
   },
   "tour": {
     "counter": "{{current}} de {{total}}",

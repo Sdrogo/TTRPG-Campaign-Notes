@@ -151,7 +151,9 @@
     "readOnly": "演示为只读：登录即可创建你自己的房间。",
     "unavailable": "演示需要网站数据，但此浏览器已将其阻止。",
     "accountNotice": "演示中没有账户：登录即可拥有你自己的账户。",
-    "restartTour": "重新开始导览"
+    "restartTour": "重新开始导览",
+    "short": "演示",
+    "menu": "演示选项"
   },
   "tour": {
     "counter": "第 {{current}} 步，共 {{total}} 步",

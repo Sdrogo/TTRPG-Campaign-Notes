@@ -1696,7 +1696,9 @@ html body[data-scroll-locked] {
 
 /* Spec 49 Decision 3: badges follow the text, two pixels larger per size than
    Mantine's 9-13px, and tall enough for a 14px icon. */
+/* Ticket 84 Decision 13: every badge is square, at the app's 4px radius. */
 .mantine-Badge-root {
+  --badge-radius: var(--mantine-radius-sm);
   --badge-fz-xs: 11px;
   --badge-fz-sm: 12px;
   --badge-fz-md: 13px;

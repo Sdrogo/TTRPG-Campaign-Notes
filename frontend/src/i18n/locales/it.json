@@ -151,7 +151,9 @@
     "readOnly": "La demo è in sola lettura: accedi per creare la tua Stanza.",
     "unavailable": "La demo ha bisogno dei dati del sito, che questo browser blocca.",
     "accountNotice": "Nella demo non c'è un account: accedi per avere il tuo.",
-    "restartTour": "Rivedi il tour"
+    "restartTour": "Rivedi il tour",
+    "short": "Demo",
+    "menu": "Opzioni della demo"
   },
   "tour": {
     "counter": "{{current}} di {{total}}",

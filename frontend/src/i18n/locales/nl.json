@@ -151,7 +151,9 @@
     "readOnly": "De demo is alleen-lezen: log in om je eigen Kamer te maken.",
     "unavailable": "De demo heeft sitegegevens nodig, die deze browser blokkeert.",
     "accountNotice": "In de demo is er geen account: log in om je eigen account te hebben.",
-    "restartTour": "Rondleiding opnieuw"
+    "restartTour": "Rondleiding opnieuw",
+    "short": "Demo",
+    "menu": "Demo-opties"
   },
   "tour": {
     "counter": "{{current}} van {{total}}",

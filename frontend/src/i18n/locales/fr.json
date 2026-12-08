@@ -151,7 +151,9 @@
     "readOnly": "La démo est en lecture seule : connectez-vous pour créer votre propre Salle.",
     "unavailable": "La démo a besoin des données du site, que ce navigateur bloque.",
     "accountNotice": "Dans la démo, il n'y a pas de compte : connectez-vous pour avoir le vôtre.",
-    "restartTour": "Revoir la visite"
+    "restartTour": "Revoir la visite",
+    "short": "Démo",
+    "menu": "Options de la démo"
   },
   "tour": {
     "counter": "{{current}} sur {{total}}",

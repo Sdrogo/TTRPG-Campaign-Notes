@@ -151,7 +151,9 @@
     "readOnly": "The demo is read-only: sign in to create your own Room.",
     "unavailable": "The demo needs site storage, which this browser is blocking.",
     "accountNotice": "In the demo there is no account: sign in to have your own.",
-    "restartTour": "Restart tour"
+    "restartTour": "Restart tour",
+    "short": "Demo",
+    "menu": "Demo options"
   },
   "tour": {
     "counter": "{{current}} of {{total}}",

@@ -151,7 +151,9 @@
     "readOnly": "Demo jest tylko do odczytu: zaloguj się, aby utworzyć własny Pokój.",
     "unavailable": "Demo potrzebuje danych witryny, które ta przeglądarka blokuje.",
     "accountNotice": "W demo nie ma konta: zaloguj się, aby mieć własne.",
-    "restartTour": "Uruchom przewodnik ponownie"
+    "restartTour": "Uruchom przewodnik ponownie",
+    "short": "Demo",
+    "menu": "Opcje wersji demo"
   },
   "tour": {
     "counter": "{{current}} z {{total}}",
