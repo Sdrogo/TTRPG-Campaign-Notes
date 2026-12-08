@@ -38,7 +38,10 @@
     "decline": "Refuser",
     "requestTooLarge": "Cet envoi est trop volumineux.",
     "pageError": "Un problème est survenu lors de l'affichage de cette page.",
-    "reload": "Recharger"
+    "reload": "Recharger",
+    "actions": "Actions",
+    "breadcrumb": "Fil d'Ariane",
+    "allTools": "Tous les outils"
   },
   "roles": {
     "master": "Master",
@@ -148,7 +151,9 @@
     "readOnly": "La démo est en lecture seule : connectez-vous pour créer votre propre Salle.",
     "unavailable": "La démo a besoin des données du site, que ce navigateur bloque.",
     "accountNotice": "Dans la démo, il n'y a pas de compte : connectez-vous pour avoir le vôtre.",
-    "restartTour": "Revoir la visite"
+    "restartTour": "Revoir la visite",
+    "short": "Démo",
+    "menu": "Options de la démo"
   },
   "tour": {
     "counter": "{{current}} sur {{total}}",
@@ -576,8 +581,6 @@
     "noMatchForTags_other": "Aucun Document avec ces Tags.",
     "showAll": "Tout afficher",
     "filterByTag": "Filtrer par Tag",
-    "hideControls": "Masquer les filtres et les paramètres",
-    "showControls": "Afficher les filtres et les paramètres",
     "owners": "Owners",
     "ownersLine": "Owners : {{names}}",
     "addOwner": "Ajouter un Owner",
@@ -654,7 +657,6 @@
   },
   "versions": {
     "action": "Historique",
-    "actionFor": "Historique : {{name}}",
     "title": "Historique : {{name}}",
     "loadFailed": "Impossible de charger l'historique.",
     "empty": "Aucune révision.",
@@ -1840,7 +1842,6 @@
   },
   "roomLanding": {
     "home": "Accueil de la Salle",
-    "kicker": "Accueil",
     "sections": "Sections",
     "pages": {
       "documents": "Documents",
@@ -2308,6 +2309,41 @@
       "running": "En cours : {{value}}",
       "done": "Terminées (7 jours) : {{value}}",
       "failed": "Échouées (7 jours) : {{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "Partager",
+      "importExport": "Importer et exporter",
+      "contents": "Contenu",
+      "room": "Salle",
+      "view": "Voir",
+      "export": "Exporter",
+      "import": "Importer",
+      "map": "Carte"
+    },
+    "describe": {
+      "importDocuments": "JSON, Markdown ou un coffre Obsidian",
+      "exportRoom": "JSON, Markdown ou un PDF à imprimer",
+      "generateMentions": "Relie les noms des Documents dans les textes",
+      "exportDocument": "PDF, Markdown ou un fichier à réimporter",
+      "generateMentionsDocument": "Lier les noms d'autres Documents dans ce texte",
+      "importGeographicMap": "Depuis un fichier JSON de carte géographique",
+      "mentionMapSettings": "Profondeur, copie en carte libre, suppression"
+    }
+  },
+  "tools": {
+    "title": "Outils",
+    "description": "Importer, exporter et gérer la Salle depuis un seul endroit.",
+    "import": "Importer",
+    "export": "Exporter",
+    "open": "Ouvrir",
+    "tags": "Tags et regroupement",
+    "describe": {
+      "tags": "Dans la configuration de la Salle",
+      "invite": "Un lien pour faire entrer de nouveaux membres",
+      "duplicate": "Une copie avec Documents, Notes, Tags et cartes",
+      "leave": "Quitter la Salle ; vous ne la verrez plus"
     }
   }
 }

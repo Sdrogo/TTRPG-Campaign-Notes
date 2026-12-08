@@ -1,28 +1,28 @@
 import { useState } from 'react';
-import { ActionIcon, Group, Menu, Tooltip } from '@mantine/core';
-import { Link, useNavigate } from 'react-router-dom';
+import { Button, Group, Menu } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
+import { useNavigate } from 'react-router-dom';
 import {
-  DotsThreeVerticalIcon,
+  CopyIcon,
   DownloadSimpleIcon,
   EyeIcon,
   GearIcon,
   MagicWandIcon,
-  MapTrifoldIcon,
   SignOutIcon,
-  StickerIcon,
   UploadSimpleIcon,
   UserPlusIcon,
 } from '@phosphor-icons/react';
 import { memberDisplayName } from '../lib/members';
 import { VIEW_AS_PARAM } from '../lib/viewAs';
 import type { Member } from '../types/member';
+import { ActionsMenu } from './ActionsMenu';
+import { DuplicateRoomModal } from './DuplicateRoomModal';
 import { ExportRoomModal } from './ExportRoomModal';
 import { ImportDocumentsModal } from './importing/ImportDocumentsModal';
 import { InviteModal } from './InviteModal';
 import { GenerateMentionsModal } from './mentions/GenerateMentionsModal';
 import { LeaveRoomModal } from './LeaveRoomModal';
 import { useTranslation } from 'react-i18next';
-import { LabeledActionIcon } from './LabeledActionIcon';
 import { useBackState } from '../lib/backNav';
 
 interface RoomTitleActionsProps {
@@ -46,11 +46,14 @@ interface RoomTitleActionsProps {
 }
 
 /**
- * The Room card's actions (setup and invite for an Administrator, setup and
- * "View as" a member (spec 22b) for the Master, the relationship maps (spec
- * 28), the Session 0 boards (spec 46), export (spec 23), generated mentions (spec 39) and leave for
- * everyone, import of Documents (spec 27) for whoever may create them) beside the Room's title, folded into a "⋮" that unfolds them in
- * place when clicked (Andrea, 2026-10-03).
+ * The Room's actions in its pages' heading (ticket 84 Decision 8): "Vedi come"
+ * a Player (the Master, spec 22b) and "Invita" (an Administrator) as labelled
+ * buttons on a wide screen, then one labelled, grouped Actions menu: import of
+ * Documents (whoever may create them, spec 27 Decision 10) and export (spec
+ * 23), generated mentions (spec 39), the setup (Administrator or Master),
+ * Duplicate (the Master, spec 33) and Leave, and "All tools" at the bottom
+ * (the Tools page, Decision 9). On a phone the two buttons move to the top of
+ * the menu.
  */
 export function RoomTitleActions({
   roomId,
@@ -65,153 +68,132 @@ export function RoomTitleActions({
   const { t } = useTranslation();
   const backState = useBackState();
   const navigate = useNavigate();
-  const [expanded, setExpanded] = useState(false);
+  const wide = useMediaQuery('(min-width: 48em)', true);
   const [inviteOpened, setInviteOpened] = useState(false);
   const [leaveOpened, setLeaveOpened] = useState(false);
   const [exportOpened, setExportOpened] = useState(false);
   const [importOpened, setImportOpened] = useState(false);
+  const [duplicateOpened, setDuplicateOpened] = useState(false);
   const [generatingMentions, setGeneratingMentions] = useState(false);
+  const viewAs = viewAsMembers ?? [];
+  const viewAsMember = (member: Member) => void navigate({ search: `?${VIEW_AS_PARAM}=${member.userId}` });
 
   return (
-    <Group gap={4} wrap="nowrap">
-      {expanded && (
-        <>
-          {viewAsMembers && viewAsMembers.length > 0 && (
-            <Menu position="bottom-end" shadow="md">
-              <Menu.Target>
-                <Tooltip label={t('viewAs.action')} withArrow>
-                  <ActionIcon variant="subtle" color="gray" size="lg" aria-label={t('viewAs.action')}>
-                    <EyeIcon size={24} />
-                  </ActionIcon>
-                </Tooltip>
-              </Menu.Target>
-              <Menu.Dropdown>
-                <Menu.Label>{t('viewAs.menuLabel')}</Menu.Label>
-                {viewAsMembers.map((member) => (
-                  <Menu.Item
-                    key={member.userId}
-                    onClick={() => void navigate({ search: `?${VIEW_AS_PARAM}=${member.userId}` })}
-                  >
-                    {memberDisplayName(member)}
-                  </Menu.Item>
-                ))}
-              </Menu.Dropdown>
-            </Menu>
-          )}
-          {(isAdmin || isMaster) && (
-            <Tooltip label={t('rooms.setup')} withArrow>
-              <ActionIcon
-                component={Link}
-                to={`/rooms/${roomId}/setup`}
-                state={backState}
-                variant="subtle"
-                color="gray"
-                size="lg"
-                aria-label={t('rooms.setup')}
-              >
-                <GearIcon size={24} />
-              </ActionIcon>
-            </Tooltip>
-          )}
-          {isAdmin && (
-            <>
-              <Tooltip label={t('rooms.invite')} withArrow>
-                <ActionIcon
-                  variant="light"
-                  size="lg"
-                  aria-label={t('rooms.invite')}
-                  onClick={() => setInviteOpened(true)}
-                >
-                  <UserPlusIcon size={24} />
-                </ActionIcon>
-              </Tooltip>
-            </>
-          )}
-          <Tooltip label={t('maps.title')} withArrow>
-            <ActionIcon
-              component={Link}
-              to={`/rooms/${roomId}/maps`}
-              state={backState}
-              variant="subtle"
-              color="gray"
-              size="lg"
-              aria-label={t('maps.title')}
-            >
-              <MapTrifoldIcon size={24} />
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip label={t('sessionZero.title')} withArrow>
-            <ActionIcon
-              component={Link}
-              to={`/rooms/${roomId}/session-zero`}
-              state={backState}
-              variant="subtle"
-              color="gray"
-              size="lg"
-              aria-label={t('sessionZero.title')}
-            >
-              <StickerIcon size={24} />
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip label={t('export.action')} withArrow>
-            <ActionIcon
-              variant="subtle"
-              color="gray"
-              size="lg"
-              aria-label={t('export.action')}
-              onClick={() => setExportOpened(true)}
-            >
-              <DownloadSimpleIcon size={24} />
-            </ActionIcon>
-          </Tooltip>
-          {canImport && (
-            <Tooltip label={t('documentImport.action')} withArrow>
-              <ActionIcon
-                variant="subtle"
-                color="gray"
-                size="lg"
-                aria-label={t('documentImport.action')}
-                onClick={() => setImportOpened(true)}
-              >
-                <UploadSimpleIcon size={24} />
-              </ActionIcon>
-            </Tooltip>
-          )}
-          {/* Spec 39: every member turns names into mentions in the Documents they manage. */}
-          <Tooltip label={t('mentionSuggestions.action')} withArrow>
-            <ActionIcon
-              variant="subtle"
-              color="gray"
-              size="lg"
-              aria-label={t('mentionSuggestions.action')}
-              onClick={() => setGeneratingMentions(true)}
-            >
-              <MagicWandIcon size={24} />
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip label={t('common.leave')} withArrow>
-            <ActionIcon
-              variant="subtle"
-              color="danger"
-              size="lg"
-              aria-label={t('common.leave')}
-              onClick={() => setLeaveOpened(true)}
-            >
-              <SignOutIcon size={24} />
-            </ActionIcon>
-          </Tooltip>
-        </>
+    <Group gap="xs" wrap="nowrap">
+      {wide && viewAs.length > 0 && (
+        <Menu position="bottom-end" shadow="md">
+          <Menu.Target>
+            <Button variant="default" leftSection={<EyeIcon size={18} aria-hidden="true" />}>
+              {t('viewAs.action')}
+            </Button>
+          </Menu.Target>
+          <Menu.Dropdown>
+            <Menu.Label>{t('viewAs.menuLabel')}</Menu.Label>
+            {viewAs.map((member) => (
+              <Menu.Item key={member.userId} onClick={() => viewAsMember(member)}>
+                {memberDisplayName(member)}
+              </Menu.Item>
+            ))}
+          </Menu.Dropdown>
+        </Menu>
       )}
-      <LabeledActionIcon
-        variant="subtle"
-        color="gray"
-        size="lg"
+      {wide && isAdmin && (
+        <Button variant="default" leftSection={<UserPlusIcon size={18} aria-hidden="true" />} onClick={() => setInviteOpened(true)}>
+          {t('rooms.invite')}
+        </Button>
+      )}
+      <ActionsMenu
         aria-label={t('rooms.actions', { name: roomName })}
-        aria-expanded={expanded}
-        onClick={() => setExpanded((current) => !current)}
-      >
-        <DotsThreeVerticalIcon size={24} />
-      </LabeledActionIcon>
+        footer={{ label: t('common.allTools'), to: `/rooms/${roomId}/tools`, state: backState }}
+        groups={[
+          {
+            key: 'share',
+            label: t('actions.groups.share'),
+            items: [
+              {
+                key: 'invite',
+                label: t('rooms.invite'),
+                icon: <UserPlusIcon size={18} />,
+                onClick: () => setInviteOpened(true),
+                hidden: wide || !isAdmin,
+              },
+            ],
+          },
+          {
+            key: 'viewAs',
+            label: t('viewAs.menuLabel'),
+            items: viewAs.map((member) => ({
+              key: member.userId,
+              label: memberDisplayName(member),
+              icon: <EyeIcon size={18} />,
+              onClick: () => viewAsMember(member),
+              hidden: wide,
+            })),
+          },
+          {
+            key: 'importExport',
+            label: t('actions.groups.importExport'),
+            items: [
+              {
+                key: 'import',
+                label: t('documentImport.action'),
+                description: t('actions.describe.importDocuments'),
+                icon: <UploadSimpleIcon size={18} />,
+                onClick: () => setImportOpened(true),
+                hidden: !canImport,
+              },
+              {
+                key: 'export',
+                label: t('export.title'),
+                description: t('actions.describe.exportRoom'),
+                icon: <DownloadSimpleIcon size={18} />,
+                onClick: () => setExportOpened(true),
+              },
+            ],
+          },
+          {
+            key: 'contents',
+            label: t('actions.groups.contents'),
+            items: [
+              {
+                key: 'mentions',
+                label: t('mentionSuggestions.action'),
+                description: t('actions.describe.generateMentions'),
+                icon: <MagicWandIcon size={18} />,
+                onClick: () => setGeneratingMentions(true),
+              },
+            ],
+          },
+          {
+            key: 'room',
+            label: t('actions.groups.room'),
+            items: [
+              {
+                key: 'setup',
+                label: t('rooms.setup'),
+                icon: <GearIcon size={18} />,
+                to: `/rooms/${roomId}/setup`,
+                state: backState,
+                hidden: !isAdmin && !isMaster,
+              },
+              {
+                key: 'duplicate',
+                label: t('rooms.duplicate.action'),
+                icon: <CopyIcon size={18} />,
+                onClick: () => setDuplicateOpened(true),
+                hidden: !isMaster,
+              },
+              {
+                key: 'leave',
+                label: t('common.leave'),
+                icon: <SignOutIcon size={18} />,
+                onClick: () => setLeaveOpened(true),
+                danger: true,
+              },
+            ],
+          },
+        ]}
+      />
       {isAdmin && (
         <InviteModal opened={inviteOpened} onClose={() => setInviteOpened(false)} roomId={roomId} />
       )}
@@ -225,6 +207,14 @@ export function RoomTitleActions({
           opened={importOpened}
           onClose={() => setImportOpened(false)}
           roomId={roomId}
+        />
+      )}
+      {isMaster && (
+        <DuplicateRoomModal
+          opened={duplicateOpened}
+          onClose={() => setDuplicateOpened(false)}
+          roomId={roomId}
+          roomName={roomName}
         />
       )}
       {generatingMentions && (

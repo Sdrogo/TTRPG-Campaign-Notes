@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { PageHeading } from '../../components/PageHeading';
 import { EmptyState } from '../../components/EmptyState';
@@ -56,5 +56,35 @@ describe('SectionLoader', () => {
   it('renders a loader', () => {
     const { container } = renderWithProviders(<SectionLoader />);
     expect(container.querySelector('.mantine-Loader-root')).not.toBeNull();
+  });
+});
+
+// Ticket 84 Decision 6: the kicker becomes the way up, each step a link.
+describe('PageHeading breadcrumb', () => {
+  it('links each page above, outermost first, in a labelled navigation', () => {
+    renderWithProviders(
+      <PageHeading
+        title="Hoshino Mirai"
+        kicker="ignored"
+        crumbs={[
+          { label: 'Tokyo by Night', to: '/rooms/r1' },
+          { label: 'Documenti', to: '/rooms/r1/documents' },
+        ]}
+      />,
+    );
+    const nav = screen.getByRole('navigation', { name: 'Percorso' });
+    const links = within(nav).getAllByRole('link');
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Tokyo by Night', '/rooms/r1'],
+      ['Documenti', '/rooms/r1/documents'],
+    ]);
+    expect(nav).toHaveTextContent('Tokyo by Night › Documenti');
+    expect(screen.queryByText('ignored')).not.toBeInTheDocument();
+  });
+
+  it('falls back to the plain kicker with no crumbs', () => {
+    renderWithProviders(<PageHeading title="Mappe" kicker="La Cripta" crumbs={[]} />);
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.getByText('La Cripta')).toBeInTheDocument();
   });
 });

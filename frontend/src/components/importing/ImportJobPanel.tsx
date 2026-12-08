@@ -1,5 +1,5 @@
 import { Alert, Anchor, Button, Group, Loader, Progress, Stack, Text } from '@mantine/core';
-import { Link } from 'react-router-dom';
+import { TrailLink } from '../TrailLink';
 import { useTranslation } from 'react-i18next';
 import { isActiveImportJob, type ImportJob } from '../../lib/documentImport';
 import { glossaryEntryHref } from '../../lib/glossary';
@@ -91,7 +91,7 @@ export function ImportJobPanel({ roomId, job, onNew }: ImportJobPanelProps) {
       {documents.map((document) => (
         <Anchor
           key={document.id}
-          component={Link}
+          component={TrailLink}
           to={`/rooms/${roomId}/documents/${document.id}`}
           size="sm"
           style={{ overflowWrap: 'anywhere' }}
@@ -154,7 +154,7 @@ export function ImportJobPanel({ roomId, job, onNew }: ImportJobPanelProps) {
             {maps.map((map) => (
               <Anchor
                 key={map.id}
-                component={Link}
+                component={TrailLink}
                 to={`/rooms/${roomId}/maps/${map.id}`}
                 size="sm"
                 style={{ overflowWrap: 'anywhere' }}
@@ -191,7 +191,7 @@ export function ImportJobPanel({ roomId, job, onNew }: ImportJobPanelProps) {
             {sections.map((section) => (
               <Anchor
                 key={section.id}
-                component={Link}
+                component={TrailLink}
                 to={sectionHref(roomId, section)}
                 size="sm"
                 style={{ overflowWrap: 'anywhere' }}
@@ -228,7 +228,7 @@ export function ImportJobPanel({ roomId, job, onNew }: ImportJobPanelProps) {
             {glossary.map((entry) => (
               <Anchor
                 key={entry.id}
-                component={Link}
+                component={TrailLink}
                 to={glossaryEntryHref(roomId, entry.id)}
                 size="sm"
                 style={{ overflowWrap: 'anywhere' }}

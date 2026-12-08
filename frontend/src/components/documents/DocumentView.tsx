@@ -15,7 +15,6 @@ import {
 } from '@mantine/core';
 import {
   ClockCounterClockwiseIcon,
-  DotsThreeVerticalIcon,
   DownloadSimpleIcon,
   EyeIcon,
   GraphIcon,
@@ -50,7 +49,6 @@ import { canCreateDocuments, canManageTags } from '../../lib/roomPermissions';
 import { documentReveal, notesHiddenFromGains } from '../../lib/reveal';
 import { documentSpeech } from '../../lib/speech';
 import { FullPageLoader, FullPageMessage } from '../PageState';
-import { PageCard } from '../PageCard';
 import { VisibilityBadge } from '../VisibilityBadge';
 import { RevealedBadge } from '../RevealedBadge';
 import { ExportDocumentModal } from '../ExportDocumentModal';
@@ -81,7 +79,8 @@ import type { Document, DocumentFormValues, DocumentVisibility } from '../../typ
 import type { Member } from '../../types/member';
 import type { Tag } from '../../types/tag';
 import { useTranslation } from 'react-i18next';
-import { LabeledActionIcon } from '../LabeledActionIcon';
+import { ActionsMenu } from '../ActionsMenu';
+import { Crumbs, type Crumb } from '../PageHeading';
 
 /**
  * One Document as its page shows it: its panel (name, Tags, description,
@@ -94,10 +93,13 @@ export function DocumentView({
   roomId,
   documentId,
   currentUserId,
+  withCrumbs = false,
 }: {
   roomId: string;
   documentId: string;
   currentUserId: string;
+  /** The Document's page shows the way up above the name (ticket 84 Decision 6); the pane doesn't. */
+  withCrumbs?: boolean;
 }) {
   const { t } = useTranslation();
   const document = useDocument(roomId, documentId, true);
@@ -156,6 +158,14 @@ export function DocumentView({
           defaultVisibility={defaultVisibility}
           promotion={promoting?.target === 'description' ? promotion : null}
           onPromotionEnd={() => setPromoting(null)}
+          crumbs={
+            withCrumbs && room.data
+              ? [
+                  { label: room.data.name, to: `/rooms/${roomId}` },
+                  { label: t('documents.title'), to: `/rooms/${roomId}/documents` },
+                ]
+              : undefined
+          }
         />
         {/* Spec 20 Decision 6: between the Notes and the Comments. */}
         <Backlinks
@@ -207,6 +217,7 @@ function DocumentPanel({
   defaultVisibility,
   promotion,
   onPromotionEnd,
+  crumbs,
 }: {
   roomId: string;
   document: Document;
@@ -219,6 +230,7 @@ function DocumentPanel({
   promotion: DescriptionPromotion | null;
   /** The promotion was saved or given up. */
   onPromotionEnd: () => void;
+  crumbs?: Crumb[];
 }) {
   const { t } = useTranslation();
   const [editingByHand, setEditing] = useState(false);
@@ -243,7 +255,6 @@ function DocumentPanel({
   const [mentionMapOpened, setMentionMapOpened] = useState(false);
   const [generatingMentions, setGeneratingMentions] = useState(false);
   const phone = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
-  const [actionsExpanded, setActionsExpanded] = useState(false);
   // Spec 36: the Document's mention map, drawn under its images when it has a
   // relation the viewer sees.
   const mentionMap = useMentionMap(roomId, document.id);
@@ -280,83 +291,91 @@ function DocumentPanel({
       getText={() => documentSpeech(document, mentions)}
     />
   );
+  // Ticket 84 Decision 8: "Modifica" for Owners and the Master, the rest in one grouped menu.
   const actions = (
-    <>
-      {/* Spec 22: the Master reveals what the whole Room doesn't see yet. */}
-      {isMaster && document.visibility !== 'room' && (
-        <LabeledActionIcon
-          variant="subtle"
-          color="gray"
-          onClick={() => setRevealing(true)}
-          aria-label={t('reveal.actionLabel', { name: document.name })}
-        >
-          <EyeIcon size={20} />
-        </LabeledActionIcon>
-      )}
-      {/* Spec 27: every member who sees the Document exports it, as the member
-          being previewed too (it only reads). */}
-      <LabeledActionIcon
-        variant="subtle"
-        color="gray"
-        onClick={() => setExportOpened(true)}
-        aria-label={t('export.document.action')}
-      >
-        <DownloadSimpleIcon size={20} />
-      </LabeledActionIcon>
-      {canOpenMentionMap && (
-        <LabeledActionIcon
-          variant="subtle"
-          color="gray"
-          onClick={() => setMentionMapOpened(true)}
-          aria-label={t('maps.mention.button')}
-        >
-          <GraphIcon size={20} />
-        </LabeledActionIcon>
-      )}
-      {/* Spec 39: Owners and the Master turn the names in its text into mentions. */}
-      {isOwner && (
-        <LabeledActionIcon
-          variant="subtle"
-          color="gray"
-          onClick={() => setGeneratingMentions(true)}
-          aria-label={t('mentionSuggestions.action')}
-        >
-          <MagicWandIcon size={20} />
-        </LabeledActionIcon>
-      )}
-      {/* Spec 24b: Owners and the Master read the whole Document's history. */}
-      {isOwner && (
-        <LabeledActionIcon
-          variant="subtle"
-          color="gray"
-          onClick={() => setHistoryOpened(true)}
-          data-tour="versions"
-          aria-label={t('versions.actionFor', { name: document.name })}
-        >
-          <ClockCounterClockwiseIcon size={20} />
-        </LabeledActionIcon>
-      )}
-      {isOwner && (
-        <LabeledActionIcon
-          variant="subtle"
-          color="gray"
-          onClick={() => (editing ? stopEditing() : setEditing(true))}
-          aria-label={editing ? t('documents.detail.cancelEditing') : t('common.edit')}
-        >
-          {editing ? <XIcon size={20} /> : <PencilSimpleIcon size={20} />}
-        </LabeledActionIcon>
-      )}
-    </>
+    <ActionsMenu
+      aria-label={t('documents.detail.actions', { name: document.name })}
+      data-tour="versions"
+      groups={[
+        {
+          key: 'view',
+          label: t('actions.groups.view'),
+          items: [
+            {
+              key: 'mentionMap',
+              label: t('maps.mention.button'),
+              icon: <GraphIcon size={18} />,
+              onClick: () => setMentionMapOpened(true),
+              hidden: !canOpenMentionMap,
+            },
+            // Spec 24b: Owners and the Master read the whole Document's history.
+            {
+              key: 'history',
+              label: t('versions.action'),
+              icon: <ClockCounterClockwiseIcon size={18} />,
+              onClick: () => setHistoryOpened(true),
+              hidden: !isOwner,
+            },
+          ],
+        },
+        {
+          key: 'export',
+          label: t('actions.groups.export'),
+          items: [
+            // Spec 27: every member who sees the Document exports it, as the member being previewed too.
+            {
+              key: 'export',
+              label: t('export.document.action'),
+              description: t('actions.describe.exportDocument'),
+              icon: <DownloadSimpleIcon size={18} />,
+              onClick: () => setExportOpened(true),
+            },
+          ],
+        },
+        {
+          key: 'contents',
+          label: t('actions.groups.contents'),
+          items: [
+            // Spec 39: Owners and the Master turn the names in its text into mentions.
+            {
+              key: 'mentions',
+              label: t('mentionSuggestions.action'),
+              description: t('actions.describe.generateMentionsDocument'),
+              icon: <MagicWandIcon size={18} />,
+              onClick: () => setGeneratingMentions(true),
+              hidden: !isOwner,
+            },
+            // Spec 22: the Master reveals what the whole Room doesn't see yet.
+            {
+              key: 'reveal',
+              label: t('reveal.action'),
+              icon: <EyeIcon size={18} />,
+              onClick: () => setRevealing(true),
+              hidden: !isMaster || document.visibility === 'room',
+            },
+          ],
+        },
+      ]}
+    />
+  );
+  const editButton = isOwner && (
+    <Button
+      aria-label={editing ? t('documents.detail.cancelEditing') : undefined}
+      variant={editing ? 'default' : 'filled'}
+      leftSection={editing ? <XIcon size={18} aria-hidden="true" /> : <PencilSimpleIcon size={18} aria-hidden="true" />}
+      onClick={() => (editing ? stopEditing() : setEditing(true))}
+    >
+      {editing ? t('common.cancel') : t('common.edit')}
+    </Button>
   );
 
   return (
-    <PageCard className="document-detail-card">
+    <Box className="document-detail-card">
       <Stack gap="md" className="document-detail-shell">
-        {/* One line: the name (which may wrap to two lines and always stays visible), the
-            badge, the read-aloud controls and a "⋮" that unfolds the other actions: beside it
-            on a big screen, on the kicker's line on a phone so they never squeeze the name
-            (Andrea, 2026-10-15 and 2026-10-29). The unfolded actions get a row of their own
-            on a phone. */}
+        {/* The breadcrumb and the name (which may wrap and always stays visible), then the
+            badges, read-aloud, "Modifica" and the Actions menu: beside it on a big screen,
+            on the breadcrumb's line on a phone so they never squeeze the name (Andrea,
+            2026-10-29; ticket 84 Decisions 6 and 8). */}
         <Group
           justify="space-between"
           align="flex-start"
@@ -366,6 +385,7 @@ function DocumentPanel({
           className="document-detail-heading"
         >
           <Stack gap={0} style={{ minWidth: 0, flex: 1 }} className="document-detail-titles">
+            {crumbs && <Crumbs crumbs={crumbs} />}
             <Title
               order={1}
               className="document-detail-title"
@@ -392,7 +412,8 @@ function DocumentPanel({
           </Stack>
           <Group
             gap="xs"
-            wrap="nowrap"
+            wrap="wrap"
+            justify="flex-end"
             preventGrowOverflow={false}
             style={{ flexShrink: 0 }}
             data-tour="document-visibility"
@@ -400,28 +421,10 @@ function DocumentPanel({
           >
             {badges}
             {readAloud}
-            {!phone && actionsExpanded && actions}
-            <LabeledActionIcon
-              variant="subtle"
-              color="gray"
-              aria-label={t('documents.detail.actions', { name: document.name })}
-              aria-expanded={actionsExpanded}
-              onClick={() => setActionsExpanded((current) => !current)}
-            >
-              <DotsThreeVerticalIcon size={20} />
-            </LabeledActionIcon>
-          </Group>
-        </Group>
-        {phone && actionsExpanded && (
-          <Group
-            gap="xs"
-            wrap="wrap"
-            preventGrowOverflow={false}
-            className="document-detail-mobile-actions"
-          >
+            {editButton}
             {actions}
           </Group>
-        )}
+        </Group>
 
         {/* The aside, on the right on big screens (spec 10, mirroring
             DocumentCard's layout in RoomDocumentsPage): the images, then the
@@ -630,7 +633,7 @@ function DocumentPanel({
           onClose={() => setRevealing(false)}
         />
       )}
-    </PageCard>
+    </Box>
   );
 }
 

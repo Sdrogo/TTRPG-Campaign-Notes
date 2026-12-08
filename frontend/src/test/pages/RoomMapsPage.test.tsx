@@ -40,7 +40,8 @@ const importReport = {
 };
 
 async function importFile(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole('button', { name: 'Importa mappa' }));
+  await user.click(await screen.findByRole('button', { name: 'Azioni' }));
+  await user.click(await screen.findByRole('menuitem', { name: /Importa mappa/ }));
   const file = new File(['{"schema_version": 1}'], 'shibuya.json', { type: 'application/json' });
   await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, file);
   await screen.findByText('Aree: 1 · Luoghi: 2 · Collegamenti: 0');
@@ -201,7 +202,8 @@ describe('RoomMapsPage', () => {
 
   it('closes the import without creating anything', async () => {
     const { user } = render();
-    await user.click(await screen.findByRole('button', { name: 'Importa mappa' }));
+    await user.click(await screen.findByRole('button', { name: 'Azioni' }));
+  await user.click(await screen.findByRole('menuitem', { name: /Importa mappa/ }));
     await user.keyboard('{Escape}');
     await vi.waitFor(() => expect(screen.queryByText('Nessun file scelto')).not.toBeInTheDocument());
     expect(navigate).not.toHaveBeenCalled();

@@ -38,7 +38,10 @@
     "decline": "Rifiuta",
     "requestTooLarge": "Questo caricamento è troppo grande.",
     "pageError": "Qualcosa è andato storto nel mostrare questa pagina.",
-    "reload": "Ricarica"
+    "reload": "Ricarica",
+    "actions": "Azioni",
+    "breadcrumb": "Percorso",
+    "allTools": "Tutti gli strumenti"
   },
   "roles": {
     "master": "Master",
@@ -148,7 +151,9 @@
     "readOnly": "La demo è in sola lettura: accedi per creare la tua Stanza.",
     "unavailable": "La demo ha bisogno dei dati del sito, che questo browser blocca.",
     "accountNotice": "Nella demo non c'è un account: accedi per avere il tuo.",
-    "restartTour": "Rivedi il tour"
+    "restartTour": "Rivedi il tour",
+    "short": "Demo",
+    "menu": "Opzioni della demo"
   },
   "tour": {
     "counter": "{{current}} di {{total}}",
@@ -576,8 +581,6 @@
     "noMatchForTags_other": "Nessun Documento con questi Tag.",
     "showAll": "Mostra tutti",
     "filterByTag": "Filtra per Tag",
-    "hideControls": "Nascondi filtri e impostazioni",
-    "showControls": "Mostra filtri e impostazioni",
     "owners": "Owner",
     "ownersLine": "Owner: {{names}}",
     "addOwner": "Aggiungi Owner",
@@ -654,7 +657,6 @@
   },
   "versions": {
     "action": "Storico",
-    "actionFor": "Storico: {{name}}",
     "title": "Storico: {{name}}",
     "loadFailed": "Impossibile caricare lo storico.",
     "empty": "Nessuna revisione.",
@@ -1838,7 +1840,6 @@
   },
   "roomLanding": {
     "home": "Home della Stanza",
-    "kicker": "Home",
     "sections": "Sezioni",
     "pages": {
       "documents": "Documenti",
@@ -2306,6 +2307,41 @@
       "running": "In corso: {{value}}",
       "done": "Completati (7 giorni): {{value}}",
       "failed": "Falliti (7 giorni): {{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "Condividi",
+      "importExport": "Importa ed esporta",
+      "contents": "Contenuti",
+      "room": "Stanza",
+      "view": "Vedi",
+      "export": "Esporta",
+      "import": "Importa",
+      "map": "Mappa"
+    },
+    "describe": {
+      "importDocuments": "JSON, Markdown o vault Obsidian",
+      "exportRoom": "JSON, Markdown o PDF da stampare",
+      "generateMentions": "Collega i nomi dei Documenti nei testi",
+      "exportDocument": "PDF, Markdown o file da reimportare",
+      "generateMentionsDocument": "Collega i nomi di altri Documenti in questo testo",
+      "importGeographicMap": "Da un file JSON di mappa geografica",
+      "mentionMapSettings": "Profondità, copia come mappa libera, eliminazione"
+    }
+  },
+  "tools": {
+    "title": "Strumenti",
+    "description": "Importa, esporta e gestisci la Stanza da un posto solo.",
+    "import": "Importa",
+    "export": "Esporta",
+    "open": "Apri",
+    "tags": "Tag e raggruppamenti",
+    "describe": {
+      "tags": "Nell'impostazione della Stanza",
+      "invite": "Un link per far entrare nuovi membri",
+      "duplicate": "Una copia con Documenti, Note, Tag e mappe",
+      "leave": "Esci dalla Stanza e non la vedrai più"
     }
   }
 }

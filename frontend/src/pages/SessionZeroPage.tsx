@@ -23,6 +23,7 @@ import { SessionZeroHeader } from '../components/sessionZero/SessionZeroHeader';
 import { boardWrites, shownModule, viewOf, withView } from '../lib/sessionZero';
 import { notifyError } from '../lib/notify';
 import { PageHeading } from '../components/PageHeading';
+import { useRoom } from '../hooks/useRooms';
 
 /** Wide enough for the Retro board beside Lines & Veils; narrower, two tabs (Decision 13). */
 const BOARDS_SIDE_BY_SIDE_QUERY = '(min-width: 62em)';
@@ -56,6 +57,7 @@ function SessionZeroContent({ roomId }: { roomId: string }) {
   // where it was: once the Master moves it, every page follows.
   const [viewed, setViewed] = useState<{ id: string; current: string | null } | null>(null);
   const board = useSessionZero(roomId, roundId);
+  const room = useRoom(roomId, true);
   const members = useMembers(roomId, true);
   const tags = useTags(roomId, true);
   const write = useSessionZeroWrite(roomId);
@@ -112,9 +114,11 @@ function SessionZeroContent({ roomId }: { roomId: string }) {
       showIndex
       index={{ current: 'page_session_zero' }}
     >
-      {!context?.board.started && (
-        <PageHeading title={t('sessionZero.title')} />
-      )}
+      {/* Ticket 84 Decision 6: the same heading as every Room page, started or not. */}
+      <PageHeading
+        crumbs={room.data && [{ label: room.data.name, to: `/rooms/${roomId}` }]}
+        title={t('sessionZero.title')}
+      />
       {board.isPending && <SectionLoader />}
       {board.isError && <Text c="red">{t('sessionZero.loadError')}</Text>}
       {context && !context.board.started && (

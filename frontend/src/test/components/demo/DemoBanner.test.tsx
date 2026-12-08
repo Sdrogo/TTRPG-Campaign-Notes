@@ -7,6 +7,7 @@ import { isDemoMode, setDemoMode } from '../../../lib/demo/demoMode';
 import { tourStep } from '../../../lib/demo/tour';
 import { rawAccount } from '../../fixtures';
 import { renderWithProviders } from '../../utils';
+import { matchMediaQueries } from '../../media';
 import { AppHeader } from '../../../components/AppHeader';
 import { ViewAsProvider } from '../../../components/ViewAsProvider';
 
@@ -24,9 +25,14 @@ beforeEach(() => {
   assign.mockReset();
   vi.stubGlobal('location', { assign });
   setDemoMode(true);
+  // A wide screen by default; the phone's one-line banner has its own tests.
+  restoreMedia = matchMediaQueries(['(min-width: 48em)']);
 });
 
+let restoreMedia = () => {};
+
 afterEach(() => {
+  restoreMedia();
   sessionStorage.clear();
   vi.unstubAllGlobals();
 });
@@ -112,5 +118,39 @@ describe('DemoBanner', () => {
 
     expect(tourStep()).toBe(0);
     expect(screen.getByRole('dialog', { name: 'La home della Stanza' })).toBeInTheDocument();
+  });
+});
+
+// Ticket 84 Decision 12: one line on a phone, the tour and the ways out in a "⋮".
+describe('DemoBanner on a phone', () => {
+  beforeEach(() => {
+    restoreMedia();
+    restoreMedia = matchMediaQueries([]);
+  });
+
+  it('says only "Demo" beside the viewer switch', () => {
+    render(`/rooms/demo/documents?as=${MARCO}`);
+
+    expect(screen.getByRole('status')).toHaveTextContent(/^Demo/);
+    expect(screen.getByRole('status')).not.toHaveTextContent('in sola lettura');
+    expect(screen.getByRole('radio', { name: 'Marco' })).toBeChecked();
+    expect(screen.queryByRole('button', { name: 'Rivedi il tour' })).not.toBeInTheDocument();
+  });
+
+  it('restarts the tour and leaves the Demo from the menu', async () => {
+    const { user } = render('/rooms/demo/maps');
+
+    await user.click(screen.getByRole('button', { name: 'Opzioni della demo' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Rivedi il tour' }));
+    expect(tourStep()).toBe(0);
+
+    await user.click(screen.getByRole('button', { name: 'Opzioni della demo' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Esci dalla demo' }));
+    expect(assign).toHaveBeenLastCalledWith('/');
+
+    setDemoMode(true);
+    await user.click(screen.getByRole('button', { name: 'Opzioni della demo' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Accedi' }));
+    expect(assign).toHaveBeenLastCalledWith('/#sign-in');
   });
 });

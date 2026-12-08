@@ -83,6 +83,16 @@ export function RoomIndex({ roomId, current, detail }: RoomIndexProps) {
           >
             {t('glossary.page.title')}
           </Anchor>
+          <Anchor
+            component={Link}
+            to={`/rooms/${roomId}/tools`}
+            onClick={close}
+            size="sm"
+            fw={current === 'tools' ? 700 : 600}
+            aria-current={current === 'tools' ? 'page' : undefined}
+          >
+            {t('tools.title')}
+          </Anchor>
           <Stack gap={4}>
             <Title order={6} c="dimmed" tt="uppercase">
               {t('roomLanding.sections')}

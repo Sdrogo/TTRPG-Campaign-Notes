@@ -8,6 +8,7 @@ import { apiFetch } from '../../lib/apiClient';
 import { useSession } from '../../hooks/useSession';
 import { fakeSession, rawAccount, rawDocument, rawMap, rawMember, rawRoom } from '../fixtures';
 import { renderWithProviders } from '../utils';
+import { matchMediaQueries } from '../media';
 import { RoomDocumentsPage } from '../../pages/RoomDocumentsPage';
 import { ViewAsProvider } from '../../components/ViewAsProvider';
 
@@ -84,10 +85,8 @@ function mockApi(onWrite: (path: string) => Promise<unknown> = () => Promise.res
   });
 }
 
-// The filters and settings row starts collapsed: open it before using it.
-async function showControls(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole('button', { name: 'Mostra filtri e impostazioni' }));
-  // The row mounts as the Collapse opens.
+// The filters and settings row is always in view (ticket 84 Decision 11): wait for it.
+async function showControls(_user: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole('combobox', { name: 'Ordina per' });
 }
 
@@ -177,7 +176,8 @@ describe('RoomDocumentsPage', () => {
     render();
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Documenti' })).toBeInTheDocument();
-    expect(await screen.findByText('La Cripta', { selector: '.page-heading-kicker' })).toBeInTheDocument();
+    // Ticket 84 Decision 6: the kicker is the way up to the Room's home.
+    expect(await screen.findByRole('link', { name: 'La Cripta' })).toHaveAttribute('href', '/rooms/room-1');
     expect(screen.getByText('Il Cancello')).toBeInTheDocument();
   });
 
@@ -205,12 +205,26 @@ describe('who may create a Document', () => {
     expect(await screen.findByRole('button', { name: /Crea Documento/ })).toBeInTheDocument();
   });
 
-  // Spec 57 Decision 4: it floats on every screen, never in the heading.
-  it('floats it outside the heading', async () => {
+  // Ticket 84 Decision 10: it floats on a phone only, where the heading scrolls away.
+  it('floats it outside the heading on a phone', async () => {
     render();
 
     const button = await screen.findByRole('button', { name: /Crea Documento/ });
     expect(button.closest('.page-heading')).toBeNull();
+  });
+
+  it('puts it in the heading from sm', async () => {
+    const restore = matchMediaQueries(['(min-width: 48em)']);
+    try {
+      render();
+      const button = await screen.findByRole('button', { name: /Crea Documento/ });
+      expect(button.closest('.page-heading')).not.toBeNull();
+      expect(screen.getAllByRole('button', { name: /Crea Documento/ })).toHaveLength(1);
+      await userEvent.setup().click(button);
+      expect(await screen.findByRole('dialog', { name: /Crea Documento|Nuovo Documento/ })).toBeInTheDocument();
+    } finally {
+      restore();
+    }
   });
 
   it('offers it to a Player when the Room allows it', async () => {
@@ -235,7 +249,7 @@ describe('who may create a Document', () => {
     const { user } = render();
     await screen.findByText('Il Cancello');
     await user.click(screen.getByRole('button', { name: 'Azioni per la Stanza La Cripta' }));
-    expect(screen.getByRole('button', { name: 'Importa Documenti' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Importa Documenti/ })).toBeInTheDocument();
   });
 
   it('withholds the import from a Player when the Room forbids creating Documents', async () => {
@@ -246,8 +260,8 @@ describe('who may create a Document', () => {
 
     await user.click(screen.getByRole('button', { name: 'Azioni per la Stanza La Cripta' }));
 
-    expect(screen.getByRole('button', { name: 'Esporta' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Importa Documenti' })).not.toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Esporta la Stanza/ })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /Importa Documenti/ })).not.toBeInTheDocument();
   });
 
   it('opens the create-Document modal', async () => {
@@ -575,13 +589,13 @@ describe('grouping and sorting', () => {
 });
 
 describe("the Room's actions beside the title", () => {
-  it('unfold from the "⋮" at the end of the title row', async () => {
+  it('open from the labelled Actions button at the end of the title row', async () => {
     const { user } = render();
     await screen.findByText('Il Cancello');
 
     await user.click(screen.getByRole('button', { name: 'Azioni per la Stanza La Cripta' }));
 
-    expect(screen.getByRole('button', { name: 'Esci' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Esci' })).toBeInTheDocument();
   });
 
   it('take the user back to their Rooms after leaving', async () => {
@@ -594,7 +608,7 @@ describe("the Room's actions beside the title", () => {
     await screen.findByText('Il Cancello');
 
     await user.click(screen.getByRole('button', { name: 'Azioni per la Stanza La Cripta' }));
-    await user.click(screen.getByRole('button', { name: 'Esci' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Esci' }));
     const dialog = await screen.findByRole('dialog', { name: 'Uscire da "La Cripta"?' });
     await user.click(within(dialog).getByRole('button', { name: 'Esci' }));
 
@@ -605,7 +619,7 @@ describe("the Room's actions beside the title", () => {
 
 // Spec 22b: the Master previews the Room as one of its members, read-only.
 describe('viewing the Room as a member', () => {
-  it('starts from the "⋮" and leaves only reading', async () => {
+  it('starts from the Actions menu and leaves only reading', async () => {
     routes.members = [
       rawMember({ user_id: 'user-1', role: 'master', display_name: 'Io' }),
       rawMember({ user_id: 'user-2', display_name: 'Alice' }),
@@ -620,8 +634,8 @@ describe('viewing the Room as a member', () => {
     await screen.findByText('Il Cancello');
     expect(screen.getByRole('button', { name: /Crea Documento/ })).toBeInTheDocument();
 
+    // On a phone (the tests' screen) the members to view as are inside the Actions menu.
     await user.click(screen.getByRole('button', { name: 'Azioni per la Stanza La Cripta' }));
-    await user.click(screen.getByRole('button', { name: 'Vedi come un membro' }));
     expect(screen.queryByRole('menuitem', { name: 'Io' })).not.toBeInTheDocument();
     await user.click(await screen.findByRole('menuitem', { name: 'Alice' }));
 
@@ -653,62 +667,24 @@ describe('viewing the Room as a member', () => {
 // The filters/settings row next to the title (the Room setting Switch, the
 // Tag filter, group-by and sort) collapses independently of the title, which
 // always stays visible.
-describe('collapsing the filters and settings row', () => {
-  const toggleButton = (name: string | RegExp) => screen.getByRole('button', { name });
-
-  it('starts collapsed, with the title still visible', async () => {
+describe('the filters and settings row', () => {
+  it('is always in view under the title, with no toggle', async () => {
     render();
 
     await screen.findByText('Il Cancello');
     expect(screen.getByRole('heading', { level: 1, name: 'Documenti' })).toBeVisible();
-    expect(toggleButton('Mostra filtri e impostazioni')).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('switch', { name: 'I Player possono creare Documenti' })).not.toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'I Player possono creare Documenti' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Raggruppa per' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /filtri e impostazioni/ })).not.toBeInTheDocument();
   });
 
-  // A `#Tag` mention lands on the list already filtered: show that filter.
-  it('starts expanded when the page opens filtered by Tag', async () => {
-    render('/rooms/room-1/documents?tag=tag-1');
-
-    await screen.findByText('Il Cancello');
-    expect(toggleButton('Nascondi filtri e impostazioni')).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('combobox', { name: 'Raggruppa per' })).toBeVisible();
-  });
-
-  it('expands the row on click, showing the controls', async () => {
-    const { user } = render();
-    await screen.findByText('Il Cancello');
-
-    await user.click(toggleButton('Mostra filtri e impostazioni'));
-
-    expect(toggleButton('Nascondi filtri e impostazioni')).toHaveAttribute('aria-expanded', 'true');
-    await waitFor(() =>
-      expect(screen.getByRole('switch', { name: 'I Player possono creare Documenti' })).toBeVisible(),
-    );
-    expect(screen.getByRole('combobox', { name: 'Raggruppa per' })).toBeVisible();
-  });
-
-  it('collapses the row again on a second click', async () => {
-    const { user } = render();
-    await screen.findByText('Il Cancello');
-
-    await user.click(toggleButton('Mostra filtri e impostazioni'));
-    await user.click(toggleButton('Nascondi filtri e impostazioni'));
-
-    expect(toggleButton('Mostra filtri e impostazioni')).toHaveAttribute('aria-expanded', 'false');
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('switch', { name: 'I Player possono creare Documenti' }),
-      ).not.toBeInTheDocument(),
-    );
-  });
-
-  it('offers no toggle when there is nothing to show or hide', async () => {
+  it('is absent when there is nothing to filter or set', async () => {
     routes.members = [rawMember({ user_id: 'user-1', role: 'player' })];
     routes.documents = [];
     render();
 
     await screen.findByText(/Nessun Documento ancora/);
-    expect(screen.queryByRole('button', { name: /filtri e impostazioni/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Ordina per' })).not.toBeInTheDocument();
   });
 });
 

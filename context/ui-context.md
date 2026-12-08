@@ -89,7 +89,8 @@ lists, Comments, Notes, forms), `md` 18px, `lg` 20px, `xl` 22px. Headings
 h1-h3 keep Mantine's 34 / 26 / 22px (larger display sizes were rejected in
 PR #252); h4 20px, h5 18px, h6 16px, so a small heading is never smaller
 than the text under it. Badges are 11 / 12 / 13 / 15px (`xs`-`lg`) on
-20-30px heights (`index.css`).
+20-30px heights (`index.css`), and square at the 4px `sm` radius everywhere
+(ticket 84 Decision 13, `--badge-radius` on `.mantine-Badge-root`).
 
 **Heading levels follow the page outline, not the look** (2026-10-03,
 Andrea's accessibility audit: "heading levels should only increase by
@@ -165,9 +166,27 @@ other icon set.
   kicker. Data loading inside a drawn page shows `SectionLoader` (centered,
   48px above and below), never a bare `Loader` in the flow; an empty list
   shows `EmptyState` (dashed transparent card, icon, dimmed text). The page's
-  main action sits in the heading, except "Create Document", which floats at
-  the bottom right on every screen (product owner, 2026-11-02). A page with the Room Index tab keeps a 40px (48px from
+  main action sits in the heading; "Create Document" too from `sm`, and it
+  floats at the bottom right only on a phone (ticket 84 Decision 10, which
+  replaces the 2026-11-02 "floats on every screen"). A page with the Room Index tab keeps a 40px (48px from
   `sm`) left padding so the tab never covers it.
+- **Breadcrumb and Actions menu** (ticket 84, 2026-12-08): the kicker is a
+  breadcrumb (`PageHeading`'s `crumbs`, or `Crumbs` on its own on the
+  Document and map pages): the pages above, outermost first, as dimmed
+  links separated by "›", in a `nav` labelled "Percorso". Room pages show
+  the Room; the Document and the mention map "Room › Documents"; a map
+  "Room › Maps"; the Room home "My Rooms". A heading has at most one filled
+  button (New map, New clock, New term, Modifica, Create Document) and at
+  most two labelled default buttons ("Vedi come", "Invita", "Anteprima"),
+  then one `ActionsMenu`: a default "Azioni" button (toolbox icon, caret)
+  opening a 300px menu of labelled groups (`Menu.Label`), items with an
+  icon, a name and, where useful, one dimmed line on what they do, the
+  destructive ones last in `danger`, and on Room pages a last link "Tutti gli
+  strumenti" to the Room's Tools page (`/rooms/:roomId/tools`: four cards,
+  Import, Export, Contents, Room, each row with its own button, shown only
+  to who may use it). Icon rows and "⋮" menus in page headings are gone; a
+  card keeps its "⋮". Links that open a Room page from inside a page use
+  `TrailLink`, so the back arrow returns there.
 
 - **App shell**: persistent top navbar (Room name + role badge for
   the current user + account menu) over a two/three-column body,
@@ -565,10 +584,10 @@ other icon set.
   single flat grid spec 07 already had.
   **Page title and controls** (2026-10-03, Andrea): the `h1` is just the
   Room's name (no "Documents —"); the row of filters and settings under it
-  **starts collapsed** (the caret beside the title opens it), except when the
-  page opens already filtered by `?tag=`, where it starts open so the active
-  filter shows. **Creating a Document** is a round floating "+" at the bottom
-  right (`Affix`, 56px filled `ActionIcon`, `aria-label` "Create Document"),
+  is **always in view** (ticket 84 Decision 11; it started collapsed behind a
+  caret until then), with "N gruppi" as a default button at its end for the
+  Administrator. **Creating a Document** is a filled button in the heading
+  from `sm`, and a floating button at the bottom right on a phone (`Affix`),
   with a 64px spacer under the list so it never covers the last cards.
   **The Room's actions sit at the end of the title row** (same day, Andrea):
   `RoomTitleActions` shows the Room card's actions — setup and invite for
@@ -971,7 +990,18 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   header with the name, an "Apri il Documento" icon link and a close
   button, then the whole `DocumentView`). The divider is 8 px, a
   `role="separator"` moved by pointer or arrow keys (5% steps), each pane
-  at least 320 px; the ratio is kept in `localStorage` (`splitView.ratio`). Opening or closing
+  at least 320 px; the ratio is kept in `localStorage` (`splitView.ratio`).
+  **Two independent scrolls** (ticket 84, 2026-12-08): open on a page that
+  is not a map page, the split fills the screen below its top edge
+  (`.split-view-independent`, height `100dvh` less its top and the page's
+  bottom padding), the window stops scrolling and each half scrolls on its
+  own (`.split-pane-scroll` on the left, the pane's `aside` on the right),
+  with a visible thin bar on its own right edge and `overscroll-behavior:
+  contain`; the page's scroll moves into the left half on opening and back
+  on closing. Card grids sit in `CardGrid` (`.card-grid-scope`, a CSS size
+  container), so `.documents-grid` takes its columns from the space it has
+  (`@container` 42 / 69 / 114 / 154 / 194em for 2 to 6 columns), not the
+  screen. Opening or closing
   the pane **replaces** the history entry (2026-10-15), so the browser's Back
   leaves the page instead of stepping through pane changes; a reload keeps it.
 
@@ -1112,7 +1142,9 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   "view as" preview banner it replaces): a flask icon and "Demo: a sample
   campaign, read-only.", then "View as" + a `SegmentedControl` (Master /
   Marco / Giulia, `xs`), "Exit demo" (default) and "Sign in" (filled),
-  `compact-sm`. It wraps onto two or three lines on a phone.
+  `compact-sm`. On a phone it is one line (ticket 84 Decision 12): a flask,
+  "Demo", the `SegmentedControl` and a "⋮" holding Restart tour, Exit demo
+  and Sign in.
 - All the real controls stay visible; a write shows the read-only notice
   where that action shows its errors (form error or `notifyError` toast).
 - The Account page shows a `FullPageMessage` ("there is no account in the

@@ -38,7 +38,10 @@
     "decline": "辞退",
     "requestTooLarge": "アップロードするデータが大きすぎます。",
     "pageError": "このページの表示中に問題が発生しました。",
-    "reload": "再読み込み"
+    "reload": "再読み込み",
+    "actions": "操作",
+    "breadcrumb": "パンくずリスト",
+    "allTools": "すべてのツール"
   },
   "roles": {
     "master": "Master",
@@ -148,7 +151,9 @@
     "readOnly": "デモは閲覧のみです。ログインして自分のルームを作成しましょう。",
     "unavailable": "デモにはサイトデータが必要ですが、このブラウザーでブロックされています。",
     "accountNotice": "デモにはアカウントがありません。ログインすると自分のアカウントを持てます。",
-    "restartTour": "ツアーをもう一度"
+    "restartTour": "ツアーをもう一度",
+    "short": "デモ",
+    "menu": "デモのオプション"
   },
   "tour": {
     "counter": "{{current}} / {{total}}",
@@ -575,8 +580,6 @@
     "noMatchForTags_other": "このタグのドキュメントはありません。",
     "showAll": "すべて表示",
     "filterByTag": "タグで絞り込む",
-    "hideControls": "フィルターと設定を隠す",
-    "showControls": "フィルターと設定を表示",
     "owners": "Owner",
     "ownersLine": "Owner: {{names}}",
     "addOwner": "Ownerを追加",
@@ -652,7 +655,6 @@
   },
   "versions": {
     "action": "履歴",
-    "actionFor": "履歴: {{name}}",
     "title": "履歴: {{name}}",
     "loadFailed": "履歴を読み込めませんでした。",
     "empty": "リビジョンはありません。",
@@ -1791,7 +1793,6 @@
   },
   "roomLanding": {
     "home": "ルームのホーム",
-    "kicker": "ホーム",
     "sections": "セクション",
     "pages": {
       "documents": "ドキュメント",
@@ -2249,6 +2250,41 @@
       "running": "実行中: {{value}}",
       "done": "完了(7日間): {{value}}",
       "failed": "失敗(7日間): {{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "共有",
+      "importExport": "インポートとエクスポート",
+      "contents": "コンテンツ",
+      "room": "ルーム",
+      "view": "表示",
+      "export": "エクスポート",
+      "import": "インポート",
+      "map": "マップ"
+    },
+    "describe": {
+      "importDocuments": "JSON、Markdown、Obsidianの保管庫",
+      "exportRoom": "JSON、Markdown、印刷用PDF",
+      "generateMentions": "本文中のドキュメント名をリンクします",
+      "exportDocument": "PDF、Markdown、または再インポート用ファイル",
+      "generateMentionsDocument": "この本文内の他のドキュメント名をリンクする",
+      "importGeographicMap": "地理マップのJSONファイルから",
+      "mentionMapSettings": "深さ、フリーマップとしてコピー、削除"
+    }
+  },
+  "tools": {
+    "title": "ツール",
+    "description": "ルームのインポート、エクスポート、管理をここでまとめて。",
+    "import": "インポート",
+    "export": "エクスポート",
+    "open": "開く",
+    "tags": "タグとグループ分け",
+    "describe": {
+      "tags": "ルームの設定で",
+      "invite": "新しいメンバーを招くリンク",
+      "duplicate": "ドキュメント、ノート、タグ、マップを含むコピー",
+      "leave": "ルームから退出し、以後表示されません"
     }
   }
 }

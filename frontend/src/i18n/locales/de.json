@@ -38,7 +38,10 @@
     "decline": "Ablehnen",
     "requestTooLarge": "Dieser Upload ist zu groß.",
     "pageError": "Beim Anzeigen dieser Seite ist etwas schiefgelaufen.",
-    "reload": "Neu laden"
+    "reload": "Neu laden",
+    "actions": "Aktionen",
+    "breadcrumb": "Pfad",
+    "allTools": "Alle Werkzeuge"
   },
   "roles": {
     "master": "Master",
@@ -148,7 +151,9 @@
     "readOnly": "Die Demo ist schreibgeschützt: Melde dich an, um deinen eigenen Raum zu erstellen.",
     "unavailable": "Die Demo braucht Websitedaten, die dieser Browser blockiert.",
     "accountNotice": "In der Demo gibt es kein Konto: Melde dich an, um dein eigenes zu haben.",
-    "restartTour": "Tour neu starten"
+    "restartTour": "Tour neu starten",
+    "short": "Demo",
+    "menu": "Demo-Optionen"
   },
   "tour": {
     "counter": "{{current}} von {{total}}",
@@ -576,8 +581,6 @@
     "noMatchForTags_other": "Kein Dokument mit diesen Tags.",
     "showAll": "Alle anzeigen",
     "filterByTag": "Nach Tag filtern",
-    "hideControls": "Filter und Einstellungen ausblenden",
-    "showControls": "Filter und Einstellungen anzeigen",
     "owners": "Owner",
     "ownersLine": "Owner: {{names}}",
     "addOwner": "Owner hinzufügen",
@@ -654,7 +657,6 @@
   },
   "versions": {
     "action": "Verlauf",
-    "actionFor": "Verlauf: {{name}}",
     "title": "Verlauf: {{name}}",
     "loadFailed": "Der Verlauf konnte nicht geladen werden.",
     "empty": "Keine Versionen.",
@@ -1838,7 +1840,6 @@
   },
   "roomLanding": {
     "home": "Raum-Startseite",
-    "kicker": "Start",
     "sections": "Bereiche",
     "pages": {
       "documents": "Dokumente",
@@ -2306,6 +2307,41 @@
       "running": "Laufend: {{value}}",
       "done": "Fertig (7 Tage): {{value}}",
       "failed": "Fehlgeschlagen (7 Tage): {{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "Teilen",
+      "importExport": "Import und Export",
+      "contents": "Inhalte",
+      "room": "Raum",
+      "view": "Ansehen",
+      "export": "Exportieren",
+      "import": "Importieren",
+      "map": "Karte"
+    },
+    "describe": {
+      "importDocuments": "JSON, Markdown oder ein Obsidian-Vault",
+      "exportRoom": "JSON, Markdown oder ein PDF zum Drucken",
+      "generateMentions": "Verknüpft Dokumentnamen in den Texten",
+      "exportDocument": "PDF, Markdown oder eine Datei zum erneuten Import",
+      "generateMentionsDocument": "Namen anderer Dokumente in diesem Text verlinken",
+      "importGeographicMap": "Aus einer JSON-Datei einer geografischen Karte",
+      "mentionMapSettings": "Tiefe, als freie Karte kopieren, löschen"
+    }
+  },
+  "tools": {
+    "title": "Werkzeuge",
+    "description": "Den Raum an einem Ort importieren, exportieren und verwalten.",
+    "import": "Importieren",
+    "export": "Exportieren",
+    "open": "Öffnen",
+    "tags": "Tags und Gruppierung",
+    "describe": {
+      "tags": "In der Einrichtung des Raums",
+      "invite": "Ein Link, mit dem neue Mitglieder beitreten",
+      "duplicate": "Eine Kopie mit Dokumenten, Notizen, Tags und Karten",
+      "leave": "Den Raum verlassen; du siehst ihn danach nicht mehr"
     }
   }
 }

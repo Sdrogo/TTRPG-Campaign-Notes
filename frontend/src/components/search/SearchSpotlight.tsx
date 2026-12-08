@@ -1,4 +1,5 @@
 import { useId, useMemo, useState, type KeyboardEvent } from 'react';
+import { TrailLink } from '../TrailLink';
 import {
   Button,
   Chip,
@@ -19,7 +20,7 @@ import {
   TagIcon,
   BookBookmarkIcon,
 } from '@phosphor-icons/react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useSearch } from '../../hooks/useSearch';
 import { useTags } from '../../hooks/useTags';
@@ -251,7 +252,7 @@ function SearchOption({ id, roomId, hit, active, onHover, onPick }: SearchOption
         ? t('search.commentOn', { name: hit.documentName })
         : null;
   return (
-    <Link
+    <TrailLink
       id={id}
       to={searchHitHref(roomId, hit)}
       role="option"
@@ -279,6 +280,6 @@ function SearchOption({ id, roomId, hit, active, onHover, onPick }: SearchOption
           </Text>
         )}
       </Stack>
-    </Link>
+    </TrailLink>
   );
 }

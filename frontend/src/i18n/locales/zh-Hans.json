@@ -38,7 +38,10 @@
     "decline": "拒绝",
     "requestTooLarge": "上传的内容过大。",
     "pageError": "显示此页面时出了点问题。",
-    "reload": "重新加载"
+    "reload": "重新加载",
+    "actions": "操作",
+    "breadcrumb": "导航路径",
+    "allTools": "所有工具"
   },
   "roles": {
     "master": "Master",
@@ -148,7 +151,9 @@
     "readOnly": "演示为只读：登录即可创建你自己的房间。",
     "unavailable": "演示需要网站数据，但此浏览器已将其阻止。",
     "accountNotice": "演示中没有账户：登录即可拥有你自己的账户。",
-    "restartTour": "重新开始导览"
+    "restartTour": "重新开始导览",
+    "short": "演示",
+    "menu": "演示选项"
   },
   "tour": {
     "counter": "第 {{current}} 步，共 {{total}} 步",
@@ -575,8 +580,6 @@
     "noMatchForTags_other": "没有带有这些标签的文档。",
     "showAll": "显示全部",
     "filterByTag": "按标签筛选",
-    "hideControls": "隐藏筛选和设置",
-    "showControls": "显示筛选和设置",
     "owners": "Owner",
     "ownersLine": "Owner：{{names}}",
     "addOwner": "添加 Owner",
@@ -652,7 +655,6 @@
   },
   "versions": {
     "action": "历史",
-    "actionFor": "历史：{{name}}",
     "title": "历史：{{name}}",
     "loadFailed": "无法加载历史。",
     "empty": "没有修订版本。",
@@ -1791,7 +1793,6 @@
   },
   "roomLanding": {
     "home": "房间主页",
-    "kicker": "主页",
     "sections": "版块",
     "pages": {
       "documents": "文档",
@@ -2249,6 +2250,41 @@
       "running": "进行中:{{value}}",
       "done": "已完成(7 天):{{value}}",
       "failed": "失败(7 天):{{value}}"
+    }
+  },
+  "actions": {
+    "groups": {
+      "share": "共享",
+      "importExport": "导入和导出",
+      "contents": "内容",
+      "room": "房间",
+      "view": "查看",
+      "export": "导出",
+      "import": "导入",
+      "map": "地图"
+    },
+    "describe": {
+      "importDocuments": "JSON、Markdown 或 Obsidian 库",
+      "exportRoom": "JSON、Markdown 或可打印的 PDF",
+      "generateMentions": "将文本中的文档名称变为链接",
+      "exportDocument": "PDF、Markdown 或可重新导入的文件",
+      "generateMentionsDocument": "链接此正文中其他文档的名称",
+      "importGeographicMap": "从地理地图 JSON 文件",
+      "mentionMapSettings": "深度、复制为自由地图、删除"
+    }
+  },
+  "tools": {
+    "title": "工具",
+    "description": "在一个地方导入、导出和管理房间。",
+    "import": "导入",
+    "export": "导出",
+    "open": "打开",
+    "tags": "标签与分组",
+    "describe": {
+      "tags": "在房间设置中",
+      "invite": "让新成员加入的链接",
+      "duplicate": "包含文档、笔记、标签和地图的副本",
+      "leave": "离开房间，之后将不再看到它"
     }
   }
 }
