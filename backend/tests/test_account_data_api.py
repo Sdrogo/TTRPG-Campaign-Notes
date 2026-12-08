@@ -281,7 +281,7 @@ async def test_export_holds_the_callers_data_and_nothing_hidden_from_them(
     await _join(client, room, master, player)
     await client.patch(
         "/account",
-        json={"display_name": "Ireena", "color_palette": "deutan"},
+        json={"display_name": "Ireena", "color_palette": "deutan", "document_layout": "single"},
         headers=player.headers,
     )
     await client.patch("/account", json={"display_name": "The DM"}, headers=master.headers)
@@ -309,6 +309,7 @@ async def test_export_holds_the_callers_data_and_nothing_hidden_from_them(
     assert data["profile"]["email"] == "player@example.com"
     assert data["profile"]["display_name"] == "Ireena"
     assert data["profile"]["color_palette"] == "deutan"
+    assert data["profile"]["document_layout"] == "single"
     assert [(r["name"], r["role"]) for r in data["rooms"]] == [("Barovia", "player")]
     assert [(d["name"], d["owner"], d["created_by_you"]) for d in data["documents"]] == [
         ("My journal", True, True)

@@ -359,6 +359,21 @@ other icon set.
   (spec 07.1, shared via `lib/images.ts::imageFrameSize`), so a portrait
   image isn't stretched into the fixed-height box's full width. Its
   delete/favorite controls and the fullscreen viewer are unchanged.
+  **Two columns on a wide page** (ticket 86, 2026-12-08, the reader's
+  default, "Una colonna" on the Account page turns it off): on the
+  Document's own page at least 1000px wide, not while editing and not with
+  a Document open beside it, `.document-body[data-columns]` is a two-column
+  grid with a 1px rule in the gap: the text (description, then Notes) on
+  the left, the aside (images, maps, info panel) at the top of the right
+  column, and under it `.document-columns-rest`, where `NoteList` portals
+  the Notes past the split. `useDocumentColumns` measures with the whole
+  text on the left and splits at the paragraph that evens the columns best
+  (`lib/documentColumns.ts`), also inside a Note, never right after a
+  heading; a split Note continues under its title in muted italics
+  ("La maledizione (continua)", `.note-continued-title`), its text sliced by
+  `MarkdownText blocks`. Text in the columns is justified and hyphenated.
+  It measures again on resize, when the images change height and when the
+  Document changes. A text no taller than the aside stays whole on the left.
   The detail surface follows the archive hierarchy introduced on the lists:
   a small "Documents" folio label leads into the title and subtitle (h1/h2
   from sm, h2/h3 on a phone, as before),
@@ -794,6 +809,9 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   from `sm`), each with the palette name, a hint and 16 swatches of 14 px in
   its own shades; the checked card has the accent border (no fading, so the
   swatches stay true). The pick is drawn at once and saved on the account.
+- **Account page, "Layout dei Documenti"** (ticket 86, after "Colori delle
+  mappe"): two `Radio.Card`s, "Due colonne" (default) and "Una colonna",
+  name and hint each; saved on the account (`document_layout`).
 - **Account page**: "Inviti alle Stanze" (only while some wait) comes
   right after the page title, "Amici" after "Profilo". Each person is a
   `FriendRow`: `md` avatar, name, pronouns or a detail line, the email only

@@ -18,6 +18,8 @@ MAX_BIO_LENGTH = 1000
 # The map palettes a user can pick besides the standard one (spec 78): one
 # per kind of color blindness. The frontend holds the colors themselves.
 COLOR_PALETTES = frozenset({"protan", "deutan", "tritan"})
+# Document page layouts besides the default (ticket 86, two columns).
+DOCUMENT_LAYOUTS = frozenset({"single"})
 
 # Avatars share the images bucket, under their own prefix so they can never
 # collide with a Document image path ({room_id}/{document_id}/...).
@@ -50,6 +52,13 @@ class UnknownColorPaletteError(DomainError):
         super().__init__("errors.account.unknownPalette")
 
 
+class UnknownDocumentLayoutError(DomainError):
+    """A layout id that isn't one of `DOCUMENT_LAYOUTS`."""
+
+    def __init__(self) -> None:
+        super().__init__("errors.account.unknownLayout")
+
+
 @dataclass(frozen=True)
 class ProfileChanges:
     """Only the fields the user sent; `None` inside a sent field clears it."""
@@ -59,6 +68,7 @@ class ProfileChanges:
     pronouns: str | None = None
     bio: str | None = None
     color_palette: str | None = None
+    document_layout: str | None = None
 
 
 def _single_line(value: str | None, field: str, max_length: int) -> str | None:
@@ -105,6 +115,11 @@ def plan_profile_update(current: UserProfile, changes: ProfileChanges) -> UserPr
         if palette is not None and palette not in COLOR_PALETTES:
             raise UnknownColorPaletteError()
         updated = replace(updated, color_palette=palette)
+    if "document_layout" in changes.fields:
+        layout = changes.document_layout or None
+        if layout is not None and layout not in DOCUMENT_LAYOUTS:
+            raise UnknownDocumentLayoutError()
+        updated = replace(updated, document_layout=layout)
     return updated
 
 

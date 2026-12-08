@@ -86,6 +86,7 @@ async def test_new_user_gets_an_empty_profile_with_their_token_email(
         "bio": None,
         "avatar_url": None,
         "color_palette": None,
+        "document_layout": None,
     }
 
 
@@ -472,3 +473,29 @@ async def test_prefilled_name_shows_in_the_members_list(
 
     assert member["display_name"] == "Ireena Kolyana"
     assert member["avatar_url"] is not None
+
+
+async def test_user_picks_and_clears_a_document_layout(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    headers = _headers(make_token, str(uuid.uuid4()), "a@example.com")
+    await client.patch("/account", json={"display_name": "Ismark"}, headers=headers)
+
+    body = (
+        await client.patch("/account", json={"document_layout": "single"}, headers=headers)
+    ).json()
+    assert body["document_layout"] == "single"
+    assert (await client.get("/account", headers=headers)).json()["document_layout"] == "single"
+
+    body = (await client.patch("/account", json={"document_layout": None}, headers=headers)).json()
+    assert body["document_layout"] is None
+
+
+async def test_unknown_document_layout_is_rejected(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    headers = _headers(make_token, str(uuid.uuid4()), "a@example.com")
+    response = await client.patch("/account", json={"document_layout": "three"}, headers=headers)
+
+    assert response.status_code == 422
+    assert (await client.get("/account", headers=headers)).json()["document_layout"] is None

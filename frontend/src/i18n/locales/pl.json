@@ -369,6 +369,18 @@
         "tritan": "Przy słabym widzeniu błękitu"
       }
     },
+    "documentLayout": {
+      "title": "Układ Dokumentów",
+      "description": "Jak czytasz stronę Dokumentu na szerokim ekranie. Tylko dla ciebie: inni zachowują własny wybór.",
+      "names": {
+        "columns": "Dwie kolumny",
+        "single": "Jedna kolumna"
+      },
+      "hints": {
+        "columns": "Tekst i Notatki w dwóch zrównoważonych kolumnach, obrazy na górze prawej.",
+        "single": "Tekst na całej szerokości obok obrazów, jak dotąd."
+      }
+    },
     "privacy": {
       "title": "Twoje dane",
       "description": "Pobierz kopię wszystkiego, co aplikacja przechowuje o tobie, albo usuń swoje konto.",
@@ -699,7 +711,8 @@
       "selectivePlaceholder": "Kto może ją widzieć",
       "relationalLink": "Link relacyjny",
       "relationalLinkHint": "Wzmianki zapisane w tej Notatce rysują strzałki na mapie wzmianek"
-    }
+    },
+    "continued": "{{title}} (ciąg dalszy)"
   },
   "files": {
     "title": "Pliki",

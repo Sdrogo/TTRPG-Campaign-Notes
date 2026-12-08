@@ -13,6 +13,7 @@ import {
   useImportAvatar,
   useRemoveAvatar,
   useSignOut,
+  useUpdateDocumentLayout,
   useUpdateProfile,
   useUploadAvatar,
 } from '../../hooks/useAccount';
@@ -53,6 +54,7 @@ describe('useAccount', () => {
       avatarUrl: 'http://a/v.webp',
       appAdmin: false,
       colorPalette: 'standard',
+      documentLayout: 'columns',
     });
   });
 
@@ -64,6 +66,14 @@ describe('useAccount', () => {
     await waitFor(() => expect(result.current.data?.colorPalette).toBe('tritan'));
     await waitFor(() => expect(currentPalette()).toBe('tritan'));
     applyPalette('standard');
+  });
+
+  it('reads one column only when the account chose it (ticket 86)', async () => {
+    fetchMock.mockResolvedValue(rawAccount({ document_layout: 'single' }));
+
+    const { result } = renderHookWithProviders(() => useAccount(true));
+
+    await waitFor(() => expect(result.current.data?.documentLayout).toBe('single'));
   });
 
   it('marks an app admin', async () => {
@@ -122,6 +132,29 @@ describe('useUpdateProfile', () => {
     const predicate = invalidate.mock.calls[0]?.[0]?.predicate;
     expect(predicate?.({ queryKey: ['rooms', 'room-1', 'members'] } as never)).toBe(true);
     expect(predicate?.({ queryKey: ['rooms', 'room-1', 'documents'] } as never)).toBe(false);
+  });
+});
+
+describe('useUpdateDocumentLayout (ticket 86)', () => {
+  it('stores one column, and the default two columns as null', async () => {
+    fetchMock.mockResolvedValue(rawAccount({ document_layout: 'single' }));
+    const { result, queryClient } = renderHookWithProviders(() => useUpdateDocumentLayout());
+
+    await result.current.mutateAsync('single');
+    expect(fetchMock).toHaveBeenLastCalledWith('/account', {
+      method: 'PATCH',
+      json: { document_layout: 'single' },
+    });
+    await waitFor(() =>
+      expect(queryClient.getQueryData(['account'])).toMatchObject({ documentLayout: 'single' }),
+    );
+
+    fetchMock.mockResolvedValue(rawAccount());
+    await result.current.mutateAsync('columns');
+    expect(fetchMock).toHaveBeenLastCalledWith('/account', {
+      method: 'PATCH',
+      json: { document_layout: null },
+    });
   });
 });
 

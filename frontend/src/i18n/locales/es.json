@@ -369,6 +369,18 @@
         "tritan": "Para quien ve poco el azul"
       }
     },
+    "documentLayout": {
+      "title": "Diseño de los Documentos",
+      "description": "Cómo lees la página de un Documento en una pantalla ancha. Solo para ti: los demás mantienen su propia elección.",
+      "names": {
+        "columns": "Dos columnas",
+        "single": "Una columna"
+      },
+      "hints": {
+        "columns": "Texto y Notas en dos columnas equilibradas, las imágenes arriba en la derecha.",
+        "single": "El texto a todo el ancho junto a las imágenes, como antes."
+      }
+    },
     "privacy": {
       "title": "Tus datos",
       "description": "Descarga una copia de todo lo que la app guarda sobre ti, o elimina tu cuenta.",
@@ -695,7 +707,8 @@
       "selectivePlaceholder": "Quién puede verla",
       "relationalLink": "Enlace relacional",
       "relationalLinkHint": "Las menciones escritas en esta Nota dibujan flechas en el mapa de menciones"
-    }
+    },
+    "continued": "{{title}} (continúa)"
   },
   "files": {
     "title": "Archivos",

@@ -369,6 +369,18 @@
         "tritan": "青が見えにくい方向け"
       }
     },
+    "documentLayout": {
+      "title": "ドキュメントのレイアウト",
+      "description": "広い画面でドキュメントのページをどう読むか。あなただけの設定です。他の人はそれぞれの選択を保ちます。",
+      "names": {
+        "columns": "2段組み",
+        "single": "1段組み"
+      },
+      "hints": {
+        "columns": "本文とノートをバランスの取れた2段に。画像は右の段の上に。",
+        "single": "これまでどおり、画像の横に全幅で本文を表示。"
+      }
+    },
     "privacy": {
       "title": "あなたのデータ",
       "description": "アプリが保存しているあなたの情報すべてのコピーをダウンロードするか、アカウントを削除できます。",
@@ -693,7 +705,8 @@
       "selectivePlaceholder": "見られる人",
       "relationalLink": "関係リンク",
       "relationalLinkHint": "このノートに書かれた言及は言及マップに矢印を描きます"
-    }
+    },
+    "continued": "{{title}}(続き)"
   },
   "files": {
     "title": "ファイル",
