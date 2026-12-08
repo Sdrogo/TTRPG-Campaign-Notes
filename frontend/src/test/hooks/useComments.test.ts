@@ -124,11 +124,13 @@ describe('useComments', () => {
     const { result } = renderHookWithProviders(() => useComments('room-1', 'doc-1', true));
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data?.[0].asCharacter).toEqual({
-      documentId: 'doc-2',
-      name: 'Aria',
-      imageUrl: 'http://signed/aria.webp',
-    });
+    expect(result.current.data?.[0].asCharacter).toEqual(
+      expect.objectContaining({
+        documentId: 'doc-2',
+        name: 'Aria',
+        imageUrl: 'http://signed/aria.webp',
+      }),
+    );
   });
 
   // The backend decides these per viewer; the UI must not re-derive them.

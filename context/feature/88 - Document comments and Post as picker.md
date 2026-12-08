@@ -1,6 +1,6 @@
 # 88 - Document comments and "Post as" picker
 
-Status: **confirmed** (2026-12-08, product owner answered Q1-Q4), building.
+Status: **built** (2026-12-08, PR #431; product owner answered Q1-Q4 the same day).
 
 Mockups: `/mnt/project-files/document-comments-88/index.html` (project
 files), screens 0-6 on desktop and phone, PNGs `desk-*.png` / `phone-*.png`,
@@ -112,6 +112,48 @@ loads. No migration.
 - D3 (was Q3): recent speakers per device (localStorage), no migration.
 - D4 (was Q4): the Master keeps every Document (D-24); the Main Tag chips
   narrow it.
+
+## As built (2026-12-08, PR #431)
+
+All three units built on PR #431, no migration.
+
+- **88_1 backend**: `CharacterResponse` gained `subtitle`, `tag_ids` (one
+  query for the whole list), `played_by` and `visibility`. Every tag id is
+  sent; the frontend keeps only the Main Tags it knows. The Demo backend
+  answers the same way (the Master gets every Document).
+- **88_1 picker** (`components/comments/PostAsPicker.tsx`, `lib/postAs.ts`):
+  under 8 entries (you included) a small listbox (arrows + Enter); from 8 a
+  popover 720px wide with search (name ranks before subtitle, accents
+  ignored, the match highlighted with `<mark>`), Main Tag chips with counts
+  (a Main Tag nobody carries is hidden), groups you / Recenti / Citati in
+  questo Documento / Tutti A-Z, a preview pane and the keyboard hint. On a
+  phone a bottom `Drawer` (86% high for the large list) without preview.
+  Recent speakers: `postAsRecent:<roomId>` in localStorage, at most 5.
+  "Citati" = the Document plus the Documents its description and Notes
+  mention (read with `useDocument`, only when the list is large).
+- **88_2 composer**: one line (picker chip, text, image/link icons, compact
+  visibility "Stanza/Privato/...", Pubblica); it expands as soon as there is
+  text, an image, Selective visibility or it is a reply/edit, and the text
+  grows up to 12 rows (D2). The old "Post as" `Select` and the composer's
+  avatar column are gone. `VisibilitySelect` got a `compact` prop (short
+  level in the field, long wording in the options).
+- **88_3 thread**: no bubble (`.comment-item`, hover tint, text max 78ch);
+  heading with count, "Nuovi: N" badge and the toolbar (search, sort,
+  "Filtri" popover with a count of active filters; on a phone sort moves
+  into Filtri). Reactions, "Rispondi" and a compact `ActionsMenu` ("Azioni",
+  new `compact` prop; label hidden on a phone) grouped Leggi / Organizza /
+  Master / change. Delete confirms in a centered modal. Pinned Comments keep
+  their "Commenti fissati" section; the rest is headed "Tutti i commenti".
+
+Deviations from the proposal:
+
+- The Actions menu is a normal dropdown on a phone too, not a bottom sheet.
+- A resolved branch keeps today's collapse (badge + "Mostra N risposte")
+  instead of the one-line summary of point 5.
+- New/glowing Comments keep the existing "Nuovo" badge and glow animation;
+  no separate accent bar.
+
+Screenshots after the build: `/mnt/project-files/document-comments-88/dopo/`.
 
 ## Tests
 

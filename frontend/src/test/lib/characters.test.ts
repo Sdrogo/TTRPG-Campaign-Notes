@@ -11,7 +11,19 @@ describe('toCharacter', () => {
       documentId: 'doc-2',
       name: 'Aria',
       imageUrl: null,
+      subtitle: null,
+      tagIds: [],
+      playedBy: null,
+      visibility: 'room',
     });
+  });
+
+  it('maps what the "Post as" picker filters on (spec 88)', () => {
+    expect(
+      toCharacter(
+        rawCharacter({ subtitle: 'Host', tag_ids: ['tag-1'], played_by: 'user-2', visibility: 'master' }),
+      ),
+    ).toMatchObject({ subtitle: 'Host', tagIds: ['tag-1'], playedBy: 'user-2', visibility: 'master' });
   });
 });
 

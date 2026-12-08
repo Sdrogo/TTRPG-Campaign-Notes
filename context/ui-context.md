@@ -451,6 +451,19 @@ other icon set.
   picker, URL popover) and previews them as removable 72px thumbnails
   before posting. Deletion confirms in a small popover, like image
   deletion, and warns when the Comment's images will go too.
+- **Comments after ticket 88** (2026-12-08; supersedes the bubble, meta-line
+  text actions, "Promuovi" menu and delete popover described above): no
+  bubble, each Comment is a `.comment-item` row (avatar, name line, text
+  capped at 78ch, hover tint). Under the text: reactions, a `compact-sm`
+  "Rispondi" button and a compact `ActionsMenu` labelled "Azioni" (groups
+  Leggi, Organizza, Master, then Modifica/Elimina; label hidden on a phone).
+  Delete confirms in a centered modal. The Thread heading holds the count,
+  a "Nuovi: N" badge and the toolbar (search, sort, "Filtri" popover with a
+  count badge). The composer is one line (`PostAsPicker` chip, text, icon
+  buttons, compact `VisibilitySelect`, Pubblica) that expands while
+  writing. `PostAsPicker`: square 40px thumbnails (lazy), Main Tag chips
+  (`.post-as-chip`, square), group titles uppercase dimmed `xs`, preview
+  pane 260px on desktop, bottom `Drawer` on a phone.
 - **Mentions** (built 2026-09-22, `components/mentions/`, specs
   `06 - Quick navigation` and `06_1 - Quick navigation refnment`):
   wherever a user writes free text (Document description, Comment body)

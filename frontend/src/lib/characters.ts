@@ -1,15 +1,31 @@
 import type { Character } from '../types/character';
+import type { DocumentVisibility } from '../types/document';
 
 /** A Character in the snake_case shape the backend sends it. */
 export interface RawCharacter {
   document_id: string;
   name: string;
   image_url: string | null;
+  subtitle?: string | null;
+  tag_ids?: string[];
+  played_by?: string | null;
+  visibility?: DocumentVisibility;
 }
 
-/** Maps a Character from its wire shape. */
+/**
+ * Maps a Character from its wire shape. The spec 88 fields default to "none"
+ * and Room visibility, so an older answer still reads.
+ */
 export function toCharacter(raw: RawCharacter): Character {
-  return { documentId: raw.document_id, name: raw.name, imageUrl: raw.image_url };
+  return {
+    documentId: raw.document_id,
+    name: raw.name,
+    imageUrl: raw.image_url,
+    subtitle: raw.subtitle ?? null,
+    tagIds: raw.tag_ids ?? [],
+    playedBy: raw.played_by ?? null,
+    visibility: raw.visibility ?? 'room',
+  };
 }
 
 function postAsKey(roomId: string) {

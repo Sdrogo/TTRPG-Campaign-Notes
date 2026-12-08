@@ -717,8 +717,20 @@
     "setPlayer": "设置玩家",
     "unlink": "取消关联 {{name}}",
     "postAs": "以此身份发言",
-    "yourself": "你自己（{{name}}）",
-    "writtenBy": "由 {{name}} 扮演"
+    "writtenBy": "由 {{name}} 扮演",
+    "picker": {
+      "trigger": "发言身份：{{name}}",
+      "you": "你自己",
+      "recent": "最近",
+      "mentioned": "本文档中提及",
+      "all": "全部，按字母排序",
+      "allTags": "全部",
+      "searchLabel": "搜索发言身份",
+      "searchPlaceholder": "按名称或副标题搜索…",
+      "noMatch": "未找到文档",
+      "keyboardHint": "↑ ↓ 选择 · Enter 确认 · Esc 关闭",
+      "hiddenWarning": "并非所有成员都能看到此文档：看不到的人会看到这条评论由 {{name}} 撰写。"
+    }
   },
   "comments": {
     "title": "评论",
@@ -780,13 +792,11 @@
       "authorPlaceholder": "所有作者",
       "visibilityLabel": "按可见性筛选",
       "visibilityPlaceholder": "任何可见性",
-      "hideDeleted": "隐藏已删除"
+      "hideDeleted": "隐藏已删除",
+      "filters": "筛选"
     },
     "new": "新",
     "promotion": {
-      "promote": "升级",
-      "intoDescription": "到描述中",
-      "intoDocument": "到新文档",
       "promoted": "已升级",
       "promotedToDescription": "已于 {{date}} 升级到描述中",
       "promotedToDocument": "已于 {{date}} 升级为新文档",
@@ -801,7 +811,19 @@
       "done": "评论已升级",
       "imageErrors": "评论已升级，但部分图片未能添加：{{errors}}",
       "notRecorded": "文档已创建，但评论的升级未被记录：{{reason}}"
-    }
+    },
+    "actions": {
+      "label": "{{name}} 的评论操作",
+      "read": "阅读",
+      "organize": "整理",
+      "master": "主持人",
+      "copyLink": "复制评论链接",
+      "linkCopied": "已复制评论链接",
+      "promoteIntoDescription": "提升到描述",
+      "promoteIntoDocument": "提升为新文档"
+    },
+    "newCount": "新：{{count}}",
+    "othersSection": "全部评论"
   },
   "mentions": {
     "listLabel": "可链接的文档和标签",

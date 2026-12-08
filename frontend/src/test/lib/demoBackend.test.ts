@@ -152,10 +152,11 @@ describe('demoFetch', () => {
     });
   });
 
-  it('lists the characters the viewer plays', async () => {
-    expect((await get('/rooms/demo/characters/mine')).body).toEqual([]);
+  it('lists every Document for the Master and the characters a Player plays', async () => {
+    const master = (await get('/rooms/demo/characters/mine')).body as { document_id: string }[];
+    expect(master.map((c) => c.document_id)).toEqual(expect.arrayContaining([JUN, COLLECTOR]));
     expect((await get('/rooms/demo/characters/mine', MARCO_ID)).body).toEqual([
-      { document_id: JUN, name: 'Jun Takeda', image_url: '/demo/jun.webp' },
+      expect.objectContaining({ document_id: JUN, name: 'Jun Takeda', image_url: '/demo/jun.webp', played_by: MARCO_ID }),
     ]);
   });
 

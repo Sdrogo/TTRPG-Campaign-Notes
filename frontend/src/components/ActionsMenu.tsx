@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from 'react';
 import { Anchor, Button, Group, Menu, Stack, Text } from '@mantine/core';
-import { ArrowRightIcon, CaretDownIcon, ToolboxIcon } from '@phosphor-icons/react';
+import { ArrowRightIcon, CaretDownIcon, DotsThreeIcon, ToolboxIcon } from '@phosphor-icons/react';
 import { Link, type To } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
@@ -37,6 +37,11 @@ interface ActionsMenuProps {
   /** A link at the bottom (the Room's "All tools →", ticket 84 Decision 9). */
   footer?: { label: ReactNode; to: To; state?: unknown };
   'data-tour'?: string;
+  /**
+   * A small, quiet "⋯ Azioni" under a list item (a Comment, spec 88) instead
+   * of the page heading's full button.
+   */
+  compact?: boolean;
 }
 
 /**
@@ -45,23 +50,37 @@ interface ActionsMenuProps {
  * menu grouped under titles, each entry with its icon, its name and, where
  * needed, a line saying what it does. Renders nothing when no entry is left.
  */
-export function ActionsMenu({ groups, 'aria-label': ariaLabel, footer, 'data-tour': dataTour }: ActionsMenuProps) {
+export function ActionsMenu({
+  groups,
+  'aria-label': ariaLabel,
+  footer,
+  'data-tour': dataTour,
+  compact = false,
+}: ActionsMenuProps) {
   const { t } = useTranslation();
   const shown = groups
     .map((group) => ({ ...group, items: group.items.filter((item) => !item.hidden) }))
     .filter((group) => group.items.length > 0);
   if (shown.length === 0 && !footer) return null;
   return (
-    <Menu position="bottom-end" shadow="md" width={300}>
+    <Menu position={compact ? 'bottom-start' : 'bottom-end'} shadow="md" width={compact ? 260 : 300}>
       <Menu.Target>
         <Button
-          variant="default"
-          leftSection={<ToolboxIcon size={18} aria-hidden="true" />}
-          rightSection={<CaretDownIcon size={14} aria-hidden="true" />}
+          variant={compact ? 'subtle' : 'default'}
+          color={compact ? 'gray' : undefined}
+          size={compact ? 'compact-sm' : undefined}
+          leftSection={
+            compact ? (
+              <DotsThreeIcon size={18} weight="bold" aria-hidden="true" />
+            ) : (
+              <ToolboxIcon size={18} aria-hidden="true" />
+            )
+          }
+          rightSection={compact ? undefined : <CaretDownIcon size={14} aria-hidden="true" />}
           aria-label={ariaLabel}
           data-tour={dataTour}
         >
-          {t('common.actions')}
+          <span className="actions-menu-label">{t('common.actions')}</span>
         </Button>
       </Menu.Target>
       <Menu.Dropdown>
