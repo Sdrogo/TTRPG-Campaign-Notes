@@ -111,7 +111,7 @@ services:
   # scripts reach it, at db:5432 on the compose network. Memory settings come
   # from .env, sized by db-setup.sh for the box.
   db:
-    image: postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f
+    image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
     profiles: [db]
     env_file:
       - path: postgres.env
@@ -202,7 +202,7 @@ services:
   # The log viewer: every container's logs, live and searchable, through
   # docker-proxy. Actions and shell are off (watch only).
   dozzle:
-    image: amir20/dozzle:v11.5.0@sha256:74600d62dd73a72a5d36fbd0c98af649203df921d74310b7ed383ef63392358e
+    image: amir20/dozzle:v11.6.0@sha256:1c9b6b9f6b020482ad79059733b78105dd4e66e349fe451e00e140e20462fc8c
     profiles: [monitoring]
     environment:
       DOZZLE_REMOTE_HOST: tcp://docker-proxy:2375|${MONITOR_NAME:-server}
@@ -238,7 +238,7 @@ services:
   # Uptime checks and their alerts (staging only): API, site, database,
   # backup age and certificates of both environments, from outside.
   uptime-kuma:
-    image: louislam/uptime-kuma:2.5.12-slim@sha256:f2a9bc853deb2a6f37df229649f96d62efc3cb24e38b08eee79234f76613d063
+    image: louislam/uptime-kuma:2.5.13-slim@sha256:4028be66c425621731407e992343d486f7b74e4e28956de032ce85552285beaa
     profiles: [monitoring-hub]
     ports:
       - "127.0.0.1:3001:3001"
