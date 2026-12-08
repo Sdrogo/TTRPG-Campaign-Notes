@@ -97,7 +97,7 @@
 
 ## Tests
 
-- Profile: the preference saves, reads back, and null is one column.
+- Profile: the preference saves, reads back, and null is the default two columns.
 - Document page: with the preference on and a wide Document, the media
   block heads the right column and the text splits at the most even
   paragraph boundary, a split Note continuing with "(continua)"; with a short text (Q4), a narrow Document, the split pane,
