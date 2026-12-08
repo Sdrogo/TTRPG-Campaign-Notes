@@ -44,8 +44,8 @@
   links, a comment's character and promoted Document (`CommentItem`), the
   Session 0 Questions and DDI links, the visibility history in the setup,
   Account → Revealed, the import results (`ImportJobPanel`), a Backlink's
-  Note anchor. With a Document open in the split pane, back leaves the page
-  instead of closing the pane.
+  Note anchor; clicking a search result (only Enter carried it) and a Tag
+  mention in a text.
 - **Split view** (spec 37): the left pane scrolls with the whole page, so its
   scrollbar is the window's, at the screen's right edge; the right pane is a
   sticky box with its own scroll that hands the wheel over to the page at its
@@ -70,8 +70,9 @@ owner; Decision 9 is the product owner's choice on the decision card.
    in a Room and fails on one without it, so a new link cannot forget it.
    Links that start a fresh trail on purpose stay as they are (QuickNav
    menu, brand, Rooms list, Room Index, sign-in and error screens).
-3. **With a pane open, back closes it first** (`?side=` in the address): the
-   first press removes it, the next one goes back as before.
+3. ~~With a pane open, back closes it first.~~ Dropped by the product owner
+   on 2026-12-08 ("il punto 2 non mi convince"): back leaves the page with
+   the pane, as before; the pane closes with its own close button.
 
 ### 84_2 - Split view
 
@@ -179,9 +180,7 @@ owner; Decision 9 is the product owner's choice on the decision card.
 
 ## Tests
 
-- 84_1: each opener's link carries `from` (one test per component); the
-  static check of all Room openers; back with `?side=` closes the pane and
-  leaves the trail as it was.
+- 84_1: `TrailLink` carries `from`; the static check of all Room openers.
 - 84_2: `SplitView` open sets the fitted height and both halves scroll on
   their own (style and overscroll), closed leaves the page as before; the
   scroll carries over on open.

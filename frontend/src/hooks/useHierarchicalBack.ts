@@ -6,7 +6,6 @@ import { backCandidates, backDestination, backTarget } from '../lib/backNav';
 import { documentQuery } from './useDocuments';
 import { sectionsQuery } from './useLanding';
 import { mapQuery } from './useMaps';
-import { SIDE_PARAM } from './useSideDocument';
 
 /**
  * Whether the Document, map or Section at `path` can still be opened: read afresh (and
@@ -35,8 +34,7 @@ async function stillThere(queryClient: QueryClient, path: string): Promise<boole
 /**
  * The header's back arrow (`lib/backNav.ts`): where it goes first, and the
  * handler that goes to the nearest place on the trail still there, else to
- * the page's fixed parent `fallback` (a Document open in the split pane is
- * closed first, ticket 84), the page arriving back at the scroll
+ * the page's fixed parent `fallback`, the page arriving back at the scroll
  * position it was left at (`usePageScroll`). It replaces the current entry so back
  * and the browser's Back never ping-pong. A click while the checks are
  * still running does nothing, so a double click navigates once.
@@ -50,15 +48,6 @@ export function useHierarchicalBack(fallback: string) {
 
   const goBack = async () => {
     if (going.current) return;
-    // Ticket 84 Decision 3: a Document open beside the page closes first, the
-    // trail and the scroll left as they were.
-    const search = new URLSearchParams(location.search);
-    if (search.has(SIDE_PARAM)) {
-      search.delete(SIDE_PARAM);
-      const rest = search.toString();
-      void navigate({ search: rest ? `?${rest}` : '' }, { replace: true, state: location.state });
-      return;
-    }
     going.current = true;
     try {
       const candidates = backCandidates(location.state, fallback);
