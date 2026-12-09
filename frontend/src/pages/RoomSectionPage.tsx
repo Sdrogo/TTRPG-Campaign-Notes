@@ -94,11 +94,13 @@ function RoomSectionContent({ roomId, sectionId, currentUserId }: { roomId: stri
   };
   const documentBlocks = blocks.filter((block) => block.kind === 'documents');
   const showFilters = !editing && documentBlocks.length > 0 && Boolean(documents.data?.length);
-  // Filtered down to nothing in every Documents block: say so, with a way back.
+  // Filtered down to nothing in every Documents block (that had something
+  // before the filter): say so, with a way back.
   const noMatch =
     showFilters &&
     tagFilter.length > 0 &&
-    documentBlocks.every((block) => isBlockEmpty(blockContent(block, sources)));
+    documentBlocks.every((block) => isBlockEmpty(blockContent(block, sources))) &&
+    documentBlocks.some((block) => !isBlockEmpty(blockContent(block, { ...sources, documents: documents.data })));
 
   return (
     <PageLayout
@@ -136,7 +138,7 @@ function RoomSectionContent({ roomId, sectionId, currentUserId }: { roomId: stri
           {showFilters && (
             <Group gap="sm" align="flex-end" wrap="wrap" className="documents-controls-panel">
               <TagFilter
-                tags={tags.data ?? []}
+                tags={sources.tags}
                 value={tagFilter}
                 onChange={setTagFilter}
                 maw={{ base: '100%', sm: 320 }}
@@ -171,7 +173,7 @@ function RoomSectionContent({ roomId, sectionId, currentUserId }: { roomId: stri
               sources={sources}
               isMaster={isMaster}
               currentUserId={currentUserId}
-              filtered={tagFilter.length > 0}
+              filtered={noMatch}
             />
           )}
         </>
@@ -195,7 +197,7 @@ function SectionBlocks({
   sources: BlockSources;
   isMaster: boolean;
   currentUserId: string;
-  /** A Tag filter is on: an empty result is said above, not as an empty Section. */
+  /** The Tag filter emptied every Documents block: that is said above, not as an empty Section. */
   filtered: boolean;
 }) {
   const { t } = useTranslation();

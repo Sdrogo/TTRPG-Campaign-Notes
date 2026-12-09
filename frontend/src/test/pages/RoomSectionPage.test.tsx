@@ -144,6 +144,10 @@ describe('RoomSectionPage', () => {
     await user.click(screen.getByRole('combobox', { name: 'Ordina per' }));
     await user.click(await screen.findByRole('option', { name: 'Nome (Z-A)' }));
     expect(screen.getByRole('combobox', { name: 'Ordina per' })).toHaveValue('Nome (Z-A)');
+    await user.click(screen.getByRole('combobox', { name: 'Filtra per Tag' }));
+    await user.click(await screen.findByRole('option', { name: '#Tokyo' }));
+    expect(screen.getByRole('link', { name: 'Aiko' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Bunta' })).not.toBeInTheDocument();
   });
 
   it('orders the Documents blocks Z-A from the URL', async () => {
@@ -152,6 +156,21 @@ describe('RoomSectionPage', () => {
     await screen.findByRole('link', { name: 'Aiko' });
     const names = screen.getAllByRole('link', { name: /^(Aiko|Bunta)$/ }).map((link) => link.getAttribute('href'));
     expect(names).toEqual(['/rooms/room-1/documents/d2', '/rooms/room-1/documents/d1']);
+  });
+
+  it('goes back to A-Z, dropping the sort from the URL', async () => {
+    const user = render('/rooms/room-1/sections/section-1?sort=name-desc');
+    await screen.findByRole('link', { name: 'Aiko' });
+    await user.click(screen.getByRole('combobox', { name: 'Ordina per' }));
+    await user.click(await screen.findByRole('option', { name: 'Nome (A-Z)' }));
+    expect(screen.getByRole('combobox', { name: 'Ordina per' })).toHaveValue('Nome (A-Z)');
+  });
+
+  it("doesn't blame the Tag filter for a block that was already empty", async () => {
+    sections = () => Promise.resolve(rawSections([rawSection({ blocks: [rawBlock({ id: 'b-docs', tag_ids: ['tag-missing'] })] })]));
+    render('/rooms/room-1/sections/section-1?tag=tag-1');
+    expect(await screen.findByText('Ancora niente da mostrare qui.')).toBeInTheDocument();
+    expect(screen.queryByText('Nessun Documento con questo Tag.')).not.toBeInTheDocument();
   });
 
   it('says when no Document matches the Tags, with a way back', async () => {
