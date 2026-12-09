@@ -107,7 +107,7 @@
 
 Built 2026-12-08 as variant A (#429), switched to variant B on 2026-12-09
 (`components/home/HomeRooms.tsx` replaces `HomeRoomsCard.tsx`;
-`ROOM_COLUMNS` is exported by `RoomsPage`; the page is `Container size="xl"`;
+`ROOM_COLUMNS` moved to `RoomCard.tsx`, shared by My Rooms and the home; the page is `Container size="xl"`;
 `home.rooms.more` strings dropped). Details:
 
 - **Greeting**: "Ciao, {name}" instead of the mockup's "Bentornato, Andrea",

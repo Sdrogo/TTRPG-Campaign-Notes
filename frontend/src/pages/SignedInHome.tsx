@@ -11,16 +11,17 @@ import { HomeRooms } from '../components/home/HomeRooms';
 import { useAccount } from '../hooks/useAccount';
 import { useMyRooms } from '../hooks/useRooms';
 
-/**
- * `/` once signed in (ticket 85_1): a greeting, "Crea Stanza", the user's
- * Rooms split by role, and one line pointing to the Demo. The feature list and
- * the steps are for visitors only.
- */
 interface SignedInHomeProps {
   /** The signed-in user, so each Room card can offer Leave. */
   userId: string;
 }
 
+/**
+ * `/` once signed in (ticket 85_1, variant B): a greeting, "Crea Stanza", the
+ * user's Rooms as the usual Room cards in "as Master" and "as Player" groups,
+ * and one line pointing to the Demo. The feature list and the steps are for
+ * visitors only.
+ */
 export function SignedInHome({ userId }: SignedInHomeProps) {
   const { t } = useTranslation();
   const [createOpened, setCreateOpened] = useState(false);

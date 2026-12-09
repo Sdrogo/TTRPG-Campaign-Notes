@@ -3,8 +3,7 @@ import { Link } from 'react-router-dom';
 import { Anchor, Badge, Box, Button, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { ArchiveIcon, ArrowRightIcon, CrownIcon, FlaskIcon, LinkIcon, PlusIcon, UsersThreeIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
-import { RoomCard } from '../RoomCard';
-import { ROOM_COLUMNS } from '../../pages/RoomsPage';
+import { ROOM_COLUMNS, RoomCard } from '../RoomCard';
 import { sortByRecent } from '../../lib/recentRooms';
 import type { MyRoom, RoomRole } from '../../types/room';
 
