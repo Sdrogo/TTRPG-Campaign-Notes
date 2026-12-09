@@ -440,6 +440,12 @@
       "invalidTagIds": "tag_ids deve contenere solo Tag di questa room",
       "invalidDocumentIds": "document_ids deve contenere solo Documenti di questa room che puoi vedere",
       "invalidSelectiveUsers": "selective_user_ids deve contenere solo membri di questa room"
+    },
+    "apiKey": {
+      "name": "Il nome della chiave è obbligatorio e può avere al massimo {max} caratteri",
+      "tooMany": "Puoi avere al massimo {max} chiavi: revocane prima una",
+      "notFound": "Chiave non trovata",
+      "invalid": "Chiave non valida o revocata"
     }
   },
   "pdf": {

@@ -440,6 +440,12 @@
       "invalidTagIds": "tag_ids darf nur Tags dieses Raums enthalten",
       "invalidDocumentIds": "document_ids darf nur Dokumente dieses Raums enthalten, die du sehen kannst",
       "invalidSelectiveUsers": "selective_user_ids darf nur Mitglieder dieses Raums enthalten"
+    },
+    "apiKey": {
+      "name": "Der Name des Schlüssels ist erforderlich und darf höchstens {max} Zeichen haben",
+      "tooMany": "Du kannst höchstens {max} Schlüssel haben: widerrufe zuerst einen",
+      "notFound": "Schlüssel nicht gefunden",
+      "invalid": "Ungültiger oder widerrufener Schlüssel"
     }
   },
   "pdf": {

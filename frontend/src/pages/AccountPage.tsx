@@ -25,6 +25,7 @@ import { SpeechSection } from '../components/account/SpeechSection';
 import { GlossarySection } from '../components/account/GlossarySection';
 import { ColorPaletteSection } from '../components/account/ColorPaletteSection';
 import { DocumentLayoutSection } from '../components/account/DocumentLayoutSection';
+import { ApiKeysSection } from '../components/account/ApiKeysSection';
 import { PrivacySection } from '../components/account/PrivacySection';
 import type { AccountProfile } from '../types/profile';
 import { useTranslation } from 'react-i18next';
@@ -144,6 +145,7 @@ function AccountContent({ profile }: { profile: AccountProfile }) {
 
       <ColorPaletteSection value={profile.colorPalette} />
       <DocumentLayoutSection value={profile.documentLayout} />
+      <ApiKeysSection />
 
       <AccountSection title={t('account.access.title')}>
         <Grid gap={{ base: 'md', md: 'xl' }} align="flex-end">

@@ -15,7 +15,9 @@ from sqlalchemy import text
 from app.api.account import router as account_router
 from app.api.account_data import router as account_data_router
 from app.api.admin import router as admin_router
+from app.api.api_keys import router as api_keys_router
 from app.api.auth import router as auth_router
+from app.api.bot import router as bot_router
 from app.api.characters import router as characters_router
 from app.api.clock_groups import router as clock_groups_router
 from app.api.clocks import router as clocks_router
@@ -127,6 +129,8 @@ app.include_router(auth_router)
 app.include_router(admin_router)
 app.include_router(account_router)
 app.include_router(account_data_router)
+app.include_router(api_keys_router)
+app.include_router(bot_router)
 app.include_router(rooms_router)
 app.include_router(room_image_router)
 app.include_router(room_sections_router)

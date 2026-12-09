@@ -440,6 +440,12 @@
       "invalidTagIds": "tag_idsにはこのルームのタグのみ指定できます",
       "invalidDocumentIds": "document_idsにはこのルームの閲覧可能なドキュメントのみ指定できます",
       "invalidSelectiveUsers": "selective_user_idsにはこのルームのメンバーのみ指定できます"
+    },
+    "apiKey": {
+      "name": "キーの名前は必須で、{max} 文字以内です",
+      "tooMany": "キーは最大 {max} 個までです。先に 1 つ取り消してください",
+      "notFound": "キーが見つかりません",
+      "invalid": "無効または取り消されたキーです"
     }
   },
   "pdf": {

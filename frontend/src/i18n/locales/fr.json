@@ -405,6 +405,24 @@
       "title": "Termes du glossaire",
       "description": "Comment les termes du glossaire d'une salle apparaissent dans les textes. Conservé sur cet appareil.",
       "label": "Surligner les termes du glossaire dans les textes"
+    },
+    "apiKeys": {
+      "title": "Clés pour apps et bots",
+      "description": "Une clé permet à une app ou à un bot, comme Elder Bot, de lire vos Rooms telles que vous les voyez. Elle peut seulement lire, jamais écrire. Ne la partagez pas : qui la possède voit ce que vous voyez.",
+      "name": "Nom",
+      "namePlaceholder": "Elder Bot",
+      "create": "Créer une clé",
+      "createdTitle": "Clé « {{name}} » créée",
+      "createdHint": "Copiez-la maintenant et collez-la dans l'app : vous ne la reverrez plus.",
+      "keyLabel": "Clé",
+      "done": "Terminé",
+      "created": "créée {{when}}",
+      "lastUsed": "utilisée {{when}}",
+      "neverUsed": "jamais utilisée",
+      "revoke": "Révoquer",
+      "revokeConfirm": "Révoquer « {{name}} » ? L'app qui l'utilise cesse de lire aussitôt.",
+      "empty": "Aucune clé.",
+      "loadError": "Impossible de charger les clés."
     }
   },
   "rooms": {
@@ -1244,7 +1262,7 @@
       },
       "data": {
         "title": "Quelles données nous traitons",
-        "body": "Seulement celles nécessaires au fonctionnement de l'app :\n\n- Les données de connexion du fournisseur que tu choisis (Google, Discord ou GitHub) : un identifiant de compte, ton adresse e-mail, ton nom et ton image, copiés une seule fois comme nom et avatar par défaut du profil. L'app n'utilise pas de mot de passe.\n- Tes sessions de connexion : quand chacune a commencé et quand elle expire, et la description que ton navigateur envoie de lui-même (navigateur et système d'exploitation).\n- Ton profil et tes réglages : nom affiché, pronoms, description, avatar et la palette choisie dans « Couleurs des cartes », que tu peux modifier à tout moment depuis la page Compte.\n- Ce que tu écris et téléverses dans les Salles : Documents, Notes, Commentaires, réactions, cartes, entrées du Glossaire, horloges, post-it, réponses et votes aux sondages de la Session 0, images et pièces jointes PDF, avec leur auteur et la date.\n- Tes Amis, les demandes d'ami et ton code d'ami, ainsi que les invitations aux Salles que tu envoies ou reçois.\n- Données d'utilisation : la dernière ouverture de chaque Document, l'historique des modifications des Documents et le registre de chaque Salle des changements de rôle et de visibilité.\n- Données techniques que les serveurs enregistrent pour fournir et protéger le service : pour chaque requête, l'heure, l'adresse demandée et ton navigateur, ton adresse IP étant raccourcie (sans sa dernière partie) avant d'être écrite. Les codes de connexion, d'invitation et d'ami, les cookies et les clés d'accès aux fichiers sont masqués dans ces enregistrements. L'app compte aussi les requêtes et les erreurs par heure, sans aucun identifiant d'utilisateur."
+        "body": "Seulement celles nécessaires au fonctionnement de l'app :\n\n- Les données de connexion du fournisseur que tu choisis (Google, Discord ou GitHub) : un identifiant de compte, ton adresse e-mail, ton nom et ton image, copiés une seule fois comme nom et avatar par défaut du profil. L'app n'utilise pas de mot de passe.\n- Tes sessions de connexion : quand chacune a commencé et quand elle expire, et la description que ton navigateur envoie de lui-même (navigateur et système d'exploitation).\n- Les clés pour apps et bots que vous créez sur la page Compte : nom, premiers caractères, et quand chacune a été créée, utilisée pour la dernière fois ou révoquée. La clé elle-même n'est pas conservée.\n- Ton profil et tes réglages : nom affiché, pronoms, description, avatar et la palette choisie dans « Couleurs des cartes », que tu peux modifier à tout moment depuis la page Compte.\n- Ce que tu écris et téléverses dans les Salles : Documents, Notes, Commentaires, réactions, cartes, entrées du Glossaire, horloges, post-it, réponses et votes aux sondages de la Session 0, images et pièces jointes PDF, avec leur auteur et la date.\n- Tes Amis, les demandes d'ami et ton code d'ami, ainsi que les invitations aux Salles que tu envoies ou reçois.\n- Données d'utilisation : la dernière ouverture de chaque Document, l'historique des modifications des Documents et le registre de chaque Salle des changements de rôle et de visibilité.\n- Données techniques que les serveurs enregistrent pour fournir et protéger le service : pour chaque requête, l'heure, l'adresse demandée et ton navigateur, ton adresse IP étant raccourcie (sans sa dernière partie) avant d'être écrite. Les codes de connexion, d'invitation et d'ami, les cookies et les clés d'accès aux fichiers sont masqués dans ces enregistrements. L'app compte aussi les requêtes et les erreurs par heure, sans aucun identifiant d'utilisateur."
       },
       "purposes": {
         "title": "Pourquoi, et sur quelle base juridique",

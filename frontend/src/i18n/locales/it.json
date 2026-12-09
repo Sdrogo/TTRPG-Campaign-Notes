@@ -405,6 +405,24 @@
       "title": "Termini del Glossario",
       "description": "Come compaiono nei testi i termini del Glossario di una Room. Salvato su questo dispositivo.",
       "label": "Evidenzia i termini del Glossario nei testi"
+    },
+    "apiKeys": {
+      "title": "Chiavi per app e bot",
+      "description": "Una chiave permette a un'app o a un bot, come Elder Bot, di leggere le tue Room come le vedi tu. Può solo leggere, non scrivere. Non condividerla: chi la ha vede quello che vedi tu.",
+      "name": "Nome",
+      "namePlaceholder": "Elder Bot",
+      "create": "Crea chiave",
+      "createdTitle": "Chiave «{{name}}» creata",
+      "createdHint": "Copiala adesso e incollala nell'app: non la vedrai più.",
+      "keyLabel": "Chiave",
+      "done": "Fatto",
+      "created": "creata {{when}}",
+      "lastUsed": "usata {{when}}",
+      "neverUsed": "mai usata",
+      "revoke": "Revoca",
+      "revokeConfirm": "Revocare «{{name}}»? L'app che la usa smette subito di leggere.",
+      "empty": "Nessuna chiave.",
+      "loadError": "Impossibile caricare le chiavi."
     }
   },
   "rooms": {
@@ -1242,7 +1260,7 @@
       },
       "data": {
         "title": "Quali dati trattiamo",
-        "body": "Solo quelli necessari al funzionamento dell'app:\n\n- Dati di accesso dal provider che scegli (Google, Discord o GitHub): un identificativo dell'account, il tuo indirizzo email, il tuo nome e la tua immagine, copiati una sola volta come nome e avatar predefiniti del profilo. L'app non usa password.\n- Le tue sessioni di accesso: quando è iniziata e quando scade ciascuna, e la descrizione che il tuo browser invia di sé (browser e sistema operativo).\n- Il tuo profilo e le tue impostazioni: nome visualizzato, pronomi, descrizione, avatar e la tavolozza scelta in \"Colori delle mappe\", che puoi modificare in qualsiasi momento dalla pagina Account.\n- Ciò che scrivi e carichi nelle Stanze: Documenti, Note, Commenti, reazioni, mappe, voci del Glossario, Clock, post-it, risposte e voti nei sondaggi della Sessione 0, immagini e allegati PDF, con chi li ha creati e quando.\n- I tuoi Amici, le richieste di amicizia e il tuo codice amico, e gli inviti alle Stanze che invii o ricevi.\n- Dati di utilizzo: quando hai aperto per l'ultima volta ogni Documento, la cronologia delle modifiche ai Documenti e il registro di ogni Stanza dei cambi di ruolo e di visibilità.\n- Dati tecnici che i server registrano per erogare e proteggere il servizio: per ogni richiesta l'orario, l'indirizzo richiesto e il tuo browser, con il tuo indirizzo IP accorciato (senza l'ultima parte) prima di essere scritto. In queste registrazioni i codici di accesso, di invito e amico, i cookie e le chiavi di accesso ai file sono mascherati. L'app conta anche richieste ed errori per ora, senza alcun identificativo dell'utente."
+        "body": "Solo quelli necessari al funzionamento dell'app:\n\n- Dati di accesso dal provider che scegli (Google, Discord o GitHub): un identificativo dell'account, il tuo indirizzo email, il tuo nome e la tua immagine, copiati una sola volta come nome e avatar predefiniti del profilo. L'app non usa password.\n- Le tue sessioni di accesso: quando è iniziata e quando scade ciascuna, e la descrizione che il tuo browser invia di sé (browser e sistema operativo).\n- Le chiavi per app e bot che crei nella pagina Account: nome, primi caratteri e quando è stata creata, usata l'ultima volta o revocata. La chiave stessa non viene conservata.\n- Il tuo profilo e le tue impostazioni: nome visualizzato, pronomi, descrizione, avatar e la tavolozza scelta in \"Colori delle mappe\", che puoi modificare in qualsiasi momento dalla pagina Account.\n- Ciò che scrivi e carichi nelle Stanze: Documenti, Note, Commenti, reazioni, mappe, voci del Glossario, Clock, post-it, risposte e voti nei sondaggi della Sessione 0, immagini e allegati PDF, con chi li ha creati e quando.\n- I tuoi Amici, le richieste di amicizia e il tuo codice amico, e gli inviti alle Stanze che invii o ricevi.\n- Dati di utilizzo: quando hai aperto per l'ultima volta ogni Documento, la cronologia delle modifiche ai Documenti e il registro di ogni Stanza dei cambi di ruolo e di visibilità.\n- Dati tecnici che i server registrano per erogare e proteggere il servizio: per ogni richiesta l'orario, l'indirizzo richiesto e il tuo browser, con il tuo indirizzo IP accorciato (senza l'ultima parte) prima di essere scritto. In queste registrazioni i codici di accesso, di invito e amico, i cookie e le chiavi di accesso ai file sono mascherati. L'app conta anche richieste ed errori per ora, senza alcun identificativo dell'utente."
       },
       "purposes": {
         "title": "Perché, e su quale base giuridica",

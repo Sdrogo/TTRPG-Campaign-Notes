@@ -1,7 +1,9 @@
 # 89 - Ex Libris key for Elder Bot (Document cards on stream)
 
-Status: **proposed** (2026-12-09); the product owner answered Q1-Q5 the same
-day (see Decisions). No code yet.
+Status: **89_1 built** (2026-12-09, migration `c4f8a1d6e2b9`); the product
+owner answered Q1-Q5 the same day (see Decisions) and confirmed Elder Bot's
+plan (no OBS dock: the panel is used from a normal browser). 89_2 and 89_3
+are built in the Elder Bot repository.
 
 ## Goals
 
@@ -107,6 +109,8 @@ panel and OBS pages served by the bot behind a Cloudflare tunnel):
 5. Logged like every other request, never with the key. CORS stays closed:
    Elder Bot calls server to server.
 6. i18n: the Account card in the 12 UI languages.
+7. As built: the API keys are in the personal data export (`api_keys`, never
+   the key) and deleted with the account; the privacy notice lists them.
 
 ### 89_2 - Elder Bot: link an Ex Libris account
 
@@ -122,7 +126,8 @@ panel and OBS pages served by the bot behind a Cloudflare tunnel):
 
 ### 89_3 - Elder Bot: show a Document card on stream
 
-1. **Panel page "Ex Libris"**: a Room picker (from `/bot/v1/rooms`, the last
+1. **Panel page "Ex Libris"** (a normal browser page, no OBS dock: product
+   owner, 2026-12-09): a Room picker (from `/bot/v1/rooms`, the last
    one remembered per Chronicle), a search field and a Tag filter, the
    Documents as cards like Ex Libris'. Documents the Players cannot see carry
    a "Solo Master" / "Privato" / "Selettivo" badge. Each card has **"Mostra
