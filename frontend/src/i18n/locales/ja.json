@@ -2341,7 +2341,6 @@
       },
       "all": "すべてのルーム（{{n}}）",
       "count_other": "{{count}}件のルーム",
-      "more_other": "+ ほか{{count}}件",
       "archived_other": "アーカイブ済みのルーム{{count}}件",
       "showArchived": "表示",
       "onlyArchived": "すべてのルームがアーカイブされています。",

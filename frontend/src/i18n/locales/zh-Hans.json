@@ -2341,7 +2341,6 @@
       },
       "all": "全部房间（{{n}}）",
       "count_other": "{{count}} 个房间",
-      "more_other": "+ 另外 {{count}} 个",
       "archived_other": "{{count}} 个已归档房间",
       "showArchived": "显示",
       "onlyArchived": "你的所有房间都已归档。",

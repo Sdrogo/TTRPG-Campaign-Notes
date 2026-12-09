@@ -1059,19 +1059,15 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
 - **Home** (ticket 85_1): `PageHeading` "Ciao, {name}" (no name: "La tua
   home"), description "Il taccuino condiviso delle tue campagne", actions
   "Prova la demo" (subtle gray, from `sm`) and "Crea Stanza" (filled, the
-  `CreateRoomModal`). Then the **"Le tue Stanze" card** (`HomeRoomsCard`, a
-  bordered `Paper`, `container-type: inline-size`): header (`h2` at `h3` size,
-  "Tutte le Stanze (n)" accent link to `/rooms`), columns "Da Master" and
-  "Da Player" (16px icon, uppercase `xs` label, square outline count badge),
-  side by side from a 640px card with a vertical rule, else stacked; a role
-  with no Room is left out. Rows: 44px square thumbnail (the Room image,
-  `object-fit: cover`, or the initial in the display font on `--bg-raised`),
-  name in the display font 1.0625rem, game system dimmed `sm`, an outline
-  "Admin" badge, a muted caret; the whole row links to `/rooms/:id`, hover on
-  `--bg-raised`. At most 5 rows (3 below `sm`), then "+ altre n" to `/rooms`.
+  `CreateRoomModal`). Then the user's Rooms (variant B, 2026-12-09) in two
+  groups **"Da Master"** and **"Da Player"** (`HomeRooms`): a heading row
+  (20px role icon, `h2` at `h4` size, square outline count badge, a fine rule,
+  and "Tutte le Stanze (n)" dimmed link to `/rooms` when the group is cut)
+  over the My Rooms `RoomCard` grid (`ROOM_COLUMNS`, unchanged cards with their
+  "⋮" menu), at most 6 cards per group; a role with no Room is left out.
   Order: last opened on this device first (`lib/recentRooms.ts`), the rest by
-  name. Archived Rooms only as "n Stanze archiviate" in the footer. With no
-  Room: the lead text and two bordered choices on `--bg-base` ("Guidi una
+  name. Archived Rooms only as "n Stanze archiviate" in a slim line. With no
+  Room: a bordered "Le tue Stanze" card with the lead text and two bordered choices on `--bg-base` ("Guidi una
   campagna?" with "Crea Stanza", "Giochi in una campagna?" with a "Serve il
   link del Master" badge), footer "Prova la demo guidata". Below the card a
   slim line to the Demo; footer with privacy.

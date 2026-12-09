@@ -2399,8 +2399,6 @@
       "all": "Alle Räume ({{n}})",
       "count_one": "{{count}} Raum",
       "count_other": "{{count}} Räume",
-      "more_one": "+ {{count}} weiterer",
-      "more_other": "+ {{count}} weitere",
       "archived_one": "{{count}} archivierter Raum",
       "archived_other": "{{count}} archivierte Räume",
       "showArchived": "Anzeigen",

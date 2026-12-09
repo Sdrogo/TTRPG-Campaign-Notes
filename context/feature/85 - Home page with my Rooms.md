@@ -37,27 +37,24 @@
    size), description "The shared notebook of your campaigns"; actions
    "Prova la demo" (subtle, from `sm`) and **"Crea Stanza"** (filled, opens
    the same `CreateRoomModal` as My Rooms).
-2. **"Le tue Stanze" card** (`HomeRoomsCard`): one bordered panel with a
-   header ("Le tue Stanze", link "Tutte le Stanze (n)" to `/rooms`), two
-   columns **"Da Master"** and **"Da Player"** with a count each, side by
-   side when the card is at least 640 px wide (container query), one under
-   the other otherwise. A column with no Room is left out; when the user
-   plays only one role the card has a single column.
-3. **Rows, not Room cards** (the Room card's design is unchanged): each row
-   is one link to the Room's home (`/rooms/:id`), with a 44 px square
-   thumbnail of the Room's image (or its initial on the raised surface), the
-   name in the display font, the game system dimmed, an "Admin" badge for an
-   Administrator, and a caret. The Room's actions (setup, invite, duplicate,
-   leave) stay in the "⋮" menu of My Rooms.
-4. **At most 5 rows per column (3 below `sm`)**, then "+ altre n" linking to
-   `/rooms`.
+2. **Rooms as the usual Room cards, in two groups** (variant B, product
+   owner 2026-12-09: "vorrei cambiare la implementazione della Home con card
+   Stanza dal mockup A (attualmente implementato) al mockup B che preferisco
+   come UI"; variant A, a compact two-column card, was built first in #429):
+   a group **"Da Master"** and a group **"Da Player"**, each a heading row
+   (role icon, `h2` at `h4` size, count badge, a fine rule) over the `RoomCard`
+   grid of My Rooms (same component and columns, design unchanged, its "⋮"
+   menu included). A role with no Room is left out.
+3. (Variant A's compact rows: replaced by Decision 2.)
+4. **At most 6 cards per group**, then "Tutte le Stanze (n)" at the end of the
+   group's heading row, linking to `/rooms`.
 5. **Order: last opened first**, remembered on this device: opening any page
    of a Room records it (`lib/recentRooms.ts`, `localStorage`
    `ttrpg.recentRooms`, at most 50 ids, newest first); Rooms never opened here
    follow by name. Nothing goes to the server.
-6. **Archived Rooms** are not listed; the card's footer says "n Stanze
-   archiviate" with a link to `/rooms`.
-7. **A user with no Room** sees the same card with two choices: "Guidi una
+6. **Archived Rooms** are not listed; a slim line under the groups says
+   "n Stanze archiviate" with a link to `/rooms`.
+7. **A user with no Room** sees a "Le tue Stanze" card with two choices: "Guidi una
    campagna?" (Crea Stanza) and "Giochi in una campagna?" (ask the Master for
    the invite link), and a footer "Prova la demo guidata".
 8. Below the card, one slim line points to the Demo. The feature list, the
@@ -108,12 +105,15 @@
 
 ## As built
 
-Built 2026-12-08 as decided, with these details:
+Built 2026-12-08 as variant A (#429), switched to variant B on 2026-12-09
+(`components/home/HomeRooms.tsx` replaces `HomeRoomsCard.tsx`;
+`ROOM_COLUMNS` is exported by `RoomsPage`; the page is `Container size="xl"`;
+`home.rooms.more` strings dropped). Details:
 
 - **Greeting**: "Ciao, {name}" instead of the mockup's "Bentornato, Andrea",
   so it reads the same whoever signs in (Italian "Bentornato" is gendered);
   "La tua home" when the profile has no name.
-- **Files**: `pages/SignedInHome.tsx`, `components/home/HomeRoomsCard.tsx`,
+- **Files**: `pages/SignedInHome.tsx`, `components/home/HomeRooms.tsx`,
   `pages/LoginPage.tsx`, `components/PublicTopBar.tsx` (the visitor bar, out
   of `LandingPage`), `lib/recentRooms.ts` + `hooks/useRecordRoomVisit.ts`
   (called in `App`: any `/rooms/:roomId/...` path counts), `next` helpers in

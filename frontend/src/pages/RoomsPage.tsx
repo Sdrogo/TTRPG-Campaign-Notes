@@ -16,7 +16,7 @@ interface RoomsPageProps {
 
 // Columns by the width the grid actually has (spec 51), so a card stays
 // between about 300px and 480px wide however wide the screen.
-const ROOM_COLUMNS = { base: 1, '640px': 2, '1040px': 3, '1440px': 4, '1840px': 5, '2240px': 6 };
+export const ROOM_COLUMNS = { base: 1, '640px': 2, '1040px': 3, '1440px': 4, '1840px': 5, '2240px': 6 };
 
 /** The signed-in user's Rooms, with a button to create one. Shown by `MyRoomsPage` at `/rooms`. */
 export function RoomsPage({ currentUserId }: RoomsPageProps) {

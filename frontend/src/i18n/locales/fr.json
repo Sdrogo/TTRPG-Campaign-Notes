@@ -2401,8 +2401,6 @@
       "all": "Toutes les Salles ({{n}})",
       "count_one": "{{count}} Salle",
       "count_other": "{{count}} Salles",
-      "more_one": "+ {{count}} autre",
-      "more_other": "+ {{count}} autres",
       "archived_one": "{{count}} Salle archivée",
       "archived_other": "{{count}} Salles archivées",
       "showArchived": "Afficher",
