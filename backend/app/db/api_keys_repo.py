@@ -11,7 +11,10 @@ from app.db.models import ApiKeyRow
 
 
 async def count_active(session: AsyncSession, user_id: uuid.UUID) -> int:
-    """The user's keys that are not revoked."""
+    """The user's keys that are not revoked. Takes a per-user lock held until
+    the transaction ends, so two creates at once can't both pass the cap."""
+    key = f"api_keys:{user_id}"
+    await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0))))
     result = await session.execute(
         select(func.count())
         .select_from(ApiKeyRow)
