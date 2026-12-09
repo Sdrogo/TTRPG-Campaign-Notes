@@ -106,7 +106,10 @@
 - **Retry**: the form's save retries by itself 3 times (1, 2, 4 s) on a
   network error only, never on a refusal; the bar says "Connessione persa,
   nuovo tentativo…" meanwhile. After the last failure the error shows and
-  the form stays open.
+  the form stays open. A 409 that comes on a retry may be the first
+  attempt's own save whose answer was lost: the form reloads the Document
+  and, if it already holds exactly what the form would save, closes as
+  saved instead of showing the dialog (review on PR #436).
 - **Conflict dialog** (Q6): "Qualcuno ha salvato nel frattempo", with who
   and when from the latest history entry, what each side changed, and
   "Torna al modulo", "Copia il mio testo" (Markdown: `# name`, subtitle,

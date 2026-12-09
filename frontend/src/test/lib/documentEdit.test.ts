@@ -5,6 +5,7 @@ import {
   editStateMarkdown,
   editStateOf,
   hasChanges,
+  holdsEdit,
   noteValuesOf,
   reapplyEdits,
   toFullDocumentBody,
@@ -287,5 +288,21 @@ describe('editStateMarkdown', () => {
     );
     const bare = { fields: { ...state.fields, subtitle: '', description: '' }, notes: [] };
     expect(editStateMarkdown(bare)).toBe('# Castello\n');
+  });
+});
+
+describe('holdsEdit', () => {
+  it('matches a saved Document that holds the edit, whatever the new ids', () => {
+    const mine = { ...remove(edit(base(), 'a', { title: 'A2' }), 'c'), notes: [] as EditNote[] };
+    mine.notes = [...remove(edit(base(), 'a', { title: 'A2' }), 'c').notes, fresh];
+    const saved = {
+      fields: mine.fields,
+      notes: [...mine.notes.filter((n) => !n.deleted && n.id), { ...fresh, key: 'z', id: 'z' }],
+    };
+
+    expect(holdsEdit(saved, mine)).toBe(true);
+    expect(holdsEdit(base(), mine)).toBe(false);
+    expect(holdsEdit({ ...saved, fields: { ...saved.fields, name: 'X' } }, mine)).toBe(false);
+    expect(holdsEdit({ ...saved, notes: saved.notes.slice(1) }, mine)).toBe(false);
   });
 });

@@ -236,6 +236,24 @@ export function reapplyEdits(
   };
 }
 
+/**
+ * Whether `saved` already holds everything `state` would save: the fields
+ * and the Notes kept, in order, whatever their ids. A retried save whose
+ * first attempt went through but lost its answer comes back 409 (its token
+ * is now stale); this tells it apart from someone else's save.
+ */
+export function holdsEdit(saved: DocumentEditState, state: DocumentEditState): boolean {
+  const kept = (edit: DocumentEditState) =>
+    edit.notes.filter((note) => !note.deleted).map((note) => note.values);
+  const a = kept(saved);
+  const b = kept(state);
+  return (
+    FIELDS.every((field) => same(saved.fields[field], state.fields[field])) &&
+    a.length === b.length &&
+    a.every((values, index) => sameNote(values, b[index]))
+  );
+}
+
 /** The form's text as Markdown, for "Copia il mio testo". */
 export function editStateMarkdown(state: DocumentEditState): string {
   const parts = [`# ${state.fields.name}`];

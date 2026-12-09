@@ -13,6 +13,7 @@ import {
   useRemoveDocumentOwner,
   useSetDocumentPlayer,
   useSetFavoriteImage,
+  isStaleAfterRetry,
   useSaveFullDocument,
   useUploadDocumentImages,
 } from '../../hooks/useDocuments';
@@ -422,6 +423,21 @@ describe('useSaveFullDocument', () => {
 
     expect(await saving).toBeInstanceOf(TypeError);
     expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('marks a 409 that came on a retry, not a first one', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    fetchMock
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(new ApiError(409, 'Stale'));
+    const { result } = renderHookWithProviders(() => useSaveFullDocument('room-1', 'doc-1'));
+
+    const saving = result.current.mutateAsync({ ...body }).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(isStaleAfterRetry(await saving)).toBe(true);
+    expect(isStaleAfterRetry(new ApiError(409, 'Stale'))).toBe(false);
+    expect(isStaleAfterRetry(null)).toBe(false);
   });
 
   it('never retries a refusal, such as a stale save', async () => {

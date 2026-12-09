@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
   documentQuery,
+  isStaleAfterRetry,
   useDeleteDocument,
   useSaveFullDocument,
 } from '../../hooks/useDocuments';
@@ -19,6 +20,7 @@ import {
   editStateMarkdown,
   editStateOf,
   hasChanges,
+  holdsEdit,
   reapplyEdits,
   toFullDocumentBody,
   type DocumentEditState,
@@ -161,12 +163,18 @@ export function DocumentEditForm({
     }));
   };
 
-  const openConflict = async () => {
+  // `retried`: the save was sent again after a network error, so the 409
+  // may be our own first attempt, saved but unanswered.
+  const openConflict = async (retried: boolean, onSaved: () => void) => {
     try {
       const server = await queryClient.fetchQuery({
         ...documentQuery(roomId, document.id),
         staleTime: 0,
       });
+      if (retried && holdsEdit(editStateOf(server), state)) {
+        onSaved();
+        return;
+      }
       setConflict({ server });
     } catch (error) {
       notifyError(error as Error);
@@ -176,30 +184,31 @@ export function DocumentEditForm({
   // Saves everything, then records the promotion (spec 19c Decision 5).
   const save = () => {
     setConfirmWideningOpened(false);
+    const saved = () => {
+      if (!promotion) {
+        onDone();
+        return;
+      }
+      // The form stays until the promotion settles: closing it unmounts
+      // this component, and `mutate`'s callbacks would then never run.
+      promote.mutate(
+        {
+          commentId: promotion.comment.id,
+          target: 'description',
+          confirmWidening: reached.length > 0,
+        },
+        {
+          onSuccess: () => notifySuccess(t('comments.promotion.done')),
+          onError: notifyError,
+          onSettled: onDone,
+        },
+      );
+    };
     saveFull.mutate(toFullDocumentBody(state, origin.token, document.selectiveUserIds), {
-      onSuccess: () => {
-        if (!promotion) {
-          onDone();
-          return;
-        }
-        // The form stays until the promotion settles: closing it unmounts
-        // this component, and `mutate`'s callbacks would then never run.
-        promote.mutate(
-          {
-            commentId: promotion.comment.id,
-            target: 'description',
-            confirmWidening: reached.length > 0,
-          },
-          {
-            onSuccess: () => notifySuccess(t('comments.promotion.done')),
-            onError: notifyError,
-            onSettled: onDone,
-          },
-        );
-      },
+      onSuccess: saved,
       onError: (error) => {
         if (error instanceof ApiError && error.status === 409) {
-          void openConflict();
+          void openConflict(isStaleAfterRetry(error), saved);
         } else {
           notifyError(error);
         }

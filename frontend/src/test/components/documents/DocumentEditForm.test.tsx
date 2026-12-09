@@ -512,6 +512,35 @@ describe('someone saved meanwhile (409)', () => {
     );
   });
 
+  it('closes as saved when a retried save turns out to have gone through', async () => {
+    let calls = 0;
+    server.save = () => {
+      calls += 1;
+      return Promise.reject(
+        calls === 1 ? new TypeError('Failed to fetch') : new ApiError(409, 'Stale'),
+      );
+    };
+    // The first attempt was saved: the Document now holds exactly the form.
+    server.fresh = () =>
+      Promise.resolve(
+        rawDocument({
+          description: 'Una porta.',
+          tag_ids: [],
+          name: 'Il Cancello',
+          notes: [
+            rawNote({ id: 'a', title: 'Aspetto', description: 'Aspetto: testo' }),
+            rawNote({ id: 'b', title: 'Storia', description: 'Storia: testo', visibility: 'master' }),
+          ],
+        }),
+      );
+    const { user, onDone } = render();
+
+    await user.click(saveButton());
+
+    await waitFor(() => expect(onDone).toHaveBeenCalled(), { timeout: 4000 });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('reports a reload that failed and stays in the form', async () => {
     server.fresh = () => Promise.reject(new ApiError(500, 'Boom'));
     const { user } = render();

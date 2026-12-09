@@ -189,13 +189,25 @@ export function useCreateDocument(roomId: string) {
 export function useSaveFullDocument(roomId: string, documentId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (body: ReturnType<typeof toFullDocumentBody>) =>
-      toDocument(
-        await apiFetch<RawDocument>(`/rooms/${roomId}/documents/${documentId}/full`, {
-          method: 'PUT',
-          json: body,
-        }),
-      ),
+    mutationFn: async (body: ReturnType<typeof toFullDocumentBody>) => {
+      const attempt = (attempts.get(body) ?? 0) + 1;
+      attempts.set(body, attempt);
+      try {
+        return toDocument(
+          await apiFetch<RawDocument>(`/rooms/${roomId}/documents/${documentId}/full`, {
+            method: 'PUT',
+            json: body,
+          }),
+        );
+      } catch (error) {
+        // A 409 on a retry may be our own first attempt, saved but whose
+        // answer was lost: marked, so the form checks before calling it a conflict.
+        if (attempt > 1 && error instanceof ApiError && error.status === 409) {
+          staleAfterRetry.add(error);
+        }
+        throw error;
+      }
+    },
     retry: (failures, error) => !(error instanceof ApiError) && failures < SAVE_RETRIES,
     onSuccess: (saved) => {
       queryClient.setQueryData(documentQueryKey(roomId, documentId), saved);
@@ -203,6 +215,15 @@ export function useSaveFullDocument(roomId: string, documentId: string) {
       void queryClient.invalidateQueries({ queryKey: documentQueryKey(roomId, documentId) });
     },
   });
+}
+
+// Attempts per save (the body is the same object on every retry).
+const attempts = new WeakMap<object, number>();
+const staleAfterRetry = new WeakSet<object>();
+
+/** Whether a full save's 409 came on a retry, after a network error. */
+export function isStaleAfterRetry(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && staleAfterRetry.has(error);
 }
 
 /** How many times a full save is retried after a network error. */
