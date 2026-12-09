@@ -16,6 +16,7 @@ from app.api.rooms import purge_room
 from app.auth.dependencies import CurrentUserDep
 from app.db import (
     account_repo,
+    api_keys_repo,
     auth_repo,
     clocks_repo,
     documents_repo,
@@ -207,6 +208,16 @@ class ExportedSession(BaseModel):
     user_agent: str | None
 
 
+class ExportedApiKey(BaseModel):
+    """A key for apps and bots the user made (ticket 89); never the key."""
+
+    name: str
+    prefix: str
+    created_at: datetime
+    last_used_at: datetime | None
+    revoked_at: datetime | None
+
+
 class PersonalDataExport(BaseModel):
     """Everything the app keeps about the caller as a person. The Room
     content they see as a whole is in each Room's export (spec 23)."""
@@ -229,6 +240,7 @@ class PersonalDataExport(BaseModel):
     friend_code: str | None
     sign_ins: list[ExportedSignIn]
     sessions: list[ExportedSession]
+    api_keys: list[ExportedApiKey]
 
 
 class DeleteAccountRequest(BaseModel):
@@ -299,6 +311,7 @@ async def export_personal_data(
     code = await friends_repo.get_code(session, user_id)
     identities = await auth_repo.list_identities(session, user_id)
     sessions = await auth_repo.list_sessions(session, user_id)
+    api_keys = await api_keys_repo.list_all(session, user_id)
 
     return PersonalDataExport(
         format_version=EXPORT_FORMAT_VERSION,
@@ -458,6 +471,16 @@ async def export_personal_data(
                 user_agent=auth_session.user_agent,
             )
             for auth_session in sessions
+        ],
+        api_keys=[
+            ExportedApiKey(
+                name=key.name,
+                prefix=key.prefix,
+                created_at=key.created_at,
+                last_used_at=key.last_used_at,
+                revoked_at=key.revoked_at,
+            )
+            for key in api_keys
         ],
     )
 

@@ -405,6 +405,24 @@
       "title": "Glossary terms",
       "description": "How the terms of a Room's Glossary appear in texts. Kept on this device.",
       "label": "Highlight Glossary terms in texts"
+    },
+    "apiKeys": {
+      "title": "Keys for apps and bots",
+      "description": "A key lets an app or a bot, such as Elder Bot, read your Rooms as you see them. It can only read, never write. Don't share it: whoever has it sees what you see.",
+      "name": "Name",
+      "namePlaceholder": "Elder Bot",
+      "create": "Create key",
+      "createdTitle": "Key “{{name}}” created",
+      "createdHint": "Copy it now and paste it into the app: you won't see it again.",
+      "keyLabel": "Key",
+      "done": "Done",
+      "created": "created {{when}}",
+      "lastUsed": "used {{when}}",
+      "neverUsed": "never used",
+      "revoke": "Revoke",
+      "revokeConfirm": "Revoke “{{name}}”? The app using it stops reading at once.",
+      "empty": "No keys.",
+      "loadError": "Couldn't load the keys."
     }
   },
   "rooms": {
@@ -1242,7 +1260,7 @@
       },
       "data": {
         "title": "What data we process",
-        "body": "Only what the app needs to work:\n\n- Sign-in data from the provider you choose (Google, Discord or GitHub): an account identifier, your email address, and your name and picture, which are copied once as the default name and avatar of your profile. The app has no passwords.\n- Your sign-in sessions: when each one started and when it expires, and the description your browser sends of itself (browser and operating system).\n- Your profile and settings: display name, pronouns, description, avatar and the palette chosen under \"Map colors\", which you can change at any time on the Account page.\n- What you write and upload in Rooms: Documents, Notes, Comments, reactions, maps, Glossary entries, Clocks, Session 0 post-its, answers and poll votes, images and PDF attachments, with who created them and when.\n- Your Friends, friend requests and friend code, and the Room invitations you send or receive.\n- Usage data: when you last opened each Document, the change history of Documents, and each Room's log of role and visibility changes.\n- Technical data the servers record to deliver and protect the service: for each request the time, the address asked for and your browser, with your IP address shortened (its last part removed) before it is written. Sign-in, invitation and friend codes, cookies and file access keys are masked in these records. The app also counts requests and errors per hour, with no user identifier."
+        "body": "Only what the app needs to work:\n\n- Sign-in data from the provider you choose (Google, Discord or GitHub): an account identifier, your email address, and your name and picture, which are copied once as the default name and avatar of your profile. The app has no passwords.\n- Your sign-in sessions: when each one started and when it expires, and the description your browser sends of itself (browser and operating system).\n- The keys for apps and bots you create on the Account page: name, first characters, and when each was created, last used or revoked. The key itself is not stored.\n- Your profile and settings: display name, pronouns, description, avatar and the palette chosen under \"Map colors\", which you can change at any time on the Account page.\n- What you write and upload in Rooms: Documents, Notes, Comments, reactions, maps, Glossary entries, Clocks, Session 0 post-its, answers and poll votes, images and PDF attachments, with who created them and when.\n- Your Friends, friend requests and friend code, and the Room invitations you send or receive.\n- Usage data: when you last opened each Document, the change history of Documents, and each Room's log of role and visibility changes.\n- Technical data the servers record to deliver and protect the service: for each request the time, the address asked for and your browser, with your IP address shortened (its last part removed) before it is written. Sign-in, invitation and friend codes, cookies and file access keys are masked in these records. The app also counts requests and errors per hour, with no user identifier."
       },
       "purposes": {
         "title": "Why, and on what legal basis",

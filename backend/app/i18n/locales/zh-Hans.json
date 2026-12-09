@@ -440,6 +440,12 @@
       "invalidTagIds": "tag_ids 只能包含此房间的标签",
       "invalidDocumentIds": "document_ids 只能包含此房间中你能看到的文档",
       "invalidSelectiveUsers": "selective_user_ids 只能包含此房间的成员"
+    },
+    "apiKey": {
+      "name": "密钥名称为必填项，最多 {max} 个字符",
+      "tooMany": "最多只能有 {max} 个密钥：请先撤销一个",
+      "notFound": "未找到密钥",
+      "invalid": "密钥无效或已撤销"
     }
   },
   "pdf": {

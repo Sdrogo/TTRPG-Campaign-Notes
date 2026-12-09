@@ -440,6 +440,12 @@
       "invalidTagIds": "tag_ids mag alleen tags van deze room bevatten",
       "invalidDocumentIds": "document_ids mag alleen documenten van deze room bevatten die je kunt zien",
       "invalidSelectiveUsers": "selective_user_ids mag alleen leden van deze room bevatten"
+    },
+    "apiKey": {
+      "name": "De naam van de sleutel is verplicht en mag hoogstens {max} tekens hebben",
+      "tooMany": "Je kunt hoogstens {max} sleutels hebben: trek er eerst een in",
+      "notFound": "Sleutel niet gevonden",
+      "invalid": "Ongeldige of ingetrokken sleutel"
     }
   },
   "pdf": {
