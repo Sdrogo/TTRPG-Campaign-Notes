@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rawNote } from '../fixtures';
-import { EMPTY_NOTE_VALUES, canSubmitNote, moveNote, toNote, toNoteBody } from '../../lib/notes';
+import { EMPTY_NOTE_VALUES, canSubmitNote, toNote, toNoteBody } from '../../lib/notes';
 import type { RawNote } from '../../lib/notes';
 import type { NoteFormValues } from '../../types/note';
 
@@ -43,20 +43,5 @@ describe('canSubmitNote', () => {
     expect(canSubmitNote(values())).toBe(true);
     expect(canSubmitNote(values({ title: '   ' }))).toBe(false);
     expect(canSubmitNote(EMPTY_NOTE_VALUES)).toBe(false);
-  });
-});
-
-describe('moveNote', () => {
-  it('swaps a Note with its neighbour', () => {
-    expect(moveNote(['a', 'b', 'c'], 1, -1)).toEqual(['b', 'a', 'c']);
-    expect(moveNote(['a', 'b', 'c'], 1, 1)).toEqual(['a', 'c', 'b']);
-  });
-
-  it('leaves the order alone at either end, without mutating', () => {
-    const ids = ['a', 'b'];
-
-    expect(moveNote(ids, 0, -1)).toBe(ids);
-    expect(moveNote(ids, 1, 1)).toBe(ids);
-    expect(ids).toEqual(['a', 'b']);
   });
 });

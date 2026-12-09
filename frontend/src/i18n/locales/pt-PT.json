@@ -2413,5 +2413,47 @@
       "emptyPlayerHint": "Precisas da ligação do Master",
       "emptyDemo": "Queres dar uma vista de olhos primeiro?"
     }
+  },
+  "documentEdit": {
+    "fields": {
+      "name": "Nome",
+      "subtitle": "Subtítulo",
+      "description": "Descrição",
+      "visibility": "Visibilidade",
+      "tagIds": "Etiquetas"
+    },
+    "summary": {
+      "none": "Sem alterações",
+      "document": "Documento alterado",
+      "edited": "Notas alteradas: {{count}}",
+      "added": "novas: {{count}}",
+      "deleted": "a eliminar: {{count}}",
+      "reordered": "ordem alterada"
+    },
+    "notesHeading": "Notas",
+    "notesHint": "Arrasta ⠿ para mudar a ordem. As alterações, as Notas novas e as eliminadas guardam-se juntas com \"Guardar alterações\".",
+    "drag": "Arrastar a Nota: {{title}}",
+    "removed": "{{title}}: será eliminada ao guardar",
+    "restore": "Repor",
+    "restoreLabel": "Repor a Nota: {{title}}",
+    "new": "Nova",
+    "untitled": "Nota sem título",
+    "retrying": "Ligação perdida, a tentar de novo…",
+    "copied": "Texto copiado para a área de transferência",
+    "copyFailed": "Não foi possível copiar o texto",
+    "copyMine": "Copiar o meu texto",
+    "reapply": "Recarregar e reaplicar",
+    "reapplied": "Recarregado: as tuas alterações voltaram ao formulário. Revê-as e guarda.",
+    "backToForm": "Voltar ao formulário",
+    "someone": "Alguém",
+    "conflictTitle": "Alguém guardou entretanto",
+    "conflictBody": "{{name}} guardou este Documento às {{time}}, enquanto o editavas. As tuas alterações ainda não foram guardadas e continuam no formulário.",
+    "conflictBodyUnknown": "Alguém guardou este Documento enquanto o editavas. As tuas alterações ainda não foram guardadas e continuam no formulário.",
+    "theyChanged": "{{name}} alterou: {{list}}",
+    "youChanged": "Tu alteraste: {{list}}",
+    "reapplyHint": "\"Recarregar e reaplicar\" carrega a versão de {{name}} e volta a pôr as tuas alterações por cima, exceto onde ambos alteraram o mesmo campo: aí fica a dele/dela, e podes copiar o teu texto.",
+    "conflictsTitle": "Campos alterados por ambos",
+    "conflictsBody": "Aqui ficou a versão do outro guardar: {{list}}. Copia o teu texto se quiseres recuperar uma parte.",
+    "noteNamed": "Nota \"{{title}}\""
   }
 }

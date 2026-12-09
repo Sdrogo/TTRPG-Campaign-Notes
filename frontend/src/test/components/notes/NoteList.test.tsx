@@ -151,53 +151,6 @@ describe('adding a Note', () => {
   });
 });
 
-describe('editing a Note', () => {
-  it('saves the change', async () => {
-    const { user } = render([first(), second()]);
-
-    await user.click(screen.getByRole('button', { name: 'Modifica Nota: Trappola' }));
-    const title = screen.getByRole('textbox', { name: /Titolo/ });
-    await user.clear(title);
-    await user.type(title, 'Dardo');
-    await user.click(screen.getByRole('button', { name: 'Salva' }));
-
-    await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith(`${BASE}/note-2`, {
-        method: 'PATCH',
-        json: expect.objectContaining({ title: 'Dardo' }),
-      }),
-    );
-    await waitFor(() =>
-      expect(screen.queryByRole('textbox', { name: /Titolo/ })).not.toBeInTheDocument(),
-    );
-  });
-
-  it('reports a failure and stays open', async () => {
-    fetchMock.mockRejectedValue(new Error('Non trovata'));
-    const { user } = render([first()]);
-
-    await user.click(screen.getByRole('button', { name: 'Modifica Nota: Porta segreta' }));
-    await user.click(screen.getByRole('button', { name: 'Salva' }));
-
-    await waitFor(() => expect(notifyError).toHaveBeenCalled());
-    expect(screen.getByRole('textbox', { name: /Titolo/ })).toBeInTheDocument();
-  });
-
-  // Only the Note being saved shows progress, not its neighbours.
-  it('shows progress on the Note being saved only', async () => {
-    fetchMock.mockReturnValue(new Promise(() => {}));
-    const { user } = render([first(), second()]);
-
-    await user.click(screen.getByRole('button', { name: 'Modifica Nota: Porta segreta' }));
-    await user.click(screen.getByRole('button', { name: 'Salva' }));
-    await user.click(screen.getByRole('button', { name: 'Modifica Nota: Trappola' }));
-
-    const [saving, idle] = screen.getAllByRole('button', { name: 'Salva' });
-    expect(saving).toHaveAttribute('data-loading', 'true');
-    expect(idle).not.toHaveAttribute('data-loading');
-  });
-});
-
 describe('deleting a Note', () => {
   it('deletes it after the confirmation', async () => {
     const { user } = render([first(), second()]);
@@ -232,61 +185,6 @@ describe('deleting a Note', () => {
     expect(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Elimina' }),
     ).not.toHaveAttribute('data-loading');
-  });
-});
-
-describe('reordering', () => {
-  it('sends the new order of the Notes it shows', async () => {
-    const { user } = render([first(), second()]);
-
-    await user.click(screen.getByRole('button', { name: 'Sposta giù la Nota: Porta segreta' }));
-
-    await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith(`${BASE}/order`, {
-        method: 'PUT',
-        json: { note_ids: ['note-2', 'note-1'] },
-      }),
-    );
-  });
-
-  it('moves a Note up', async () => {
-    const { user } = render([first(), second()]);
-
-    await user.click(screen.getByRole('button', { name: 'Sposta su la Nota: Trappola' }));
-
-    await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith(`${BASE}/order`, {
-        method: 'PUT',
-        json: { note_ids: ['note-2', 'note-1'] },
-      }),
-    );
-  });
-
-  it('cannot move the ends outward, so a lone Note has no move to make', () => {
-    render([first(), second()]);
-
-    expect(screen.getByRole('button', { name: 'Sposta su la Nota: Porta segreta' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Sposta giù la Nota: Trappola' })).toBeDisabled();
-  });
-
-  it('reports a failure', async () => {
-    fetchMock.mockRejectedValue(new Error('Ordine non valido'));
-    const { user } = render([first(), second()]);
-
-    await user.click(screen.getByRole('button', { name: 'Sposta giù la Nota: Porta segreta' }));
-
-    await waitFor(() => expect(notifyError).toHaveBeenCalled());
-  });
-
-  it('blocks a second move while one is being saved', async () => {
-    fetchMock.mockReturnValue(new Promise(() => {}));
-    const { user } = render([first(), second()]);
-
-    await user.click(screen.getByRole('button', { name: 'Sposta giù la Nota: Porta segreta' }));
-
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Sposta su la Nota: Trappola' })).toBeDisabled(),
-    );
   });
 });
 

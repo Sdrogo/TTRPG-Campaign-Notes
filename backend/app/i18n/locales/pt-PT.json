@@ -38,7 +38,8 @@
       "notOwner": "Só um Owner (ou o Master) pode fazer isto",
       "alreadyOwner": "O utilizador já é Owner deste Documento",
       "notAnOwner": "O utilizador não é um Owner explícito deste Documento",
-      "tooManyImages": "Um Documento pode ter no máximo {max} imagens"
+      "tooManyImages": "Um Documento pode ter no máximo {max} imagens",
+      "stale": "Alguém guardou este Documento enquanto o editavas"
     },
     "comment": {
       "notFound": "Comentário não encontrado",
@@ -85,7 +86,8 @@
       "notOwner": "Só um Owner (ou o Master) pode gerir as Notas deste Documento",
       "tooMany": "Um Documento pode ter no máximo {max} Notas",
       "invalidOrder": "note_ids tem de listar cada Nota que vês exatamente uma vez",
-      "invalidSelectiveUsers": "selective_user_ids só pode conter membros desta Sala"
+      "invalidSelectiveUsers": "selective_user_ids só pode conter membros desta Sala",
+      "invalidList": "A lista de Notas indica uma Nota que não vês, ou a mesma Nota duas vezes"
     },
     "tag": {
       "notAllowedToManage": "Só um Administrador ou o Master podem gerir as Tags",

@@ -2413,5 +2413,47 @@
       "emptyPlayerHint": "Il faut le lien du Master",
       "emptyDemo": "Envie de jeter un œil d'abord ?"
     }
+  },
+  "documentEdit": {
+    "fields": {
+      "name": "Nom",
+      "subtitle": "Sous-titre",
+      "description": "Description",
+      "visibility": "Visibilité",
+      "tagIds": "Tags"
+    },
+    "summary": {
+      "none": "Aucune modification",
+      "document": "Document modifié",
+      "edited": "Notes modifiées : {{count}}",
+      "added": "nouvelles : {{count}}",
+      "deleted": "à supprimer : {{count}}",
+      "reordered": "ordre modifié"
+    },
+    "notesHeading": "Notes",
+    "notesHint": "Fais glisser ⠿ pour changer l'ordre. Les modifications, les nouvelles Notes et les suppressions sont enregistrées ensemble avec « Enregistrer ».",
+    "drag": "Déplacer la Note : {{title}}",
+    "removed": "{{title}} : sera supprimée à l'enregistrement",
+    "restore": "Restaurer",
+    "restoreLabel": "Restaurer la Note : {{title}}",
+    "new": "Nouvelle",
+    "untitled": "Note sans titre",
+    "retrying": "Connexion perdue, nouvelle tentative…",
+    "copied": "Texte copié dans le presse-papiers",
+    "copyFailed": "Impossible de copier le texte",
+    "copyMine": "Copier mon texte",
+    "reapply": "Recharger et réappliquer",
+    "reapplied": "Rechargé : tes modifications sont de retour dans le formulaire. Vérifie-les et enregistre.",
+    "backToForm": "Retour au formulaire",
+    "someone": "Quelqu'un",
+    "conflictTitle": "Quelqu'un a enregistré entre-temps",
+    "conflictBody": "{{name}} a enregistré ce Document à {{time}}, pendant que tu le modifiais. Tes modifications ne sont pas encore enregistrées et restent dans le formulaire.",
+    "conflictBodyUnknown": "Quelqu'un a enregistré ce Document pendant que tu le modifiais. Tes modifications ne sont pas encore enregistrées et restent dans le formulaire.",
+    "theyChanged": "{{name}} a modifié : {{list}}",
+    "youChanged": "Tu as modifié : {{list}}",
+    "reapplyHint": "« Recharger et réappliquer » charge la version de {{name}} et remet tes modifications par-dessus, sauf là où vous avez modifié le même champ : la sienne reste, et tu peux copier ton texte.",
+    "conflictsTitle": "Champs modifiés par les deux",
+    "conflictsBody": "La version de l'autre enregistrement est restée ici : {{list}}. Copie ton texte si tu veux en reprendre une partie.",
+    "noteNamed": "Note « {{title}} »"
   }
 }

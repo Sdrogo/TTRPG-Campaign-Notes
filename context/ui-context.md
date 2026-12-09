@@ -340,6 +340,24 @@ other icon set.
   its visibility, description and activity metadata. Hover exposes a restrained
   accent edge and directional cue; the empty state is a quiet dashed archive
   frame. Map creation, import, ordering and permissions are unchanged.
+- **Document edit mode** (ticket 87, 2026-12-09): "Modifica" turns the
+  whole Document into one form (`DocumentEditForm`): the fields as before,
+  then a "Note" section where every Note the editor sees is a bordered card
+  (`NoteEditCard`): a ⠿ grip on the left (drag with mouse, long press on a
+  phone, or keyboard: Space, arrows, Space, via `components/landing/Sortable`),
+  the title, the same `MarkdownEditor` as the description, visibility and
+  the Relational link switch on one row, the member picker at Selective. The
+  trash marks a Note for deletion (a dashed, struck-through line with
+  "Ripristina"); a new Note carries a "Nuova" badge. "+ Aggiungi Nota" and
+  "Elimina Documento" close the section. A **sticky bar** at the bottom
+  (`.document-edit-bar`) says what changed ("Note modificate: 2 · nuove: 1 ·
+  ordine cambiato") or that it is retrying, with Annulla / Salva modifiche.
+  A stale save opens the dialog "Qualcuno ha salvato nel frattempo" (who and
+  when from the history, what each side changed; Torna al modulo, Copia il
+  mio testo, Ricarica e riapplica); after a reapply a yellow alert names the
+  fields both changed. Outside edit mode a Note's "⋮" has only Reveal and
+  Delete (Edit and Move up/down are gone); "Aggiungi Nota" stays under the
+  Notes.
 - **Document detail**: description at the top, Tags and Owner(s)
   directly under the title, Notes (the spec's Details) rendered as a
   distinct, visually lighter list of titled entries above the Comment

@@ -2142,3 +2142,25 @@ html body[data-scroll-locked] {
 .split-view-independent aside {
   scrollbar-color: rgb(155 139 163 / 50%) transparent;
 }
+
+/* Ticket 87: the whole Document in one edit form. The save bar stays in view
+   at the bottom of the screen however long the form gets; a dragged Note
+   card lifts above the others. */
+.document-edit-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  padding: var(--mantine-spacing-xs) 0;
+  background: var(--mantine-color-body);
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+.note-edit-card[data-deleted='true'] {
+  border-style: dashed;
+  opacity: 0.8;
+}
+
+[data-dragging] > .note-edit-card {
+  box-shadow: var(--mantine-shadow-md);
+  border-color: var(--mantine-primary-color-filled);
+}

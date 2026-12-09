@@ -1,6 +1,6 @@
 import { waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiFetch } from '../../lib/apiClient';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError, apiFetch } from '../../lib/apiClient';
 import { rawDocument, rawImage, rawNote } from '../fixtures';
 import { renderHookWithProviders } from '../utils';
 import {
@@ -13,11 +13,16 @@ import {
   useRemoveDocumentOwner,
   useSetDocumentPlayer,
   useSetFavoriteImage,
-  useUpdateDocument,
+  isStaleAfterRetry,
+  useSaveFullDocument,
   useUploadDocumentImages,
 } from '../../hooks/useDocuments';
 
-vi.mock('../../lib/apiClient', () => ({ apiFetch: vi.fn() }));
+
+vi.mock('../../lib/apiClient', async (original) => ({
+  ...(await original<typeof import('../../lib/apiClient')>()),
+  apiFetch: vi.fn(),
+}));
 
 const fetchMock = vi.mocked(apiFetch);
 
@@ -51,6 +56,7 @@ describe('useDocuments', () => {
       // The list's response carries no Notes.
       notes: [],
       files: [],
+      editToken: null,
     });
   });
 
@@ -167,41 +173,6 @@ describe('useCreateDocument', () => {
     await result.current.mutateAsync({ name: 'Bozza' });
 
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: LIST_KEY }));
-  });
-});
-
-describe('useUpdateDocument', () => {
-  it('patches the Document', async () => {
-    fetchMock.mockResolvedValue(rawDocument());
-
-    const { result } = renderHookWithProviders(() => useUpdateDocument('room-1', 'doc-1'));
-    await result.current.mutateAsync({ visibility: 'master' });
-
-    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/documents/doc-1', {
-      method: 'PATCH',
-      json: {
-        name: undefined,
-        description: undefined,
-        visibility: 'master',
-        tag_ids: undefined,
-        selective_user_ids: undefined,
-      },
-    });
-  });
-
-  it('invalidates both the list and the detail cache', async () => {
-    fetchMock.mockResolvedValue(rawDocument());
-    const { result, queryClient } = renderHookWithProviders(() =>
-      useUpdateDocument('room-1', 'doc-1'),
-    );
-    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
-
-    await result.current.mutateAsync({ name: 'Nuovo nome' });
-
-    await waitFor(() => {
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: LIST_KEY });
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: DETAIL_KEY });
-    });
   });
 });
 
@@ -389,5 +360,91 @@ describe('useSetDocumentPlayer', () => {
       method: 'PUT',
       json: { user_id: null, add_as_owner: false },
     });
+  });
+});
+
+// Ticket 87: the whole edit form in one request.
+describe('useSaveFullDocument', () => {
+  const body = {
+    edit_token: 'tok',
+    name: 'Il Cancello',
+    subtitle: '',
+    description: 'Una porta.',
+    visibility: 'room' as const,
+    tag_ids: [],
+    selective_user_ids: [],
+    notes: [],
+  };
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('sends one PUT and puts the saved Document in the cache', async () => {
+    fetchMock.mockResolvedValue(rawDocument({ name: 'Salvato', edit_token: 'new' }));
+    const { result, queryClient } = renderHookWithProviders(() =>
+      useSaveFullDocument('room-1', 'doc-1'),
+    );
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+
+    const saved = await result.current.mutateAsync(body);
+
+    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/documents/doc-1/full', {
+      method: 'PUT',
+      json: body,
+    });
+    expect(saved.editToken).toBe('new');
+    expect(queryClient.getQueryData(DETAIL_KEY)).toMatchObject({ name: 'Salvato' });
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: LIST_KEY }));
+  });
+
+  it('tries again by itself when the network drops', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    fetchMock
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(rawDocument());
+    const { result } = renderHookWithProviders(() => useSaveFullDocument('room-1', 'doc-1'));
+
+    const saving = result.current.mutateAsync(body);
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    await expect(saving).resolves.toMatchObject({ id: 'doc-1' });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('gives up after a few network failures', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { result } = renderHookWithProviders(() => useSaveFullDocument('room-1', 'doc-1'));
+
+    const saving = result.current.mutateAsync(body).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(await saving).toBeInstanceOf(TypeError);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('marks a 409 that came on a retry, not a first one', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    fetchMock
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(new ApiError(409, 'Stale'));
+    const { result } = renderHookWithProviders(() => useSaveFullDocument('room-1', 'doc-1'));
+
+    const saving = result.current.mutateAsync({ ...body }).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(isStaleAfterRetry(await saving)).toBe(true);
+    expect(isStaleAfterRetry(new ApiError(409, 'Stale'))).toBe(false);
+    expect(isStaleAfterRetry(null)).toBe(false);
+  });
+
+  it('never retries a refusal, such as a stale save', async () => {
+    fetchMock.mockRejectedValue(new ApiError(409, 'Stale'));
+    const { result } = renderHookWithProviders(() => useSaveFullDocument('room-1', 'doc-1'));
+
+    await expect(result.current.mutateAsync(body)).rejects.toBeInstanceOf(ApiError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
