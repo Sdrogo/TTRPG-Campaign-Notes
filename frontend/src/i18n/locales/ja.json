@@ -2341,7 +2341,6 @@
       },
       "all": "すべてのルーム（{{n}}）",
       "count_other": "{{count}}件のルーム",
-      "more_other": "+ ほか{{count}}件",
       "archived_other": "アーカイブ済みのルーム{{count}}件",
       "showArchived": "表示",
       "onlyArchived": "すべてのルームがアーカイブされています。",
@@ -2353,5 +2352,47 @@
       "emptyPlayerHint": "Masterのリンクが必要です",
       "emptyDemo": "まずは見てみますか？"
     }
+  },
+  "documentEdit": {
+    "fields": {
+      "name": "名前",
+      "subtitle": "サブタイトル",
+      "description": "説明",
+      "visibility": "公開範囲",
+      "tagIds": "タグ"
+    },
+    "summary": {
+      "none": "変更なし",
+      "document": "ドキュメントを変更",
+      "edited": "変更したノート: {{count}}",
+      "added": "新規: {{count}}",
+      "deleted": "削除予定: {{count}}",
+      "reordered": "順序を変更"
+    },
+    "notesHeading": "ノート",
+    "notesHint": "⠿ をドラッグして順序を変更します。編集、新しいノート、削除はすべて「変更を保存」でまとめて保存されます。",
+    "drag": "ノートをドラッグ: {{title}}",
+    "removed": "{{title}}: 保存時に削除されます",
+    "restore": "元に戻す",
+    "restoreLabel": "ノートを元に戻す: {{title}}",
+    "new": "新規",
+    "untitled": "無題のノート",
+    "retrying": "接続が切れました。再試行しています…",
+    "copied": "テキストをクリップボードにコピーしました",
+    "copyFailed": "テキストをコピーできませんでした",
+    "copyMine": "自分のテキストをコピー",
+    "reapply": "再読み込みして再適用",
+    "reapplied": "再読み込みしました。編集内容はフォームに戻っています。確認して保存してください。",
+    "backToForm": "フォームに戻る",
+    "someone": "誰か",
+    "conflictTitle": "その間に誰かが保存しました",
+    "conflictBody": "編集中の{{time}}に、{{name}}さんがこのドキュメントを保存しました。あなたの編集はまだ保存されておらず、フォームに残っています。",
+    "conflictBodyUnknown": "編集中に誰かがこのドキュメントを保存しました。あなたの編集はまだ保存されておらず、フォームに残っています。",
+    "theyChanged": "{{name}}さんの変更: {{list}}",
+    "youChanged": "あなたの変更: {{list}}",
+    "reapplyHint": "「再読み込みして再適用」は{{name}}さんの版を読み込み、その上にあなたの編集を戻します。ただし両方が同じ項目を変えた場合は相手の内容が残り、自分のテキストはコピーできます。",
+    "conflictsTitle": "両方が変更した項目",
+    "conflictsBody": "ここには他方の保存内容が残りました: {{list}}。一部を戻したい場合は自分のテキストをコピーしてください。",
+    "noteNamed": "ノート「{{title}}」"
   }
 }

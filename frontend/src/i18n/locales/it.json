@@ -2399,8 +2399,6 @@
       "all": "Tutte le Stanze ({{n}})",
       "count_one": "{{count}} Stanza",
       "count_other": "{{count}} Stanze",
-      "more_one": "+ altra {{count}}",
-      "more_other": "+ altre {{count}}",
       "archived_one": "{{count}} Stanza archiviata",
       "archived_other": "{{count}} Stanze archiviate",
       "showArchived": "Mostra",
@@ -2413,5 +2411,47 @@
       "emptyPlayerHint": "Serve il link del Master",
       "emptyDemo": "Vuoi prima dare un'occhiata?"
     }
+  },
+  "documentEdit": {
+    "fields": {
+      "name": "Nome",
+      "subtitle": "Sottotitolo",
+      "description": "Descrizione",
+      "visibility": "Visibilità",
+      "tagIds": "Tag"
+    },
+    "summary": {
+      "none": "Nessuna modifica",
+      "document": "Documento modificato",
+      "edited": "Note modificate: {{count}}",
+      "added": "nuove: {{count}}",
+      "deleted": "da eliminare: {{count}}",
+      "reordered": "ordine cambiato"
+    },
+    "notesHeading": "Note",
+    "notesHint": "Trascina ⠿ per cambiare l'ordine. Modifiche, Note nuove ed eliminate si salvano tutte insieme con \"Salva modifiche\".",
+    "drag": "Trascina la Nota: {{title}}",
+    "removed": "{{title}}: sarà eliminata al salvataggio",
+    "restore": "Ripristina",
+    "restoreLabel": "Ripristina la Nota: {{title}}",
+    "new": "Nuova",
+    "untitled": "Nota senza titolo",
+    "retrying": "Connessione persa, nuovo tentativo…",
+    "copied": "Testo copiato negli appunti",
+    "copyFailed": "Impossibile copiare il testo",
+    "copyMine": "Copia il mio testo",
+    "reapply": "Ricarica e riapplica",
+    "reapplied": "Ricaricato: le tue modifiche sono di nuovo nel modulo. Controlla e salva.",
+    "backToForm": "Torna al modulo",
+    "someone": "Qualcuno",
+    "conflictTitle": "Qualcuno ha salvato nel frattempo",
+    "conflictBody": "{{name}} ha salvato questo Documento alle {{time}}, mentre lo stavi modificando. Le tue modifiche non sono ancora salvate e sono ancora nel modulo.",
+    "conflictBodyUnknown": "Qualcuno ha salvato questo Documento mentre lo stavi modificando. Le tue modifiche non sono ancora salvate e sono ancora nel modulo.",
+    "theyChanged": "{{name}} ha cambiato: {{list}}",
+    "youChanged": "Tu hai cambiato: {{list}}",
+    "reapplyHint": "\"Ricarica e riapplica\" carica la versione di {{name}} e rimette sopra le tue modifiche, tranne dove avete cambiato lo stesso campo: lì resta la sua, e puoi copiare il tuo testo.",
+    "conflictsTitle": "Campi cambiati da entrambi",
+    "conflictsBody": "Qui è rimasta la versione dell'altro salvataggio: {{list}}. Copia il tuo testo se vuoi riprenderne una parte.",
+    "noteNamed": "Nota \"{{title}}\""
   }
 }

@@ -51,6 +51,12 @@ export interface Document {
    * sends it: undefined on a Document from the single-Document routes.
    */
   unreadCount?: number | null;
+  /**
+   * Ticket 87: the fingerprint of what the edit form edits, for Owners and
+   * the Master (null for anyone else, and on a Document from the list). The
+   * form sends it back; a save from an older state is refused.
+   */
+  editToken?: string | null;
 }
 
 /**

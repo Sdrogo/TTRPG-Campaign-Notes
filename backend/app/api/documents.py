@@ -32,7 +32,14 @@ from app.api.image_uploads import (
     store_image,
 )
 from app.api.mentions import clean_content_mentions, index_mentions, link_document_names
-from app.api.notes import NoteResponse, visible_note_responses
+from app.api.notes import (
+    CreateNoteRequest,
+    NoteResponse,
+    UpdateNoteRequest,
+    add_note,
+    edit_note,
+    visible_note_responses,
+)
 from app.api.rate_limits import Group, limit
 from app.api.reveals import (
     RevealDocumentRequest,
@@ -58,6 +65,13 @@ from app.db import (
 )
 from app.db.session import SessionDep
 from app.domain.characters import PlayerNotAMemberError, plan_player_change
+from app.domain.document_edit import (
+    InvalidNoteListError,
+    StaleDocumentError,
+    edit_token,
+    ensure_fresh,
+    plan_deleted_notes,
+)
 from app.domain.documents import (
     AlreadyOwnerError,
     DocumentNameRequiredError,
@@ -67,6 +81,7 @@ from app.domain.documents import (
     clean_subtitle,
     document_visibility_audit,
     ensure_can_remove_owner,
+    is_owner,
     plan_add_owner,
     plan_new_document,
 )
@@ -78,7 +93,9 @@ from app.domain.models import (
     Membership,
     MentionSource,
     MentionSourceKind,
+    Note,
 )
+from app.domain.notes import plan_note_order
 from app.domain.reads import unread_counts
 from app.domain.reveal import (
     RevealAudienceRequiredError,
@@ -128,6 +145,10 @@ class DocumentDetailResponse(DocumentResponse):
     # `POST .../read` moves it to now; the page reads it first, so it can mark
     # the Comments created since as "New".
     last_read_at: datetime | None
+    # Ticket 87: the fingerprint of what the edit form edits, for an Owner or
+    # the Master only (None for anyone else). The form sends it back with
+    # `PUT .../full`, which refuses it once someone else has saved.
+    edit_token: str | None = None
 
 
 class DocumentListItemResponse(DocumentResponse):
@@ -178,6 +199,34 @@ class CreateDocumentRequest(BaseModel):
     visibility: DocumentVisibility | None = None
     tag_ids: UniqueIds = []
     selective_user_ids: UniqueIds = []
+
+
+class FullNoteRequest(BaseModel):
+    """One Note of the edit form (ticket 87): an existing one by `id`, or a
+    new one without. Every field is sent, as the form shows it."""
+
+    id: uuid.UUID | None = None
+    title: str
+    description: str = ""
+    visibility: DocumentVisibility
+    selective_user_ids: UniqueIds = []
+    relational_link: bool = False
+
+
+class FullDocumentRequest(BaseModel):
+    """The whole Document as the edit form leaves it (ticket 87): its fields,
+    Tags and grants, and the Notes the editor sees in their new order. A
+    visible Note the list leaves out is deleted; one without an id is new.
+    `edit_token` is the one the form opened with."""
+
+    edit_token: str
+    name: str
+    subtitle: str | None = None
+    description: str = ""
+    visibility: DocumentVisibility
+    tag_ids: UniqueIds = []
+    selective_user_ids: UniqueIds = []
+    notes: list[FullNoteRequest] = []
 
 
 class UpdateDocumentRequest(BaseModel):
@@ -237,6 +286,11 @@ async def _to_response(
         notes=visible_note_responses(notes, viewer, owner_ids),
         files=file_responses(files, await sign_files(files), viewer, owner_ids),
         last_read_at=last_read_at,
+        edit_token=(
+            edit_token(document, tag_ids, selective_ids, notes.visible, notes.grants)
+            if is_owner(viewer.role, viewer.user_id, owner_ids)
+            else None
+        ),
     )
 
 
@@ -423,26 +477,20 @@ async def mark_document_read(
     return DocumentReadResponse(last_read_at=now, previous_read_at=previous, revealed=revealed)
 
 
-@router.patch("/{document_id}")
-async def update_document(
-    room_id: uuid.UUID,
-    document_id: uuid.UUID,
+async def _apply_document_edit(
+    session: AsyncSession,
+    document: Document,
+    membership: Membership,
     body: UpdateDocumentRequest,
-    current_user: CurrentUserDep,
-    session: SessionDep,
-    locale: LocaleDep,
-) -> DocumentDetailResponse:
-    """UC-07: an Owner (or the Master, D-12) edits the Document's fields
-    (its subtitle included, spec 28_0: 422 past 120 characters), Tags and
-    Selective grants. A change of who can see it is audited in the same
-    transaction (VR-08, Invariant 7)."""
-    requester_id = uuid.UUID(current_user.id)
-    document, _, membership = await get_owned_document(
-        session, room_id, document_id, requester_id, locale
-    )
+    locale: str,
+) -> Document:
+    """Writes a partial edit of the Document's fields, Tags and Selective
+    grants, indexing its mentions and auditing a change of who can see it
+    (VR-08, Invariant 7); returns the Document as saved. The caller has
+    checked Ownership and records the revision. 422 for a blank name, a
+    subtitle past 120 characters or another Room's Tag."""
+    document_id = document.id
     selective_ids = await documents_repo.list_selective_grant_ids(session, document_id)
-    before = await document_audience(session, document)
-
     new_name = document.name if body.name is None else body.name.strip()
     if body.name is not None and not new_name:
         raise http_error(
@@ -482,21 +530,162 @@ async def update_document(
         await index_mentions(
             session, MentionSource(document_id, MentionSourceKind.DESCRIPTION), description
         )
-    await record_revision(session, document_id, requester_id)
 
     if body.tag_ids is not None:
-        await _validate_tag_ids(session, room_id, body.tag_ids, locale)
+        await _validate_tag_ids(session, document.room_id, body.tag_ids, locale)
         await documents_repo.set_document_tags(session, document_id, body.tag_ids)
 
     if body.selective_user_ids is not None:
         await documents_repo.set_selective_grants(session, document_id, body.selective_user_ids)
 
     audit_entry = document_visibility_audit(
-        document, updated, requester_id, selective_ids, body.selective_user_ids
+        document, updated, membership.user_id, selective_ids, body.selective_user_ids
     )
     if audit_entry is not None:
         await rooms_repo.insert_audit_log(session, audit_entry)
+    return updated
 
+
+@router.patch("/{document_id}")
+async def update_document(
+    room_id: uuid.UUID,
+    document_id: uuid.UUID,
+    body: UpdateDocumentRequest,
+    current_user: CurrentUserDep,
+    session: SessionDep,
+    locale: LocaleDep,
+) -> DocumentDetailResponse:
+    """UC-07: an Owner (or the Master, D-12) edits the Document's fields
+    (its subtitle included, spec 28_0: 422 past 120 characters), Tags and
+    Selective grants. A change of who can see it is audited in the same
+    transaction (VR-08, Invariant 7)."""
+    requester_id = uuid.UUID(current_user.id)
+    document, _, membership = await get_owned_document(
+        session, room_id, document_id, requester_id, locale
+    )
+    before = await document_audience(session, document)
+    updated = await _apply_document_edit(session, document, membership, body, locale)
+    await record_revision(session, document_id, requester_id)
+    await push_document(session, room_id, document_id, before=before)
+    return await _to_response(session, updated, membership)
+
+
+def _note_changes(note: Note, grants: list[uuid.UUID], sent: FullNoteRequest) -> UpdateNoteRequest:
+    """The partial edit that turns `note` into what the form sent: only the
+    fields that differ, so an untouched Note is neither rewritten nor
+    audited."""
+    changes: dict[str, object] = {}
+    if sent.title != note.title:
+        changes["title"] = sent.title
+    if sent.description != note.description:
+        changes["description"] = sent.description
+    if sent.visibility != note.visibility:
+        changes["visibility"] = sent.visibility
+    if sorted(sent.selective_user_ids) != sorted(grants):
+        changes["selective_user_ids"] = sent.selective_user_ids
+    if sent.relational_link != note.relational_link:
+        changes["relational_link"] = sent.relational_link
+    return UpdateNoteRequest.model_validate(changes)
+
+
+@router.put("/{document_id}/full")
+async def save_full_document(
+    room_id: uuid.UUID,
+    document_id: uuid.UUID,
+    body: FullDocumentRequest,
+    current_user: CurrentUserDep,
+    session: SessionDep,
+    locale: LocaleDep,
+) -> DocumentDetailResponse:
+    """Ticket 87: an Owner (or the Master) saves the whole edit form at once:
+    the Document's fields, Tags and grants, and every Note they see (edited,
+    new, deleted, reordered). All or nothing, in one transaction and one
+    revision. 409 when `edit_token` is stale, so nothing written since the
+    form opened is overwritten; 422 for a Note list naming a Note they don't
+    see, or the same one twice, and for any field `PATCH` would refuse.
+    A Note hidden from them keeps its slot and is never touched."""
+    requester_id = uuid.UUID(current_user.id)
+    # Authorized first, so nobody can lock a Document they may not edit;
+    # then locked and read again: the token, the cap and the positions must
+    # all see the state this save replaces.
+    _, owner_ids, membership = await get_owned_document(
+        session, room_id, document_id, requester_id, locale
+    )
+    await documents_repo.lock_document(session, document_id)
+    document = await documents_repo.get_document(session, document_id)
+    if document is None:  # pragma: no cover - only a concurrent deletion
+        raise http_error(status.HTTP_404_NOT_FOUND, "errors.document.notFound", locale)
+    notes = await get_document_notes(session, document_id, membership, owner_ids)
+    current = edit_token(
+        document,
+        await documents_repo.list_tag_ids_for_document(session, document_id),
+        await documents_repo.list_selective_grant_ids(session, document_id),
+        notes.visible,
+        notes.grants,
+    )
+    try:
+        ensure_fresh(current, body.edit_token)
+        deleted_ids = plan_deleted_notes(
+            [note.id for note in notes.visible],
+            [sent.id for sent in body.notes if sent.id is not None],
+        )
+    except StaleDocumentError as exc:
+        raise translated_error(status.HTTP_409_CONFLICT, exc, locale) from exc
+    except InvalidNoteListError as exc:
+        raise translated_error(status.HTTP_422_UNPROCESSABLE_CONTENT, exc, locale) from exc
+
+    before = await document_audience(session, document)
+    updated = await _apply_document_edit(
+        session,
+        document,
+        membership,
+        UpdateDocumentRequest(
+            name=body.name,
+            subtitle=body.subtitle,
+            description=body.description,
+            visibility=body.visibility,
+            tag_ids=body.tag_ids,
+            selective_user_ids=body.selective_user_ids,
+        ),
+        locale,
+    )
+
+    for note_id in deleted_ids:
+        await notes_repo.delete_note(session, note_id)
+    by_id = {note.id: note for note in notes.visible}
+    final_ids: list[uuid.UUID] = []
+    for sent in body.notes:
+        if sent.id is None:
+            created, _ = await add_note(
+                session,
+                room_id,
+                document_id,
+                membership,
+                CreateNoteRequest(
+                    title=sent.title,
+                    description=sent.description,
+                    visibility=sent.visibility,
+                    selective_user_ids=sent.selective_user_ids,
+                    relational_link=sent.relational_link,
+                ),
+                locale,
+            )
+            final_ids.append(created.id)
+            continue
+        note = by_id[sent.id]
+        grants = list(notes.grants[note.id])
+        changes = _note_changes(note, grants, sent)
+        if changes.model_fields_set:
+            await edit_note(session, room_id, membership, note, grants, changes, locale)
+        final_ids.append(note.id)
+
+    every_ids = [note.id for note in await notes_repo.list_notes_for_document(session, document_id)]
+    hidden_ids = {note.id for note in notes.every} - set(by_id)
+    await notes_repo.set_note_positions(
+        session,
+        plan_note_order(every_ids, set(every_ids) - hidden_ids, final_ids),
+    )
+    await record_revision(session, document_id, requester_id)
     await push_document(session, room_id, document_id, before=before)
     return await _to_response(session, updated, membership)
 

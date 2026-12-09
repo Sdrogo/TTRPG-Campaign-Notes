@@ -2399,8 +2399,6 @@
       "all": "All Rooms ({{n}})",
       "count_one": "{{count}} Room",
       "count_other": "{{count}} Rooms",
-      "more_one": "+ {{count}} more",
-      "more_other": "+ {{count}} more",
       "archived_one": "{{count}} archived Room",
       "archived_other": "{{count}} archived Rooms",
       "showArchived": "Show",
@@ -2413,5 +2411,47 @@
       "emptyPlayerHint": "You need the Master's link",
       "emptyDemo": "Want to look around first?"
     }
+  },
+  "documentEdit": {
+    "fields": {
+      "name": "Name",
+      "subtitle": "Subtitle",
+      "description": "Description",
+      "visibility": "Visibility",
+      "tagIds": "Tags"
+    },
+    "summary": {
+      "none": "No changes",
+      "document": "Document edited",
+      "edited": "Notes edited: {{count}}",
+      "added": "new: {{count}}",
+      "deleted": "to delete: {{count}}",
+      "reordered": "order changed"
+    },
+    "notesHeading": "Notes",
+    "notesHint": "Drag ⠿ to change the order. Edits, new Notes and deletions are all saved together with \"Save changes\".",
+    "drag": "Drag the Note: {{title}}",
+    "removed": "{{title}}: will be deleted on save",
+    "restore": "Restore",
+    "restoreLabel": "Restore the Note: {{title}}",
+    "new": "New",
+    "untitled": "Untitled Note",
+    "retrying": "Connection lost, trying again…",
+    "copied": "Text copied to the clipboard",
+    "copyFailed": "Couldn't copy the text",
+    "copyMine": "Copy my text",
+    "reapply": "Reload and reapply",
+    "reapplied": "Reloaded: your edits are back in the form. Check them and save.",
+    "backToForm": "Back to the form",
+    "someone": "Someone",
+    "conflictTitle": "Someone saved in the meantime",
+    "conflictBody": "{{name}} saved this Document at {{time}}, while you were editing it. Your edits aren't saved yet and are still in the form.",
+    "conflictBodyUnknown": "Someone saved this Document while you were editing it. Your edits aren't saved yet and are still in the form.",
+    "theyChanged": "{{name}} changed: {{list}}",
+    "youChanged": "You changed: {{list}}",
+    "reapplyHint": "\"Reload and reapply\" loads {{name}}'s version and puts your edits back on top, except where you both changed the same field: there theirs stays, and you can copy your text.",
+    "conflictsTitle": "Fields you both changed",
+    "conflictsBody": "The other save's version stayed here: {{list}}. Copy your text if you want to take part of it back.",
+    "noteNamed": "Note \"{{title}}\""
   }
 }

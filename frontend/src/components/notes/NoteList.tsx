@@ -7,12 +7,12 @@ import { NoteForm } from './NoteForm';
 import { NoteItem } from './NoteItem';
 import { MarkdownText } from '../mentions/MarkdownText';
 import { RevealModal } from '../RevealModal';
-import { useCreateNote, useDeleteNote, useReorderNotes, useUpdateNote } from '../../hooks/useNotes';
+import { useCreateNote, useDeleteNote } from '../../hooks/useNotes';
 import { useRevealNote, useRevealedInVisit } from '../../hooks/useReveals';
 import { useReadOnly } from '../../hooks/useViewAs';
 import { revealAnchor } from '../../lib/anchors';
 import type { NoteSplit } from '../../lib/documentColumns';
-import { EMPTY_NOTE_VALUES, moveNote } from '../../lib/notes';
+import { EMPTY_NOTE_VALUES } from '../../lib/notes';
 import { notifyError, notifySuccess } from '../../lib/notify';
 import { noteReveal } from '../../lib/reveal';
 import type { Document, DocumentVisibility } from '../../types/document';
@@ -68,9 +68,7 @@ export function NoteList({
   const [adding, setAdding] = useState(false);
   const [revealingId, setRevealingId] = useState<string | null>(null);
   const createNote = useCreateNote(roomId, documentId);
-  const updateNote = useUpdateNote(roomId, documentId);
   const deleteNote = useDeleteNote(roomId, documentId);
-  const reorderNotes = useReorderNotes(roomId, documentId);
   const revealNote = useRevealNote(roomId, documentId);
   const revealed = useRevealedInVisit(roomId, documentId);
   const readOnly = useReadOnly();
@@ -93,7 +91,6 @@ export function NoteList({
     return null;
   }
 
-  const ids = notes.map((note) => note.id);
   const revealing = notes.find((note) => note.id === revealingId);
 
   // A split measured on Notes since removed waits for the next measure.
@@ -103,19 +100,10 @@ export function NoteList({
   const restStart = split ? split.index + (split.block > 0 ? 1 : 0) : notes.length;
   const continued = split && split.block > 0 ? notes[split.index] : undefined;
 
-  const item = (note: Note, index: number) => (
+  const item = (note: Note) => (
     <NoteItem
       key={note.id}
       note={readOnly ? { ...note, canEdit: false, canDelete: false } : note}
-      members={members}
-      canMoveUp={index > 0}
-      canMoveDown={index < notes.length - 1}
-      onMove={(delta) => reorderNotes.mutate(moveNote(ids, index, delta), { onError: notifyError })}
-      moving={reorderNotes.isPending}
-      onUpdate={(values, onDone) =>
-        updateNote.mutate({ noteId: note.id, values }, { onSuccess: onDone, onError: notifyError })
-      }
-      updating={updateNote.isPending && updateNote.variables.noteId === note.id}
       onDelete={() => deleteNote.mutate(note.id, { onError: notifyError })}
       deleting={deleteNote.isPending && deleteNote.variables === note.id}
       revealed={revealed?.noteIds.includes(note.id)}
@@ -172,7 +160,7 @@ export function NoteList({
                 />
               </Stack>
             )}
-            {notes.slice(restStart).map((note, offset) => item(note, restStart + offset))}
+            {notes.slice(restStart).map(item)}
             {addNote}
           </Stack>,
           columns!.rest!,

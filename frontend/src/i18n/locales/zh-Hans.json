@@ -2341,7 +2341,6 @@
       },
       "all": "全部房间（{{n}}）",
       "count_other": "{{count}} 个房间",
-      "more_other": "+ 另外 {{count}} 个",
       "archived_other": "{{count}} 个已归档房间",
       "showArchived": "显示",
       "onlyArchived": "你的所有房间都已归档。",
@@ -2353,5 +2352,47 @@
       "emptyPlayerHint": "需要 Master 的链接",
       "emptyDemo": "想先看看吗？"
     }
+  },
+  "documentEdit": {
+    "fields": {
+      "name": "名称",
+      "subtitle": "副标题",
+      "description": "描述",
+      "visibility": "可见性",
+      "tagIds": "标签"
+    },
+    "summary": {
+      "none": "没有修改",
+      "document": "文档已修改",
+      "edited": "已修改笔记：{{count}}",
+      "added": "新增：{{count}}",
+      "deleted": "待删除：{{count}}",
+      "reordered": "顺序已更改"
+    },
+    "notesHeading": "笔记",
+    "notesHint": "拖动 ⠿ 以更改顺序。修改、新笔记和删除都会通过“保存更改”一起保存。",
+    "drag": "拖动笔记：{{title}}",
+    "removed": "{{title}}：保存时将被删除",
+    "restore": "恢复",
+    "restoreLabel": "恢复笔记：{{title}}",
+    "new": "新",
+    "untitled": "无标题笔记",
+    "retrying": "连接已断开，正在重试…",
+    "copied": "文本已复制到剪贴板",
+    "copyFailed": "无法复制文本",
+    "copyMine": "复制我的文本",
+    "reapply": "重新加载并重新应用",
+    "reapplied": "已重新加载：你的修改已回到表单中。请检查后保存。",
+    "backToForm": "返回表单",
+    "someone": "有人",
+    "conflictTitle": "在此期间有人保存了",
+    "conflictBody": "你编辑时，{{name}} 于 {{time}} 保存了此文档。你的修改尚未保存，仍在表单中。",
+    "conflictBodyUnknown": "你编辑时，有人保存了此文档。你的修改尚未保存，仍在表单中。",
+    "theyChanged": "{{name}} 修改了：{{list}}",
+    "youChanged": "你修改了：{{list}}",
+    "reapplyHint": "“重新加载并重新应用”会加载 {{name}} 的版本，并把你的修改重新放在上面；你们都修改过的字段除外：那里保留对方的内容，你可以复制自己的文本。",
+    "conflictsTitle": "双方都修改的字段",
+    "conflictsBody": "这里保留了另一次保存的内容：{{list}}。如需找回部分内容，请复制你的文本。",
+    "noteNamed": "笔记“{{title}}”"
   }
 }

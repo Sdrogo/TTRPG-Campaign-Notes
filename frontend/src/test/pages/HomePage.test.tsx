@@ -195,7 +195,14 @@ describe('HomePage after signing in (ticket 85 Decision 14)', () => {
   });
 });
 
-describe('HomePage for a signed-in user (ticket 85_1)', () => {
+describe('HomePage for a signed-in user (ticket 85_1, variant B)', () => {
+  /** The Room cards' links in a role's group, in order. */
+  function roomLinks(group: HTMLElement) {
+    return within(group)
+      .getAllByRole('link')
+      .filter((link) => link.classList.contains('room-card-link'));
+  }
+
   it('greets the user and offers Crea Stanza, without the feature list', async () => {
     signedIn();
     serve([myRoom('r1', 'Tokyo by Night')]);
@@ -208,7 +215,7 @@ describe('HomePage for a signed-in user (ticket 85_1)', () => {
     expect(screen.getByRole('link', { name: 'Apri la demo' })).toHaveAttribute('href', '/demo');
   });
 
-  it('splits the Rooms in use by role, with counts, Admin badges and links to each home', async () => {
+  it('groups the Rooms in use by role as the usual Room cards, with counts', async () => {
     signedIn();
     serve([
       myRoom('r1', 'Tokyo by Night', { role: 'master', is_admin: true, room: { game_system: 'Vampire 5e' } }),
@@ -220,19 +227,22 @@ describe('HomePage for a signed-in user (ticket 85_1)', () => {
 
     const master = await screen.findByRole('region', { name: 'Da Master' });
     const player = screen.getByRole('region', { name: 'Da Player' });
-    expect(within(master).getByRole('link', { name: /Tokyo by Night/ })).toHaveAttribute('href', '/rooms/r1');
+    expect(roomLinks(master).map((link) => link.getAttribute('href'))).toEqual(['/rooms/r1']);
     expect(within(master).getByText('Vampire 5e')).toBeInTheDocument();
+    // The Room card is unchanged: its role badges and its menu are there.
     expect(within(master).getByText('Admin')).toBeInTheDocument();
+    expect(within(master).getByRole('button', { name: /Tokyo by Night/ })).toBeInTheDocument();
     expect(within(master).getByLabelText('1 Stanza')).toBeInTheDocument();
-    expect(within(player).getAllByRole('link').map((link) => link.textContent)).toEqual([
+    expect(roomLinks(player).map((link) => link.getAttribute('aria-label'))).toEqual([
       'La Corte di Cenere',
       'Ombre su Praga',
-    ].map((name) => expect.stringContaining(name)));
+    ]);
     expect(within(player).getByLabelText('2 Stanze')).toBeInTheDocument();
-    // Archived Rooms are counted, not listed.
+    // Archived Rooms are counted, not shown; no "All Rooms" when nothing is cut.
     expect(screen.queryByText('Vecchia')).not.toBeInTheDocument();
     expect(screen.getByText('1 Stanza archiviata')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Tutte le Stanze \(4\)/ })).toHaveAttribute('href', '/rooms');
+    expect(screen.getByRole('link', { name: 'Mostra' })).toHaveAttribute('href', '/rooms');
+    expect(screen.queryByRole('link', { name: /Tutte le Stanze/ })).not.toBeInTheDocument();
   });
 
   it('puts the Rooms opened last first, then the others by name', async () => {
@@ -243,54 +253,31 @@ describe('HomePage for a signed-in user (ticket 85_1)', () => {
     renderHome();
 
     const master = await screen.findByRole('region', { name: 'Da Master' });
-    // Four Rooms: the phone's "+ altre 1" (CSS hides it on a wide screen) comes last.
-    expect(within(master).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+    expect(roomLinks(master).map((link) => link.getAttribute('href'))).toEqual([
       '/rooms/c',
       '/rooms/b',
       '/rooms/a',
       '/rooms/d',
-      '/rooms',
     ]);
   });
 
-  it('shows at most five Rooms per role, then a link to the rest', async () => {
+  it('shows at most six Rooms per role, then a link to all of them', async () => {
     signedIn();
-    serve(Array.from({ length: 7 }, (_, index) => myRoom(`r${index}`, `Stanza ${index}`)));
+    serve(Array.from({ length: 8 }, (_, index) => myRoom(`r${index}`, `Stanza ${index}`)));
     renderHome();
 
     const master = await screen.findByRole('region', { name: 'Da Master' });
-    expect(within(master).getAllByRole('link', { name: /^Stanza/ })).toHaveLength(5);
-    expect(within(master).getByRole('link', { name: '+ altre 2' })).toHaveAttribute('href', '/rooms');
+    expect(roomLinks(master)).toHaveLength(6);
+    expect(within(master).getByRole('link', { name: 'Tutte le Stanze (8)' })).toHaveAttribute('href', '/rooms');
   });
 
-  it('has a single column when the user plays one role only', async () => {
+  it('has a single group when the user plays one role only', async () => {
     signedIn();
     serve([myRoom('r1', 'Solo', { role: 'player', is_admin: false })]);
     renderHome();
 
     expect(await screen.findByRole('region', { name: 'Da Player' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Da Master' })).not.toBeInTheDocument();
-  });
-
-  it('offers the two ways to start to a user with no Room', async () => {
-    signedIn();
-    serve([]);
-    renderHome();
-
-    expect(await screen.findByRole('heading', { name: 'Guidi una campagna?' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Giochi in una campagna?' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Crea Stanza' })).toHaveLength(2);
-    expect(screen.getByRole('link', { name: 'Prova la demo guidata' })).toHaveAttribute('href', '/demo');
-    expect(screen.queryByRole('link', { name: /Tutte le Stanze/ })).not.toBeInTheDocument();
-  });
-
-  it('shows each Room image as its thumbnail', async () => {
-    signedIn();
-    serve([myRoom('r1', 'Con immagine', { room: { image_url: 'https://img.example/r1.webp' } })]);
-    const { container } = renderHome();
-
-    await screen.findByRole('region', { name: 'Da Master' });
-    expect(container.querySelector('img.home-room-thumb')).toHaveAttribute('src', 'https://img.example/r1.webp');
   });
 
   it('says so when every Room is archived', async () => {
@@ -313,6 +300,18 @@ describe('HomePage for a signed-in user (ticket 85_1)', () => {
     expect(await screen.findByText('Errore nel caricamento delle Stanze.')).toBeInTheDocument();
     // No profile name yet: the plain heading.
     expect(screen.getByRole('heading', { level: 1, name: 'La tua home' })).toBeInTheDocument();
+  });
+
+  it('offers the two ways to start to a user with no Room', async () => {
+    signedIn();
+    serve([]);
+    renderHome();
+
+    expect(await screen.findByRole('heading', { name: 'Guidi una campagna?' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Giochi in una campagna?' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Le tue Stanze' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Crea Stanza' })).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'Prova la demo guidata' })).toHaveAttribute('href', '/demo');
   });
 
   it.each([

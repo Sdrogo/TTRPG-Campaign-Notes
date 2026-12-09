@@ -11,7 +11,7 @@ const FRESH_TRAIL = [
   'components/RoomIndex.tsx',
   'components/RoomCard.tsx',
   'components/PublicTopBar.tsx',
-  'components/home/HomeRoomsCard.tsx',
+  'components/home/HomeRooms.tsx',
   'components/PageHeading.tsx',
   'components/PageState.tsx',
   'components/PageErrorBoundary.tsx',

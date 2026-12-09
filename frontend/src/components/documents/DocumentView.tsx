@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAccount } from '../../hooks/useAccount';
 import { useDocumentColumns } from '../../hooks/useDocumentColumns';
 import { useSideDocument } from '../../hooks/useSideDocument';
 import { useMediaQuery } from '@mantine/hooks';
-import { useNavigate } from 'react-router-dom';
 import {
   Stack,
   Group,
@@ -11,8 +10,6 @@ import {
   Text,
   Button,
   Box,
-  Modal,
-  Alert,
   Paper,
   Divider,
 } from '@mantine/core';
@@ -27,8 +24,6 @@ import {
 } from '@phosphor-icons/react';
 import {
   useDocument,
-  useUpdateDocument,
-  useDeleteDocument,
   useAddDocumentOwner,
   useRemoveDocumentOwner,
   useUploadDocumentImages,
@@ -39,7 +34,7 @@ import {
 } from '../../hooks/useDocuments';
 import { useTags } from '../../hooks/useTags';
 import { useMembers } from '../../hooks/useMembers';
-import { useComments, usePromoteComment } from '../../hooks/useComments';
+import { useComments } from '../../hooks/useComments';
 import { useDocumentEvents } from '../../hooks/useDocumentEvents';
 import { useRoom } from '../../hooks/useRooms';
 import { useRevealDocument, useRevealedInVisit } from '../../hooks/useReveals';
@@ -47,7 +42,7 @@ import { useReadOnly } from '../../hooks/useViewAs';
 import { useStopReadingOnLeave } from '../../hooks/useReadAloud';
 import { useDocumentMentions } from '../../hooks/useDocumentMentions';
 import { notifyError, notifySuccess } from '../../lib/notify';
-import { appendPromotedText, promotionReaches, type PromotionAudience } from '../../lib/promotion';
+import { promotionReaches, type PromotionAudience } from '../../lib/promotion';
 import { canCreateDocuments, canManageTags } from '../../lib/roomPermissions';
 import { documentReveal, notesHiddenFromGains } from '../../lib/reveal';
 import { documentSpeech } from '../../lib/speech';
@@ -58,7 +53,6 @@ import { ExportDocumentModal } from '../ExportDocumentModal';
 import { ReadAloudControls } from '../speech/ReadAloudControls';
 import { RevealModal } from '../RevealModal';
 import { TagList } from '../TagList';
-import { DocumentFields } from '../DocumentFields';
 import { DocumentOwners } from '../DocumentOwners';
 import { VersionHistoryDrawer } from '../versions/VersionHistoryDrawer';
 import { DocumentPlayer } from '../DocumentPlayer';
@@ -66,8 +60,9 @@ import { DocumentImageGallery } from '../DocumentImageGallery';
 import { AddDocumentImages } from '../AddDocumentImages';
 import { ImageSearchModal } from '../ImageSearchModal';
 import { CommentSection } from '../comments/CommentSection';
-import { PromoteToDocumentModal, WideningConfirmModal } from '../comments/CommentPromotion';
+import { PromoteToDocumentModal } from '../comments/CommentPromotion';
 import { NoteList } from '../notes/NoteList';
+import { DocumentEditForm } from './DocumentEditForm';
 import { DocumentFileList } from '../files/DocumentFileList';
 import { DocumentMentionsProvider } from '../mentions/DocumentMentionsProvider';
 import { MarkdownText } from '../mentions/MarkdownText';
@@ -78,7 +73,7 @@ import { MentionMapPanel } from '../maps/MentionMapPanel';
 import { LinkedMapPanel } from '../maps/LinkedMapPanel';
 import { useLinkedMap, useMentionMap } from '../../hooks/useMentionMap';
 import type { Comment, PromotionTarget } from '../../types/comment';
-import type { Document, DocumentFormValues, DocumentVisibility } from '../../types/document';
+import type { Document, DocumentVisibility } from '../../types/document';
 import type { Member } from '../../types/member';
 import type { Tag } from '../../types/tag';
 import { useTranslation } from 'react-i18next';
@@ -210,7 +205,7 @@ export function DocumentView({
  * A Comment whose text is being promoted into the description (spec 19c
  * Decision 5), and who a given audience would newly show it to.
  */
-interface DescriptionPromotion {
+export interface DescriptionPromotion {
   comment: Comment;
   reachedBy: (audience: PromotionAudience) => Member[];
 }
@@ -397,18 +392,20 @@ function DocumentPanel({
     <Box className="document-detail-card">
       <Stack gap="md" className="document-detail-shell">
         {/* The breadcrumb and the name (which may wrap and always stays visible), then the
-            badges, read-aloud, "Modifica" and the Actions menu: beside it on a big screen,
-            on the breadcrumb's line on a phone so they never squeeze the name (Andrea,
-            2026-10-29; ticket 84 Decisions 6 and 8). */}
+            badges, read-aloud, "Modifica" and the Actions menu: beside it when there is
+            room, on a row of their own under it otherwise (a phone, a split-view pane), so
+            they never squeeze the name (Andrea, 2026-10-29 and 2026-12-08; ticket 84
+            Decisions 6 and 8). The row wraps on the space it has, not the screen width:
+            see `.document-detail-titles` in index.css. */}
         <Group
           justify="space-between"
           align="flex-start"
-          wrap="nowrap"
+          wrap="wrap"
           preventGrowOverflow={false}
           data-tour="document"
           className="document-detail-heading"
         >
-          <Stack gap={0} style={{ minWidth: 0, flex: 1 }} className="document-detail-titles">
+          <Stack gap={0} style={{ minWidth: 0 }} className="document-detail-titles">
             {crumbs && <Crumbs crumbs={crumbs} />}
             <Title
               order={1}
@@ -569,7 +566,9 @@ function DocumentPanel({
                 roomId={roomId}
                 document={document}
                 tags={tags}
+                members={members}
                 canManageTags={canManageTags(me)}
+                defaultVisibility={defaultVisibility}
                 promotion={promotion}
                 onDone={stopEditing}
               />
@@ -584,7 +583,9 @@ function DocumentPanel({
               </Stack>
             )}
             {/* Spec 12: each Note the viewer may see is a paragraph under the
-                description. The backend already left out the hidden ones. */}
+                description. The backend already left out the hidden ones.
+                While editing, the form holds them as cards (ticket 87). */}
+            {!editing && (
             <NoteList
               roomId={roomId}
               documentId={document.id}
@@ -595,6 +596,7 @@ function DocumentPanel({
               revealFrom={isMaster ? document : undefined}
               columns={layout.columns ? { split: layout.split, rest } : undefined}
             />
+            )}
           </Stack>
           {layout.columns && <div ref={setRest} className="document-columns-rest" />}
         </Box>
@@ -668,178 +670,5 @@ function DocumentPanel({
         />
       )}
     </Box>
-  );
-}
-
-// Mounted fresh each time editing starts, so its state is initialized from
-// the saved Document and "cancel" is just unmounting it.
-function DocumentEditForm({
-  roomId,
-  document,
-  tags,
-  canManageTags,
-  promotion,
-  onDone,
-}: {
-  roomId: string;
-  document: Document;
-  tags: Tag[];
-  canManageTags: boolean;
-  promotion: DescriptionPromotion | null;
-  onDone: () => void;
-}) {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  const updateDocument = useUpdateDocument(roomId, document.id);
-  const deleteDocument = useDeleteDocument(roomId, document.id);
-  const promote = usePromoteComment(roomId, document.id);
-  const [values, setValues] = useState<DocumentFormValues>({
-    name: document.name,
-    subtitle: document.subtitle ?? '',
-    description: promotion
-      ? appendPromotedText(document.description, promotion.comment)
-      : document.description,
-    visibility: document.visibility,
-    tagIds: document.tagIds,
-  });
-  const [tagCreatePending, setTagCreatePending] = useState(false);
-  const [confirmDeleteOpened, setConfirmDeleteOpened] = useState(false);
-  const [confirmWideningOpened, setConfirmWideningOpened] = useState(false);
-  const formRef = useRef<HTMLFormElement>(null);
-
-  // A promotion started while the form is already open adds its text to what
-  // is being typed, keeping the unsaved edits.
-  const promotedId = promotion?.comment.id ?? null;
-  const [appendedFor, setAppendedFor] = useState(promotedId);
-  if (promotion && promotedId !== appendedFor) {
-    setAppendedFor(promotedId);
-    setValues((current) => ({
-      ...current,
-      description: appendPromotedText(current.description, promotion.comment),
-    }));
-  }
-
-  // A promotion starts from a Comment further down the page: bring the
-  // editor into view.
-  useEffect(() => {
-    if (promotedId) formRef.current!.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [promotedId]);
-
-  // Who the promoted text would newly reach with the visibility being saved.
-  const reached = promotion
-    ? promotion.reachedBy({
-        visibility: values.visibility,
-        ownerIds: document.ownerIds,
-        selectiveUserIds: document.selectiveUserIds,
-      })
-    : [];
-
-  // Saves the description, then records the promotion (spec 19c Decision 5).
-  const save = () => {
-    setConfirmWideningOpened(false);
-    updateDocument.mutate(values, {
-      onSuccess: () => {
-        if (!promotion) {
-          onDone();
-          return;
-        }
-        // The form stays until the promotion settles: closing it unmounts
-        // this component, and `mutate`'s callbacks would then never run.
-        promote.mutate(
-          {
-            commentId: promotion.comment.id,
-            target: 'description',
-            confirmWidening: reached.length > 0,
-          },
-          {
-            onSuccess: () => notifySuccess(t('comments.promotion.done')),
-            onError: notifyError,
-            onSettled: onDone,
-          },
-        );
-      },
-      onError: notifyError,
-    });
-  };
-
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (tagCreatePending) return;
-    if (reached.length > 0) {
-      setConfirmWideningOpened(true);
-    } else {
-      save();
-    }
-  };
-
-  const handleDelete = () => {
-    deleteDocument.mutate(undefined, {
-      onSuccess: () => navigate(`/rooms/${roomId}/documents`),
-      onError: notifyError,
-    });
-  };
-
-  return (
-    <form ref={formRef} onSubmit={handleSubmit}>
-      <Stack gap="sm">
-        {promotion && (
-          <Alert color="accent" variant="light">
-            {t('comments.promotion.editorNotice')}
-          </Alert>
-        )}
-        <DocumentFields
-          values={values}
-          onChange={setValues}
-          tags={tags}
-          roomId={roomId}
-          canCreateTag={canManageTags}
-          onTagCreatePendingChange={setTagCreatePending}
-          inlineMeta
-        />
-        <Group justify="space-between">
-          <Group>
-            <Button
-              type="submit"
-              loading={updateDocument.isPending || promote.isPending}
-              disabled={!values.name.trim() || tagCreatePending}
-            >
-              {t('documents.detail.saveChanges')}
-            </Button>
-            <Button variant="subtle" color="gray" onClick={onDone}>
-              {t('common.cancel')}
-            </Button>
-          </Group>
-          <Button variant="outline" color="danger" onClick={() => setConfirmDeleteOpened(true)}>
-            {t('documents.detail.deleteDocument')}
-          </Button>
-        </Group>
-      </Stack>
-
-      <WideningConfirmModal
-        opened={confirmWideningOpened}
-        reached={reached}
-        onConfirm={save}
-        onCancel={() => setConfirmWideningOpened(false)}
-      />
-
-      <Modal
-        opened={confirmDeleteOpened}
-        onClose={() => setConfirmDeleteOpened(false)}
-        title={t('documents.detail.deleteConfirmTitle')}
-        centered
-      >
-        <Stack gap="md">
-          <Text size="sm">{t('documents.detail.deleteConfirmBody')}</Text>
-          <Group justify="flex-end">
-            <Button variant="subtle" color="gray" onClick={() => setConfirmDeleteOpened(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button color="danger" loading={deleteDocument.isPending} onClick={handleDelete}>
-              {t('common.delete')}
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
-    </form>
   );
 }

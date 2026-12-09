@@ -2515,10 +2515,6 @@
       "count_few": "{{count}} Pokoje",
       "count_many": "{{count}} Pokoi",
       "count_other": "{{count}} Pokoju",
-      "more_one": "+ jeszcze {{count}}",
-      "more_few": "+ jeszcze {{count}}",
-      "more_many": "+ jeszcze {{count}}",
-      "more_other": "+ jeszcze {{count}}",
       "archived_one": "{{count}} zarchiwizowany Pokój",
       "archived_few": "{{count}} zarchiwizowane Pokoje",
       "archived_many": "{{count}} zarchiwizowanych Pokoi",
@@ -2533,5 +2529,47 @@
       "emptyPlayerHint": "Potrzebny link od Mastera",
       "emptyDemo": "Chcesz się najpierw rozejrzeć?"
     }
+  },
+  "documentEdit": {
+    "fields": {
+      "name": "Nazwa",
+      "subtitle": "Podtytuł",
+      "description": "Opis",
+      "visibility": "Widoczność",
+      "tagIds": "Tagi"
+    },
+    "summary": {
+      "none": "Brak zmian",
+      "document": "Dokument zmieniony",
+      "edited": "Zmienione notatki: {{count}}",
+      "added": "nowe: {{count}}",
+      "deleted": "do usunięcia: {{count}}",
+      "reordered": "zmieniona kolejność"
+    },
+    "notesHeading": "Notatki",
+    "notesHint": "Przeciągnij ⠿, aby zmienić kolejność. Zmiany, nowe i usunięte notatki zapisują się razem przyciskiem „Zapisz zmiany”.",
+    "drag": "Przeciągnij notatkę: {{title}}",
+    "removed": "{{title}}: zostanie usunięta przy zapisie",
+    "restore": "Przywróć",
+    "restoreLabel": "Przywróć notatkę: {{title}}",
+    "new": "Nowa",
+    "untitled": "Notatka bez tytułu",
+    "retrying": "Utracono połączenie, ponawiam…",
+    "copied": "Tekst skopiowany do schowka",
+    "copyFailed": "Nie udało się skopiować tekstu",
+    "copyMine": "Kopiuj mój tekst",
+    "reapply": "Wczytaj ponownie i zastosuj",
+    "reapplied": "Wczytano ponownie: twoje zmiany są znów w formularzu. Sprawdź je i zapisz.",
+    "backToForm": "Wróć do formularza",
+    "someone": "Ktoś",
+    "conflictTitle": "Ktoś w międzyczasie zapisał",
+    "conflictBody": "{{name}} zapisał(a) ten dokument o {{time}}, gdy go edytowałeś. Twoje zmiany nie są jeszcze zapisane i nadal są w formularzu.",
+    "conflictBodyUnknown": "Ktoś zapisał ten dokument, gdy go edytowałeś. Twoje zmiany nie są jeszcze zapisane i nadal są w formularzu.",
+    "theyChanged": "{{name}} zmienił(a): {{list}}",
+    "youChanged": "Ty zmieniłeś: {{list}}",
+    "reapplyHint": "„Wczytaj ponownie i zastosuj” wczytuje wersję {{name}} i nakłada na nią twoje zmiany, poza polami zmienionymi przez was oboje: tam zostaje jej/jego wersja, a swój tekst możesz skopiować.",
+    "conflictsTitle": "Pola zmienione przez was oboje",
+    "conflictsBody": "Tu została wersja drugiego zapisu: {{list}}. Skopiuj swój tekst, jeśli chcesz odzyskać jego część.",
+    "noteNamed": "Notatka „{{title}}”"
   }
 }

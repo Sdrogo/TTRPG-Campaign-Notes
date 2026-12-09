@@ -72,5 +72,5 @@ export function HomePage() {
     return <Navigate to={next} replace />;
   }
 
-  return <SignedInHome />;
+  return <SignedInHome userId={session.user.id} />;
 }

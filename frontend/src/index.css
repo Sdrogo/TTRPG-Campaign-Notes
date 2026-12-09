@@ -153,110 +153,12 @@ body {
   border-top: 1px solid var(--border-default);
 }
 
-/* Ticket 85_1: "Le tue Stanze" on the home page. */
-.home-rooms {
-  container-type: inline-size;
-  overflow: hidden;
-}
-
-.home-rooms-header,
+/* Ticket 85_1: the home page's "no Room yet" card (the Rooms themselves are
+   the usual Room cards, variant B). */
 .home-rooms-footer {
   padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
-}
-
-.home-rooms-header {
-  border-bottom: 1px solid var(--border-default);
-}
-
-.home-rooms-footer {
   border-top: 1px solid var(--border-default);
   color: var(--text-muted);
-}
-
-.home-rooms-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.home-rooms-column {
-  padding: var(--mantine-spacing-sm);
-}
-
-.home-rooms-column + .home-rooms-column {
-  border-top: 1px solid var(--border-default);
-}
-
-@container (min-width: 640px) {
-  .home-rooms-columns[data-columns='2'] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .home-rooms-columns[data-columns='2'] .home-rooms-column + .home-rooms-column {
-    border-top: 0;
-    border-left: 1px solid var(--border-default);
-  }
-}
-
-.home-rooms-role {
-  letter-spacing: 0.12em;
-}
-
-.home-room-row {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto auto;
-  gap: var(--mantine-spacing-sm);
-  align-items: center;
-  padding: 8px;
-  border-radius: var(--mantine-radius-sm);
-  color: inherit;
-  text-decoration: none;
-}
-
-.home-room-row:hover,
-.home-room-row:focus-visible {
-  background: var(--bg-raised);
-}
-
-.home-room-thumb {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--mantine-radius-sm);
-  border: 1px solid var(--border-default);
-  object-fit: cover;
-  object-position: center 25%;
-}
-
-.home-room-thumb-initial {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--bg-raised);
-  color: var(--text-muted);
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 600;
-}
-
-.home-room-name {
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 1.0625rem;
-  line-height: 1.25;
-}
-
-.home-rooms-more-phone {
-  display: none;
-}
-
-@media (max-width: 48em) {
-  .home-room-row-extra,
-  .home-rooms-more {
-    display: none;
-  }
-
-  .home-rooms-more-phone {
-    display: block;
-  }
 }
 
 .home-rooms-choice {
@@ -609,6 +511,15 @@ html body[data-scroll-locked] {
 .document-detail-heading {
   padding-bottom: var(--mantine-spacing-lg);
   border-bottom: 1px solid var(--border-default);
+  row-gap: var(--mantine-spacing-sm);
+}
+
+/* The name asks for at least 22rem beside the buttons: when the heading has
+   less room than that plus the buttons (a phone, either half of the split
+   view), the buttons wrap to a row of their own under the name instead of
+   squeezing it into a column of syllables (Andrea, 2026-12-08). */
+.document-detail-titles {
+  flex: 1 1 22rem;
 }
 
 /* The sizes the title and subtitle had before the editorial pass (h2/h3 on a
@@ -642,11 +553,6 @@ html body[data-scroll-locked] {
    them, as in the ticket 84 mockup (Decision 8): the labelled buttons no longer
    fit beside the breadcrumb. */
 @media (max-width: 48em) {
-  .document-detail-heading.mantine-Group-root {
-    flex-wrap: wrap;
-    row-gap: var(--mantine-spacing-sm);
-  }
-
   .document-detail-titles {
     flex-basis: 100%;
   }
@@ -2235,4 +2141,26 @@ html body[data-scroll-locked] {
 .split-view-independent .split-pane-scroll,
 .split-view-independent aside {
   scrollbar-color: rgb(155 139 163 / 50%) transparent;
+}
+
+/* Ticket 87: the whole Document in one edit form. The save bar stays in view
+   at the bottom of the screen however long the form gets; a dragged Note
+   card lifts above the others. */
+.document-edit-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  padding: var(--mantine-spacing-xs) 0;
+  background: var(--mantine-color-body);
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+.note-edit-card[data-deleted='true'] {
+  border-style: dashed;
+  opacity: 0.8;
+}
+
+[data-dragging] > .note-edit-card {
+  box-shadow: var(--mantine-shadow-md);
+  border-color: var(--mantine-primary-color-filled);
 }

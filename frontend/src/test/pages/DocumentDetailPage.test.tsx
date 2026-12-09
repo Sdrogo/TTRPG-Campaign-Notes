@@ -441,7 +441,7 @@ describe('editing', () => {
     await user.type(screen.getByRole('textbox', { name: /^Nome/ }), 'Nuovo nome');
     await user.click(screen.getByRole('button', { name: 'Salva modifiche' }));
 
-    await waitFor(() => expect(writes).toContain(DOC));
+    await waitFor(() => expect(writes).toContain(`${DOC}/full`));
   });
 
   it('cannot save an empty name', async () => {
@@ -468,7 +468,7 @@ describe('editing', () => {
   });
 
   it('reports a rejected save', async () => {
-    mockApi(() => Promise.reject(new Error('Only an Owner can edit')));
+    mockApi(() => Promise.reject(new ApiError(403, 'Only an Owner can edit')));
     const { user } = render();
     await openActions(user);
     await screen.findByRole('heading', { name: 'Il Cancello' });
@@ -1245,8 +1245,8 @@ describe('promoting a Comment (spec 19c)', () => {
     await user.click(screen.getByRole('button', { name: 'Salva modifiche' }));
 
     await waitFor(() => expect(notifySuccess).toHaveBeenCalledWith('Commento promosso'));
-    expect(fetchMock).toHaveBeenCalledWith(DOC, {
-      method: 'PATCH',
+    expect(fetchMock).toHaveBeenCalledWith(`${DOC}/full`, {
+      method: 'PUT',
       json: expect.objectContaining({ description: 'Una porta di pietra.\n\nIl sigillo è rotto.' }),
     });
     expect(promoteCall()?.[1]).toEqual({

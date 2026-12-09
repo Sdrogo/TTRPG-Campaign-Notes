@@ -38,7 +38,8 @@
       "notOwner": "Owner(또는 Master)만 할 수 있습니다",
       "alreadyOwner": "이미 이 문서의 Owner입니다",
       "notAnOwner": "이 사용자는 이 문서의 지정된 Owner가 아닙니다",
-      "tooManyImages": "문서에는 이미지를 최대 {max}개까지 넣을 수 있습니다"
+      "tooManyImages": "문서에는 이미지를 최대 {max}개까지 넣을 수 있습니다",
+      "stale": "편집하는 동안 다른 사람이 이 문서를 저장했습니다"
     },
     "comment": {
       "notFound": "댓글을 찾을 수 없습니다",
@@ -85,7 +86,8 @@
       "notOwner": "Owner(또는 Master)만 이 문서의 노트를 관리할 수 있습니다",
       "tooMany": "문서에는 노트를 최대 {max}개까지 둘 수 있습니다",
       "invalidOrder": "note_ids에는 볼 수 있는 모든 노트가 정확히 한 번씩 나열되어야 합니다",
-      "invalidSelectiveUsers": "selective_user_ids는 모두 이 룸의 멤버여야 합니다"
+      "invalidSelectiveUsers": "selective_user_ids는 모두 이 룸의 멤버여야 합니다",
+      "invalidList": "노트 목록에 볼 수 없는 노트가 있거나 같은 노트가 두 번 있습니다"
     },
     "tag": {
       "notAllowedToManage": "Admin 또는 Master만 태그를 관리할 수 있습니다",
