@@ -25,6 +25,13 @@ const CARD_WITH_IMAGE_MIN_HEIGHT = { base: 160, sm: 180 };
 // Since spec 57b every Card sits on `--bg-surface`, so the image fades into the
 // same colour as a DocumentCard's (the default of `--card-image-fade`, spec 51).
 
+/**
+ * The Room cards' grid columns, by the width the grid actually has (spec 51),
+ * so a card stays between about 300px and 480px wide however wide the screen.
+ * Shared by My Rooms and the home page (ticket 85).
+ */
+export const ROOM_COLUMNS = { base: 1, '640px': 2, '1040px': 3, '1440px': 4, '1840px': 5, '2240px': 6 };
+
 interface RoomCardProps {
   myRoom: MyRoom;
   /** The signed-in user, who can leave the Room from the card's menu. */

@@ -38,7 +38,8 @@
       "notOwner": "Alleen een Owner (of de Master) kan dit doen",
       "alreadyOwner": "De gebruiker is al Owner van dit Document",
       "notAnOwner": "De gebruiker is geen expliciete Owner van dit Document",
-      "tooManyImages": "Een Document mag maximaal {max} afbeeldingen hebben"
+      "tooManyImages": "Een Document mag maximaal {max} afbeeldingen hebben",
+      "stale": "Iemand heeft dit Document opgeslagen terwijl je het bewerkte"
     },
     "comment": {
       "notFound": "Opmerking niet gevonden",
@@ -85,7 +86,8 @@
       "notOwner": "Alleen een Owner (of de Master) kan de Notities van dit Document beheren",
       "tooMany": "Een Document mag maximaal {max} Notities hebben",
       "invalidOrder": "note_ids moet elke Notitie die je ziet precies één keer vermelden",
-      "invalidSelectiveUsers": "selective_user_ids mag alleen leden van deze Kamer bevatten"
+      "invalidSelectiveUsers": "selective_user_ids mag alleen leden van deze Kamer bevatten",
+      "invalidList": "De lijst met Notities noemt een Notitie die je niet ziet, of dezelfde Notitie twee keer"
     },
     "tag": {
       "notAllowedToManage": "Alleen een Admin of de Master kan Tags beheren",
@@ -438,6 +440,12 @@
       "invalidTagIds": "tag_ids mag alleen tags van deze room bevatten",
       "invalidDocumentIds": "document_ids mag alleen documenten van deze room bevatten die je kunt zien",
       "invalidSelectiveUsers": "selective_user_ids mag alleen leden van deze room bevatten"
+    },
+    "apiKey": {
+      "name": "De naam van de sleutel is verplicht en mag hoogstens {max} tekens hebben",
+      "tooMany": "Je kunt hoogstens {max} sleutels hebben: trek er eerst een in",
+      "notFound": "Sleutel niet gevonden",
+      "invalid": "Ongeldige of ingetrokken sleutel"
     }
   },
   "pdf": {

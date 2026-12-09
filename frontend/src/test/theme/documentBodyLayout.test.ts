@@ -28,11 +28,15 @@ describe('Document page aside', () => {
   });
 });
 
-describe('Document page heading on a phone', () => {
-  const phone = css.slice(css.indexOf('@media (max-width: 48em) {\n  .document-detail-heading'));
+describe('Document page heading', () => {
+  it('wraps the actions under the name whenever the name would get less than 22rem (a split-view pane)', () => {
+    // Regression (2026-12-08): a media query on the screen width left the
+    // buttons beside the name in a split-view pane, squeezing it to syllables.
+    expect(declarations(css, '.document-detail-titles')).toMatch(/flex:\s*1 1 22rem/);
+  });
 
-  it('puts the actions on a row of their own under the name (ticket 84)', () => {
-    expect(declarations(phone, '.document-detail-heading.mantine-Group-root')).toMatch(/flex-wrap:\s*wrap/);
+  it('puts the actions on a row of their own under the name on a phone (ticket 84)', () => {
+    const phone = css.slice(css.indexOf('@media (max-width: 48em) {\n  .document-detail-titles'));
     expect(declarations(phone, '.document-detail-titles')).toMatch(/flex-basis:\s*100%/);
     expect(declarations(phone, '.document-detail-heading .document-detail-meta')).toMatch(/justify-content:\s*flex-start/);
   });

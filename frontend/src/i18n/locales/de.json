@@ -405,6 +405,24 @@
       "title": "Glossarbegriffe",
       "description": "Wie die Begriffe des Glossars eines Raums in Texten erscheinen. Auf diesem Gerät gespeichert.",
       "label": "Glossarbegriffe in Texten hervorheben"
+    },
+    "apiKeys": {
+      "title": "Schlüssel für Apps und Bots",
+      "description": "Ein Schlüssel erlaubt einer App oder einem Bot wie Elder Bot, deine Rooms so zu lesen, wie du sie siehst. Er kann nur lesen, nie schreiben. Gib ihn nicht weiter: Wer ihn hat, sieht, was du siehst.",
+      "name": "Name",
+      "namePlaceholder": "Elder Bot",
+      "create": "Schlüssel erstellen",
+      "createdTitle": "Schlüssel „{{name}}“ erstellt",
+      "createdHint": "Kopiere ihn jetzt und füge ihn in die App ein: Du siehst ihn nicht wieder.",
+      "keyLabel": "Schlüssel",
+      "done": "Fertig",
+      "created": "erstellt {{when}}",
+      "lastUsed": "benutzt {{when}}",
+      "neverUsed": "nie benutzt",
+      "revoke": "Widerrufen",
+      "revokeConfirm": "„{{name}}“ widerrufen? Die App, die ihn nutzt, kann sofort nicht mehr lesen.",
+      "empty": "Keine Schlüssel.",
+      "loadError": "Die Schlüssel konnten nicht geladen werden."
     }
   },
   "rooms": {
@@ -1242,7 +1260,7 @@
       },
       "data": {
         "title": "Welche Daten wir verarbeiten",
-        "body": "Nur die, die die App zum Funktionieren braucht:\n\n- Anmeldedaten des Anbieters, den du wählst (Google, Discord oder GitHub): eine Konto-Kennung, deine E-Mail-Adresse sowie dein Name und dein Bild, die einmalig als Standardname und Standard-Avatar deines Profils kopiert werden. Die App verwendet keine Passwörter.\n- Deine Anmeldesitzungen: wann jede begonnen hat und wann sie abläuft, und die Beschreibung, die dein Browser von sich sendet (Browser und Betriebssystem).\n- Dein Profil und deine Einstellungen: Anzeigename, Pronomen, Beschreibung, Avatar und die unter „Kartenfarben“ gewählte Palette, die du jederzeit auf der Konto-Seite ändern kannst.\n- Was du in Räumen schreibst und hochlädst: Dokumente, Notizen, Kommentare, Reaktionen, Karten, Glossareinträge, Uhren, Post-its, Antworten und Umfragestimmen der Session 0, Bilder und PDF-Anhänge, mit Angabe, wer sie erstellt hat und wann.\n- Deine Freunde, Freundschaftsanfragen und dein Freundescode sowie die Raumeinladungen, die du sendest oder erhältst.\n- Nutzungsdaten: wann du jedes Dokument zuletzt geöffnet hast, der Änderungsverlauf der Dokumente und das Protokoll jedes Raums über Rollen- und Sichtbarkeitsänderungen.\n- Technische Daten, die die Server zur Bereitstellung und zum Schutz des Dienstes aufzeichnen: für jede Anfrage die Uhrzeit, die angefragte Adresse und dein Browser, wobei deine IP-Adresse vor dem Speichern gekürzt wird (ohne ihren letzten Teil). Anmelde-, Einladungs- und Freundescodes, Cookies und Zugriffsschlüssel für Dateien werden in diesen Aufzeichnungen unkenntlich gemacht. Die App zählt außerdem Anfragen und Fehler pro Stunde, ohne Nutzerkennung."
+        "body": "Nur die, die die App zum Funktionieren braucht:\n\n- Anmeldedaten des Anbieters, den du wählst (Google, Discord oder GitHub): eine Konto-Kennung, deine E-Mail-Adresse sowie dein Name und dein Bild, die einmalig als Standardname und Standard-Avatar deines Profils kopiert werden. Die App verwendet keine Passwörter.\n- Deine Anmeldesitzungen: wann jede begonnen hat und wann sie abläuft, und die Beschreibung, die dein Browser von sich sendet (Browser und Betriebssystem).\n- Die Schlüssel für Apps und Bots, die du auf der Kontoseite erstellst: Name, erste Zeichen und wann jeder erstellt, zuletzt benutzt oder widerrufen wurde. Der Schlüssel selbst wird nicht gespeichert.\n- Dein Profil und deine Einstellungen: Anzeigename, Pronomen, Beschreibung, Avatar und die unter „Kartenfarben“ gewählte Palette, die du jederzeit auf der Konto-Seite ändern kannst.\n- Was du in Räumen schreibst und hochlädst: Dokumente, Notizen, Kommentare, Reaktionen, Karten, Glossareinträge, Uhren, Post-its, Antworten und Umfragestimmen der Session 0, Bilder und PDF-Anhänge, mit Angabe, wer sie erstellt hat und wann.\n- Deine Freunde, Freundschaftsanfragen und dein Freundescode sowie die Raumeinladungen, die du sendest oder erhältst.\n- Nutzungsdaten: wann du jedes Dokument zuletzt geöffnet hast, der Änderungsverlauf der Dokumente und das Protokoll jedes Raums über Rollen- und Sichtbarkeitsänderungen.\n- Technische Daten, die die Server zur Bereitstellung und zum Schutz des Dienstes aufzeichnen: für jede Anfrage die Uhrzeit, die angefragte Adresse und dein Browser, wobei deine IP-Adresse vor dem Speichern gekürzt wird (ohne ihren letzten Teil). Anmelde-, Einladungs- und Freundescodes, Cookies und Zugriffsschlüssel für Dateien werden in diesen Aufzeichnungen unkenntlich gemacht. Die App zählt außerdem Anfragen und Fehler pro Stunde, ohne Nutzerkennung."
       },
       "purposes": {
         "title": "Warum, und auf welcher Rechtsgrundlage",
@@ -2399,8 +2417,6 @@
       "all": "Alle Räume ({{n}})",
       "count_one": "{{count}} Raum",
       "count_other": "{{count}} Räume",
-      "more_one": "+ {{count}} weiterer",
-      "more_other": "+ {{count}} weitere",
       "archived_one": "{{count}} archivierter Raum",
       "archived_other": "{{count}} archivierte Räume",
       "showArchived": "Anzeigen",
@@ -2413,5 +2429,47 @@
       "emptyPlayerHint": "Du brauchst den Link des Masters",
       "emptyDemo": "Erst einmal umsehen?"
     }
+  },
+  "documentEdit": {
+    "fields": {
+      "name": "Name",
+      "subtitle": "Untertitel",
+      "description": "Beschreibung",
+      "visibility": "Sichtbarkeit",
+      "tagIds": "Tags"
+    },
+    "summary": {
+      "none": "Keine Änderungen",
+      "document": "Dokument geändert",
+      "edited": "Geänderte Notizen: {{count}}",
+      "added": "neu: {{count}}",
+      "deleted": "zu löschen: {{count}}",
+      "reordered": "Reihenfolge geändert"
+    },
+    "notesHeading": "Notizen",
+    "notesHint": "Ziehe ⠿, um die Reihenfolge zu ändern. Änderungen, neue und gelöschte Notizen werden zusammen mit „Änderungen speichern“ gespeichert.",
+    "drag": "Notiz ziehen: {{title}}",
+    "removed": "{{title}}: wird beim Speichern gelöscht",
+    "restore": "Wiederherstellen",
+    "restoreLabel": "Notiz wiederherstellen: {{title}}",
+    "new": "Neu",
+    "untitled": "Notiz ohne Titel",
+    "retrying": "Verbindung verloren, neuer Versuch…",
+    "copied": "Text in die Zwischenablage kopiert",
+    "copyFailed": "Text konnte nicht kopiert werden",
+    "copyMine": "Meinen Text kopieren",
+    "reapply": "Neu laden und erneut anwenden",
+    "reapplied": "Neu geladen: deine Änderungen sind wieder im Formular. Prüfe sie und speichere.",
+    "backToForm": "Zurück zum Formular",
+    "someone": "Jemand",
+    "conflictTitle": "Inzwischen hat jemand gespeichert",
+    "conflictBody": "{{name}} hat dieses Dokument um {{time}} gespeichert, während du es bearbeitet hast. Deine Änderungen sind noch nicht gespeichert und noch im Formular.",
+    "conflictBodyUnknown": "Jemand hat dieses Dokument gespeichert, während du es bearbeitet hast. Deine Änderungen sind noch nicht gespeichert und noch im Formular.",
+    "theyChanged": "{{name}} hat geändert: {{list}}",
+    "youChanged": "Du hast geändert: {{list}}",
+    "reapplyHint": "„Neu laden und erneut anwenden“ lädt die Version von {{name}} und legt deine Änderungen darüber, außer wo ihr beide dasselbe Feld geändert habt: dort bleibt die andere, und du kannst deinen Text kopieren.",
+    "conflictsTitle": "Von beiden geänderte Felder",
+    "conflictsBody": "Hier ist die Version des anderen Speicherns geblieben: {{list}}. Kopiere deinen Text, wenn du einen Teil davon übernehmen willst.",
+    "noteNamed": "Notiz „{{title}}“"
   }
 }

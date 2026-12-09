@@ -405,6 +405,24 @@
       "title": "Glossary terms",
       "description": "How the terms of a Room's Glossary appear in texts. Kept on this device.",
       "label": "Highlight Glossary terms in texts"
+    },
+    "apiKeys": {
+      "title": "Keys for apps and bots",
+      "description": "A key lets an app or a bot, such as Elder Bot, read your Rooms as you see them. It can only read, never write. Don't share it: whoever has it sees what you see.",
+      "name": "Name",
+      "namePlaceholder": "Elder Bot",
+      "create": "Create key",
+      "createdTitle": "Key “{{name}}” created",
+      "createdHint": "Copy it now and paste it into the app: you won't see it again.",
+      "keyLabel": "Key",
+      "done": "Done",
+      "created": "created {{when}}",
+      "lastUsed": "used {{when}}",
+      "neverUsed": "never used",
+      "revoke": "Revoke",
+      "revokeConfirm": "Revoke “{{name}}”? The app using it stops reading at once.",
+      "empty": "No keys.",
+      "loadError": "Couldn't load the keys."
     }
   },
   "rooms": {
@@ -1242,7 +1260,7 @@
       },
       "data": {
         "title": "What data we process",
-        "body": "Only what the app needs to work:\n\n- Sign-in data from the provider you choose (Google, Discord or GitHub): an account identifier, your email address, and your name and picture, which are copied once as the default name and avatar of your profile. The app has no passwords.\n- Your sign-in sessions: when each one started and when it expires, and the description your browser sends of itself (browser and operating system).\n- Your profile and settings: display name, pronouns, description, avatar and the palette chosen under \"Map colors\", which you can change at any time on the Account page.\n- What you write and upload in Rooms: Documents, Notes, Comments, reactions, maps, Glossary entries, Clocks, Session 0 post-its, answers and poll votes, images and PDF attachments, with who created them and when.\n- Your Friends, friend requests and friend code, and the Room invitations you send or receive.\n- Usage data: when you last opened each Document, the change history of Documents, and each Room's log of role and visibility changes.\n- Technical data the servers record to deliver and protect the service: for each request the time, the address asked for and your browser, with your IP address shortened (its last part removed) before it is written. Sign-in, invitation and friend codes, cookies and file access keys are masked in these records. The app also counts requests and errors per hour, with no user identifier."
+        "body": "Only what the app needs to work:\n\n- Sign-in data from the provider you choose (Google, Discord or GitHub): an account identifier, your email address, and your name and picture, which are copied once as the default name and avatar of your profile. The app has no passwords.\n- Your sign-in sessions: when each one started and when it expires, and the description your browser sends of itself (browser and operating system).\n- The keys for apps and bots you create on the Account page: name, first characters, and when each was created, last used or revoked. The key itself is not stored.\n- Your profile and settings: display name, pronouns, description, avatar and the palette chosen under \"Map colors\", which you can change at any time on the Account page.\n- What you write and upload in Rooms: Documents, Notes, Comments, reactions, maps, Glossary entries, Clocks, Session 0 post-its, answers and poll votes, images and PDF attachments, with who created them and when.\n- Your Friends, friend requests and friend code, and the Room invitations you send or receive.\n- Usage data: when you last opened each Document, the change history of Documents, and each Room's log of role and visibility changes.\n- Technical data the servers record to deliver and protect the service: for each request the time, the address asked for and your browser, with your IP address shortened (its last part removed) before it is written. Sign-in, invitation and friend codes, cookies and file access keys are masked in these records. The app also counts requests and errors per hour, with no user identifier."
       },
       "purposes": {
         "title": "Why, and on what legal basis",
@@ -2399,8 +2417,6 @@
       "all": "All Rooms ({{n}})",
       "count_one": "{{count}} Room",
       "count_other": "{{count}} Rooms",
-      "more_one": "+ {{count}} more",
-      "more_other": "+ {{count}} more",
       "archived_one": "{{count}} archived Room",
       "archived_other": "{{count}} archived Rooms",
       "showArchived": "Show",
@@ -2413,5 +2429,47 @@
       "emptyPlayerHint": "You need the Master's link",
       "emptyDemo": "Want to look around first?"
     }
+  },
+  "documentEdit": {
+    "fields": {
+      "name": "Name",
+      "subtitle": "Subtitle",
+      "description": "Description",
+      "visibility": "Visibility",
+      "tagIds": "Tags"
+    },
+    "summary": {
+      "none": "No changes",
+      "document": "Document edited",
+      "edited": "Notes edited: {{count}}",
+      "added": "new: {{count}}",
+      "deleted": "to delete: {{count}}",
+      "reordered": "order changed"
+    },
+    "notesHeading": "Notes",
+    "notesHint": "Drag ⠿ to change the order. Edits, new Notes and deletions are all saved together with \"Save changes\".",
+    "drag": "Drag the Note: {{title}}",
+    "removed": "{{title}}: will be deleted on save",
+    "restore": "Restore",
+    "restoreLabel": "Restore the Note: {{title}}",
+    "new": "New",
+    "untitled": "Untitled Note",
+    "retrying": "Connection lost, trying again…",
+    "copied": "Text copied to the clipboard",
+    "copyFailed": "Couldn't copy the text",
+    "copyMine": "Copy my text",
+    "reapply": "Reload and reapply",
+    "reapplied": "Reloaded: your edits are back in the form. Check them and save.",
+    "backToForm": "Back to the form",
+    "someone": "Someone",
+    "conflictTitle": "Someone saved in the meantime",
+    "conflictBody": "{{name}} saved this Document at {{time}}, while you were editing it. Your edits aren't saved yet and are still in the form.",
+    "conflictBodyUnknown": "Someone saved this Document while you were editing it. Your edits aren't saved yet and are still in the form.",
+    "theyChanged": "{{name}} changed: {{list}}",
+    "youChanged": "You changed: {{list}}",
+    "reapplyHint": "\"Reload and reapply\" loads {{name}}'s version and puts your edits back on top, except where you both changed the same field: there theirs stays, and you can copy your text.",
+    "conflictsTitle": "Fields you both changed",
+    "conflictsBody": "The other save's version stayed here: {{list}}. Copy your text if you want to take part of it back.",
+    "noteNamed": "Note \"{{title}}\""
   }
 }

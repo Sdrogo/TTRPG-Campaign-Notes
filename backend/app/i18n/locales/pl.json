@@ -38,7 +38,8 @@
       "notOwner": "Może to zrobić tylko Owner (lub Master)",
       "alreadyOwner": "Ten użytkownik jest już Ownerem tego dokumentu",
       "notAnOwner": "Ten użytkownik nie jest jawnym Ownerem tego dokumentu",
-      "tooManyImages": "Dokument może mieć najwyżej {max} obrazów"
+      "tooManyImages": "Dokument może mieć najwyżej {max} obrazów",
+      "stale": "Ktoś zapisał ten dokument, gdy go edytowałeś"
     },
     "comment": {
       "notFound": "Nie znaleziono komentarza",
@@ -85,7 +86,8 @@
       "notOwner": "Tylko Owner (lub Master) może zarządzać notatkami tego dokumentu",
       "tooMany": "Dokument może mieć najwyżej {max} notatek",
       "invalidOrder": "note_ids musi wymieniać każdą widoczną dla ciebie notatkę dokładnie raz",
-      "invalidSelectiveUsers": "selective_user_ids może zawierać tylko członków tego pokoju"
+      "invalidSelectiveUsers": "selective_user_ids może zawierać tylko członków tego pokoju",
+      "invalidList": "Lista notatek zawiera notatkę, której nie widzisz, albo tę samą notatkę dwa razy"
     },
     "tag": {
       "notAllowedToManage": "Tylko Administrator lub Master może zarządzać tagami",
@@ -438,6 +440,12 @@
       "invalidTagIds": "tag_ids może zawierać tylko tagi tego pokoju",
       "invalidDocumentIds": "document_ids może zawierać tylko dokumenty tego pokoju, które widzisz",
       "invalidSelectiveUsers": "selective_user_ids może zawierać tylko członków tego pokoju"
+    },
+    "apiKey": {
+      "name": "Nazwa klucza jest wymagana i może mieć najwyżej {max} znaków",
+      "tooMany": "Możesz mieć najwyżej {max} kluczy: najpierw unieważnij jeden",
+      "notFound": "Nie znaleziono klucza",
+      "invalid": "Nieprawidłowy lub unieważniony klucz"
     }
   },
   "pdf": {

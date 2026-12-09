@@ -1,37 +1,19 @@
 import { useState } from 'react';
 import { useMediaQuery } from '@mantine/hooks';
 import { Badge, Button, Group, Modal, Stack, Text, Title } from '@mantine/core';
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  DotsThreeVerticalIcon,
-  EyeIcon,
-  GraphIcon,
-  PencilSimpleIcon,
-  TrashIcon,
-} from '@phosphor-icons/react';
+import { DotsThreeVerticalIcon, EyeIcon, GraphIcon, TrashIcon } from '@phosphor-icons/react';
 import { VisibilityBadge } from '../VisibilityBadge';
 import { RevealedBadge } from '../RevealedBadge';
 import { MarkdownText } from '../mentions/MarkdownText';
-import { NoteForm } from './NoteForm';
 import { ReadAloudControls } from '../speech/ReadAloudControls';
 import { noteSpeech } from '../../lib/speech';
 import { useDocumentMentions } from '../../hooks/useDocumentMentions';
-import type { Member } from '../../types/member';
-import type { Note, NoteFormValues } from '../../types/note';
+import type { Note } from '../../types/note';
 import { useTranslation } from 'react-i18next';
 import { LabeledActionIcon } from '../LabeledActionIcon';
 
 interface NoteItemProps {
   note: Note;
-  members: Member[];
-  /** Whether the Note has a neighbour to swap with in that direction. */
-  canMoveUp: boolean;
-  canMoveDown: boolean;
-  onMove: (delta: -1 | 1) => void;
-  moving: boolean;
-  onUpdate: (values: NoteFormValues, onDone: () => void) => void;
-  updating: boolean;
   onDelete: () => void;
   deleting: boolean;
   /** Whether this visit opened the Note as revealed to the viewer (spec 22). */
@@ -45,9 +27,10 @@ interface NoteItemProps {
 
 /**
  * One Note, as a paragraph under the Document description: a small heading and
- * its text with the same `#` mentions. Editing, deleting and reordering are
- * offered only when the backend's `canEdit`/`canDelete` allow them; the
- * visibility badge is shown to the same people, since only they need it.
+ * its text with the same `#` mentions. Deleting is offered only when the
+ * backend's `canDelete` allows it; editing and reordering happen in the
+ * Document's edit form (ticket 87). The visibility badge is shown to those
+ * who may edit it, since only they need it.
  * The Master can also reveal it, and a Note this visit opened as revealed to
  * the viewer is marked so (spec 22). Every reader can hear it read aloud
  * on its own (spec 30), and sees whether it is a Relational link, whose
@@ -55,13 +38,6 @@ interface NoteItemProps {
  */
 export function NoteItem({
   note,
-  members,
-  canMoveUp,
-  canMoveDown,
-  onMove,
-  moving,
-  onUpdate,
-  updating,
   onDelete,
   deleting,
   revealed = false,
@@ -69,30 +45,10 @@ export function NoteItem({
   blocks,
 }: NoteItemProps) {
   const { t } = useTranslation();
-  const [editing, setEditing] = useState(false);
   const [confirmDeleteOpened, setConfirmDeleteOpened] = useState(false);
   const phone = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
   const [actionsExpanded, setActionsExpanded] = useState(false);
   const mentions = useDocumentMentions();
-
-  if (editing) {
-    return (
-      <NoteForm
-        initialValues={{
-          title: note.title,
-          description: note.description,
-          visibility: note.visibility,
-          selectiveUserIds: note.selectiveUserIds,
-          relationalLink: note.relationalLink,
-        }}
-        members={members}
-        submitLabel={t('common.save')}
-        onSubmit={(values) => onUpdate(values, () => setEditing(false))}
-        submitting={updating}
-        onCancel={() => setEditing(false)}
-      />
-    );
-  }
 
   const readAloud = (
     <ReadAloudControls
@@ -115,39 +71,6 @@ export function NoteItem({
           <EyeIcon size={16} />
         </LabeledActionIcon>
       )}
-      {note.canEdit && (
-        <>
-          <LabeledActionIcon
-            variant="subtle"
-            color="gray"
-            size="sm"
-            disabled={!canMoveUp || moving}
-            onClick={() => onMove(-1)}
-            aria-label={t('notes.moveUp', { title: note.title })}
-          >
-            <ArrowUpIcon size={16} />
-          </LabeledActionIcon>
-          <LabeledActionIcon
-            variant="subtle"
-            color="gray"
-            size="sm"
-            disabled={!canMoveDown || moving}
-            onClick={() => onMove(1)}
-            aria-label={t('notes.moveDown', { title: note.title })}
-          >
-            <ArrowDownIcon size={16} />
-          </LabeledActionIcon>
-          <LabeledActionIcon
-            variant="subtle"
-            color="gray"
-            size="sm"
-            onClick={() => setEditing(true)}
-            aria-label={t('notes.edit', { title: note.title })}
-          >
-            <PencilSimpleIcon size={16} />
-          </LabeledActionIcon>
-        </>
-      )}
       {note.canDelete && (
         <LabeledActionIcon
           variant="subtle"
@@ -161,7 +84,7 @@ export function NoteItem({
       )}
     </>
   );
-  const hasActions = Boolean(onReveal) || note.canEdit || note.canDelete;
+  const hasActions = Boolean(onReveal) || note.canDelete;
 
   return (
     <Stack

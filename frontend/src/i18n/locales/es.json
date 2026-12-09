@@ -405,6 +405,24 @@
       "title": "Términos del glosario",
       "description": "Cómo aparecen en los textos los términos del glosario de una sala. Se guarda en este dispositivo.",
       "label": "Resaltar los términos del glosario en los textos"
+    },
+    "apiKeys": {
+      "title": "Claves para apps y bots",
+      "description": "Una clave permite a una app o a un bot, como Elder Bot, leer tus Rooms tal como las ves. Solo puede leer, nunca escribir. No la compartas: quien la tenga ve lo que tú ves.",
+      "name": "Nombre",
+      "namePlaceholder": "Elder Bot",
+      "create": "Crear clave",
+      "createdTitle": "Clave «{{name}}» creada",
+      "createdHint": "Cópiala ahora y pégala en la app: no volverás a verla.",
+      "keyLabel": "Clave",
+      "done": "Hecho",
+      "created": "creada {{when}}",
+      "lastUsed": "usada {{when}}",
+      "neverUsed": "nunca usada",
+      "revoke": "Revocar",
+      "revokeConfirm": "¿Revocar «{{name}}»? La app que la usa deja de leer al instante.",
+      "empty": "Ninguna clave.",
+      "loadError": "No se pudieron cargar las claves."
     }
   },
   "rooms": {
@@ -1242,7 +1260,7 @@
       },
       "data": {
         "title": "Qué datos tratamos",
-        "body": "Solo los necesarios para el funcionamiento de la app:\n\n- Datos de acceso del proveedor que elijas (Google, Discord o GitHub): un identificador de la cuenta, tu dirección de correo, tu nombre y tu imagen, copiados una sola vez como nombre y avatar predeterminados del perfil. La app no usa contraseñas.\n- Tus sesiones de acceso: cuándo empezó y cuándo caduca cada una, y la descripción que tu navegador envía de sí mismo (navegador y sistema operativo).\n- Tu perfil y tus ajustes: nombre visible, pronombres, descripción, avatar y la paleta elegida en «Colores de los mapas», que puedes cambiar en cualquier momento desde la página de Cuenta.\n- Lo que escribes y subes en las Salas: Documentos, Notas, Comentarios, reacciones, mapas, entradas del Glosario, relojes, notas, respuestas y votos de encuestas de la Sesión 0, imágenes y adjuntos PDF, con quién los creó y cuándo.\n- Tus Amigos, las solicitudes de amistad y tu código de amigo, y las invitaciones a Salas que envías o recibes.\n- Datos de uso: cuándo abriste por última vez cada Documento, el historial de cambios de los Documentos y el registro de cada Sala con los cambios de rol y de visibilidad.\n- Datos técnicos que los servidores registran para prestar y proteger el servicio: en cada petición, la hora, la dirección solicitada y tu navegador, con tu dirección IP acortada (sin su última parte) antes de escribirse. En estos registros se ocultan los códigos de acceso, de invitación y de amigo, las cookies y las claves de acceso a los archivos. La app también cuenta las peticiones y los errores por hora, sin ningún identificador de usuario."
+        "body": "Solo los necesarios para el funcionamiento de la app:\n\n- Datos de acceso del proveedor que elijas (Google, Discord o GitHub): un identificador de la cuenta, tu dirección de correo, tu nombre y tu imagen, copiados una sola vez como nombre y avatar predeterminados del perfil. La app no usa contraseñas.\n- Tus sesiones de acceso: cuándo empezó y cuándo caduca cada una, y la descripción que tu navegador envía de sí mismo (navegador y sistema operativo).\n- Las claves para apps y bots que creas en la página Cuenta: nombre, primeros caracteres y cuándo se creó, se usó por última vez o se revocó cada una. La clave en sí no se guarda.\n- Tu perfil y tus ajustes: nombre visible, pronombres, descripción, avatar y la paleta elegida en «Colores de los mapas», que puedes cambiar en cualquier momento desde la página de Cuenta.\n- Lo que escribes y subes en las Salas: Documentos, Notas, Comentarios, reacciones, mapas, entradas del Glosario, relojes, notas, respuestas y votos de encuestas de la Sesión 0, imágenes y adjuntos PDF, con quién los creó y cuándo.\n- Tus Amigos, las solicitudes de amistad y tu código de amigo, y las invitaciones a Salas que envías o recibes.\n- Datos de uso: cuándo abriste por última vez cada Documento, el historial de cambios de los Documentos y el registro de cada Sala con los cambios de rol y de visibilidad.\n- Datos técnicos que los servidores registran para prestar y proteger el servicio: en cada petición, la hora, la dirección solicitada y tu navegador, con tu dirección IP acortada (sin su última parte) antes de escribirse. En estos registros se ocultan los códigos de acceso, de invitación y de amigo, las cookies y las claves de acceso a los archivos. La app también cuenta las peticiones y los errores por hora, sin ningún identificador de usuario."
       },
       "purposes": {
         "title": "Por qué, y con qué base jurídica",
@@ -2399,8 +2417,6 @@
       "all": "Todas las Salas ({{n}})",
       "count_one": "{{count}} Sala",
       "count_other": "{{count}} Salas",
-      "more_one": "+ {{count}} más",
-      "more_other": "+ {{count}} más",
       "archived_one": "{{count}} Sala archivada",
       "archived_other": "{{count}} Salas archivadas",
       "showArchived": "Mostrar",
@@ -2413,5 +2429,47 @@
       "emptyPlayerHint": "Necesitas el enlace del Master",
       "emptyDemo": "¿Quieres echar un vistazo antes?"
     }
+  },
+  "documentEdit": {
+    "fields": {
+      "name": "Nombre",
+      "subtitle": "Subtítulo",
+      "description": "Descripción",
+      "visibility": "Visibilidad",
+      "tagIds": "Etiquetas"
+    },
+    "summary": {
+      "none": "Sin cambios",
+      "document": "Documento modificado",
+      "edited": "Notas modificadas: {{count}}",
+      "added": "nuevas: {{count}}",
+      "deleted": "por eliminar: {{count}}",
+      "reordered": "orden cambiado"
+    },
+    "notesHeading": "Notas",
+    "notesHint": "Arrastra ⠿ para cambiar el orden. Los cambios, las Notas nuevas y las eliminadas se guardan juntos con \"Guardar cambios\".",
+    "drag": "Arrastrar la Nota: {{title}}",
+    "removed": "{{title}}: se eliminará al guardar",
+    "restore": "Restaurar",
+    "restoreLabel": "Restaurar la Nota: {{title}}",
+    "new": "Nueva",
+    "untitled": "Nota sin título",
+    "retrying": "Conexión perdida, reintentando…",
+    "copied": "Texto copiado al portapapeles",
+    "copyFailed": "No se pudo copiar el texto",
+    "copyMine": "Copiar mi texto",
+    "reapply": "Recargar y reaplicar",
+    "reapplied": "Recargado: tus cambios vuelven a estar en el formulario. Revísalos y guarda.",
+    "backToForm": "Volver al formulario",
+    "someone": "Alguien",
+    "conflictTitle": "Alguien guardó mientras tanto",
+    "conflictBody": "{{name}} guardó este Documento a las {{time}}, mientras lo editabas. Tus cambios aún no se han guardado y siguen en el formulario.",
+    "conflictBodyUnknown": "Alguien guardó este Documento mientras lo editabas. Tus cambios aún no se han guardado y siguen en el formulario.",
+    "theyChanged": "{{name}} cambió: {{list}}",
+    "youChanged": "Tú cambiaste: {{list}}",
+    "reapplyHint": "\"Recargar y reaplicar\" carga la versión de {{name}} y vuelve a poner tus cambios encima, salvo donde ambos cambiasteis el mismo campo: ahí queda la suya y puedes copiar tu texto.",
+    "conflictsTitle": "Campos cambiados por ambos",
+    "conflictsBody": "Aquí quedó la versión del otro guardado: {{list}}. Copia tu texto si quieres recuperar una parte.",
+    "noteNamed": "Nota \"{{title}}\""
   }
 }

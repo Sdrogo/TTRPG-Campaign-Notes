@@ -196,6 +196,117 @@ def _get_visible_note(notes: DocumentNotes, note_id: uuid.UUID, locale: str) -> 
     return note
 
 
+async def add_note(
+    session: AsyncSession,
+    room_id: uuid.UUID,
+    document_id: uuid.UUID,
+    membership: Membership,
+    body: CreateNoteRequest,
+    locale: str,
+) -> tuple[Note, list[uuid.UUID]]:
+    """Writes a new Note after the Document's others and indexes its
+    mentions; returns it with its grants. The caller has checked the
+    requester manages Notes and locked the Document, and records the
+    revision. 422 for a bad title or grants, 409 past the cap."""
+    existing = await notes_repo.list_notes_for_document(session, document_id)
+    description = await link_document_names(
+        session,
+        membership,
+        document_id,
+        await clean_content_mentions(session, membership, body.description),
+    )
+    room = await rooms_repo.get_room(session, room_id)
+    if room is None:  # pragma: no cover - only a concurrent Room deletion
+        raise http_error(status.HTTP_404_NOT_FOUND, "errors.room.notFound", locale)
+    try:
+        note = plan_new_note(
+            document_id,
+            membership.user_id,
+            body.title,
+            description,
+            starting_visibility(room, body.visibility),
+            existing,
+            datetime.now(UTC),
+            relational_link=body.relational_link,
+        )
+    except (NoteTitleRequiredError, NoteTitleTooLongError) as exc:
+        raise _title_error(exc, locale) from exc
+    except TooManyNotesError as exc:
+        raise translated_error(status.HTTP_409_CONFLICT, exc, locale) from exc
+
+    await ensure_room_members(
+        session, room_id, body.selective_user_ids, "errors.note.invalidSelectiveUsers", locale
+    )
+    grants = starting_grants(note.visibility, body.selective_user_ids)
+    await notes_repo.insert_note(session, note, grants)
+    await index_mentions(
+        session,
+        MentionSource(document_id, MentionSourceKind.NOTE, note_id=note.id),
+        note.description,
+    )
+    return note, grants
+
+
+async def edit_note(
+    session: AsyncSession,
+    room_id: uuid.UUID,
+    membership: Membership,
+    note: Note,
+    selective_ids: list[uuid.UUID],
+    body: UpdateNoteRequest,
+    locale: str,
+) -> tuple[Note, list[uuid.UUID]]:
+    """Applies a partial edit to a Note the requester sees and manages,
+    indexing its mentions and auditing a change of who can see it (VR-08);
+    returns it with its grants. The caller records the revision."""
+    try:
+        plan = plan_note_edit(
+            note,
+            room_id,
+            membership.user_id,
+            datetime.now(UTC),
+            title=body.title,
+            description=(
+                None
+                if body.description is None
+                else await link_document_names(
+                    session,
+                    membership,
+                    note.document_id,
+                    await clean_content_mentions(
+                        session, membership, body.description, previous=note.description
+                    ),
+                    previous=note.description,
+                )
+            ),
+            visibility=body.visibility,
+            current_selective_ids=selective_ids,
+            new_selective_ids=body.selective_user_ids,
+            relational_link=body.relational_link,
+        )
+    except (NoteTitleRequiredError, NoteTitleTooLongError) as exc:
+        raise _title_error(exc, locale) from exc
+
+    if body.selective_user_ids is not None:
+        await ensure_room_members(
+            session, room_id, body.selective_user_ids, "errors.note.invalidSelectiveUsers", locale
+        )
+
+    await notes_repo.update_note(session, plan.note)
+    if body.description is not None:
+        await index_mentions(
+            session,
+            MentionSource(note.document_id, MentionSourceKind.NOTE, note_id=note.id),
+            plan.note.description,
+        )
+    if body.selective_user_ids is not None:
+        await notes_repo.set_note_grants(session, note.id, body.selective_user_ids)
+        selective_ids = body.selective_user_ids
+    if plan.audit_entry is not None:
+        await rooms_repo.insert_audit_log(session, plan.audit_entry)
+    return plan.note, selective_ids
+
+
 @router.get("")
 async def list_notes(
     room_id: uuid.UUID,
@@ -235,42 +346,7 @@ async def create_note(
     # Locked before the count and the position are read, so two concurrent
     # creates can't both slip under the cap or share a position.
     await documents_repo.lock_document(session, document_id)
-    existing = await notes_repo.list_notes_for_document(session, document_id)
-    description = await link_document_names(
-        session,
-        membership,
-        document_id,
-        await clean_content_mentions(session, membership, body.description),
-    )
-    room = await rooms_repo.get_room(session, room_id)
-    if room is None:  # pragma: no cover - only a concurrent Room deletion
-        raise http_error(status.HTTP_404_NOT_FOUND, "errors.room.notFound", locale)
-    try:
-        note = plan_new_note(
-            document_id,
-            requester_id,
-            body.title,
-            description,
-            starting_visibility(room, body.visibility),
-            existing,
-            datetime.now(UTC),
-            relational_link=body.relational_link,
-        )
-    except (NoteTitleRequiredError, NoteTitleTooLongError) as exc:
-        raise _title_error(exc, locale) from exc
-    except TooManyNotesError as exc:
-        raise translated_error(status.HTTP_409_CONFLICT, exc, locale) from exc
-
-    await ensure_room_members(
-        session, room_id, body.selective_user_ids, "errors.note.invalidSelectiveUsers", locale
-    )
-    grants = starting_grants(note.visibility, body.selective_user_ids)
-    await notes_repo.insert_note(session, note, grants)
-    await index_mentions(
-        session,
-        MentionSource(document_id, MentionSourceKind.NOTE, note_id=note.id),
-        note.description,
-    )
+    note, grants = await add_note(session, room_id, document_id, membership, body, locale)
     await record_revision(session, document_id, requester_id)
     notes = await get_document_notes(session, document_id, membership, owner_ids)
     if not any(visible.id == note.id for visible in notes.visible):
@@ -338,56 +414,13 @@ async def update_note(
     note = _get_visible_note(notes, note_id, locale)
     _ensure_manager(membership, owner_ids, locale)
 
-    selective_ids = notes.grants[note.id]
-    try:
-        plan = plan_note_edit(
-            note,
-            room_id,
-            requester_id,
-            datetime.now(UTC),
-            title=body.title,
-            description=(
-                None
-                if body.description is None
-                else await link_document_names(
-                    session,
-                    membership,
-                    document_id,
-                    await clean_content_mentions(
-                        session, membership, body.description, previous=note.description
-                    ),
-                    previous=note.description,
-                )
-            ),
-            visibility=body.visibility,
-            current_selective_ids=selective_ids,
-            new_selective_ids=body.selective_user_ids,
-            relational_link=body.relational_link,
-        )
-    except (NoteTitleRequiredError, NoteTitleTooLongError) as exc:
-        raise _title_error(exc, locale) from exc
-
-    if body.selective_user_ids is not None:
-        await ensure_room_members(
-            session, room_id, body.selective_user_ids, "errors.note.invalidSelectiveUsers", locale
-        )
-
-    await notes_repo.update_note(session, plan.note)
-    if body.description is not None:
-        await index_mentions(
-            session,
-            MentionSource(document_id, MentionSourceKind.NOTE, note_id=note_id),
-            plan.note.description,
-        )
-    if body.selective_user_ids is not None:
-        await notes_repo.set_note_grants(session, note_id, body.selective_user_ids)
-        selective_ids = body.selective_user_ids
+    edited, selective_ids = await edit_note(
+        session, room_id, membership, note, list(notes.grants[note.id]), body, locale
+    )
     await record_revision(session, document_id, requester_id)
-    if plan.audit_entry is not None:
-        await rooms_repo.insert_audit_log(session, plan.audit_entry)
-    if not is_note_visible(plan.note, requester_id, membership.role, owner_ids, selective_ids):
+    if not is_note_visible(edited, requester_id, membership.role, owner_ids, selective_ids):
         return None
-    return note_response(plan.note, selective_ids, membership, owner_ids)
+    return note_response(edited, selective_ids, membership, owner_ids)
 
 
 @router.delete("/{note_id}", status_code=status.HTTP_204_NO_CONTENT)

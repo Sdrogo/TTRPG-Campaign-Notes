@@ -405,6 +405,24 @@
       "title": "Woordenlijsttermen",
       "description": "Hoe de termen van de woordenlijst van een room in teksten verschijnen. Bewaard op dit apparaat.",
       "label": "Woordenlijsttermen in teksten markeren"
+    },
+    "apiKeys": {
+      "title": "Sleutels voor apps en bots",
+      "description": "Met een sleutel kan een app of bot, zoals Elder Bot, je Rooms lezen zoals jij ze ziet. Hij kan alleen lezen, nooit schrijven. Deel hem niet: wie hem heeft, ziet wat jij ziet.",
+      "name": "Naam",
+      "namePlaceholder": "Elder Bot",
+      "create": "Sleutel maken",
+      "createdTitle": "Sleutel ‘{{name}}’ gemaakt",
+      "createdHint": "Kopieer hem nu en plak hem in de app: je ziet hem niet meer terug.",
+      "keyLabel": "Sleutel",
+      "done": "Klaar",
+      "created": "gemaakt {{when}}",
+      "lastUsed": "gebruikt {{when}}",
+      "neverUsed": "nooit gebruikt",
+      "revoke": "Intrekken",
+      "revokeConfirm": "‘{{name}}’ intrekken? De app die hem gebruikt, kan meteen niet meer lezen.",
+      "empty": "Geen sleutels.",
+      "loadError": "De sleutels konden niet worden geladen."
     }
   },
   "rooms": {
@@ -1242,7 +1260,7 @@
       },
       "data": {
         "title": "Welke gegevens we verwerken",
-        "body": "Alleen wat nodig is om de app te laten werken:\n\n- Inloggegevens van de provider die je kiest (Google, Discord of GitHub): een accountidentificatie, je e-mailadres, je naam en je afbeelding, eenmalig gekopieerd als standaardnaam en -avatar van je profiel. De app gebruikt geen wachtwoorden.\n- Je inlogsessies: wanneer elke sessie begon en wanneer ze verloopt, en de beschrijving die je browser van zichzelf stuurt (browser en besturingssysteem).\n- Je profiel en instellingen: weergavenaam, voornaamwoorden, beschrijving, avatar en het palet gekozen bij 'Kaartkleuren', die je op elk moment kunt wijzigen via de Account-pagina.\n- Wat je schrijft en uploadt in de Kamers: Documenten, Notities, Opmerkingen, reacties, kaarten, items in de Woordenlijst, klokken, post-its, antwoorden en stemmen in peilingen van Sessie 0, afbeeldingen en pdf-bijlagen, met wie ze heeft gemaakt en wanneer.\n- Je Vrienden, vriendschapsverzoeken en je vriendencode, en de uitnodigingen voor Kamers die je verstuurt of ontvangt.\n- Gebruiksgegevens: wanneer je elk Document het laatst hebt geopend, de wijzigingsgeschiedenis van Documenten en het logboek van elke Kamer met rol- en zichtbaarheidswijzigingen.\n- Technische gegevens die de servers vastleggen om de dienst te leveren en te beveiligen: per verzoek het tijdstip, het opgevraagde adres en je browser, waarbij je IP-adres wordt ingekort (zonder het laatste deel) voordat het wordt opgeslagen. Inlog-, uitnodigings- en vriendencodes, cookies en toegangssleutels voor bestanden worden in deze gegevens afgeschermd. De app telt ook verzoeken en fouten per uur, zonder gebruikersidentificatie."
+        "body": "Alleen wat nodig is om de app te laten werken:\n\n- Inloggegevens van de provider die je kiest (Google, Discord of GitHub): een accountidentificatie, je e-mailadres, je naam en je afbeelding, eenmalig gekopieerd als standaardnaam en -avatar van je profiel. De app gebruikt geen wachtwoorden.\n- Je inlogsessies: wanneer elke sessie begon en wanneer ze verloopt, en de beschrijving die je browser van zichzelf stuurt (browser en besturingssysteem).\n- De sleutels voor apps en bots die je op de accountpagina maakt: naam, eerste tekens en wanneer elke sleutel is gemaakt, voor het laatst gebruikt of ingetrokken. De sleutel zelf wordt niet bewaard.\n- Je profiel en instellingen: weergavenaam, voornaamwoorden, beschrijving, avatar en het palet gekozen bij 'Kaartkleuren', die je op elk moment kunt wijzigen via de Account-pagina.\n- Wat je schrijft en uploadt in de Kamers: Documenten, Notities, Opmerkingen, reacties, kaarten, items in de Woordenlijst, klokken, post-its, antwoorden en stemmen in peilingen van Sessie 0, afbeeldingen en pdf-bijlagen, met wie ze heeft gemaakt en wanneer.\n- Je Vrienden, vriendschapsverzoeken en je vriendencode, en de uitnodigingen voor Kamers die je verstuurt of ontvangt.\n- Gebruiksgegevens: wanneer je elk Document het laatst hebt geopend, de wijzigingsgeschiedenis van Documenten en het logboek van elke Kamer met rol- en zichtbaarheidswijzigingen.\n- Technische gegevens die de servers vastleggen om de dienst te leveren en te beveiligen: per verzoek het tijdstip, het opgevraagde adres en je browser, waarbij je IP-adres wordt ingekort (zonder het laatste deel) voordat het wordt opgeslagen. Inlog-, uitnodigings- en vriendencodes, cookies en toegangssleutels voor bestanden worden in deze gegevens afgeschermd. De app telt ook verzoeken en fouten per uur, zonder gebruikersidentificatie."
       },
       "purposes": {
         "title": "Waarom, en op welke rechtsgrond",
@@ -2399,8 +2417,6 @@
       "all": "Alle Kamers ({{n}})",
       "count_one": "{{count}} Kamer",
       "count_other": "{{count}} Kamers",
-      "more_one": "+ nog {{count}}",
-      "more_other": "+ nog {{count}}",
       "archived_one": "{{count}} gearchiveerde Kamer",
       "archived_other": "{{count}} gearchiveerde Kamers",
       "showArchived": "Tonen",
@@ -2413,5 +2429,47 @@
       "emptyPlayerHint": "Je hebt de link van de Master nodig",
       "emptyDemo": "Eerst even rondkijken?"
     }
+  },
+  "documentEdit": {
+    "fields": {
+      "name": "Naam",
+      "subtitle": "Ondertitel",
+      "description": "Beschrijving",
+      "visibility": "Zichtbaarheid",
+      "tagIds": "Tags"
+    },
+    "summary": {
+      "none": "Geen wijzigingen",
+      "document": "Document gewijzigd",
+      "edited": "Notities gewijzigd: {{count}}",
+      "added": "nieuw: {{count}}",
+      "deleted": "te verwijderen: {{count}}",
+      "reordered": "volgorde gewijzigd"
+    },
+    "notesHeading": "Notities",
+    "notesHint": "Sleep ⠿ om de volgorde te wijzigen. Wijzigingen, nieuwe en verwijderde Notities worden samen opgeslagen met \"Wijzigingen opslaan\".",
+    "drag": "Notitie slepen: {{title}}",
+    "removed": "{{title}}: wordt bij opslaan verwijderd",
+    "restore": "Herstellen",
+    "restoreLabel": "Notitie herstellen: {{title}}",
+    "new": "Nieuw",
+    "untitled": "Notitie zonder titel",
+    "retrying": "Verbinding verbroken, opnieuw proberen…",
+    "copied": "Tekst naar het klembord gekopieerd",
+    "copyFailed": "Kon de tekst niet kopiëren",
+    "copyMine": "Mijn tekst kopiëren",
+    "reapply": "Herladen en opnieuw toepassen",
+    "reapplied": "Herladen: je wijzigingen staan weer in het formulier. Controleer ze en sla op.",
+    "backToForm": "Terug naar het formulier",
+    "someone": "Iemand",
+    "conflictTitle": "Iemand heeft intussen opgeslagen",
+    "conflictBody": "{{name}} heeft dit Document om {{time}} opgeslagen terwijl jij het bewerkte. Je wijzigingen zijn nog niet opgeslagen en staan nog in het formulier.",
+    "conflictBodyUnknown": "Iemand heeft dit Document opgeslagen terwijl jij het bewerkte. Je wijzigingen zijn nog niet opgeslagen en staan nog in het formulier.",
+    "theyChanged": "{{name}} wijzigde: {{list}}",
+    "youChanged": "Jij wijzigde: {{list}}",
+    "reapplyHint": "\"Herladen en opnieuw toepassen\" laadt de versie van {{name}} en zet je wijzigingen er weer bovenop, behalve waar jullie hetzelfde veld wijzigden: daar blijft die van de ander, en je kunt je tekst kopiëren.",
+    "conflictsTitle": "Velden die jullie allebei wijzigden",
+    "conflictsBody": "Hier bleef de versie van de andere opslag staan: {{list}}. Kopieer je tekst als je er iets van terug wilt.",
+    "noteNamed": "Notitie \"{{title}}\""
   }
 }

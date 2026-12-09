@@ -405,6 +405,24 @@
       "title": "Hasła słownika",
       "description": "Jak hasła słownika pokoju wyglądają w tekstach. Zapisane na tym urządzeniu.",
       "label": "Wyróżniaj hasła słownika w tekstach"
+    },
+    "apiKeys": {
+      "title": "Klucze dla aplikacji i botów",
+      "description": "Klucz pozwala aplikacji lub botowi, na przykład Elder Bot, czytać twoje Roomy tak, jak je widzisz. Może tylko czytać, nigdy pisać. Nie udostępniaj go: kto go ma, widzi to, co ty.",
+      "name": "Nazwa",
+      "namePlaceholder": "Elder Bot",
+      "create": "Utwórz klucz",
+      "createdTitle": "Utworzono klucz „{{name}}”",
+      "createdHint": "Skopiuj go teraz i wklej w aplikacji: nie zobaczysz go ponownie.",
+      "keyLabel": "Klucz",
+      "done": "Gotowe",
+      "created": "utworzony {{when}}",
+      "lastUsed": "użyty {{when}}",
+      "neverUsed": "nigdy nieużyty",
+      "revoke": "Unieważnij",
+      "revokeConfirm": "Unieważnić „{{name}}”? Aplikacja, która go używa, od razu przestanie czytać.",
+      "empty": "Brak kluczy.",
+      "loadError": "Nie udało się wczytać kluczy."
     }
   },
   "rooms": {
@@ -1306,7 +1324,7 @@
       },
       "data": {
         "title": "Jakie dane przetwarzamy",
-        "body": "Tylko te, które są potrzebne do działania aplikacji:\n\n- Dane logowania od wybranego dostawcy (Google, Discord lub GitHub): identyfikator konta, twój adres e-mail, twoje imię i obraz, skopiowane tylko raz jako domyślna nazwa i awatar profilu. Aplikacja nie używa haseł.\n- Twoje sesje logowania: kiedy każda się zaczęła i kiedy wygasa, oraz opis, który twoja przeglądarka wysyła o sobie (przeglądarka i system operacyjny).\n- Twój profil i ustawienia: wyświetlana nazwa, zaimki, opis, awatar i paleta wybrana w „Kolory map”, które możesz w każdej chwili zmienić na stronie Konto.\n- To, co piszesz i wgrywasz w pokojach: dokumenty, notatki, komentarze, reakcje, mapy, hasła słownika, zegary, karteczki, odpowiedzi i głosy w ankietach Sesji 0, obrazy i załączniki PDF, wraz z informacją, kto je utworzył i kiedy.\n- Twoi znajomi, zaproszenia do znajomych i twój kod znajomego oraz zaproszenia do pokoi, które wysyłasz lub otrzymujesz.\n- Dane użytkowe: kiedy ostatnio otwarto każdy dokument, historia zmian dokumentów i rejestr każdego pokoju zmian ról i widoczności.\n- Dane techniczne, które serwery zapisują, aby świadczyć i chronić usługę: dla każdego żądania godzina, żądany adres i twoja przeglądarka, a twój adres IP jest skracany (bez ostatniej części) przed zapisaniem. Kody logowania, zaproszeń i znajomych, pliki cookie i klucze dostępu do plików są w tych zapisach zamaskowane. Aplikacja liczy też żądania i błędy na godzinę, bez żadnego identyfikatora użytkownika."
+        "body": "Tylko te, które są potrzebne do działania aplikacji:\n\n- Dane logowania od wybranego dostawcy (Google, Discord lub GitHub): identyfikator konta, twój adres e-mail, twoje imię i obraz, skopiowane tylko raz jako domyślna nazwa i awatar profilu. Aplikacja nie używa haseł.\n- Twoje sesje logowania: kiedy każda się zaczęła i kiedy wygasa, oraz opis, który twoja przeglądarka wysyła o sobie (przeglądarka i system operacyjny).\n- Klucze dla aplikacji i botów, które tworzysz na stronie Konto: nazwa, pierwsze znaki oraz kiedy każdy został utworzony, ostatnio użyty lub unieważniony. Sam klucz nie jest przechowywany.\n- Twój profil i ustawienia: wyświetlana nazwa, zaimki, opis, awatar i paleta wybrana w „Kolory map”, które możesz w każdej chwili zmienić na stronie Konto.\n- To, co piszesz i wgrywasz w pokojach: dokumenty, notatki, komentarze, reakcje, mapy, hasła słownika, zegary, karteczki, odpowiedzi i głosy w ankietach Sesji 0, obrazy i załączniki PDF, wraz z informacją, kto je utworzył i kiedy.\n- Twoi znajomi, zaproszenia do znajomych i twój kod znajomego oraz zaproszenia do pokoi, które wysyłasz lub otrzymujesz.\n- Dane użytkowe: kiedy ostatnio otwarto każdy dokument, historia zmian dokumentów i rejestr każdego pokoju zmian ról i widoczności.\n- Dane techniczne, które serwery zapisują, aby świadczyć i chronić usługę: dla każdego żądania godzina, żądany adres i twoja przeglądarka, a twój adres IP jest skracany (bez ostatniej części) przed zapisaniem. Kody logowania, zaproszeń i znajomych, pliki cookie i klucze dostępu do plików są w tych zapisach zamaskowane. Aplikacja liczy też żądania i błędy na godzinę, bez żadnego identyfikatora użytkownika."
       },
       "purposes": {
         "title": "Po co i na jakiej podstawie prawnej",
@@ -2515,10 +2533,6 @@
       "count_few": "{{count}} Pokoje",
       "count_many": "{{count}} Pokoi",
       "count_other": "{{count}} Pokoju",
-      "more_one": "+ jeszcze {{count}}",
-      "more_few": "+ jeszcze {{count}}",
-      "more_many": "+ jeszcze {{count}}",
-      "more_other": "+ jeszcze {{count}}",
       "archived_one": "{{count}} zarchiwizowany Pokój",
       "archived_few": "{{count}} zarchiwizowane Pokoje",
       "archived_many": "{{count}} zarchiwizowanych Pokoi",
@@ -2533,5 +2547,47 @@
       "emptyPlayerHint": "Potrzebny link od Mastera",
       "emptyDemo": "Chcesz się najpierw rozejrzeć?"
     }
+  },
+  "documentEdit": {
+    "fields": {
+      "name": "Nazwa",
+      "subtitle": "Podtytuł",
+      "description": "Opis",
+      "visibility": "Widoczność",
+      "tagIds": "Tagi"
+    },
+    "summary": {
+      "none": "Brak zmian",
+      "document": "Dokument zmieniony",
+      "edited": "Zmienione notatki: {{count}}",
+      "added": "nowe: {{count}}",
+      "deleted": "do usunięcia: {{count}}",
+      "reordered": "zmieniona kolejność"
+    },
+    "notesHeading": "Notatki",
+    "notesHint": "Przeciągnij ⠿, aby zmienić kolejność. Zmiany, nowe i usunięte notatki zapisują się razem przyciskiem „Zapisz zmiany”.",
+    "drag": "Przeciągnij notatkę: {{title}}",
+    "removed": "{{title}}: zostanie usunięta przy zapisie",
+    "restore": "Przywróć",
+    "restoreLabel": "Przywróć notatkę: {{title}}",
+    "new": "Nowa",
+    "untitled": "Notatka bez tytułu",
+    "retrying": "Utracono połączenie, ponawiam…",
+    "copied": "Tekst skopiowany do schowka",
+    "copyFailed": "Nie udało się skopiować tekstu",
+    "copyMine": "Kopiuj mój tekst",
+    "reapply": "Wczytaj ponownie i zastosuj",
+    "reapplied": "Wczytano ponownie: twoje zmiany są znów w formularzu. Sprawdź je i zapisz.",
+    "backToForm": "Wróć do formularza",
+    "someone": "Ktoś",
+    "conflictTitle": "Ktoś w międzyczasie zapisał",
+    "conflictBody": "{{name}} zapisał(a) ten dokument o {{time}}, gdy go edytowałeś. Twoje zmiany nie są jeszcze zapisane i nadal są w formularzu.",
+    "conflictBodyUnknown": "Ktoś zapisał ten dokument, gdy go edytowałeś. Twoje zmiany nie są jeszcze zapisane i nadal są w formularzu.",
+    "theyChanged": "{{name}} zmienił(a): {{list}}",
+    "youChanged": "Ty zmieniłeś: {{list}}",
+    "reapplyHint": "„Wczytaj ponownie i zastosuj” wczytuje wersję {{name}} i nakłada na nią twoje zmiany, poza polami zmienionymi przez was oboje: tam zostaje jej/jego wersja, a swój tekst możesz skopiować.",
+    "conflictsTitle": "Pola zmienione przez was oboje",
+    "conflictsBody": "Tu została wersja drugiego zapisu: {{list}}. Skopiuj swój tekst, jeśli chcesz odzyskać jego część.",
+    "noteNamed": "Notatka „{{title}}”"
   }
 }

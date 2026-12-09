@@ -38,7 +38,8 @@
       "notOwner": "只有 Owner（或 Master）可以执行此操作",
       "alreadyOwner": "该用户已经是此文档的 Owner",
       "notAnOwner": "该用户不是此文档的指定 Owner",
-      "tooManyImages": "一个文档最多可有 {max} 张图片"
+      "tooManyImages": "一个文档最多可有 {max} 张图片",
+      "stale": "在你编辑时，有人保存了此文档"
     },
     "comment": {
       "notFound": "未找到评论",
@@ -85,7 +86,8 @@
       "notOwner": "只有 Owner（或 Master）可以管理此文档的笔记",
       "tooMany": "一个文档最多可有 {max} 条笔记",
       "invalidOrder": "note_ids 必须将你能看到的每条笔记恰好列出一次",
-      "invalidSelectiveUsers": "selective_user_ids 必须全部是此房间的成员"
+      "invalidSelectiveUsers": "selective_user_ids 必须全部是此房间的成员",
+      "invalidList": "笔记列表包含你看不到的笔记，或同一条笔记出现了两次"
     },
     "tag": {
       "notAllowedToManage": "只有管理员或 Master 可以管理标签",
@@ -438,6 +440,12 @@
       "invalidTagIds": "tag_ids 只能包含此房间的标签",
       "invalidDocumentIds": "document_ids 只能包含此房间中你能看到的文档",
       "invalidSelectiveUsers": "selective_user_ids 只能包含此房间的成员"
+    },
+    "apiKey": {
+      "name": "密钥名称为必填项，最多 {max} 个字符",
+      "tooMany": "最多只能有 {max} 个密钥：请先撤销一个",
+      "notFound": "未找到密钥",
+      "invalid": "密钥无效或已撤销"
     }
   },
   "pdf": {

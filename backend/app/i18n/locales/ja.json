@@ -38,7 +38,8 @@
       "notOwner": "この操作ができるのはOwner(またはMaster)だけです",
       "alreadyOwner": "このユーザーはすでにこのドキュメントのOwnerです",
       "notAnOwner": "このユーザーはこのドキュメントの明示的なOwnerではありません",
-      "tooManyImages": "1つのドキュメントに設定できる画像は最大{max}枚です"
+      "tooManyImages": "1つのドキュメントに設定できる画像は最大{max}枚です",
+      "stale": "編集中に他の人がこのドキュメントを保存しました"
     },
     "comment": {
       "notFound": "コメントが見つかりません",
@@ -85,7 +86,8 @@
       "notOwner": "このドキュメントのノートを管理できるのはOwner(またはMaster)だけです",
       "tooMany": "1つのドキュメントに追加できるノートは最大{max}件です",
       "invalidOrder": "note_idsには、見られるノートをそれぞれちょうど1回ずつ指定する必要があります",
-      "invalidSelectiveUsers": "selective_user_idsはすべてこのルームのメンバーである必要があります"
+      "invalidSelectiveUsers": "selective_user_idsはすべてこのルームのメンバーである必要があります",
+      "invalidList": "ノートの一覧に、見られないノートか同じノートが2回含まれています"
     },
     "tag": {
       "notAllowedToManage": "タグを管理できるのは管理者またはMasterだけです",
@@ -438,6 +440,12 @@
       "invalidTagIds": "tag_idsにはこのルームのタグのみ指定できます",
       "invalidDocumentIds": "document_idsにはこのルームの閲覧可能なドキュメントのみ指定できます",
       "invalidSelectiveUsers": "selective_user_idsにはこのルームのメンバーのみ指定できます"
+    },
+    "apiKey": {
+      "name": "キーの名前は必須で、{max} 文字以内です",
+      "tooMany": "キーは最大 {max} 個までです。先に 1 つ取り消してください",
+      "notFound": "キーが見つかりません",
+      "invalid": "無効または取り消されたキーです"
     }
   },
   "pdf": {

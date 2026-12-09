@@ -38,7 +38,8 @@
       "notOwner": "Solo un Owner (o el Master) puede hacerlo",
       "alreadyOwner": "El usuario ya es Owner de este Documento",
       "notAnOwner": "El usuario no es un Owner explícito de este Documento",
-      "tooManyImages": "Un Documento puede tener como máximo {max} imágenes"
+      "tooManyImages": "Un Documento puede tener como máximo {max} imágenes",
+      "stale": "Alguien guardó este Documento mientras lo editabas"
     },
     "comment": {
       "notFound": "Comentario no encontrado",
@@ -85,7 +86,8 @@
       "notOwner": "Solo un Owner (o el Master) puede gestionar las Notas de este Documento",
       "tooMany": "Un Documento puede tener como máximo {max} Notas",
       "invalidOrder": "note_ids debe enumerar cada Nota que ves exactamente una vez",
-      "invalidSelectiveUsers": "selective_user_ids debe contener solo miembros de esta Sala"
+      "invalidSelectiveUsers": "selective_user_ids debe contener solo miembros de esta Sala",
+      "invalidList": "La lista de Notas nombra una Nota que no ves, o la misma Nota dos veces"
     },
     "tag": {
       "notAllowedToManage": "Solo un Admin o el Master pueden gestionar las Etiquetas",
@@ -438,6 +440,12 @@
       "invalidTagIds": "tag_ids debe contener solo etiquetas de esta sala",
       "invalidDocumentIds": "document_ids debe contener solo documentos de esta sala que puedes ver",
       "invalidSelectiveUsers": "selective_user_ids debe contener solo miembros de esta sala"
+    },
+    "apiKey": {
+      "name": "El nombre de la clave es obligatorio y puede tener como máximo {max} caracteres",
+      "tooMany": "Puedes tener como máximo {max} claves: revoca una primero",
+      "notFound": "Clave no encontrada",
+      "invalid": "Clave no válida o revocada"
     }
   },
   "pdf": {
