@@ -79,7 +79,7 @@ panel and OBS pages served by the bot behind a Cloudflare tunnel):
    `GET /bot/v1/...`; every existing route keeps refusing it (they accept
    only access tokens). A leaked key cannot write and cannot reach the
    account, exports, Comments or Notes.
-   - `GET /bot/v1/me`: display name (to confirm the link in Elder Bot).
+   - `GET /bot/v1/me`: id and display name (to confirm the link in Elder Bot).
    - `GET /bot/v1/rooms`: the Rooms the user is a member of: id, name, image
      URL, the user's role (master/player).
    - `GET /bot/v1/rooms/{room_id}/documents?q=&tag=&limit=50&offset=0`: the
@@ -92,6 +92,12 @@ panel and OBS pages served by the bot behind a Cloudflare tunnel):
      otherwise. Response `{ items, total }`.
    - `GET /bot/v1/rooms/{room_id}/documents/{id}`: the same card for one
      Document.
+   - `GET /bot/v1/rooms/{room_id}/tags`: the Room's Tags (id, name,
+     category, main), for the Tag filter.
+   - The description in a card is plain text cut at 1000 characters, with
+     `description_truncated`. Errors are FastAPI's `{ "detail": ... }`.
+     Signed image links are on the `S3_PUBLIC_URL` host, no redirects; every
+     stored image is WebP.
    - `Authorization: Bearer exl_...`; 401 for an unknown or revoked key, 404
      for a Room the user is not in or a Document they cannot see. Own rate
      limit per key (120 reads a minute, the existing limiter).
