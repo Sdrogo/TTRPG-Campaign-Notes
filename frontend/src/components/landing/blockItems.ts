@@ -3,6 +3,7 @@ import { blockDocuments, blockMaps, sessionZeroItems, type SessionZeroItem } fro
 import { featureLabel, groupLabel } from '../../lib/landingText';
 import i18n from '../../i18n';
 import type { Document } from '../../types/document';
+import type { DocumentSort } from '../../lib/documentSorting';
 import type { LandingBlock, SessionZeroFeature } from '../../types/landing';
 import type { RelationshipMap } from '../../types/map';
 import type { SessionZeroOverview } from '../../types/sessionZero';
@@ -17,6 +18,8 @@ export interface BlockSources {
   /** The Section's tools (spec 60), for its tool blocks. */
   tools?: SectionTools;
   tags: Tag[];
+  /** How Documents blocks order their cards (the Section page's sort control); A-Z when absent. */
+  documentSort?: DocumentSort;
 }
 
 /** A block's items, under one sub-section each (a group, a feature) or one without a heading. */
@@ -39,7 +42,7 @@ export type BlockContent =
 export function blockContent(block: LandingBlock, sources: BlockSources): BlockContent | undefined {
   if (block.kind === 'documents') {
     if (!sources.documents) return undefined;
-    const documents = blockDocuments(sources.documents, block);
+    const documents = blockDocuments(sources.documents, block, sources.documentSort);
     if (block.groups.length === 0) {
       return { kind: 'documents', parts: documents.length ? [{ key: 'all', label: null, documents }] : [] };
     }

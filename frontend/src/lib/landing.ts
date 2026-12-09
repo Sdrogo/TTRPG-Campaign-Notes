@@ -1,6 +1,6 @@
 import { currentLanguage } from '../i18n';
 import { filterDocumentsByTags } from './documentFilters';
-import { sortDocuments } from './documentSorting';
+import { sortDocuments, type DocumentSort } from './documentSorting';
 import type { Document } from '../types/document';
 import type {
   BlockInput,
@@ -153,8 +153,8 @@ export function blockAnchor(blockId: string): string {
 export const REVEAL_BLOCK_EVENT = 'room-landing:reveal-block';
 
 /** A Documents block's Documents: every Tag of the block (AND), by name. */
-export function blockDocuments(documents: Document[], block: LandingBlock): Document[] {
-  return sortDocuments(filterDocumentsByTags(documents, block.tagIds), 'name-asc');
+export function blockDocuments(documents: Document[], block: LandingBlock, sort: DocumentSort = 'name-asc'): Document[] {
+  return sortDocuments(filterDocumentsByTags(documents, block.tagIds), sort);
 }
 
 /** A maps block's maps: of its kind when it has one, by name. */

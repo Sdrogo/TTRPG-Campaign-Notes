@@ -134,6 +134,61 @@ describe('RoomSectionPage', () => {
     expect(within(index).getByRole('button', { name: 'Il patto' })).toBeInTheDocument();
   });
 
+  it('filters and sorts the Documents blocks like the Documents page', async () => {
+    const user = render('/rooms/room-1/sections/section-1?tag=tag-2');
+    expect(await screen.findByRole('link', { name: 'Aiko' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Bunta' })).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Filtra per Tag' })).toBeInTheDocument();
+    // The other blocks aren't Documents: the Tag filter leaves them be.
+    expect(await screen.findByRole('link', { name: 'La Corte' })).toBeInTheDocument();
+    await user.click(screen.getByRole('combobox', { name: 'Ordina per' }));
+    await user.click(await screen.findByRole('option', { name: 'Nome (Z-A)' }));
+    expect(screen.getByRole('combobox', { name: 'Ordina per' })).toHaveValue('Nome (Z-A)');
+    await user.click(screen.getByRole('combobox', { name: 'Filtra per Tag' }));
+    await user.click(await screen.findByRole('option', { name: '#Tokyo' }));
+    expect(screen.getByRole('link', { name: 'Aiko' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Bunta' })).not.toBeInTheDocument();
+  });
+
+  it('orders the Documents blocks Z-A from the URL', async () => {
+    sections = () => Promise.resolve(rawSections([rawSection({ blocks: [rawBlock({ id: 'b-docs', tag_ids: ['tag-1'] })] })]));
+    render('/rooms/room-1/sections/section-1?sort=name-desc');
+    await screen.findByRole('link', { name: 'Aiko' });
+    const names = screen.getAllByRole('link', { name: /^(Aiko|Bunta)$/ }).map((link) => link.getAttribute('href'));
+    expect(names).toEqual(['/rooms/room-1/documents/d2', '/rooms/room-1/documents/d1']);
+  });
+
+  it('goes back to A-Z, dropping the sort from the URL', async () => {
+    const user = render('/rooms/room-1/sections/section-1?sort=name-desc');
+    await screen.findByRole('link', { name: 'Aiko' });
+    await user.click(screen.getByRole('combobox', { name: 'Ordina per' }));
+    await user.click(await screen.findByRole('option', { name: 'Nome (A-Z)' }));
+    expect(screen.getByRole('combobox', { name: 'Ordina per' })).toHaveValue('Nome (A-Z)');
+  });
+
+  it("doesn't blame the Tag filter for a block that was already empty", async () => {
+    sections = () => Promise.resolve(rawSections([rawSection({ blocks: [rawBlock({ id: 'b-docs', tag_ids: ['tag-missing'] })] })]));
+    render('/rooms/room-1/sections/section-1?tag=tag-1');
+    expect(await screen.findByText('Ancora niente da mostrare qui.')).toBeInTheDocument();
+    expect(screen.queryByText('Nessun Documento con questo Tag.')).not.toBeInTheDocument();
+  });
+
+  it('says when no Document matches the Tags, with a way back', async () => {
+    sections = () => Promise.resolve(rawSections([rawSection({ blocks: [rawBlock({ id: 'b-docs', tag_ids: ['tag-1'] })] })]));
+    const user = render('/rooms/room-1/sections/section-1?tag=tag-missing');
+    expect(await screen.findByText('Nessun Documento con questo Tag.')).toBeInTheDocument();
+    expect(screen.queryByText('Ancora niente da mostrare qui.')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Mostra tutti' }));
+    expect(await screen.findByRole('link', { name: 'Bunta' })).toBeInTheDocument();
+  });
+
+  it('shows no filters in a Section without Documents blocks', async () => {
+    sections = () => Promise.resolve(rawSections([rawSection({ blocks: [rawBlock({ id: 'b', kind: 'maps', tag_ids: [] })] })]));
+    render();
+    expect(await screen.findByRole('link', { name: 'La Corte' })).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Filtra per Tag' })).not.toBeInTheDocument();
+  });
+
   it("shows a Player a Clocks block's clocks (spec 61)", async () => {
     sections = () =>
       Promise.resolve(rawSections([rawSection({ blocks: [rawBlock({ id: 'b-clocks', kind: 'clocks', tag_ids: [], all_clocks: true })] })]));

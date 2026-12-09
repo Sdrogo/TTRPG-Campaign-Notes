@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { Group, Stack, Text } from '@mantine/core';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { Button, Group, Select, Stack, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../hooks/useSession';
 import { useLandingEvents, useRoomSections, useSectionTools } from '../hooks/useLanding';
@@ -26,6 +26,9 @@ import { markdownToPlain } from '../lib/markdownText';
 import type { LandingSection } from '../types/landing';
 import { PageHeading } from '../components/PageHeading';
 import { DocumentMentionsProvider } from '../components/mentions/DocumentMentionsProvider';
+import { TagFilter } from '../components/TagFilter';
+import { filterDocumentsByTags } from '../lib/documentFilters';
+import { DEFAULT_SORT, type DocumentSort } from '../lib/documentSorting';
 
 /**
  * `/rooms/:roomId/sections/:sectionId`: a custom Section of the landing
@@ -62,13 +65,42 @@ function RoomSectionContent({ roomId, sectionId, currentUserId }: { roomId: stri
   const maps = useMaps(roomId, editing || blocks.some((block) => block.kind === 'maps'));
   const overview = useSessionZeroOverview(roomId, editing || blocks.some((block) => block.kind === 'session_zero'));
   const tools = useSectionTools(roomId, sectionId, blocks.some((block) => block.kind === 'tool'));
+  // The same filters as the Documents page (ticket 84 Decision 11: always in
+  // view), for the Section's Documents blocks: `?tag=` (repeatable, AND)
+  // narrows every block, `?sort=` orders their cards. Not while editing, where
+  // the Master sees what each block holds.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tagFilter = editing ? [] : searchParams.getAll('tag');
+  const sort = editing ? DEFAULT_SORT : ((searchParams.get('sort') as DocumentSort | null) ?? DEFAULT_SORT);
+  const setTagFilter = (tagIds: string[]) => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('tag');
+    for (const id of tagIds) next.append('tag', id);
+    setSearchParams(next, { replace: true });
+  };
+  const setSort = (value: DocumentSort) => {
+    const next = new URLSearchParams(searchParams);
+    if (value === DEFAULT_SORT) next.delete('sort');
+    else next.set('sort', value);
+    setSearchParams(next, { replace: true });
+  };
   const sources: BlockSources = {
-    documents: documents.data,
+    documents: documents.data && filterDocumentsByTags(documents.data, tagFilter),
     maps: maps.data,
     overview: overview.data,
     tools: tools.data,
     tags: tags.data ?? [],
+    documentSort: sort,
   };
+  const documentBlocks = blocks.filter((block) => block.kind === 'documents');
+  const showFilters = !editing && documentBlocks.length > 0 && Boolean(documents.data?.length);
+  // Filtered down to nothing in every Documents block (that had something
+  // before the filter): say so, with a way back.
+  const noMatch =
+    showFilters &&
+    tagFilter.length > 0 &&
+    documentBlocks.every((block) => isBlockEmpty(blockContent(block, sources))) &&
+    documentBlocks.some((block) => !isBlockEmpty(blockContent(block, { ...sources, documents: documents.data })));
 
   return (
     <PageLayout
@@ -103,10 +135,46 @@ function RoomSectionContent({ roomId, sectionId, currentUserId }: { roomId: stri
               )
             }
           />
+          {showFilters && (
+            <Group gap="sm" align="flex-end" wrap="wrap" className="documents-controls-panel">
+              <TagFilter
+                tags={sources.tags}
+                value={tagFilter}
+                onChange={setTagFilter}
+                maw={{ base: '100%', sm: 320 }}
+              />
+              <Select
+                aria-label={t('documents.sortLabel')}
+                data={[
+                  { value: 'name-asc', label: t('documents.sortNameAsc') },
+                  { value: 'name-desc', label: t('documents.sortNameDesc') },
+                ]}
+                value={sort}
+                onChange={(value) => value && setSort(value as DocumentSort)}
+                allowDeselect={false}
+                w={{ base: 'calc(50% - var(--mantine-spacing-sm) / 2)', sm: 180 }}
+              />
+            </Group>
+          )}
+          {noMatch && (
+            <Group gap="xs">
+              <Text c="dimmed">{t('documents.noMatchForTags', { count: tagFilter.length })}</Text>
+              <Button size="xs" variant="subtle" onClick={() => setTagFilter([])}>
+                {t('documents.showAll')}
+              </Button>
+            </Group>
+          )}
           {canEdit && editing ? (
             <SectionEditor roomId={roomId} section={section} sources={sources} currentUserId={currentUserId} />
           ) : (
-            <SectionBlocks roomId={roomId} section={section} sources={sources} isMaster={isMaster} currentUserId={currentUserId} />
+            <SectionBlocks
+              roomId={roomId}
+              section={section}
+              sources={sources}
+              isMaster={isMaster}
+              currentUserId={currentUserId}
+              filtered={noMatch}
+            />
           )}
         </>
       )}
@@ -122,16 +190,20 @@ function SectionBlocks({
   sources,
   isMaster,
   currentUserId,
+  filtered,
 }: {
   roomId: string;
   section: LandingSection;
   sources: BlockSources;
   isMaster: boolean;
   currentUserId: string;
+  /** The Tag filter emptied every Documents block: that is said above, not as an empty Section. */
+  filtered: boolean;
 }) {
   const { t } = useTranslation();
   const contents = section.blocks.map((block) => blockContent(block, sources));
   const allEmpty = contents.every(isBlockEmpty);
+  if (allEmpty && !isMaster && filtered && section.blocks.length > 0) return null;
   if (section.blocks.length === 0 || (allEmpty && !isMaster)) {
     return <Text c="dimmed">{t('roomLanding.sectionEmpty')}</Text>;
   }
