@@ -605,13 +605,16 @@ async def save_full_document(
     see, or the same one twice, and for any field `PATCH` would refuse.
     A Note hidden from them keeps its slot and is never touched."""
     requester_id = uuid.UUID(current_user.id)
-    await require_membership(session, room_id, requester_id, locale)
-    # Locked before anything is read: the token, the cap and the positions
-    # must all see the state this save replaces.
-    await documents_repo.lock_document(session, document_id)
-    document, owner_ids, membership = await get_owned_document(
+    # Authorized first, so nobody can lock a Document they may not edit;
+    # then locked and read again: the token, the cap and the positions must
+    # all see the state this save replaces.
+    _, owner_ids, membership = await get_owned_document(
         session, room_id, document_id, requester_id, locale
     )
+    await documents_repo.lock_document(session, document_id)
+    document = await documents_repo.get_document(session, document_id)
+    if document is None:  # pragma: no cover - only a concurrent deletion
+        raise http_error(status.HTTP_404_NOT_FOUND, "errors.document.notFound", locale)
     notes = await get_document_notes(session, document_id, membership, owner_ids)
     current = edit_token(
         document,
