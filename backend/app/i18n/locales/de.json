@@ -38,7 +38,8 @@
       "notOwner": "Das darf nur ein Owner (oder der Master)",
       "alreadyOwner": "Der Nutzer ist bereits Owner dieses Dokuments",
       "notAnOwner": "Der Nutzer ist kein ausdrücklicher Owner dieses Dokuments",
-      "tooManyImages": "Ein Dokument darf höchstens {max} Bilder haben"
+      "tooManyImages": "Ein Dokument darf höchstens {max} Bilder haben",
+      "stale": "Jemand hat dieses Dokument gespeichert, während du es bearbeitet hast"
     },
     "comment": {
       "notFound": "Kommentar nicht gefunden",
@@ -85,7 +86,8 @@
       "notOwner": "Nur ein Owner (oder der Master) kann die Notizen dieses Dokuments verwalten",
       "tooMany": "Ein Dokument darf höchstens {max} Notizen haben",
       "invalidOrder": "note_ids muss jede Notiz, die du siehst, genau einmal aufführen",
-      "invalidSelectiveUsers": "selective_user_ids darf nur Mitglieder dieses Raums enthalten"
+      "invalidSelectiveUsers": "selective_user_ids darf nur Mitglieder dieses Raums enthalten",
+      "invalidList": "Die Liste der Notizen nennt eine Notiz, die du nicht siehst, oder dieselbe Notiz zweimal"
     },
     "tag": {
       "notAllowedToManage": "Nur ein Admin oder der Master kann Tags verwalten",
