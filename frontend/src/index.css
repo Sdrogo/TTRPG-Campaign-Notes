@@ -153,110 +153,12 @@ body {
   border-top: 1px solid var(--border-default);
 }
 
-/* Ticket 85_1: "Le tue Stanze" on the home page. */
-.home-rooms {
-  container-type: inline-size;
-  overflow: hidden;
-}
-
-.home-rooms-header,
+/* Ticket 85_1: the home page's "no Room yet" card (the Rooms themselves are
+   the usual Room cards, variant B). */
 .home-rooms-footer {
   padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
-}
-
-.home-rooms-header {
-  border-bottom: 1px solid var(--border-default);
-}
-
-.home-rooms-footer {
   border-top: 1px solid var(--border-default);
   color: var(--text-muted);
-}
-
-.home-rooms-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.home-rooms-column {
-  padding: var(--mantine-spacing-sm);
-}
-
-.home-rooms-column + .home-rooms-column {
-  border-top: 1px solid var(--border-default);
-}
-
-@container (min-width: 640px) {
-  .home-rooms-columns[data-columns='2'] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .home-rooms-columns[data-columns='2'] .home-rooms-column + .home-rooms-column {
-    border-top: 0;
-    border-left: 1px solid var(--border-default);
-  }
-}
-
-.home-rooms-role {
-  letter-spacing: 0.12em;
-}
-
-.home-room-row {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto auto;
-  gap: var(--mantine-spacing-sm);
-  align-items: center;
-  padding: 8px;
-  border-radius: var(--mantine-radius-sm);
-  color: inherit;
-  text-decoration: none;
-}
-
-.home-room-row:hover,
-.home-room-row:focus-visible {
-  background: var(--bg-raised);
-}
-
-.home-room-thumb {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--mantine-radius-sm);
-  border: 1px solid var(--border-default);
-  object-fit: cover;
-  object-position: center 25%;
-}
-
-.home-room-thumb-initial {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--bg-raised);
-  color: var(--text-muted);
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 600;
-}
-
-.home-room-name {
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 1.0625rem;
-  line-height: 1.25;
-}
-
-.home-rooms-more-phone {
-  display: none;
-}
-
-@media (max-width: 48em) {
-  .home-room-row-extra,
-  .home-rooms-more {
-    display: none;
-  }
-
-  .home-rooms-more-phone {
-    display: block;
-  }
 }
 
 .home-rooms-choice {

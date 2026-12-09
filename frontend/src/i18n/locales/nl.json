@@ -2399,8 +2399,6 @@
       "all": "Alle Kamers ({{n}})",
       "count_one": "{{count}} Kamer",
       "count_other": "{{count}} Kamers",
-      "more_one": "+ nog {{count}}",
-      "more_other": "+ nog {{count}}",
       "archived_one": "{{count}} gearchiveerde Kamer",
       "archived_other": "{{count}} gearchiveerde Kamers",
       "showArchived": "Tonen",

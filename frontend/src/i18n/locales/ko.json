@@ -2341,7 +2341,6 @@
       },
       "all": "모든 룸 ({{n}})",
       "count_other": "룸 {{count}}개",
-      "more_other": "+ {{count}}개 더",
       "archived_other": "보관된 룸 {{count}}개",
       "showArchived": "보기",
       "onlyArchived": "모든 룸이 보관되어 있습니다.",

@@ -2399,8 +2399,6 @@
       "all": "Tutte le Stanze ({{n}})",
       "count_one": "{{count}} Stanza",
       "count_other": "{{count}} Stanze",
-      "more_one": "+ altra {{count}}",
-      "more_other": "+ altre {{count}}",
       "archived_one": "{{count}} Stanza archiviata",
       "archived_other": "{{count}} Stanze archiviate",
       "showArchived": "Mostra",

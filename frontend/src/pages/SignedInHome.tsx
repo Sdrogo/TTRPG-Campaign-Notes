@@ -7,16 +7,22 @@ import { AppHeader } from '../components/AppHeader';
 import { CreateRoomModal } from '../components/CreateRoomModal';
 import { PageHeading } from '../components/PageHeading';
 import { SectionLoader } from '../components/PageState';
-import { HomeRoomsCard } from '../components/home/HomeRoomsCard';
+import { HomeRooms } from '../components/home/HomeRooms';
 import { useAccount } from '../hooks/useAccount';
 import { useMyRooms } from '../hooks/useRooms';
 
+interface SignedInHomeProps {
+  /** The signed-in user, so each Room card can offer Leave. */
+  userId: string;
+}
+
 /**
- * `/` once signed in (ticket 85_1): a greeting, "Crea Stanza", the user's
- * Rooms split by role, and one line pointing to the Demo. The feature list and
- * the steps are for visitors only.
+ * `/` once signed in (ticket 85_1, variant B): a greeting, "Crea Stanza", the
+ * user's Rooms as the usual Room cards in "as Master" and "as Player" groups,
+ * and one line pointing to the Demo. The feature list and the steps are for
+ * visitors only.
  */
-export function SignedInHome() {
+export function SignedInHome({ userId }: SignedInHomeProps) {
   const { t } = useTranslation();
   const [createOpened, setCreateOpened] = useState(false);
   const account = useAccount(true);
@@ -26,7 +32,7 @@ export function SignedInHome() {
   return (
     <>
       <AppHeader />
-      <Container component="main" size="lg" w="100%" px={{ base: 'sm', sm: 'lg', lg: 'xl' }} py="lg">
+      <Container component="main" size="xl" w="100%" px={{ base: 'sm', sm: 'lg', lg: 'xl' }} py="lg">
         <Stack gap="lg">
           <PageHeading
             title={name ? t('home.greeting', { name }) : t('home.greetingNoName')}
@@ -46,7 +52,9 @@ export function SignedInHome() {
 
           {myRooms.isLoading && <SectionLoader />}
           {myRooms.isError && <Text c="red">{t('rooms.loadError')}</Text>}
-          {myRooms.data && <HomeRoomsCard rooms={myRooms.data} onCreateRoom={() => setCreateOpened(true)} />}
+          {myRooms.data && (
+            <HomeRooms rooms={myRooms.data} currentUserId={userId} onCreateRoom={() => setCreateOpened(true)} />
+          )}
 
           {myRooms.data && myRooms.data.length > 0 && (
             <Group gap="md" wrap="wrap" className="landing-slim">

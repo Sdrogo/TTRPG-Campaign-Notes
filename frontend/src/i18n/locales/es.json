@@ -2399,8 +2399,6 @@
       "all": "Todas las Salas ({{n}})",
       "count_one": "{{count}} Sala",
       "count_other": "{{count}} Salas",
-      "more_one": "+ {{count}} más",
-      "more_other": "+ {{count}} más",
       "archived_one": "{{count}} Sala archivada",
       "archived_other": "{{count}} Salas archivadas",
       "showArchived": "Mostrar",
