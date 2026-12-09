@@ -85,7 +85,7 @@ panel and OBS pages served by the bot behind a Cloudflare tunnel):
    - `GET /bot/v1/rooms/{room_id}/documents?q=&tag=&limit=50&offset=0`: the
      Documents the user sees in that Room (`is_document_visible`, the same
      rule as `GET /rooms/{id}/documents`), as **cards**: id, name, subtitle,
-     visibility, Tags (name, colour, main), description as plain text
+     visibility, Tags (name, category, main), description as plain text
      (Markdown stripped, mentions as names), played-by member name, images
      visible to the user (signed URL, favourite first). `q` matches name and
      subtitle, accents ignored, names starting with `q` first; sorted by name
@@ -128,7 +128,7 @@ panel and OBS pages served by the bot behind a Cloudflare tunnel):
    the card takes the top and the history goes on below it, and the next
    roll removes the card.
 3. **What is drawn**: the Ex Libris card: favourite picture (contain, not
-   cropped), name, subtitle, Tags as coloured chips, description cut to fit
+   cropped), name, subtitle, Tags as chips, description cut to fit
    with "…", "Giocato da ..." when set. Elder Bot's passe-partout style; it
    slides in like a new roll.
 4. **Pictures** keep `img-src 'self'` on the OBS pages: on "Mostra in onda"
