@@ -440,6 +440,12 @@
       "invalidTagIds": "tag_ids może zawierać tylko tagi tego pokoju",
       "invalidDocumentIds": "document_ids może zawierać tylko dokumenty tego pokoju, które widzisz",
       "invalidSelectiveUsers": "selective_user_ids może zawierać tylko członków tego pokoju"
+    },
+    "apiKey": {
+      "name": "Nazwa klucza jest wymagana i może mieć najwyżej {max} znaków",
+      "tooMany": "Możesz mieć najwyżej {max} kluczy: najpierw unieważnij jeden",
+      "notFound": "Nie znaleziono klucza",
+      "invalid": "Nieprawidłowy lub unieważniony klucz"
     }
   },
   "pdf": {

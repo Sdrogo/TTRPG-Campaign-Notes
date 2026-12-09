@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import auth_repo
 from app.db.comments_repo import comment_from_row
 from app.db.models import (
+    ApiKeyRow,
     CommentReactionRow,
     DocumentFileRow,
     DocumentImageRow,
@@ -49,13 +50,15 @@ async def erase_personal_rows(session: AsyncSession, user_id: uuid.UUID) -> None
     Memberships are gone already (left or deleted with their Room); what
     else they wrote stays, with no profile behind it. Ids left in audit
     entries, versions and `created_by` columns no longer lead to anyone
-    once their sign-in identities and sessions are deleted too (here)."""
+    once their sign-in identities and sessions are deleted too (here), and
+    so do their API keys (ticket 89)."""
     await session.execute(
         delete(FriendshipRow).where(
             or_(FriendshipRow.user_low == user_id, FriendshipRow.user_high == user_id)
         )
     )
     for model in (
+        ApiKeyRow,
         FriendCodeRow,
         CommentReactionRow,
         DocumentReadRow,

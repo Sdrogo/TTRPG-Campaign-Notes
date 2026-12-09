@@ -278,6 +278,14 @@ duplication and the History are untouched.
 - **Visibility** is a separate axis from role/Ownership: it governs which members can *see* a given Document, Note, Comment or map (section 8 of `requirements.md`). The Master always sees everything in their Room regardless of visibility (D-01, VR-01).
 - Every mutating endpoint checks role/Ownership **before** applying any change; every read endpoint applies the visibility filter **before** returning any content — see Invariants.
 
+## API keys for apps and bots (ticket 89)
+
+- **Personal, read-only keys**: a user creates up to 5 on the Account page ("Chiavi per app e bot", `POST /account/api-keys`, list and revoke under the same path). A key is `exl_` + 43 base64url characters (32 random bytes), shown once; `api_keys` keeps only its sha256, the first 8 characters, a name, `created_at`, `last_used_at` (written at most once a minute) and `revoked_at`. The rows go with the account (`erase_personal_rows`) and appear in the personal data export (`api_keys`, never the key).
+- **Only `GET /bot/v1/...` takes a key** (`app/auth/api_keys.py::get_key_user_id`, `app/api/bot.py`): `me`, `rooms`, `rooms/{id}/tags`, `rooms/{id}/documents?q=&tag=&limit=&offset=` and `rooms/{id}/documents/{document_id}`. Every other route still reads only our access token, and a key never parses as one, so a key cannot write or reach anything else. 401 `errors.apiKey.invalid` for a missing, malformed, unknown or revoked key; 404 for a Room the owner is not in or a Document they can't see.
+- **The key reads as its owner**: in each Room the owner's Membership and the same filters as the app (`visible_documents`, `get_visible_document`, `get_visible_images_for_documents`; Invariant 1). Documents come as cards (name, subtitle, visibility, Tags, description as plain text cut at 1000 characters with `description_truncated`, played-by name, images with signed links). No Notes, Comments or files.
+- **Limit**: 120 reads a minute per key (`BOT_READ_THROTTLE`, in process memory like the other limits). CORS is not opened: apps call server to server.
+- **Elder Bot** (the product owner's own Discord bot for an OBS scene, separate repository `Sdrogo/elder-bot`) is the first client: its panel stores the key and puts a Document card in its roll box.
+
 ## Backend Message Localization
 
 Added 2026-09-25, spec `context/feature/09_1 - Removing hardcoded strings for backend.md`. Every user-facing string an API response carries (an `HTTPException`'s `detail`) is rendered from a resource file for the caller's locale, instead of being a hardcoded English literal. This is independent of the frontend's own UI language (which is documented on the frontend i18n branch, spec 09): the two don't share a mechanism, only the same shape.

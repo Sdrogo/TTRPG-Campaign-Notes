@@ -440,6 +440,12 @@
       "invalidTagIds": "tag_ids debe contener solo etiquetas de esta sala",
       "invalidDocumentIds": "document_ids debe contener solo documentos de esta sala que puedes ver",
       "invalidSelectiveUsers": "selective_user_ids debe contener solo miembros de esta sala"
+    },
+    "apiKey": {
+      "name": "El nombre de la clave es obligatorio y puede tener como máximo {max} caracteres",
+      "tooMany": "Puedes tener como máximo {max} claves: revoca una primero",
+      "notFound": "Clave no encontrada",
+      "invalid": "Clave no válida o revocada"
     }
   },
   "pdf": {
