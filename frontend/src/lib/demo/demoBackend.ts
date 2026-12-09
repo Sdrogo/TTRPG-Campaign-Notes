@@ -119,6 +119,8 @@ function rawDocument(viewer: Viewer, doc: DemoDocument, detail: boolean) {
       can_delete: canManage || note.author_id === viewer.id,
     })),
     files: [],
+    // Opens the edit form (ticket 87); the Demo refuses the save itself.
+    edit_token: canManage ? 'demo' : null,
   };
 }
 

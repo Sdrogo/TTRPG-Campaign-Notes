@@ -63,17 +63,3 @@ export function toNoteBody(values: NoteFormValues) {
 export function canSubmitNote(values: NoteFormValues): boolean {
   return values.title.trim() !== '';
 }
-
-/**
- * The ids with the one at `index` moved by `delta` places (-1 up, +1 down), or
- * the same order when that would leave the list. Never mutates its input.
- */
-export function moveNote(ids: string[], index: number, delta: -1 | 1): string[] {
-  const target = index + delta;
-  if (target < 0 || target >= ids.length) {
-    return ids;
-  }
-  const next = [...ids];
-  [next[index], next[target]] = [next[target], next[index]];
-  return next;
-}

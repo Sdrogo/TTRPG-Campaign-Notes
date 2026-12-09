@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiFetch } from '../lib/apiClient';
+import { ApiError, apiFetch } from '../lib/apiClient';
+import type { toFullDocumentBody } from '../lib/documentEdit';
 import { toStoredImage } from '../lib/images';
 import type { Document, DocumentVisibility } from '../types/document';
 import type { RawImage } from '../types/image';
@@ -27,6 +28,8 @@ interface RawDocument {
   files?: RawDocumentFile[];
   // Only the list carries it (spec 19b); null for a Document never opened.
   unread_count?: number | null;
+  // Ticket 87: single-Document routes, for Owners and the Master; else null.
+  edit_token?: string | null;
 }
 
 function toDocument(raw: RawDocument): Document {
@@ -47,6 +50,7 @@ function toDocument(raw: RawDocument): Document {
     notes: (raw.notes ?? []).map(toNote),
     files: (raw.files ?? []).map(toDocumentFile),
     unreadCount: raw.unread_count,
+    editToken: raw.edit_token ?? null,
   };
 }
 
@@ -176,23 +180,33 @@ export function useCreateDocument(roomId: string) {
   });
 }
 
-/** Updates a Document's fields, Tags or Selective grants. */
-export function useUpdateDocument(roomId: string, documentId: string) {
+/**
+ * Ticket 87: saves the whole edit form (the Document's fields and every Note
+ * the editor sees) in one all-or-nothing request. Retried by itself when the
+ * network drops (a request that never got an answer), never when the
+ * backend refused it: a 409 means someone saved meanwhile.
+ */
+export function useSaveFullDocument(roomId: string, documentId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: Partial<DocumentInput>) =>
+    mutationFn: async (body: ReturnType<typeof toFullDocumentBody>) =>
       toDocument(
-        await apiFetch<RawDocument>(`/rooms/${roomId}/documents/${documentId}`, {
-          method: 'PATCH',
-          json: toBody(input),
+        await apiFetch<RawDocument>(`/rooms/${roomId}/documents/${documentId}/full`, {
+          method: 'PUT',
+          json: body,
         }),
       ),
-    onSuccess: () => {
+    retry: (failures, error) => !(error instanceof ApiError) && failures < SAVE_RETRIES,
+    onSuccess: (saved) => {
+      queryClient.setQueryData(documentQueryKey(roomId, documentId), saved);
       void queryClient.invalidateQueries({ queryKey: documentsQueryKey(roomId) });
       void queryClient.invalidateQueries({ queryKey: documentQueryKey(roomId, documentId) });
     },
   });
 }
+
+/** How many times a full save is retried after a network error. */
+export const SAVE_RETRIES = 3;
 
 /** Makes a member an Owner of the Document. */
 export function useAddDocumentOwner(roomId: string, documentId: string) {

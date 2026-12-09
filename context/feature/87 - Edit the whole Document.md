@@ -20,11 +20,10 @@
   `phone-conflitto.png`).
 - Companion of ticket 86 (Document columns): in edit mode the columns are
   off, so the form reads top to bottom.
-- **Status: answers received 2026-12-08** (Q2-Q6 below); Q1 asked again
-  with a decision card and settled: one save with retry; mockup in `document-edit-87/`, awaiting the
-  product owner's OK.
+- **Status: BUILT 2026-12-09** (mockup approved with "Sì, parti" on
+  2026-12-09; no migration). Differences from the proposal in "As built".
 
-## Decisions (proposed)
+## Decisions
 
 1. **One edit mode for the whole Document.** "Modifica" opens a single form:
    name, subtitle, description, visibility, Tags (as today), then **every
@@ -86,6 +85,44 @@
   and puts the user's edits back on top, field by field, where the other
   save did not touch the same field), "Annulla". The form stays open
   behind it.
+
+## As built (2026-12-09)
+
+- **Stale check by fingerprint, not by revision** (Decision 5): the
+  history merges saves by the same editor within 10 minutes, so a revision
+  id doesn't move on every save. The Document response carries
+  `edit_token` (Owners and the Master only), a sha256 of what the editor
+  sees: fields, Tags, grants, and the visible Notes in order with their
+  grants and Relational link flag. A change to a Note hidden from the
+  editor is not a conflict (they can neither see nor touch it) and the
+  token reveals nothing about it.
+- **Endpoint** `PUT /rooms/{room}/documents/{id}/full` (Decision 4): new
+  Notes have no id rather than a temporary one; a visible Note missing from
+  the list is deleted. Deletions run before creations, so the 50-Note cap
+  counts after them. Each existing Note is only written in the fields that
+  changed (an untouched one is not rewritten or audited). One revision, one
+  realtime push. 422 `errors.note.invalidList` for a Note named twice or one
+  the editor doesn't see.
+- **Retry**: the form's save retries by itself 3 times (1, 2, 4 s) on a
+  network error only, never on a refusal; the bar says "Connessione persa,
+  nuovo tentativo…" meanwhile. After the last failure the error shows and
+  the form stays open.
+- **Conflict dialog** (Q6): "Qualcuno ha salvato nel frattempo", with who
+  and when from the latest history entry, what each side changed, and
+  "Torna al modulo", "Copia il mio testo" (Markdown: `# name`, subtitle,
+  description, `## Note` sections) and "Ricarica e riapplica". Reapply is
+  field by field against the state the form opened on: a field only you
+  changed keeps yours, one both changed keeps the other save's value and is
+  listed in a yellow alert with "Copia il mio testo" for your version; Notes
+  match by id, yours marked deleted are deleted unless the other save
+  changed them, your new Notes go last, your order wins when the other save
+  kept its order. The token is refreshed, so the next save goes through.
+- **Outside edit mode** "Aggiungi Nota" stays under the Notes and the "⋮"
+  keeps Delete (with its confirmation) and Reveal; only Edit and Move
+  up/down left it. The frontend no longer calls the single Note PATCH and
+  order routes; they stay for other clients.
+- **Demo**: the sample Documents carry an edit token, so the form opens;
+  saving is refused like every write in the Demo.
 
 ## Units
 

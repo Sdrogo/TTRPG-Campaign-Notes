@@ -2411,5 +2411,47 @@
       "emptyPlayerHint": "Du brauchst den Link des Masters",
       "emptyDemo": "Erst einmal umsehen?"
     }
+  },
+  "documentEdit": {
+    "fields": {
+      "name": "Name",
+      "subtitle": "Untertitel",
+      "description": "Beschreibung",
+      "visibility": "Sichtbarkeit",
+      "tagIds": "Tags"
+    },
+    "summary": {
+      "none": "Keine Änderungen",
+      "document": "Dokument geändert",
+      "edited": "Geänderte Notizen: {{count}}",
+      "added": "neu: {{count}}",
+      "deleted": "zu löschen: {{count}}",
+      "reordered": "Reihenfolge geändert"
+    },
+    "notesHeading": "Notizen",
+    "notesHint": "Ziehe ⠿, um die Reihenfolge zu ändern. Änderungen, neue und gelöschte Notizen werden zusammen mit „Änderungen speichern“ gespeichert.",
+    "drag": "Notiz ziehen: {{title}}",
+    "removed": "{{title}}: wird beim Speichern gelöscht",
+    "restore": "Wiederherstellen",
+    "restoreLabel": "Notiz wiederherstellen: {{title}}",
+    "new": "Neu",
+    "untitled": "Notiz ohne Titel",
+    "retrying": "Verbindung verloren, neuer Versuch…",
+    "copied": "Text in die Zwischenablage kopiert",
+    "copyFailed": "Text konnte nicht kopiert werden",
+    "copyMine": "Meinen Text kopieren",
+    "reapply": "Neu laden und erneut anwenden",
+    "reapplied": "Neu geladen: deine Änderungen sind wieder im Formular. Prüfe sie und speichere.",
+    "backToForm": "Zurück zum Formular",
+    "someone": "Jemand",
+    "conflictTitle": "Inzwischen hat jemand gespeichert",
+    "conflictBody": "{{name}} hat dieses Dokument um {{time}} gespeichert, während du es bearbeitet hast. Deine Änderungen sind noch nicht gespeichert und noch im Formular.",
+    "conflictBodyUnknown": "Jemand hat dieses Dokument gespeichert, während du es bearbeitet hast. Deine Änderungen sind noch nicht gespeichert und noch im Formular.",
+    "theyChanged": "{{name}} hat geändert: {{list}}",
+    "youChanged": "Du hast geändert: {{list}}",
+    "reapplyHint": "„Neu laden und erneut anwenden“ lädt die Version von {{name}} und legt deine Änderungen darüber, außer wo ihr beide dasselbe Feld geändert habt: dort bleibt die andere, und du kannst deinen Text kopieren.",
+    "conflictsTitle": "Von beiden geänderte Felder",
+    "conflictsBody": "Hier ist die Version des anderen Speicherns geblieben: {{list}}. Kopiere deinen Text, wenn du einen Teil davon übernehmen willst.",
+    "noteNamed": "Notiz „{{title}}“"
   }
 }
