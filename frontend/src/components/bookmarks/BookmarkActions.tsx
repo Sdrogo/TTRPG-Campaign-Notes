@@ -15,6 +15,7 @@ import { placeKey, stepMove, UNGROUPED, type BookmarkSection } from '../../lib/b
 import { notifyError } from '../../lib/notify';
 import type { Bookmark, BookmarkPlace, Bookmarks } from '../../types/bookmark';
 import { LabeledActionIcon } from '../LabeledActionIcon';
+import { usePanelDialog } from './panelDialogs';
 
 interface BookmarkActionsProps {
   roomId: string;
@@ -45,6 +46,7 @@ export function BookmarkActions({ roomId, bookmark, section, data, onMove, onNew
   const { t } = useTranslation();
   const phone = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
   const [sheet, setSheet] = useState(false);
+  usePanelDialog(sheet);
   const remove = useRemoveBookmark(roomId);
   const up = stepMove(section.bookmarks, bookmark.id, -1);
   const down = stepMove(section.bookmarks, bookmark.id, 1);

@@ -105,6 +105,43 @@ function rollback(queryClient: QueryClient, roomId: string, previous: Bookmarks 
 }
 
 /**
+ * A reordering write (a move of a bookmark, the groups' order), shown at once
+ * and saved in the order made: the writes of a Room share a mutation key and a
+ * scope, so they queue. TanStack runs `onMutate` when a write is made, even
+ * while it waits, so a later write is already on screen when an earlier one is
+ * answered. Only the last write of the queue settles the list: an earlier
+ * answer (which doesn't have the later writes yet) or an earlier failure
+ * (whose snapshot doesn't have them either) would make them jump back. The
+ * last answer is the server's list after every write that went through, an
+ * earlier failed one included; if the last write fails, its snapshot goes
+ * back and the list is read again (`rollback`), which also drops an earlier
+ * failed write still shown.
+ */
+function useReorderWrite<Input>(
+  roomId: string,
+  send: (input: Input) => Promise<RawBookmarks>,
+  change: (data: Bookmarks, input: Input) => Bookmarks,
+) {
+  const queryClient = useQueryClient();
+  const mutationKey = ['rooms', roomId, 'bookmarks', 'reorder'];
+  // Inside a write's own callbacks it still counts itself: 1 means no other is waiting.
+  const isLast = () => queryClient.isMutating({ mutationKey }) === 1;
+  return useMutation({
+    mutationKey,
+    scope: { id: `bookmarks-${roomId}` },
+    mutationFn: async (input: Input) => toBookmarks(await send(input)),
+    onMutate: (input) => optimistic(queryClient, roomId, (data) => change(data, input)),
+    onSuccess: (data) => {
+      if (isLast()) queryClient.setQueryData(bookmarksQueryKey(roomId), data);
+    },
+    // Not last: the later writes stay on screen; the last one settles the list.
+    onError: (_error, _input, context) => {
+      if (isLast()) rollback(queryClient, roomId, context?.previous);
+    },
+  });
+}
+
+/**
  * Bookmarks a Document (AC1), last in no group. Bookmarking it again changes
  * nothing; 409 beyond 200 bookmarks, 404 for a Document the caller can't see.
  */
@@ -141,24 +178,18 @@ export interface BookmarkMove {
 /**
  * Moves a bookmark into a group, out of every group, or inside its place
  * (AC3, AC4, AC8). Shown at once, so a drop never jumps back while the
- * request runs; the moves share a scope, so they are saved in the order made.
+ * request runs, nor when an earlier move is answered (see `useReorderWrite`).
  */
 export function useMoveBookmark(roomId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    scope: { id: `bookmarks-${roomId}` },
-    mutationFn: async ({ bookmarkId, place, beforeId }: BookmarkMove) =>
-      toBookmarks(
-        await apiFetch<RawBookmarks>(`/rooms/${roomId}/bookmarks/${bookmarkId}`, {
-          method: 'PATCH',
-          json: { group_id: place.groupId, in_spotlight: place.spotlight, before_id: beforeId },
-        }),
-      ),
-    onMutate: ({ bookmarkId, place, beforeId }) =>
-      optimistic(queryClient, roomId, (data) => moveLocally(data, bookmarkId, place, beforeId)),
-    onError: (_error, _move, context) => rollback(queryClient, roomId, context?.previous),
-    onSuccess: (data) => queryClient.setQueryData(bookmarksQueryKey(roomId), data),
-  });
+  return useReorderWrite(
+    roomId,
+    ({ bookmarkId, place, beforeId }: BookmarkMove) =>
+      apiFetch<RawBookmarks>(`/rooms/${roomId}/bookmarks/${bookmarkId}`, {
+        method: 'PATCH',
+        json: { group_id: place.groupId, in_spotlight: place.spotlight, before_id: beforeId },
+      }),
+    (data, { bookmarkId, place, beforeId }) => moveLocally(data, bookmarkId, place, beforeId),
+  );
 }
 
 /** A new, empty group after the others (AC4); 422 for a blank name or one over 60 characters, 409 beyond 50. */
@@ -175,23 +206,13 @@ export function useRenameBookmarkGroup(roomId: string) {
   );
 }
 
-/** Puts the caller's groups in a new order (AC4): every group id, once. */
+/** Puts the caller's groups in a new order (AC4): every group id, once; queued with the moves. */
 export function useOrderBookmarkGroups(roomId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    scope: { id: `bookmarks-${roomId}` },
-    mutationFn: async (ids: string[]) =>
-      toBookmarks(
-        await apiFetch<RawBookmarks>(`/rooms/${roomId}/bookmarks/groups/order`, { method: 'PUT', json: { ids } }),
-      ),
-    onMutate: (ids) =>
-      optimistic(queryClient, roomId, (data) => ({
-        ...data,
-        groups: ids.flatMap((id) => data.groups.filter((group) => group.id === id)),
-      })),
-    onError: (_error, _ids, context) => rollback(queryClient, roomId, context?.previous),
-    onSuccess: (data) => queryClient.setQueryData(bookmarksQueryKey(roomId), data),
-  });
+  return useReorderWrite(
+    roomId,
+    (ids: string[]) => apiFetch<RawBookmarks>(`/rooms/${roomId}/bookmarks/groups/order`, { method: 'PUT', json: { ids } }),
+    (data, ids) => ({ ...data, groups: ids.flatMap((id) => data.groups.filter((group) => group.id === id)) }),
+  );
 }
 
 /** Deletes one of the caller's groups (AC4): its bookmarks stay, in no group. */

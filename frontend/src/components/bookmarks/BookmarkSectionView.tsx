@@ -25,6 +25,7 @@ import type { Tag } from '../../types/tag';
 import { LabeledActionIcon } from '../LabeledActionIcon';
 import { BookmarkRow } from './BookmarkRow';
 import { GroupNameField } from './GroupNameField';
+import { usePanelDialog } from './panelDialogs';
 
 interface BookmarkSectionViewProps {
   roomId: string;
@@ -71,6 +72,7 @@ export function BookmarkSectionView({
   const { setNodeRef, isOver } = useDroppable({ id: sectionDropId(section.key), disabled: !draggable });
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  usePanelDialog(deleting);
   const rename = useRenameBookmarkGroup(roomId);
   const order = useOrderBookmarkGroups(roomId);
   const remove = useDeleteBookmarkGroup(roomId);

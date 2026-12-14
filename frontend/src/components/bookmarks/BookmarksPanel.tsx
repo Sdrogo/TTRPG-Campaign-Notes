@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Alert, Button, Drawer, Group, Skeleton, Stack, Text, Title } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { ArrowsDownUpIcon, BookmarksSimpleIcon } from '@phosphor-icons/react';
@@ -9,6 +9,7 @@ import { useReadOnly } from '../../hooks/useViewAs';
 import { EmptyState } from '../EmptyState';
 import { LabeledActionIcon } from '../LabeledActionIcon';
 import { BookmarkList } from './BookmarkList';
+import { PanelDialogsContext } from './panelDialogs';
 
 interface BookmarksPanelProps {
   roomId: string;
@@ -30,6 +31,9 @@ export function BookmarksPanel({ roomId, opened, onClose }: BookmarksPanelProps)
   const phone = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
   const readOnly = useReadOnly();
   const [reordering, setReordering] = useState(false);
+  // Dialogs open inside the panel: Escape closes those, not the panel.
+  const [dialogs, setDialogs] = useState(0);
+  const reportDialog = useCallback((change: 1 | -1) => setDialogs((count) => count + change), []);
   // The same cached list the content reads: "Riordina" only once there is
   // something to reorder (not while loading, on an error or when empty).
   const bookmarks = useBookmarks(roomId, opened);
@@ -40,7 +44,13 @@ export function BookmarksPanel({ roomId, opened, onClose }: BookmarksPanelProps)
   };
 
   return (
-    <Drawer.Root opened={opened} onClose={close} position="right" size={phone ? '100%' : 340}>
+    <Drawer.Root
+      opened={opened}
+      onClose={close}
+      closeOnEscape={dialogs === 0}
+      position="right"
+      size={phone ? '100%' : 340}
+    >
       <Drawer.Overlay />
       <Drawer.Content aria-label={t('bookmarks.title')}>
         <Drawer.Header className="bookmarks-header">
@@ -70,7 +80,9 @@ export function BookmarksPanel({ roomId, opened, onClose }: BookmarksPanelProps)
         </Drawer.Header>
         <Drawer.Body px="xs">
           {opened && (
-            <PanelContent roomId={roomId} reordering={reordering} readOnly={readOnly} onNavigate={close} />
+            <PanelDialogsContext.Provider value={reportDialog}>
+              <PanelContent roomId={roomId} reordering={reordering} readOnly={readOnly} onNavigate={close} />
+            </PanelDialogsContext.Provider>
           )}
         </Drawer.Body>
       </Drawer.Content>

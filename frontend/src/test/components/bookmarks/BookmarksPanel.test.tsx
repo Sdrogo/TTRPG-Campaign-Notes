@@ -337,7 +337,7 @@ describe("a row's menu", () => {
   // On a phone the same entries open in a sheet from the bottom.
   it('opens as a bottom sheet on a phone', async () => {
     restoreMedia = matchMediaQueries(['(max-width: 48em)']);
-    const { user } = renderPanel();
+    const { user, onClose } = renderPanel();
     await openMenu(user, 'Doc a1');
     const sheet = screen.getByRole('dialog', { name: 'Doc a1' });
     // QA of #450: a short sheet with a grab handle, not the whole screen.
@@ -354,6 +354,8 @@ describe("a row's menu", () => {
     await openMenu(user, 'Doc a1');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Doc a1' })).toBeNull());
+    // Esc closes the sheet only, not the panel under it.
+    expect(onClose).not.toHaveBeenCalled();
     await openMenu(user, 'Doc a1');
     await user.click(within(screen.getByRole('dialog', { name: 'Doc a1' })).getByRole('button', { name: 'Togli dai segnalibri' }));
     expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/bookmarks/a1', { method: 'DELETE' });
@@ -399,7 +401,7 @@ describe('the groups', () => {
 
   // AC4: deleting a group keeps its bookmarks, in no group.
   it('deletes a group after saying its bookmarks stay', async () => {
-    const { user } = renderPanel();
+    const { user, onClose } = renderPanel();
     await openGroupMenu(user, 'Barovia');
     await user.click(screen.getByRole('menuitem', { name: 'Elimina gruppo' }));
     const dialog = screen.getByRole('dialog', { name: 'Eliminare il gruppo «Barovia»?' });
@@ -411,6 +413,8 @@ describe('the groups', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Elimina gruppo' }));
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /Eliminare il gruppo/ })).toBeNull());
+    // QA of #450: Esc closes the confirm only, not the panel around it.
+    expect(onClose).not.toHaveBeenCalled();
     expect(calls('DELETE')).toEqual([]);
 
     await openGroupMenu(user, 'Indagini');

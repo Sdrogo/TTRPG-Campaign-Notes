@@ -1,4 +1,5 @@
 import { waitFor } from '@testing-library/react';
+import type { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '../../lib/apiClient';
 import type { RoomEvent } from '../../lib/roomEvents';
@@ -167,6 +168,67 @@ describe('useMoveBookmark', () => {
     fail(new Error('boom'));
     await waitFor(() => expect(result.current.hook.isError).toBe(true));
     expect(queryClient.getQueryData<Bookmarks>(KEY)?.bookmarks.map((b) => b.id)).toEqual(['b1', 'b2', 'b3']);
+  });
+
+  // Code review of #450: TanStack runs onMutate when a move is made, even while
+  // it waits behind another, so the second move is on screen before the first
+  // is answered; neither the first answer nor a first failure may undo it.
+  describe('two moves in a row', () => {
+    const ids = (queryClient: QueryClient) => queryClient.getQueryData<Bookmarks>(KEY)!.bookmarks.map((b) => b.id);
+
+    function deferred() {
+      let resolve: (value: unknown) => void = () => {};
+      let reject: (error: Error) => void = () => {};
+      const promise = new Promise((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    }
+
+    async function twoMoves() {
+      const first = deferred();
+      const second = deferred();
+      fetchMock.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+      const rendered = renderWithList(() => useMoveBookmark('room-1'));
+      rendered.queryClient.setQueryData(KEY, LIST);
+      const ungrouped = { groupId: null, spotlight: false };
+      rendered.result.current.hook.mutate({ bookmarkId: 'b3', place: ungrouped, beforeId: 'b1' });
+      rendered.result.current.hook.mutate({ bookmarkId: 'b2', place: ungrouped, beforeId: 'b3' });
+      // Both on screen at once; the second waits for the first to be answered.
+      await waitFor(() => expect(ids(rendered.queryClient)).toEqual(['b2', 'b3', 'b1']));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      return { ...rendered, first, second };
+    }
+
+    it('keeps the second move on screen when the first is answered', async () => {
+      const { queryClient, first, second } = await twoMoves();
+      first.resolve(raw([{ id: 'b3' }, { id: 'b1' }, { id: 'b2' }]));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      expect(fetchMock).toHaveBeenLastCalledWith('/rooms/room-1/bookmarks/b2', {
+        method: 'PATCH',
+        json: { group_id: null, in_spotlight: false, before_id: 'b3' },
+      });
+      expect(ids(queryClient)).toEqual(['b2', 'b3', 'b1']);
+
+      // The last answer settles the list.
+      second.resolve(raw([{ id: 'b2' }, { id: 'b1' }, { id: 'b3' }]));
+      await waitFor(() => expect(ids(queryClient)).toEqual(['b2', 'b1', 'b3']));
+    });
+
+    it('keeps the second move on screen when the first fails, then shows what the server has', async () => {
+      const { queryClient, result, first, second } = await twoMoves();
+      first.reject(new Error('boom'));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      // No flash back to the list from before the second move.
+      expect(ids(queryClient)).toEqual(['b2', 'b3', 'b1']);
+
+      // The server never got the first move: its answer to the second is the truth.
+      // (b2 before b3 on the unmoved list changes nothing.)
+      second.resolve(raw([{ id: 'b1' }, { id: 'b2' }, { id: 'b3' }]));
+      await waitFor(() => expect(result.current.hook.isSuccess).toBe(true));
+      expect(ids(queryClient)).toEqual(['b1', 'b2', 'b3']);
+    });
   });
 
   it('sends the move even with nothing cached yet', async () => {

@@ -762,7 +762,9 @@ color per icon.
   "Remove" in `danger`; on a phone the same entries open in a short bottom
   sheet (`.bookmark-sheet`: as tall as its entries, at most 85dvh, rounded
   top, a grab handle) over the dimmed panel. The group ⋯ menu has no exit
-  animation, so it is gone when the delete confirm opens.
+  animation, so it is gone when the delete confirm opens. Esc closes only the
+  innermost dialog (the confirm or the sheet), not the panel under it
+  (`panelDialogs.ts`).
 - **Drag** (`@dnd-kit/sortable`, same `SortableItem`/`DragHandle` as the
   landing): on a mouse, rows drag at once by their handle (5 px); on a touch
   screen only in "Reorder" mode, where the rows stop being links, the ⋯ menus
