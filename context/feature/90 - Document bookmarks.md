@@ -16,23 +16,30 @@
   Document, is not content of the Room and is never seen by anyone else.
 - Mockup: `/mnt/project-files/bookmarks-90/` (`index.html`, desktop and
   phone screenshots: the panel, adding a bookmark, groups, reordering).
-- **Status: proposal, awaiting the product owner's answers to Q1-Q6.**
-  The Decisions below are the defaults that get built if confirmed.
+- Placement variants for the list (Q3): `/mnt/project-files/bookmarks-90/posizione/`
+  (A-F, desktop and phone each, `index.html` shows them side by side).
+- **Status: Q1, Q2, Q4, Q5, Q6 answered by the product owner on
+  2026-12-14 (see Answers); Q1 added "In evidenza dal Master" (Decision
+  13). Q3 (where the list lives) is open: the product owner wants to
+  choose among the variants A-F.**
 
 ## Decisions (proposed)
 
 1. **Personal, per Room.** Every member (Master, Players, Administrator)
    keeps their own bookmarks in each Room; nobody else sees them, the
    Master included. They follow the user to every device (stored in the
-   database, not in `localStorage`). (Q1)
+   database, not in `localStorage`). On top of that, the Master can put a
+   Document **in evidence** for Players (Decision 13). (Q1, answered)
 2. **Only what the user sees.** A bookmark lists a Document only while the
    user may see it (VR-01…VR-11, checked on every read). A Document that
    becomes hidden from them disappears from the list **without** the
    bookmark being deleted, and comes back if it is shown again, so the list
    never reveals that a hidden Document exists (no placeholder, no count).
    A deleted Document deletes its bookmarks. Leaving or being removed from
-   a Room deletes one's bookmarks and groups in it. (Q2)
-3. **Where the list lives: a "Segnalibri" button in the Room top bar**, on
+   a Room deletes one's bookmarks and groups in it. (Q2, answered: hide,
+   never delete)
+3. **Where the list lives (Q3, open; variant A is described here, the
+   others are in "Placement variants")**: a "Segnalibri" button in the Room top bar, on
    every Room page (landing, Sections, Documents, a Document, maps,
    Session 0, Clocks, Glossary, Tools), right beside "Cerca": from `md` a
    `default` Button with a bookmark icon and the count, below `md` a
@@ -66,7 +73,7 @@
    toast on error); no Save button.
 6. **Groups**: one level (no groups inside groups), a name ≤60 characters,
    unique per user and Room (case-insensitive), an optional color from the
-   user's palette (spec 78) as a dot beside the name (Q4). A bookmark sits
+   user's palette (spec 78) as a dot beside the name (Q4, answered: yes). A bookmark sits
    in at most one group. Deleting a group asks "Elimina gruppo" with a
    choice: **move its bookmarks to "Nessun gruppo"** (default) or remove
    them too.
@@ -80,11 +87,13 @@
    - **Split pane** heading: the same toggle.
    - **Document cards** (Documents page, Section blocks): "Aggiungi ai
      segnalibri" in the card's ⋮, and a small filled bookmark in the
-     card's corner when it is bookmarked (Q5).
+     card's corner when it is bookmarked (Q5, answered: yes).
    - **The panel** itself: "+ Aggiungi questo Documento" and the ⋮
      "Rimuovi segnalibro".
 8. **Limits**: 200 bookmarks and 30 groups per user per Room (409 beyond,
-   "Hai raggiunto il limite di 200 segnalibri in questa Stanza"). (Q6)
+   "Hai raggiunto il limite di 200 segnalibri in questa Stanza"). The group
+   "In evidenza dal Master" does not count towards the 30 groups. (Q6,
+   answered: fine)
 9. **View as** (spec 22): the panel shows the Master's own bookmarks,
    filtered by what the viewed Player sees, read only (no add, move or
    remove while viewing as someone else).
@@ -98,6 +107,52 @@
     added on the phone shows on the laptop. A Document that becomes hidden
     or is deleted drops out at the next read; the push events that already
     reload Documents also invalidate the bookmarks query.
+13. **"In evidenza dal Master"** (product owner, 2026-12-14: "Il master
+    potrebbe avere un ulteriore opzione di mettere in evidenza un Npc a uno
+    o tutti i suoi giocatori. Questo finisce in un gruppo particolare dei
+    segnalibri, l'utente poi può riorganizzarlo come vuole e smettere di
+    seguirlo se vuole, indipendentemente dal master.")
+    - **Who and what**: the Master (not an Administrator who is not the
+      Master) can put **any Document** they see in evidence, usually an
+      NPC, from the Document's Actions menu, "Metti in evidenza…", and
+      from the card's ⋮.
+    - **To whom**: a dialog with "Tutti i giocatori" (default) or a choice
+      of Players (checkboxes, the same member list as Selective
+      visibility). A Player who cannot see the Document is shown greyed
+      out with "Non vede questo Documento" and cannot be picked; "Tutti i
+      giocatori" means the Players who see it now.
+    - **What a Player gets**: a bookmark in a special group **"In evidenza
+      dal Master"** (★ instead of the color dot, at the top of the list),
+      created the first time something is put in evidence for them. The
+      bookmark is then **theirs**: they can move it into any group, reorder
+      it, and remove it ("Smetti di seguire"); the group itself can be
+      folded and moved, not renamed or deleted, and hides itself when
+      empty. Nothing the Player does is reported back to the Master.
+    - **New**: a bookmark the Master put in evidence and the Player has not
+      opened yet carries a small "Nuovo" badge, and the top bar button
+      shows a dot, until the Player opens the panel.
+    - **Already bookmarked**: if the Player already has that Document
+      bookmarked, nothing moves; it only gets the "Nuovo" badge.
+    - **Again after "Smetti di seguire"**: a new "Metti in evidenza" by the
+      Master adds it again (it is a new, deliberate action); there is no
+      automatic re-adding otherwise.
+    - **Visibility**: the bookmark follows Decision 2 like any other: if
+      the Document is later hidden from the Player it disappears and comes
+      back when shown again. A Player who did not see the Document at the
+      time gets nothing, even if they see it later.
+    - **The Master's view**: the dialog lists for whom the Document is
+      currently in evidence ("In evidenza per: Marco, Giulia"), from the
+      Master's own record, and a "Togli evidenza" per Player or for all.
+      "Togli evidenza" removes the bookmark only where it is still in the
+      "In evidenza dal Master" group (the Player has not filed it
+      elsewhere); a bookmark the Player moved stays, since it is now their
+      choice.
+    - **Not a notification** outside the app (no email, no push), and not
+      in the Room's export.
+    - **View as** a Player shows that Player's "In evidenza" group as they
+      would see it, read only, so the Master can check it (the rest of the
+      Player's personal bookmarks stay private: shown are only the
+      Master's own bookmarks filtered, per Decision 9, plus this group).
 12. **Demo** (spec 45): works in the browser over the sample Room, nothing
     saved, with two sample groups ("Sessione 12", "PNG ricorrenti") so the
     tour can point at it (one new tour step after the search).
@@ -117,6 +172,13 @@
 - Both backend-only (RLS + deny policy, like every table); index on
   `(room_id, user_id)`. Removing a member deletes their rows in that Room
   (in the same transaction as the membership).
+
+- `document_highlights`: `id`, `room_id`, `document_id` (cascade),
+  `user_id` (the Player), `created_by` (the Master), `created_at`. Unique
+  `(document_id, user_id)`. The Master's record of "in evidence for whom".
+- `bookmark_groups.kind`: `custom` (default) or `master` (one per user and
+  Room at most: the "In evidenza dal Master" group); `document_bookmarks`
+  gains `from_master` (bool) and `seen_at` (nullable, for "Nuovo").
 
 ### API (`app/api/bookmarks.py`, rules in `app/domain/bookmarks.py`)
 
@@ -140,6 +202,14 @@ Every route is for the caller's own bookmarks in a Room they belong to.
   bookmark keeps its group and its slot (the same rule as
   `plan_note_order`), so the call neither needs nor reveals it. 422 for a
   missing, foreign or repeated id.
+- `GET/PUT /rooms/{id}/documents/{doc}/highlight` (Master only, 403
+  otherwise; 404 for a hidden Document): read and set the Players it is in
+  evidence for (`{user_ids}` or `{all_players: true}`); 422 for a user who
+  is not a Player of the Room or does not see the Document. Adding writes
+  the Player's bookmark in their `master` group (created if missing);
+  removing deletes it only if it is still in that group.
+- `POST /rooms/{id}/bookmarks/seen`: marks the caller's "Nuovo" bookmarks
+  as seen when the panel opens.
 - `DocumentResponse` / `DocumentDetailResponse` gain `bookmarked: bool`
   for the caller (one extra query on the list, for the card's corner).
 - GDPR export: a `bookmarks` section per Room (group names, and the
@@ -161,23 +231,26 @@ Every route is for the caller's own bookmarks in a Room they belong to.
 - 90_1 Backend: migration, domain rules (cap, layout plan, hidden
   bookmarks keep their slot), routes, `bookmarked` on Documents, member
   removal and account deletion, GDPR export; tests.
-- 90_2 Frontend: top bar button and Drawer, toggle on the Document page and
+- 90_2 Frontend: the list where Q3 puts it, toggle on the Document page and
   split pane, card ⋮ and corner mark, groups, drag and drop with the
   phone fallback, View as read-only, Demo data and tour step; tests.
-- 90_3 Docs: `ui-context.md` (top bar, Document heading, the panel),
+- 90_3 "In evidenza dal Master": `document_highlights`, the highlight
+  routes, the Master dialog, the special group, "Nuovo" badge and dot,
+  View as; tests. Built in the same session as 90_1/90_2.
+- 90_4 Docs: `ui-context.md` (top bar, Document heading, the panel),
   `architecture.md` (tables, routes), progress tracker; a proposed
   `requirements.md` change (below) only if the product owner asks.
 
-Estimated build time (Claude): one session, about 3-4 hours for all three
-units, plus the product owner's review on staging.
+Estimated build time (Claude): one session, about 4-5 hours for all
+units (the highlight adds about an hour), plus the product owner's review on staging.
 
 ## Not in scope
 
 - Bookmarking anything other than a Document (maps, Sections, Notes,
   Glossary terms, Clocks). The tables are per Document; a later ticket can
   add a `target_kind` if wanted.
-- Bookmarks shared with the table or set by the Master for everyone (Q1
-  option B).
+- Bookmarks the Master sets and the Players cannot remove (product owner
+  chose "In evidenza", which the Player owns once received).
 - Bookmarks across Rooms (a list on the home page).
 - Notes on a bookmark, or a bookmark that points at a Note inside a
   Document (`#note-…`).
@@ -191,25 +264,44 @@ units, plus the product owner's review on staging.
   any Room page, reorder them and gather them in groups (D-54)." New UC
   for the Master preparing a session's bookmarks.
 
-## Open questions (for the product owner)
+## Answers (product owner, 2026-12-14)
 
-- **Q1 Personal or shared?** Proposed: personal only (A). Alternatives: (B)
-  personal plus "Segnalibri della Stanza" set by the Master and seen by
-  every member who sees the Document; (C) personal, with a group the
-  Master can share with the Players.
-- **Q2 A Document that becomes hidden**: proposed, it disappears silently
-  and comes back if shown again. Alternative: the bookmark is deleted.
-- **Q3 Where the list lives**: proposed, a "Segnalibri" button in the top
-  bar opening a right-hand Drawer (mockup A). Alternatives: (B) a tab on
-  the right edge mirroring the Room Index tab on the left; (C) a
-  "Segnalibri" block at the top of the Room Index card (one panel, but
-  the Index must then appear on every Room page, Document and maps
-  included).
-- **Q4 Group color**: a colored dot per group, yes or no (proposed: yes,
-  optional).
-- **Q5 Bookmark mark on Document cards**: proposed yes (small, in the
-  corner). Alternative: only in the ⋮.
-- **Q6 Limits**: 200 bookmarks and 30 groups per user per Room, fine?
+- Q1: personal, plus the Master's "In evidenza" for one or all Players
+  (Decision 13).
+- Q2: hide automatically by the visibility rules, never delete; show again
+  as soon as the visibility lets them see it.
+- Q4: yes, an optional group color.
+- Q5: yes, the small mark on bookmarked cards.
+- Q6: 200 bookmarks and 30 groups per user per Room are fine.
+- Q3: open, the product owner wants to see several mockups first.
+
+## Placement variants (Q3, open)
+
+Mockups in `/mnt/project-files/bookmarks-90/posizione/` (`A-desktop.png`,
+`A-phone.png`, ... `F-phone.png`).
+
+- **A. Top bar button + right panel** (described in Decision 3): button
+  "Segnalibri" beside "Cerca", a panel over the page on the right, full
+  screen on a phone. Always in the same place; covers the page while open.
+- **B. Right-edge tab**: a twin of the Room Index tab, on the right
+  edge (Index = where to go in the Room, Bookmarks = my Documents). No new
+  top bar item; on a phone two icon tabs on the edges, and on map pages it
+  meets the split pane.
+- **C. Inside the Room Index**: one left panel with two tabs, "Indice" and
+  "Segnalibri", remembering the last one; the Index tab then shows on every
+  Room page (Document and maps included, which today have none). One place
+  for navigation; narrow (260-300px) and one more click.
+- **D. Docked column on desktop + bottom sheet on a phone**: from 1200px
+  the list stays open beside the page as a 280px column (toggled by the top
+  bar button, remembered per account); below 1200px it is A's panel, on a
+  phone a sheet from the bottom. Best during play; takes width from the
+  Document columns (ticket 86) and the maps.
+- **E. Shortcut bar**: a row of chips under the top bar, like a browser's
+  bookmarks bar, groups as drop-downs, "+N" for the overflow, a ▾ for the
+  full list. Zero clicks to jump; 46px on every page.
+- **F. Floating button**: a round button bottom right opening a floating
+  panel (a sheet on a phone). Near the thumb on a phone; covers content
+  ("Aggiungi Nota", map controls) and is new to the app's style.
 
 ## Tests
 
@@ -222,6 +314,12 @@ units, plus the product owner's review on staging.
   editable (404); deleting a group moves or removes its bookmarks; leaving
   the Room and deleting the account remove the rows; the GDPR export
   carries them and leaves out a bookmark whose Document is now hidden; `bookmarked` on the Documents list.
+- Highlight: only the Master; "Tutti i giocatori" skips Players who
+  can't see the Document; a Player's bookmark lands in "In evidenza dal
+  Master" with "Nuovo"; already bookmarked does not move; the Player can
+  move and remove it; "Togli evidenza" removes it only while still in the
+  group; a Player's moved bookmark survives; another Player never sees
+  whom else it went to.
 - Frontend: toggle on the Document page and in the split pane; the
   popover files a new bookmark in a group; the Drawer from every Room page
   and `Alt+B`; drag and drop and the "Sposta in…" fallback save the
