@@ -20,7 +20,7 @@
   (A-F, desktop and phone each, `index.html` shows them side by side).
 - **Status: Q1, Q2, Q4, Q5, Q6 answered by the product owner on
   2026-12-14 (see Answers); Q1 added "In evidenza dal Master" (Decision
-  13). Q3 (where the list lives) is open: the product owner wants to
+  12). Q3 (where the list lives) is open: the product owner wants to
   choose among the variants A-F.**
 
 ## Decisions (proposed)
