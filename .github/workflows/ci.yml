@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main, staging]
+  # "Run workflow" on the CI page: always the full run.
+  workflow_dispatch:
 
 # A newer push to the same branch makes the running check irrelevant.
 concurrency:
@@ -14,9 +16,76 @@ permissions:
   contents: read
 
 jobs:
+  # Ticket #448: a run starts only the jobs for what it changes. frontend/
+  # starts the Frontend jobs, backend/ the Backend ones and the image, and
+  # either of them or deploy/ the Security checks; documentation (context/,
+  # *.md, .claude/, the other workflows) starts nothing. Everything runs on
+  # a pull request into main (the release), a push to main (it deploys
+  # production), "Run workflow", or when the CI itself changes. The rules are
+  # in .github/scripts/ci-changes.sh.
+  #
+  # The jobs below are switched with a job `if:`, never a workflow `paths:`
+  # filter: a skipped job reports "Skipped", which counts as passing for a
+  # required check, while a workflow that never starts leaves a required
+  # check waiting forever. A run whose jobs are skipped still ends with
+  # `success`, so the staging deploy after a merge starts as before.
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    outputs:
+      frontend: ${{ steps.areas.outputs.frontend }}
+      backend: ${{ steps.areas.outputs.backend }}
+      image: ${{ steps.areas.outputs.image }}
+      security: ${{ steps.areas.outputs.security }}
+
+    steps:
+      # On a pull request this is GitHub's merge of the PR into its base:
+      # the first parent is the base branch, so HEAD^1..HEAD is everything
+      # the PR brings, as deploy-vps.yml reads a merge.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Test the rules
+        run: bash .github/scripts/ci-changes.test.sh
+
+      - name: Find the areas that changed
+        id: areas
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          REF_NAME: ${{ github.ref_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          reason=""
+          case "$EVENT" in
+            workflow_dispatch) reason="started by hand" ;;
+            pull_request) [ "$BASE_REF" != main ] || reason="pull request into main (release)" ;;
+            push) [ "$REF_NAME" != main ] || reason="push to main" ;;
+            *) reason="event $EVENT" ;;
+          esac
+          files=""
+          if [ -z "$reason" ]; then
+            if [ "$EVENT" = pull_request ]; then
+              files="$(git diff --name-only HEAD^1 HEAD)" || reason="could not list the changed files"
+            elif [ -z "$BEFORE" ] || [ -z "${BEFORE//0/}" ]; then
+              reason="no previous commit to compare with"
+            elif git fetch --no-tags --depth=1 origin "$BEFORE"; then
+              # Two trees, no history needed: everything the push brought.
+              files="$(git diff --name-only "$BEFORE" HEAD)" || reason="could not list the changed files"
+            else
+              reason="could not fetch the previous commit"
+            fi
+          fi
+          printf 'changed files:\n%s\n' "$files"
+          printf '%s\n' "$files" | bash .github/scripts/ci-changes.sh "$reason"
+
   # Lint, type-check and build once; the tests run in the shards below.
   frontend:
     name: Frontend
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -52,6 +121,8 @@ jobs:
   # merges them, so the 100% gate still applies to the whole suite.
   frontend-tests:
     name: Frontend tests (${{ matrix.shard }}/4)
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -97,8 +168,9 @@ jobs:
   # is versioned with the code rather than buried in this workflow.
   frontend-coverage:
     name: Frontend coverage
-    needs: frontend-tests
-    if: ${{ !cancelled() }}
+    needs: [changes, frontend-tests]
+    # Not on its own when the shards were skipped: it would find no reports.
+    if: ${{ !cancelled() && needs.changes.outputs.frontend == 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -138,6 +210,8 @@ jobs:
   # Lint and type-check once; the tests run in the shards below.
   backend:
     name: Backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -182,6 +256,8 @@ jobs:
   # whole suite.
   backend-tests:
     name: Backend tests (${{ matrix.shard }}/4)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -285,8 +361,8 @@ jobs:
   # uncovered, so it fails here too.
   backend-coverage:
     name: Backend coverage
-    needs: backend-tests
-    if: ${{ !cancelled() }}
+    needs: [changes, backend-tests]
+    if: ${{ !cancelled() && needs.changes.outputs.backend == 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -350,6 +426,8 @@ jobs:
   # the image is good before a service is pointed at it.
   docker:
     name: Backend image
+    needs: changes
+    if: needs.changes.outputs.image == 'true'
     runs-on: ubuntu-latest
 
     steps:
@@ -415,6 +493,8 @@ jobs:
   # saying why and until when.
   security:
     name: Security checks
+    needs: changes
+    if: needs.changes.outputs.security == 'true'
     runs-on: ubuntu-latest
 
     steps:

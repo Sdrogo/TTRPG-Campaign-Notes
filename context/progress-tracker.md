@@ -22,6 +22,7 @@ Full history is archived; read it only when you need that detail:
 
 ## Current Status (2026-12-14)
 
+- **2026-12-14 CI runs only what changed** (#448): a `Changes` job turns on the Frontend jobs for `frontend/`, the Backend jobs and image for `backend/`, Security checks for either or `deploy/`; docs-only PRs run no tests. PRs into `main`, pushes to `main`, "Run workflow" and CI changes run everything. See architecture.md → Continuous Integration.
 - **2026-12-14 virtual studio** (PR #446): work now flows through role agents (`.claude/agents/`, commands `/ticket`, `/design`, `/implement`, `/qa`, `/security`, project skills in `.claude/skills/`) and GitHub issues with `status:`/`qa:`/`security:` labels; see `studio-workflow.md`. New tickets are issues; `context/feature/` is the archive up to 89. The agents' dashboard is a separate repository, reached through `.claude/studio-status.sh` (no-op without it).
 - **2026-12-14 local dev environment** (PR #446): dev is Postgres 17.12 + Garage in Docker on the product owner's machine (`deploy/dev/`), replacing the `.env.dev` that pointed at the deleted Supabase project. `bash deploy/dev/setup.sh` sets it up; backend commands against dev go only through `deploy/dev/with-dev-env.sh`, which never reads `backend/.env` and clears settings inherited from the shell. Verified end to end (migrations to head, upload served by Garage, GitHub sign-in with a dev OAuth app).
 - **Built**: features 01 to 80 (27b, 46b-d, 47b, 57b/c, 62b/c, 77b, 79c included);

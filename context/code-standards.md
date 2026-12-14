@@ -302,7 +302,11 @@ pytest, split by what a test needs rather than by what it covers.
   (the *Migration label* check fails without it); merged into `staging`,
   the staging deploy runs it first. Migrations stay backward compatible:
   the old backend serves while they run.
-- CI runs on every pull request and on pushes to `main` and `staging`.
+- CI runs on every pull request and on pushes to `main` and `staging`,
+  but only the jobs for what changed (`frontend/`, `backend/`, `deploy/`;
+  documentation runs nothing). Pull requests into `main` and pushes to
+  `main` always run everything (ticket #448, `architecture.md` →
+  Continuous Integration).
 - Claude reviews every non-draft pull request into `staging`
   automatically (`.github/workflows/claude-code-review.yml`, replacing
   CodeRabbit since 2026-10-02) and posts inline findings plus a summary.
