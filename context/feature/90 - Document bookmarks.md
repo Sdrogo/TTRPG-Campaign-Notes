@@ -29,7 +29,7 @@
    keeps their own bookmarks in each Room; nobody else sees them, the
    Master included. They follow the user to every device (stored in the
    database, not in `localStorage`). On top of that, the Master can put a
-   Document **in evidence** for Players (Decision 13). (Q1, answered)
+   Document **in evidence** for Players (Decision 12). (Q1, answered)
 2. **Only what the user sees.** A bookmark lists a Document only while the
    user may see it (VR-01…VR-11, checked on every read). A Document that
    becomes hidden from them disappears from the list **without** the
@@ -107,7 +107,7 @@
     added on the phone shows on the laptop. A Document that becomes hidden
     or is deleted drops out at the next read; the push events that already
     reload Documents also invalidate the bookmarks query.
-13. **"In evidenza dal Master"** (product owner, 2026-12-14: "Il master
+12. **"In evidenza dal Master"** (product owner, 2026-12-14: "Il master
     potrebbe avere un ulteriore opzione di mettere in evidenza un Npc a uno
     o tutti i suoi giocatori. Questo finisce in un gruppo particolare dei
     segnalibri, l'utente poi può riorganizzarlo come vuole e smettere di
@@ -153,7 +153,7 @@
       would see it, read only, so the Master can check it (the rest of the
       Player's personal bookmarks stay private: shown are only the
       Master's own bookmarks filtered, per Decision 9, plus this group).
-12. **Demo** (spec 45): works in the browser over the sample Room, nothing
+13. **Demo** (spec 45): works in the browser over the sample Room, nothing
     saved, with two sample groups ("Sessione 12", "PNG ricorrenti") so the
     tour can point at it (one new tour step after the search).
 
@@ -267,7 +267,7 @@ units (the highlight adds about an hour), plus the product owner's review on sta
 ## Answers (product owner, 2026-12-14)
 
 - Q1: personal, plus the Master's "In evidenza" for one or all Players
-  (Decision 13).
+  (Decision 12).
 - Q2: hide automatically by the visibility rules, never delete; show again
   as soon as the visibility lets them see it.
 - Q4: yes, an optional group color.
