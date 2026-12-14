@@ -808,6 +808,19 @@ function build(lang: Lang): DemoData {
       group_position: 1,
       decisive_label: t('Every debt falls due', 'Ogni debito scade'),
       consequence: t('The whole city owes her', 'Tutta la città le deve qualcosa'),
+      // #452: a description and steps, so the details panel has something to read.
+      description: t(
+        'The Collector wants the **Ledger** before dawn. Every mark is a debtor she calls in: a favour collected, a door that opens for her.\n\n*Shock* marks the blows the coterie takes from her debtors.',
+        "La Collezionista vuole il **Registro** prima dell'alba. Ogni segno è un debitore che lei richiama: un favore riscosso, una porta che si apre per lei.\n\n*Shock* segna i colpi che la coterie subisce per mano dei suoi debitori.",
+      ),
+      stage_labels: [
+        t('A favour collected', 'Un favore riscosso'),
+        t('The first debtor gives in', 'Il primo debitore cede'),
+        t("Shinjuku's doors open", 'Le porte di Shinjuku si aprono'),
+        t('Kenji owes her his life', 'Kenji le deve la vita'),
+        t('The Court falls silent', 'La Corte tace'),
+        t('Every debt falls due', 'Ogni debito scade'),
+      ],
     }),
     clock(DEMO_CLOCK.tide, t('Dawn approaches', "L'alba si avvicina"), 6, 'gold', [null, null], {
       stage_labels: [

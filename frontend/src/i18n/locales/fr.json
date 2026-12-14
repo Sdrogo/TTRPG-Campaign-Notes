@@ -2052,9 +2052,10 @@
     "editProposal": "Ouvrir et modifier",
     "openProposal": "Ouvrir l'horloge",
     "lists": {
-      "proposed": "Proposées",
       "finished": "Fermées et non advenues",
-      "archived": "Archivées"
+      "archived": "Archivées",
+      "finishedHint": "Rouvrez-les d'ici ou archivez-les",
+      "archivedHint": "Hors jeu, conservées"
     },
     "state": {
       "proposed": "Proposée",
@@ -2101,11 +2102,16 @@
       "archive": "Archiver",
       "restore": "Restaurer",
       "progress": "{{filled}}/{{segments}}",
-      "document": "→ {{name}}",
       "minus": "Vider un segment de « {{name}} »",
       "plus": "Marquer un segment de « {{name}} »",
       "pickKind": "Marquer « {{name}} » avec un type de marque",
-      "markWith": "Marquer avec"
+      "markWith": "Marquer avec",
+      "stage": "Étape {{number}} :",
+      "next": "Prochaine étape :",
+      "details": "Détails",
+      "detailsOf": "Détails de « {{name}} »",
+      "unlocksWhen": "Se débloque quand « {{name}} » se ferme",
+      "decisive": "Décisive : {{label}}"
     },
     "toast": {
       "marked": "{{delta}} sur « {{name}} »",
@@ -2172,9 +2178,7 @@
       "createLabel": "Créer « {{name}} »",
       "closingCondition": "Condition de fermeture",
       "closingConditionHint": "Visible par tous ; l'appli ne la vérifie pas.",
-      "stagesShow": "Ajouter des étapes (une par segment)",
-      "stagesHide": "Masquer les étapes",
-      "stagesHint": "Facultatives, comme les étapes d'un compte à rebours.",
+      "stagesHint": "Une par segment, facultatives : la table voit où en est l'horloge.",
       "stage": "Étape {{number}}",
       "stageDefault": "Étape {{number}}",
       "consequence": "Ce qui arrive quand elle se ferme",
@@ -2187,7 +2191,28 @@
       "forwardOnlyHint": "Les marques de cette horloge ne se vident jamais.",
       "selectiveLabel": "Qui d'autre la voit",
       "saveTemplate": "Enregistrer comme modèle",
-      "templateName": "Nom du modèle"
+      "templateName": "Nom du modèle",
+      "sections": {
+        "table": "Ce que lit la table",
+        "look": "Couleur et étiquettes",
+        "who": "Qui la voit et qui la marque"
+      },
+      "summary": {
+        "noDescription": "Aucune description",
+        "description": "Avec une description",
+        "noStages": "aucune étape",
+        "stages_one": "{{count}} étape",
+        "stages_other": "{{count}} étapes",
+        "empty": "Vide",
+        "written": "Écrite",
+        "noLabels": "aucune étiquette",
+        "labels_one": "{{count}} étiquette",
+        "labels_other": "{{count}} étiquettes",
+        "roomRule": "règle de la Salle"
+      },
+      "descriptionHint": "Markdown : elle se lit dans les détails de l'horloge, joueurs compris.",
+      "stagesTitle": "Étapes",
+      "consequenceHint": "Les joueurs ne la voient jamais, pas même dans les détails."
     },
     "templates": {
       "progress": {
@@ -2222,22 +2247,22 @@
     "presets": {
       "simple": {
         "name": "Simple",
-        "detail": "Le Master ouvre et marque"
+        "detail": "Le Master ouvre et marque les horloges ; les joueurs les regardent."
       },
       "wholeTable": {
         "name": "Toute la table",
-        "detail": "Tout le monde ouvre et marque"
+        "detail": "N'importe qui ouvre une horloge et marque celles qu'il voit."
       },
       "noReturn": {
         "name": "Sans retour",
-        "detail": "Les joueurs proposent, aucune marque ne se vide"
+        "detail": "Les joueurs proposent, tout le monde marque, et une marque posée reste."
       }
     },
     "rules": {
       "button": "Règles",
       "title": "Règles des horloges",
-      "presets": "Préréglages",
-      "presetsHint": "Ils remplissent les trois règles ci-dessous ; les étiquettes et les types de marque ne changent pas.",
+      "presets": "Partir d'un préréglage",
+      "presetsHint": "Il remplit les trois règles ci-dessous ; étiquettes, types de marque et modèles restent tels quels.",
       "openPolicy": "Qui ouvre une horloge",
       "markPolicy": "Qui marque",
       "undo": "Vider les marques",
@@ -2246,9 +2271,9 @@
       "undoNoHint": "Les marques ne s'effacent jamais, même pas par le Master ; seule reste l'annulation d'un clic raté.",
       "save": "Enregistrer les règles",
       "labels": "Étiquettes",
-      "labelsHint": "Étiquettes libres de la Salle, chacune avec une couleur ; une horloge en porte jusqu'à 6.",
+      "labelsHint": "Elles regroupent les horloges d'un coup d'œil : elles s'affichent sur la carte. Une horloge en porte jusqu'à 6.",
       "markKinds": "Types de marque",
-      "markKindsHint": "Jusqu'à 6, facultatifs : de quoi est faite une marque dans ce jeu et qui peut l'utiliser.",
+      "markKindsHint": "De quoi est faite une marque dans ce jeu : chaque type colore la part qu'il marque et dit qui peut l'utiliser. Jusqu'à 6, facultatifs.",
       "addLabel": "Nouvelle étiquette",
       "addMarkKind": "Nouveau type de marque",
       "who": "Qui peut l'utiliser",
@@ -2258,7 +2283,27 @@
       "deleteLabelBody_other": "« {{name}} » sera retirée de {{count}} horloges.",
       "templates": "Modèles de la Salle",
       "noTemplates": "Aucun modèle : enregistres-en un depuis le dialogue d'une horloge.",
-      "deleteTemplate": "Supprimer le modèle « {{name}} »"
+      "deleteTemplate": "Supprimer le modèle « {{name}} »",
+      "tabs": {
+        "rules": "Règles",
+        "items": "Étiquettes et marques",
+        "templates": "Modèles"
+      },
+      "explain": {
+        "open": {
+          "master": "Les joueurs voient les horloges mais n'en créent pas.",
+          "everyone": "Chaque membre crée une horloge sans demander.",
+          "propose": "L'horloge d'un joueur attend dans « À approuver » jusqu'à ce que le Master l'ouvre."
+        },
+        "mark": {
+          "master": "Seul le Master fait avancer les horloges.",
+          "master_and_creator": "Celui qui a créé une horloge peut aussi la marquer.",
+          "everyone": "Quiconque voit une horloge peut la marquer."
+        }
+      },
+      "undoYesHint": "Qui marque peut aussi retirer une marque avec −.",
+      "markPolicyNote": "Une horloge peut avoir sa propre règle, dans son dialogue.",
+      "templatesHint": "Un modèle remplit le dialogue d'une nouvelle horloge. On l'enregistre avec « Enregistrer comme modèle » dans le dialogue de l'horloge."
     },
     "groups": {
       "create": "Nouveau groupe",
@@ -2306,6 +2351,39 @@
       "groupChip": "Groupe « {{name}} »",
       "missing": "Plus disponible",
       "noneLeft": "Aucune autre horloge ni groupe."
+    },
+    "legendTitle": "Types de marque :",
+    "retry": "Réessayer",
+    "waitingMaster": "En attente du Master",
+    "areas": {
+      "toApprove": "À approuver",
+      "yourProposals": "Vos propositions",
+      "proposals": "Propositions",
+      "groups": "Groupes",
+      "finished": "Terminées"
+    },
+    "groupModeLine": {
+      "free": "Les horloges vont ensemble, mais chacune avance de son côté.",
+      "race": "La première horloge qui se ferme gagne ; le Master confirme le résultat.",
+      "turn": "Quand une horloge décisive se ferme, la scène tourne et les autres n'adviennent pas.",
+      "sequence": "On marque une horloge à la fois : la suivante se débloque quand la précédente se ferme."
+    },
+    "details": {
+      "progress": "{{filled}} sur {{segments}}",
+      "wedgeHint": "Cliquez sur une part : elle marque jusque-là.",
+      "nothingWritten": "Rien à lire : ajoutez une description ou des étapes depuis Modifier.",
+      "steps": "Étapes",
+      "stepsCount": "{{filled}} sur {{total}}",
+      "current": "Où elle en est",
+      "reached": "(atteinte)",
+      "masterOnly": "Master seulement · les joueurs ne la voient pas",
+      "info": "Informations",
+      "group": "Groupe",
+      "outcome": "Issue si elle se ferme",
+      "closesWhen": "Se ferme quand",
+      "document": "Document",
+      "whoSees": "Qui la voit",
+      "actions": "Actions pour l'horloge « {{name}} »"
     }
   },
   "admin": {

@@ -2050,9 +2050,10 @@
     "editProposal": "Abrir y editar",
     "openProposal": "Abrir el reloj",
     "lists": {
-      "proposed": "Propuestos",
       "finished": "Cerrados y no ocurridos",
-      "archived": "Archivados"
+      "archived": "Archivados",
+      "finishedHint": "Reábrelos desde aquí o archívalos",
+      "archivedHint": "Fuera de juego, guardados"
     },
     "state": {
       "proposed": "Propuesto",
@@ -2099,11 +2100,16 @@
       "archive": "Archivar",
       "restore": "Restaurar",
       "progress": "{{filled}}/{{segments}}",
-      "document": "→ {{name}}",
       "minus": "Vaciar un segmento de «{{name}}»",
       "plus": "Marcar un segmento de «{{name}}»",
       "pickKind": "Marcar «{{name}}» con un tipo de marca",
-      "markWith": "Marcar con"
+      "markWith": "Marcar con",
+      "stage": "Etapa {{number}}:",
+      "next": "Próxima etapa:",
+      "details": "Detalles",
+      "detailsOf": "Detalles de «{{name}}»",
+      "unlocksWhen": "Se desbloquea cuando se cierre «{{name}}»",
+      "decisive": "Decisivo: {{label}}"
     },
     "toast": {
       "marked": "{{delta}} en «{{name}}»",
@@ -2170,9 +2176,7 @@
       "createLabel": "Crear «{{name}}»",
       "closingCondition": "Condición de cierre",
       "closingConditionHint": "Visible para todos; la app no la comprueba.",
-      "stagesShow": "Añadir etapas (una por segmento)",
-      "stagesHide": "Ocultar las etapas",
-      "stagesHint": "Opcionales, como las etapas de una cuenta atrás.",
+      "stagesHint": "Una por segmento, opcionales: la mesa ve hasta dónde ha llegado el reloj.",
       "stage": "Etapa {{number}}",
       "stageDefault": "Etapa {{number}}",
       "consequence": "Qué pasa cuando se cierra",
@@ -2185,7 +2189,28 @@
       "forwardOnlyHint": "Las marcas de este reloj nunca se vacían.",
       "selectiveLabel": "Quién más lo ve",
       "saveTemplate": "Guardar como plantilla",
-      "templateName": "Nombre de la plantilla"
+      "templateName": "Nombre de la plantilla",
+      "sections": {
+        "table": "Lo que lee la mesa",
+        "look": "Color y etiquetas",
+        "who": "Quién lo ve y quién lo marca"
+      },
+      "summary": {
+        "noDescription": "Sin descripción",
+        "description": "Con descripción",
+        "noStages": "sin etapas",
+        "stages_one": "{{count}} etapa",
+        "stages_other": "{{count}} etapas",
+        "empty": "Vacío",
+        "written": "Escrita",
+        "noLabels": "sin etiquetas",
+        "labels_one": "{{count}} etiqueta",
+        "labels_other": "{{count}} etiquetas",
+        "roomRule": "regla de la Sala"
+      },
+      "descriptionHint": "Markdown: se lee en los detalles del reloj, también los jugadores.",
+      "stagesTitle": "Etapas",
+      "consequenceHint": "Los jugadores nunca la ven, ni siquiera en los detalles."
     },
     "templates": {
       "progress": {
@@ -2220,22 +2245,22 @@
     "presets": {
       "simple": {
         "name": "Sencillo",
-        "detail": "El Master abre y marca"
+        "detail": "El Master abre y marca los relojes; los jugadores los miran."
       },
       "wholeTable": {
         "name": "Toda la mesa",
-        "detail": "Todos abren y marcan"
+        "detail": "Cualquiera abre un reloj y marca los que ve."
       },
       "noReturn": {
         "name": "Sin vuelta atrás",
-        "detail": "Los jugadores proponen, ninguna marca se vacía"
+        "detail": "Los jugadores proponen, todos marcan y una marca puesta se queda."
       }
     },
     "rules": {
       "button": "Reglas",
       "title": "Reglas de los relojes",
-      "presets": "Preajustes",
-      "presetsHint": "Rellenan las tres reglas de abajo; las etiquetas y los tipos de marca no cambian.",
+      "presets": "Parte de un ajuste predefinido",
+      "presetsHint": "Rellena las tres reglas de abajo; etiquetas, tipos de marca y plantillas se quedan como están.",
       "openPolicy": "Quién abre un reloj",
       "markPolicy": "Quién marca",
       "undo": "Vaciar marcas",
@@ -2244,9 +2269,9 @@
       "undoNoHint": "Las marcas nunca se borran, ni siquiera el Master; solo queda deshacer un clic equivocado.",
       "save": "Guardar las reglas",
       "labels": "Etiquetas",
-      "labelsHint": "Etiquetas libres de la Sala, cada una con un color; un reloj lleva hasta 6.",
+      "labelsHint": "Agrupan los relojes de un vistazo: aparecen en la tarjeta. Un reloj lleva hasta 6.",
       "markKinds": "Tipos de marca",
-      "markKindsHint": "Hasta 6, opcionales: de qué está hecha una marca en este juego y quién puede usarla.",
+      "markKindsHint": "De qué está hecha una marca en este juego: cada tipo colorea la porción que marca y dice quién puede usarlo. Hasta 6, opcionales.",
       "addLabel": "Nueva etiqueta",
       "addMarkKind": "Nuevo tipo de marca",
       "who": "Quién puede usarlo",
@@ -2256,7 +2281,27 @@
       "deleteLabelBody_other": "«{{name}}» se quitará de {{count}} relojes.",
       "templates": "Plantillas de la Sala",
       "noTemplates": "Sin plantillas: guarda una desde el diálogo de un reloj.",
-      "deleteTemplate": "Eliminar la plantilla «{{name}}»"
+      "deleteTemplate": "Eliminar la plantilla «{{name}}»",
+      "tabs": {
+        "rules": "Reglas",
+        "items": "Etiquetas y marcas",
+        "templates": "Plantillas"
+      },
+      "explain": {
+        "open": {
+          "master": "Los jugadores ven los relojes pero no crean ninguno.",
+          "everyone": "Cada miembro crea un reloj sin pedir permiso.",
+          "propose": "El reloj de un jugador espera en «Por aprobar» hasta que el Master lo abre."
+        },
+        "mark": {
+          "master": "Solo el Master hace avanzar los relojes.",
+          "master_and_creator": "Quien creó un reloj también puede marcarlo.",
+          "everyone": "Cualquiera que vea un reloj puede marcarlo."
+        }
+      },
+      "undoYesHint": "Quien marca también puede quitar una marca con −.",
+      "markPolicyNote": "Un reloj concreto puede tener su propia regla, en su diálogo.",
+      "templatesHint": "Una plantilla rellena el diálogo de un reloj nuevo. Se guarda con «Guardar como plantilla» en el diálogo del reloj."
     },
     "groups": {
       "create": "Nuevo grupo",
@@ -2304,6 +2349,39 @@
       "groupChip": "Grupo «{{name}}»",
       "missing": "Ya no disponible",
       "noneLeft": "Ningún otro reloj o grupo."
+    },
+    "legendTitle": "Tipos de marca:",
+    "retry": "Reintentar",
+    "waitingMaster": "Esperando al Master",
+    "areas": {
+      "toApprove": "Por aprobar",
+      "yourProposals": "Tus propuestas",
+      "proposals": "Propuestas",
+      "groups": "Grupos",
+      "finished": "Terminados"
+    },
+    "groupModeLine": {
+      "free": "Los relojes van juntos, pero cada uno avanza por su cuenta.",
+      "race": "Gana el primer reloj que se cierra; el Master confirma el resultado.",
+      "turn": "Cuando se cierra un reloj decisivo, la escena gira y los demás no ocurren.",
+      "sequence": "Se marca un reloj a la vez: el siguiente se desbloquea cuando se cierra el anterior."
+    },
+    "details": {
+      "progress": "{{filled}} de {{segments}}",
+      "wedgeHint": "Haz clic en una porción: marca hasta ahí.",
+      "nothingWritten": "Nada que leer: añade una descripción o etapas desde Editar.",
+      "steps": "Etapas",
+      "stepsCount": "{{filled}} de {{total}}",
+      "current": "Dónde está",
+      "reached": "(alcanzada)",
+      "masterOnly": "Solo Master · los jugadores no la ven",
+      "info": "Información",
+      "group": "Grupo",
+      "outcome": "Resultado si se cierra",
+      "closesWhen": "Se cierra cuando",
+      "document": "Documento",
+      "whoSees": "Quién lo ve",
+      "actions": "Acciones del reloj «{{name}}»"
     }
   },
   "admin": {

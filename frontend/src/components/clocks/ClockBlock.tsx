@@ -8,11 +8,12 @@ import { useClockEvents } from '../../hooks/useClockEvents';
 import { useClockMarker } from '../../hooks/useClockMarker';
 import { useMembers } from '../../hooks/useMembers';
 import { useReadOnly } from '../../hooks/useViewAs';
-import { blockClocks } from '../../lib/clocks';
+import { blockClocks, clockGroup, waitingFor } from '../../lib/clocks';
 import { REVEAL_BLOCK_EVENT, blockAnchor } from '../../lib/landing';
 import type { Clock } from '../../types/clock';
 import type { LandingBlock } from '../../types/landing';
 import { ClockCard, MarkKindLegend, type ClockCardActions } from './ClockCard';
+import { ClockDetails } from './ClockDetails';
 import { ClockHistoryModal } from './ClockHistoryModal';
 import { MarkDialog } from './MarkDialog';
 
@@ -48,6 +49,8 @@ export function ClockBlock({
   const glowing = useClockEvents(roomId, clocks.data, currentUserId);
   const marker = useClockMarker(roomId);
   const [dialog, setDialog] = useState<{ kind: 'mark' | 'history'; clock: Clock } | null>(null);
+  // The details panel (#452), read from the live list like the page's.
+  const [detailsId, setDetailsId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(!block.collapsed);
   useEffect(() => {
     const reveal = (event: Event) => {
@@ -62,13 +65,21 @@ export function ClockBlock({
   if (!loading && shown.length === 0 && !isMaster) return null;
 
   const kinds = rules.data?.markKinds ?? [];
+  const onDetails = (clock: Clock) => setDetailsId(clock.id);
+  // A dialog opened from the details panel takes its place.
+  const open = (kind: 'mark' | 'history', clock: Clock) => {
+    setDetailsId(null);
+    setDialog({ kind, clock });
+  };
   const actions: ClockCardActions = readOnly
-    ? { onMark: () => undefined }
+    ? { onMark: () => undefined, onDetails }
     : {
         onMark: (clock, delta, kindId) => marker.mark(clock, { delta, kindId }),
-        onMarkMany: (clock) => setDialog({ kind: 'mark', clock }),
-        onHistory: (clock) => setDialog({ kind: 'history', clock }),
+        onMarkMany: (clock) => open('mark', clock),
+        onHistory: (clock) => open('history', clock),
+        onDetails,
       };
+  const details = clocks.data?.find((clock) => clock.id === detailsId) ?? null;
 
   let body: ReactNode;
   if (loading) {
@@ -82,21 +93,21 @@ export function ClockBlock({
   } else {
     body = (
       <Stack gap="sm">
-        <Group gap="lg" align="flex-start">
+        <Box className="clock-grid">
           {shown.map((clock) => (
             <ClockCard
               key={clock.id}
-              roomId={roomId}
               clock={clock}
               kinds={kinds}
               labels={rules.data!.labels}
               isMaster={isMaster}
               glowing={glowing.has(clock.id)}
+              waitingFor={waitingFor(clock, groups.data!, clocks.data!)}
               size="sm"
               actions={actions}
             />
           ))}
-        </Group>
+        </Box>
         <MarkKindLegend kinds={kinds} />
       </Stack>
     );
@@ -124,6 +135,21 @@ export function ClockBlock({
         <BlockHeading label={heading} count={loading ? undefined : shown.length} expanded={expanded} onToggle={toggle} />
       )}
       <Collapse expanded={expanded}>{body}</Collapse>
+      {rules.data && groups.data && clocks.data && (
+        <ClockDetails
+          roomId={roomId}
+          clock={details}
+          group={details && clockGroup(details.id, groups.data)}
+          kinds={kinds}
+          labels={rules.data.labels}
+          isMaster={isMaster}
+          roomMarkPolicy={rules.data.markPolicy}
+          waitingFor={details && waitingFor(details, groups.data, clocks.data)}
+          glowing={details !== null && glowing.has(details.id)}
+          actions={actions}
+          onClose={() => setDetailsId(null)}
+        />
+      )}
       {dialog?.kind === 'mark' && (
         <MarkDialog
           clock={dialog.clock}

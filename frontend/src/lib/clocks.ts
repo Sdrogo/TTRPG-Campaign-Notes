@@ -1,5 +1,6 @@
 import i18n from '../i18n';
 import { userDisplayName } from './members';
+import { markdownToPlain } from './markdownText';
 import type { LandingBlock } from '../types/landing';
 import type { Member } from '../types/member';
 import type { DocumentVisibility } from '../types/document';
@@ -502,6 +503,97 @@ export function splitClocks(clocks: Clock[]) {
     finished: live.filter((clock) => clock.state === 'closed' || clock.state === 'lapsed'),
     archived: clocks.filter((clock) => clock.archived),
   };
+}
+
+// --- What a clock says (#452) --------------------------------------------------
+
+/** One step of a clock (its stage label, Decision 4), as its details list it. */
+export interface ClockStep {
+  /** 1-based, the segment it stands for. */
+  number: number;
+  /** As written; empty for a segment the Master left without words. */
+  label: string;
+  /** Its segment is filled. */
+  reached: boolean;
+  /** The last reached step: where the clock stands now. */
+  current: boolean;
+}
+
+/**
+ * A clock's steps, one per segment, when at least one has words (#452 AC2);
+ * none otherwise, so its details show no "Tappe" heading (AC6).
+ */
+export function clockSteps(clock: Pick<Clock, 'stageLabels' | 'segments' | 'filled'>): ClockStep[] {
+  const labels = clock.stageLabels.slice(0, clock.segments);
+  if (!labels.some((label) => label.trim())) return [];
+  return Array.from({ length: clock.segments }, (_, index) => ({
+    number: index + 1,
+    label: (labels[index] ?? '').trim(),
+    reached: index < clock.filled,
+    current: index === clock.filled - 1,
+  }));
+}
+
+/**
+ * The card's one line of content (#452): the step reached so far, or the
+ * next one while nothing is marked, else the start of the description in
+ * plain words (mention tokens kept for `MentionText`), else nothing.
+ */
+export type CardLine =
+  | { kind: 'stage'; number: number; label: string }
+  | { kind: 'next'; label: string }
+  | { kind: 'excerpt'; text: string }
+  | null;
+
+/** What a card shows under its name (#452 AC1, AC2, AC6). */
+export function cardLine(clock: Pick<Clock, 'stageLabels' | 'segments' | 'filled' | 'description'>): CardLine {
+  const steps = clockSteps(clock);
+  const current = steps.find((step) => step.current);
+  if (current?.label) return { kind: 'stage', number: current.number, label: current.label };
+  if (clock.filled === 0 && steps[0]?.label) return { kind: 'next', label: steps[0].label };
+  const text = markdownToPlain(clock.description, { separator: ' ' }).trim();
+  return text ? { kind: 'excerpt', text } : null;
+}
+
+/** The group holding a clock, if any: a clock is in one group at most (Decision 11). */
+export function clockGroup(clockId: string, groups: ClockGroup[]): ClockGroup | null {
+  return groups.find((group) => group.clockIds.includes(clockId)) ?? null;
+}
+
+/**
+ * The clock a sequence clock waits for (Decision 11): the one before it in
+ * its group, which must close first. Null when it is not waiting, or that
+ * clock is hidden from the viewer.
+ */
+export function waitingFor(clock: Clock, groups: ClockGroup[], clocks: Clock[]): Clock | null {
+  if (!clock.locked) return null;
+  const group = groups.find((candidate) => candidate.mode === 'sequence' && candidate.clockIds.includes(clock.id));
+  if (!group) return null;
+  const ordered = groupClocks(group, clocks);
+  const index = ordered.findIndex((candidate) => candidate.id === clock.id);
+  return index > 0 ? ordered[index - 1] : null;
+}
+
+/** The clock dialog's folding sections (#452). */
+export type ClockDialogSection = 'table' | 'consequence' | 'look' | 'who';
+
+/**
+ * The sections an edit opens (#452 AC9): those holding something besides
+ * the defaults, so nothing already written is hidden. The colour always has
+ * a value, and shows in the closed section's summary.
+ */
+export function filledSections(values: ClockFormValues): ClockDialogSection[] {
+  const open: ClockDialogSection[] = [];
+  const table =
+    values.description.trim() ||
+    values.stageLabels.some((stage) => stage.trim()) ||
+    values.closingCondition?.trim() ||
+    values.documentId;
+  if (table) open.push('table');
+  if (values.consequence?.trim()) open.push('consequence');
+  if (values.labelIds.length > 0) open.push('look');
+  if (values.markPolicy !== null || values.forwardOnly || values.visibility !== 'room') open.push('who');
+  return open;
 }
 
 // --- The face ------------------------------------------------------------------

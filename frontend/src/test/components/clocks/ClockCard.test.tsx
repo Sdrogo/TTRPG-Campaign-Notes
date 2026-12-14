@@ -1,15 +1,20 @@
-import { screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { toClock, toRules } from '../../../lib/clocks';
 import { rawClock, rawRules } from '../../clockFixtures';
 import { renderWithProviders } from '../../utils';
-import { ClockCard, MarkKindLegend, type ClockCardActions } from '../../../components/clocks/ClockCard';
+import { ClockCard, ClockMiniCard, MarkKindLegend, type ClockCardActions } from '../../../components/clocks/ClockCard';
 
 const rules = toRules(rawRules());
 const clock = (overrides: Parameters<typeof rawClock>[0] = {}) => toClock(rawClock(overrides));
 
-function render(overrides: Parameters<typeof rawClock>[0] = {}, actions: Partial<ClockCardActions> = {}, isMaster = true) {
+function render(
+  overrides: Parameters<typeof rawClock>[0] = {},
+  actions: Partial<ClockCardActions> = {},
+  isMaster = true,
+  waitingFor: ReturnType<typeof clock> | null = null,
+) {
   const all: ClockCardActions = {
     onMark: vi.fn(),
     onMarkMany: vi.fn(),
@@ -17,36 +22,83 @@ function render(overrides: Parameters<typeof rawClock>[0] = {}, actions: Partial
     onEdit: vi.fn(),
     onArchive: vi.fn(),
     onDelete: vi.fn(),
+    onDetails: vi.fn(),
     ...actions,
   };
   const user = userEvent.setup();
-  renderWithProviders(
+  const result = renderWithProviders(
     <ClockCard
-      roomId="room-1"
       clock={clock(overrides)}
       kinds={rules.markKinds}
       labels={rules.labels}
       isMaster={isMaster}
+      waitingFor={waitingFor}
       actions={all}
     />,
   );
-  return { user, actions: all };
+  return { ...result, user, actions: all };
 }
 
 describe('ClockCard', () => {
-  it('shows the name, the progress, its labels, condition and document', () => {
+  it('shows the name, the progress, its labels and the decisive outcome, not the condition nor the Document (#452)', () => {
     render({
       label_ids: ['label-1', 'gone'],
       closing_condition: 'Arrivano le guardie',
-      decisive_label: 'Jazz',
+      decisive_label: 'Bomba',
       document: { id: 'doc-1', name: 'Villa' },
     });
     expect(screen.getByText('Allarme')).toBeInTheDocument();
     expect(screen.getByText('4/8')).toBeInTheDocument();
-    expect(screen.getAllByText('Jazz')).toHaveLength(2);
-    expect(screen.getByText('Arrivano le guardie')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '→ Villa' })).toHaveAttribute('href', '/rooms/room-1/documents/doc-1');
+    expect(screen.getByText('Jazz')).toBeInTheDocument();
+    expect(screen.getByText('Decisivo: Bomba')).toBeInTheDocument();
+    expect(screen.queryByText('Arrivano le guardie')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Villa/ })).not.toBeInTheDocument();
     expect(screen.queryByText('Aperto')).not.toBeInTheDocument();
+  });
+
+  it('shows the step reached, the next step, or the start of the description (AC1, AC2)', () => {
+    const stages = ['Cielo grigio', 'Treni', 'Strade', 'Alba', '', '', '', ''];
+    render({ stage_labels: stages, filled: 2 });
+    expect(screen.getByText('Tappa 2:').parentElement).toHaveTextContent('Tappa 2: Treni');
+    cleanup();
+    render({ stage_labels: stages, filled: 0, segment_kinds: [] });
+    expect(screen.getByText('Prossima tappa:').parentElement).toHaveTextContent('Prossima tappa: Cielo grigio');
+    cleanup();
+    render({ description: 'Il **Registro** brucia' });
+    expect(screen.getByText('Il Registro brucia')).toBeInTheDocument();
+  });
+
+  it('shows no content line for a clock with nothing written (AC6)', () => {
+    const { container } = render();
+    expect(container.querySelector('.clock-card-stage')).toBeNull();
+    expect(screen.queryByText(/Tappa/)).not.toBeInTheDocument();
+  });
+
+  it('opens the details from "Dettagli" and from the name', async () => {
+    const { user, actions } = render();
+    await user.click(screen.getByRole('button', { name: 'Dettagli di «Allarme»' }));
+    await user.click(screen.getByRole('button', { name: 'Allarme' }));
+    expect(actions.onDetails).toHaveBeenCalledTimes(2);
+    expect(actions.onDetails).toHaveBeenCalledWith(clock());
+  });
+
+  it('says what a locked sequence clock waits for, in place of the marks', () => {
+    render({ locked: true }, {}, true, clock({ id: 'clock-0', name: 'Primo' }));
+    expect(screen.getByText('Si sblocca quando si chiude «Primo»')).toBeInTheDocument();
+    expect(screen.getByText('Bloccato')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Segna un segmento/ })).not.toBeInTheDocument();
+  });
+
+  it('says nothing more of a locked clock whose previous one is hidden', () => {
+    render({ locked: true });
+    expect(screen.getByText('Bloccato')).toBeInTheDocument();
+    expect(screen.queryByText(/Si sblocca/)).not.toBeInTheDocument();
+  });
+
+  it('shows no controls row without marks or details', () => {
+    const { container } = render({ can_mark: false, can_unmark: false }, { onDetails: undefined });
+    expect(container.querySelector('.clock-card-controls')).toBeNull();
+    expect(screen.getByText('Allarme').closest('button')).toBeNull();
   });
 
   it('marks with −, + and a kind from ▾', async () => {
@@ -112,14 +164,22 @@ describe('ClockCard', () => {
     expect(screen.queryByRole('menuitem', { name: 'Archivia' })).not.toBeInTheDocument();
   });
 
-  it('shows small and large sizes', () => {
-    renderWithProviders(
-      <>
-        <ClockCard roomId="r" clock={clock()} kinds={[]} labels={[]} isMaster size="sm" actions={{ onMark: vi.fn() }} />
-        <ClockCard roomId="r" clock={clock({ id: 'b' })} kinds={[]} labels={[]} isMaster size="lg" actions={{ onMark: vi.fn() }} />
-      </>,
+  it('shows the small size of a Section block', () => {
+    const { container } = renderWithProviders(
+      <ClockCard clock={clock()} kinds={[]} labels={[]} isMaster size="sm" actions={{ onMark: vi.fn() }} />,
     );
-    expect(screen.getAllByText('Allarme')).toHaveLength(2);
+    expect(container.querySelector('.clock-card')).toHaveAttribute('data-size', 'sm');
+    expect(container.querySelector('.clock-face')).toHaveAttribute('data-size', 'sm');
+  });
+});
+
+describe('ClockMiniCard', () => {
+  it("opens an archived clock's details", async () => {
+    const onOpen = vi.fn();
+    const user = userEvent.setup();
+    renderWithProviders(<ClockMiniCard clock={clock({ archived: true })} kinds={[]} onOpen={onOpen} />);
+    await user.click(screen.getByRole('button', { name: /Allarme/ }));
+    expect(onOpen).toHaveBeenCalledWith(clock({ archived: true }));
   });
 });
 

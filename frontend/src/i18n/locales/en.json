@@ -2050,9 +2050,10 @@
     "editProposal": "Open and edit",
     "openProposal": "Open the clock",
     "lists": {
-      "proposed": "Proposed",
       "finished": "Closed and lapsed",
-      "archived": "Archived"
+      "archived": "Archived",
+      "finishedHint": "Reopen them here or archive them",
+      "archivedHint": "Out of play, kept"
     },
     "state": {
       "proposed": "Proposed",
@@ -2099,11 +2100,16 @@
       "archive": "Archive",
       "restore": "Restore",
       "progress": "{{filled}}/{{segments}}",
-      "document": "→ {{name}}",
       "minus": "Empty one segment of “{{name}}”",
       "plus": "Mark one segment of “{{name}}”",
       "pickKind": "Mark “{{name}}” with a mark kind",
-      "markWith": "Mark with"
+      "markWith": "Mark with",
+      "stage": "Stage {{number}}:",
+      "next": "Next stage:",
+      "details": "Details",
+      "detailsOf": "Details of “{{name}}”",
+      "unlocksWhen": "Unlocks when “{{name}}” closes",
+      "decisive": "Decisive: {{label}}"
     },
     "toast": {
       "marked": "{{delta}} on “{{name}}”",
@@ -2170,9 +2176,7 @@
       "createLabel": "Create “{{name}}”",
       "closingCondition": "Closing condition",
       "closingConditionHint": "Seen by everyone; the app doesn't check it.",
-      "stagesShow": "Add stages (one per segment)",
-      "stagesHide": "Hide the stages",
-      "stagesHint": "Optional, like the stages of a countdown.",
+      "stagesHint": "One per segment, optional: the table sees how far the clock has gone.",
       "stage": "Stage {{number}}",
       "stageDefault": "Stage {{number}}",
       "consequence": "What happens when it closes",
@@ -2185,7 +2189,28 @@
       "forwardOnlyHint": "This clock's marks are never emptied.",
       "selectiveLabel": "Who else sees it",
       "saveTemplate": "Save as template",
-      "templateName": "Template name"
+      "templateName": "Template name",
+      "sections": {
+        "table": "What the table reads",
+        "look": "Colour and labels",
+        "who": "Who sees it and who marks it"
+      },
+      "summary": {
+        "noDescription": "No description",
+        "description": "With a description",
+        "noStages": "no stages",
+        "stages_one": "{{count}} stage",
+        "stages_other": "{{count}} stages",
+        "empty": "Empty",
+        "written": "Written",
+        "noLabels": "no labels",
+        "labels_one": "{{count}} label",
+        "labels_other": "{{count}} labels",
+        "roomRule": "the Room's rule"
+      },
+      "descriptionHint": "Markdown: it is read in the clock's details, Players included.",
+      "stagesTitle": "Stages",
+      "consequenceHint": "Players never see it, not even in the details."
     },
     "templates": {
       "progress": {
@@ -2220,22 +2245,22 @@
     "presets": {
       "simple": {
         "name": "Simple",
-        "detail": "The Master opens and marks"
+        "detail": "The Master opens and marks the clocks; the Players watch them."
       },
       "wholeTable": {
         "name": "Whole table",
-        "detail": "Everyone opens and marks"
+        "detail": "Anyone opens a clock and marks the ones they see."
       },
       "noReturn": {
         "name": "No going back",
-        "detail": "Players propose, no mark is emptied"
+        "detail": "Players propose, everyone marks, and a mark once made stays."
       }
     },
     "rules": {
       "button": "Rules",
       "title": "Clock rules",
-      "presets": "Presets",
-      "presetsHint": "They fill the three rules below; labels and mark kinds stay as they are.",
+      "presets": "Start from a preset",
+      "presetsHint": "It fills the three rules below; labels, mark kinds and templates stay as they are.",
       "openPolicy": "Who opens a clock",
       "markPolicy": "Who marks",
       "undo": "Emptying marks",
@@ -2244,9 +2269,9 @@
       "undoNoHint": "Marks are never erased, not even by the Master; only the undo of a mistaken click stays.",
       "save": "Save the rules",
       "labels": "Labels",
-      "labelsHint": "The Room's free labels, each with a colour; a clock carries up to 6.",
+      "labelsHint": "They group clocks at a glance: they show on the card. A clock carries up to 6.",
       "markKinds": "Mark kinds",
-      "markKindsHint": "Up to 6, optional: what a mark is made of in this game and who may use it.",
+      "markKindsHint": "What a mark is made of in this game: each kind colours the wedge it marks and says who can use it. Up to 6, optional.",
       "addLabel": "New label",
       "addMarkKind": "New mark kind",
       "who": "Who may use it",
@@ -2256,7 +2281,27 @@
       "deleteLabelBody_other": "“{{name}}” will be removed from {{count}} clocks.",
       "templates": "Room templates",
       "noTemplates": "No templates: save one from a clock's dialog.",
-      "deleteTemplate": "Delete the template “{{name}}”"
+      "deleteTemplate": "Delete the template “{{name}}”",
+      "tabs": {
+        "rules": "Rules",
+        "items": "Labels and marks",
+        "templates": "Templates"
+      },
+      "explain": {
+        "open": {
+          "master": "Players see the clocks but do not create any.",
+          "everyone": "Every member creates a clock without asking.",
+          "propose": "A Player's clock waits in “To approve” until the Master opens it."
+        },
+        "mark": {
+          "master": "Only the Master moves the clocks forward.",
+          "master_and_creator": "Whoever created a clock can mark it too.",
+          "everyone": "Anyone who sees a clock can mark it."
+        }
+      },
+      "undoYesHint": "Whoever marks can also take a mark back with −.",
+      "markPolicyNote": "A single clock can have a rule of its own, in its dialog.",
+      "templatesHint": "A template fills in the dialog of a new clock. Save one with “Save as template” in the clock dialog."
     },
     "groups": {
       "create": "New group",
@@ -2304,6 +2349,39 @@
       "groupChip": "Group “{{name}}”",
       "missing": "No longer available",
       "noneLeft": "No other clock or group."
+    },
+    "legendTitle": "Mark kinds:",
+    "retry": "Retry",
+    "waitingMaster": "Waiting for the Master",
+    "areas": {
+      "toApprove": "To approve",
+      "yourProposals": "Your proposals",
+      "proposals": "Proposals",
+      "groups": "Groups",
+      "finished": "Finished"
+    },
+    "groupModeLine": {
+      "free": "The clocks belong together but each runs on its own.",
+      "race": "The first clock to close wins; the Master confirms the result.",
+      "turn": "When a decisive clock closes, the scene turns and the others do not happen.",
+      "sequence": "One clock is marked at a time: the next one unlocks when the one before it closes."
+    },
+    "details": {
+      "progress": "{{filled}} of {{segments}}",
+      "wedgeHint": "Click a wedge: marks up to there.",
+      "nothingWritten": "Nothing to read: add a description or stages from Edit.",
+      "steps": "Stages",
+      "stepsCount": "{{filled}} of {{total}}",
+      "current": "Where it stands",
+      "reached": "(reached)",
+      "masterOnly": "Master only · Players do not see it",
+      "info": "Information",
+      "group": "Group",
+      "outcome": "Outcome if it closes",
+      "closesWhen": "Closes when",
+      "document": "Document",
+      "whoSees": "Who sees it",
+      "actions": "Actions for the clock “{{name}}”"
     }
   },
   "admin": {

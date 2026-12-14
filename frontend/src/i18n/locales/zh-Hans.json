@@ -1998,9 +1998,10 @@
     "editProposal": "打开并编辑",
     "openProposal": "开启进度钟",
     "lists": {
-      "proposed": "已提议",
       "finished": "已闭合与未发生",
-      "archived": "已归档"
+      "archived": "已归档",
+      "finishedHint": "在此重新开启或归档",
+      "archivedHint": "已离场，仍保留"
     },
     "state": {
       "proposed": "已提议",
@@ -2045,11 +2046,16 @@
       "archive": "归档",
       "restore": "恢复",
       "progress": "{{filled}}/{{segments}}",
-      "document": "→ {{name}}",
       "minus": "清空“{{name}}”的一格",
       "plus": "标记“{{name}}”的一格",
       "pickKind": "用某种标记类型标记“{{name}}”",
-      "markWith": "标记为"
+      "markWith": "标记为",
+      "stage": "阶段 {{number}}：",
+      "next": "下一阶段：",
+      "details": "详情",
+      "detailsOf": "“{{name}}”的详情",
+      "unlocksWhen": "“{{name}}”闭合后解锁",
+      "decisive": "决定性：{{label}}"
     },
     "toast": {
       "marked": "“{{name}}” {{delta}}",
@@ -2114,9 +2120,7 @@
       "createLabel": "创建“{{name}}”",
       "closingCondition": "闭合条件",
       "closingConditionHint": "所有人可见；应用不会检查。",
-      "stagesShow": "添加阶段（每格一个）",
-      "stagesHide": "隐藏阶段",
-      "stagesHint": "可选，像倒计时的各个阶段。",
+      "stagesHint": "每格一个，可选：牌桌能看到进度钟走到了哪里。",
       "stage": "阶段 {{number}}",
       "stageDefault": "阶段 {{number}}",
       "consequence": "闭合时会发生什么",
@@ -2129,7 +2133,26 @@
       "forwardOnlyHint": "此进度钟的标记永不清空。",
       "selectiveLabel": "还有谁能看到",
       "saveTemplate": "保存为模板",
-      "templateName": "模板名称"
+      "templateName": "模板名称",
+      "sections": {
+        "table": "牌桌能读到的内容",
+        "look": "颜色和标签",
+        "who": "谁能看到、谁能标记"
+      },
+      "summary": {
+        "noDescription": "无描述",
+        "description": "有描述",
+        "noStages": "无阶段",
+        "stages_other": "{{count}} 个阶段",
+        "empty": "空",
+        "written": "已填写",
+        "noLabels": "无标签",
+        "labels_other": "{{count}} 个标签",
+        "roomRule": "房间规则"
+      },
+      "descriptionHint": "Markdown：在进度钟详情中显示，玩家也能读到。",
+      "stagesTitle": "阶段",
+      "consequenceHint": "玩家永远看不到，详情中也不会显示。"
     },
     "templates": {
       "progress": {
@@ -2164,22 +2187,22 @@
     "presets": {
       "simple": {
         "name": "简单",
-        "detail": "Master 开启并标记"
+        "detail": "Master 开启并标记进度钟；玩家旁观。"
       },
       "wholeTable": {
         "name": "全桌",
-        "detail": "所有人开启并标记"
+        "detail": "任何人都能开启进度钟，并标记自己看到的进度钟。"
       },
       "noReturn": {
         "name": "没有回头路",
-        "detail": "玩家提议，标记不可清空"
+        "detail": "玩家提议，所有人标记，标记一旦做出就保留。"
       }
     },
     "rules": {
       "button": "规则",
       "title": "进度钟规则",
-      "presets": "预设",
-      "presetsHint": "填写下面三条规则；标签和标记类型保持不变。",
+      "presets": "从预设开始",
+      "presetsHint": "填写下面三条规则；标签、标记类型和模板保持不变。",
       "openPolicy": "谁可以开启进度钟",
       "markPolicy": "谁来标记",
       "undo": "清空标记",
@@ -2188,9 +2211,9 @@
       "undoNoHint": "标记永不擦除，Master 也不行；只保留误点的撤销。",
       "save": "保存规则",
       "labels": "标签",
-      "labelsHint": "房间的自由标签，各有颜色；一个进度钟最多 6 个。",
+      "labelsHint": "一眼就能把进度钟归类：显示在卡片上。一个进度钟最多 6 个。",
       "markKinds": "标记类型",
-      "markKindsHint": "最多 6 个，可选：在这个游戏中标记代表什么、谁可以使用。",
+      "markKindsHint": "在这个游戏中标记代表什么：每种类型为所标记的格子上色，并说明谁可以使用。最多 6 种，可选。",
       "addLabel": "新标签",
       "addMarkKind": "新标记类型",
       "who": "谁可以使用",
@@ -2199,7 +2222,27 @@
       "deleteLabelBody_other": "“{{name}}”将从 {{count}} 个进度钟上移除。",
       "templates": "房间模板",
       "noTemplates": "没有模板：在进度钟的对话框中保存一个。",
-      "deleteTemplate": "删除模板“{{name}}”"
+      "deleteTemplate": "删除模板“{{name}}”",
+      "tabs": {
+        "rules": "规则",
+        "items": "标签和标记",
+        "templates": "模板"
+      },
+      "explain": {
+        "open": {
+          "master": "玩家能看到进度钟，但不能创建。",
+          "everyone": "每位成员无需询问即可创建进度钟。",
+          "propose": "玩家的进度钟会在“待批准”中等待，直到 Master 开启它。"
+        },
+        "mark": {
+          "master": "只有 Master 能推进进度钟。",
+          "master_and_creator": "创建进度钟的人也可以标记它。",
+          "everyone": "能看到进度钟的人都可以标记它。"
+        }
+      },
+      "undoYesHint": "标记的人也可以用 − 撤下一格标记。",
+      "markPolicyNote": "单个进度钟可以在其对话框中设置自己的规则。",
+      "templatesHint": "模板会填好新进度钟的对话框。在进度钟对话框中用“保存为模板”保存。"
     },
     "groups": {
       "create": "新建分组",
@@ -2247,6 +2290,39 @@
       "groupChip": "分组“{{name}}”",
       "missing": "已不可用",
       "noneLeft": "没有其他进度钟或分组。"
+    },
+    "legendTitle": "标记类型：",
+    "retry": "重试",
+    "waitingMaster": "等待 Master",
+    "areas": {
+      "toApprove": "待批准",
+      "yourProposals": "你的提议",
+      "proposals": "提议",
+      "groups": "分组",
+      "finished": "已结束"
+    },
+    "groupModeLine": {
+      "free": "这些进度钟放在一起，但各自推进。",
+      "race": "最先闭合的进度钟获胜；Master 确认结果。",
+      "turn": "决定性的进度钟闭合时，场景转折，其余的不会发生。",
+      "sequence": "一次只标记一个进度钟：前一个闭合后，下一个才解锁。"
+    },
+    "details": {
+      "progress": "{{filled}} / {{segments}}",
+      "wedgeHint": "点击一格：标记到那里。",
+      "nothingWritten": "暂无内容：请在“编辑”中添加描述或阶段。",
+      "steps": "阶段",
+      "stepsCount": "{{filled}} / {{total}}",
+      "current": "当前进度",
+      "reached": "（已到达）",
+      "masterOnly": "仅 Master · 玩家看不到",
+      "info": "信息",
+      "group": "分组",
+      "outcome": "闭合时的结果",
+      "closesWhen": "闭合条件",
+      "document": "文档",
+      "whoSees": "谁能看到",
+      "actions": "进度钟“{{name}}”的操作"
     }
   },
   "admin": {
