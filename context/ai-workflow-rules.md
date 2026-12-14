@@ -15,6 +15,11 @@ elsewhere in `context/`.
 Repository layout is a single mono-repo: `/frontend`, `/backend`,
 `/context` at the root (see `architecture.md` → System Boundaries).
 
+Who does what, and how tickets move from request to merge, is in
+`studio-workflow.md`: role agents hand work to each other through
+GitHub issues, labels and PRs, and the product owner approves the
+ticket, the design and the merge. The rules below apply to every role.
+
 ## Scoping Rules
 
 - Work on one feature unit at a time.
