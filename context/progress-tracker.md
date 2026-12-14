@@ -20,9 +20,10 @@ Full history is archived; read it only when you need that detail:
 - [`archive/progress-tracker-full-2026-09-30.md`](archive/progress-tracker-full-2026-09-30.md):
   the original log up to 2026-09-30 (specs 01 to 11).
 
-## Current Status (2026-11-29)
+## Current Status (2026-12-14)
 
-- **2026-12-14 virtual studio**: work now flows through role agents (`.claude/agents/`, commands `/ticket`, `/design`, `/implement`, `/qa`, `/security`) and GitHub issues with `status:`/`qa:`/`security:` labels; see `studio-workflow.md`. New tickets are issues; `context/feature/` is the archive up to 89. A dashboard of what each agent is doing will live in a separate repository (no code here).
+- **2026-12-14 virtual studio** (PR #446): work now flows through role agents (`.claude/agents/`, commands `/ticket`, `/design`, `/implement`, `/qa`, `/security`, project skills in `.claude/skills/`) and GitHub issues with `status:`/`qa:`/`security:` labels; see `studio-workflow.md`. New tickets are issues; `context/feature/` is the archive up to 89. The agents' dashboard is a separate repository, reached through `.claude/studio-status.sh` (no-op without it).
+- **2026-12-14 local dev environment** (PR #446): dev is Postgres 17.12 + Garage in Docker on the product owner's machine (`deploy/dev/`), replacing the `.env.dev` that pointed at the deleted Supabase project. `bash deploy/dev/setup.sh` sets it up; backend commands against dev go only through `deploy/dev/with-dev-env.sh`, which never reads `backend/.env` and clears settings inherited from the shell. Verified end to end (migrations to head, upload served by Garage, GitHub sign-in with a dev OAuth app).
 - **Built**: features 01 to 80 (27b, 46b-d, 47b, 57b/c, 62b/c, 77b, 79c included);
   23c, 25 and 25b were dropped by the product owner; 46b (DDI invitation)
   is not written yet. Latest: 80 faster Room PDF (PR #393, layout decided per
@@ -145,6 +146,8 @@ Details in `architecture.md` → Environments, `restore-runbook.md` and
   `AUTH_TOKEN_SECRET`; no Supabase Auth.
 - **Local env files**: `.env` is **production**; `.env.staging` and
   `.env.dev` must be loaded explicitly (`architecture.md` → Local env files).
+- **Dev**: local Docker (Postgres + Garage, `deploy/dev/`); backend only
+  through `deploy/dev/with-dev-env.sh`.
 - The Room PDF needs the Docker image (WeasyPrint + Pango); it does not run
   on the product owner's Windows machine, so only CI and the image render
   PDFs.

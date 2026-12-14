@@ -43,6 +43,18 @@ wins. Plugins written for other stacks (`zizi-skills:frontend`,
 `tabler-ui`, both Vue) are deliberately not used: the frontend is React
 and Mantine.
 
+## Dashboard
+
+A local dashboard shows what each role is doing. It is a separate
+repository (`studio-dashboard`, kept out of this repo's CI and deploys),
+expected next to this repository's main checkout, or wherever
+`STUDIO_DASHBOARD` points. Each agent reports its role, ticket and a short
+note with `bash .claude/studio-status.sh <role> <n> "<note>"`, which finds
+the dashboard through git (worktrees included) and does nothing, always
+exiting 0, when it is not installed or not running. The dashboard's hooks
+are registered per machine in `.claude/settings.local.json`, which is not
+committed; the dashboard's README says how to install them.
+
 ## Lifecycle
 
 ```

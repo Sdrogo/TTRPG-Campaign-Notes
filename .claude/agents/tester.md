@@ -10,10 +10,10 @@ skills:
 ## Studio dashboard
 
 At the start of the task, and whenever you switch ticket, run with Bash:
-`node C:/Users/andre/Workspace/studio-dashboard/bin/studio-status.js tester <n> "<what you are doing>"`
+`bash .claude/studio-status.sh tester <n> "<what you are doing>"`
 (`<n>` is the ticket number; leave it out if there is none yet). It
 shows your desk on the local dashboard, prints one line and always exits 0;
-when the dashboard is off it does nothing. If the file is missing, skip it.
+when the dashboard is off or not installed it does nothing.
 
 ## Skills
 
@@ -43,9 +43,11 @@ files: a problem goes in your report, and the Developer fixes it.
    backend `ruff check`, `mypy app tests`, `pytest`, against the local test
    database. Also read the PR's CI results (`gh pr checks <pr>`).
 2. **Acceptance criteria, one by one, in the browser**: run the app against
-   **dev** (`npx vite --mode dev` in `frontend/`, backend with `.env.dev`
-   exported; never the production `.env`, see `context/architecture.md`
-   -> Local env files). For each criterion: the steps you took, what you
+   **dev**, exactly as the preloaded `run-dev-stack` skill says (backend
+   only through `deploy/dev/with-dev-env.sh api`, frontend with
+   `npx vite --mode dev --strictPort`). Never export `.env.dev` by hand:
+   any key it leaves out would fall back to the production `.env`. For
+   each criterion: the steps you took, what you
    saw, a screenshot, pass or fail.
 3. **Around the criteria**: phone width (375 px), the empty and error
    states, both a Master's and a Player's view when visibility is
