@@ -31,6 +31,11 @@ LANDING = "landing"
 CLOCK = "clock"
 CLOCK_GROUP = "clock_group"
 CLOCK_RULES = "clock_rules"
+# A member's bookmarks (ticket #450): sent to that member's streams only,
+# after their own change (another tab or device) or a Master's spotlight of
+# a Document they see. A visibility change reaches them as a `document`
+# event, which also asks the tab to read the bookmarks again.
+BOOKMARKS = "bookmarks"
 
 
 @dataclass(frozen=True)

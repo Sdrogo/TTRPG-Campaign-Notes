@@ -446,6 +446,20 @@
       "tooMany": "Możesz mieć najwyżej {max} kluczy: najpierw unieważnij jeden",
       "notFound": "Nie znaleziono klucza",
       "invalid": "Nieprawidłowy lub unieważniony klucz"
+    },
+    "bookmark": {
+      "notFound": "Nie znaleziono zakładki",
+      "groupNotFound": "Nie znaleziono grupy zakładek",
+      "groupNameRequired": "Nazwa jest wymagana",
+      "groupNameTooLong": "Nazwa może mieć najwyżej {max} znaków",
+      "groupOrder": "Podaj każdą grupę raz, w nowej kolejności",
+      "tooMany": "W pokoju możesz mieć najwyżej {max} zakładek",
+      "tooManyGroups": "W pokoju możesz mieć najwyżej {max} grup zakładek",
+      "notSpotlighted": "Do tej grupy trafia tylko zakładka wyróżniona przez Mastera",
+      "onlyMaster": "Tylko Master może wyróżnić Dokument",
+      "spotlightTargets": "Wybierz co najmniej jednego Playera z tego pokoju",
+      "onePlace": "Zakładka może być tylko w jednej grupie",
+      "unknownBefore": "Tej zakładki nie ma w wybranym miejscu"
     }
   },
   "pdf": {

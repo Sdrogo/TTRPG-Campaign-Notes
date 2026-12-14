@@ -446,6 +446,20 @@
       "tooMany": "Vous pouvez avoir au plus {max} clés : révoquez-en une d'abord",
       "notFound": "Clé introuvable",
       "invalid": "Clé invalide ou révoquée"
+    },
+    "bookmark": {
+      "notFound": "Signet introuvable",
+      "groupNotFound": "Groupe de signets introuvable",
+      "groupNameRequired": "Le nom est obligatoire",
+      "groupNameTooLong": "Le nom peut contenir au maximum {max} caractères",
+      "groupOrder": "Indique chaque groupe une fois, dans le nouvel ordre",
+      "tooMany": "Tu peux avoir au maximum {max} signets dans une Salle",
+      "tooManyGroups": "Tu peux avoir au maximum {max} groupes de signets dans une Salle",
+      "notSpotlighted": "Seul un signet mis en avant par le Master peut aller dans ce groupe",
+      "onlyMaster": "Seul le Master peut mettre un Document en avant",
+      "spotlightTargets": "Choisis un ou plusieurs Players de cette Salle",
+      "onePlace": "Un signet ne peut être que dans un seul groupe",
+      "unknownBefore": "Ce signet n'est pas à l'endroit choisi"
     }
   },
   "pdf": {

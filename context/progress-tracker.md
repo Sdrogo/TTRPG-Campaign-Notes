@@ -20,8 +20,13 @@ Full history is archived; read it only when you need that detail:
 - [`archive/progress-tracker-full-2026-09-30.md`](archive/progress-tracker-full-2026-09-30.md):
   the original log up to 2026-09-30 (specs 01 to 11).
 
-## Current Status (2026-11-29)
+## Current Status (2026-12-14)
 
+- **2026-12-14 Bookmarks backend** (#450 unit 450_1, migration `b7e2c9d4a1f6`): per-member bookmarks and one-level groups per Room, the Master's spotlight for one, some or all Players (audited), the list filtered by Document visibility (hidden ones kept, never shown or counted), a `bookmarks` topic on the Room stream, cascades, export and erasure. See architecture.md → Bookmarks. Frontend, i18n of the UI, the `/privacy` text and the Demo are unit 450_2. Demo: not in this unit (backend only; 450_2 adds data, `demoFetch` routes and a tour step).
+
+- **2026-12-14 CI runs only what changed** (#448): a `Changes` job turns on the Frontend jobs for `frontend/`, the Backend jobs and image for `backend/`, Security checks for either or `deploy/`; docs-only PRs run no tests. PRs into `main`, pushes to `main`, "Run workflow" and CI changes run everything. See architecture.md → Continuous Integration.
+- **2026-12-14 virtual studio** (PR #446): work now flows through role agents (`.claude/agents/`, commands `/ticket`, `/design`, `/implement`, `/qa`, `/security`, project skills in `.claude/skills/`) and GitHub issues with `status:`/`qa:`/`security:` labels; see `studio-workflow.md`. New tickets are issues; `context/feature/` is the archive up to 89. The agents' dashboard is a separate repository, reached through `.claude/studio-status.sh` (no-op without it).
+- **2026-12-14 local dev environment** (PR #446): dev is Postgres 17.12 + Garage in Docker on the product owner's machine (`deploy/dev/`), replacing the `.env.dev` that pointed at the deleted Supabase project. `bash deploy/dev/setup.sh` sets it up; backend commands against dev go only through `deploy/dev/with-dev-env.sh`, which never reads `backend/.env` and clears settings inherited from the shell. Verified end to end (migrations to head, upload served by Garage, GitHub sign-in with a dev OAuth app).
 - **Built**: features 01 to 80 (27b, 46b-d, 47b, 57b/c, 62b/c, 77b, 79c included);
   23c, 25 and 25b were dropped by the product owner; 46b (DDI invitation)
   is not written yet. Latest: 80 faster Room PDF (PR #393, layout decided per
@@ -31,6 +36,7 @@ Full history is archived; read it only when you need that detail:
   Image cache (2026-11-23): signed image links are now stable per UTC day (24-48 h) and objects get `max-age=86400`, so the browser stops re-downloading images every hour (see architecture.md, bucket is private).
   Claude review now skips Dependabot PRs (it cannot read Actions secrets
   there).
+- **2026-12-09 filters in custom Sections**: a Section page with Documents blocks now shows the Documents page's always-visible row (Tag filter `?tag=`, AND, and sort `?sort=`), applied to every Documents block; hidden in edit mode and in Sections without Documents blocks (no migration).
 - **2026-12-08 split-view Document heading**: the name, subtitle and breadcrumb were squeezed into a column of syllables in a split-view pane, because the heading only wrapped its buttons below 48em of screen. `.document-detail-titles` now asks for `flex: 1 1 22rem`, so the badges, read-aloud, Modifica and Azioni wrap under the name whenever the pane is too narrow (no migration).
 - **Backend CI shards balanced per test** (2026-12-01): `PYTEST_SHARD=i/n` in `tests/conftest.py` deals tests out one by one instead of whole files; `test_pdf_golden.py` (~7 min locally, ~11 min in CI, the 4 "in pieces" tests ~80 s each) had made one shard take ~14 min while the others took ~2-3.
 - **Frontend group bump** (2026-12-01, PR #403, replaces Dependabot #391): `@xyflow/react` 13 (`NodeChangeset.applyTo`, `forceColorMode`), `@testing-library/jest-dom` 8, `@types/react` 19.3.3 (`webkitdirectory` typed, so the `@ts-expect-error` went).
@@ -82,7 +88,9 @@ pending here and remind the product owner to label the release PR.
   deploy, so they ran; **not read from the database itself in this check**:
   confirm with `alembic current` or the *Migrate database* button if in
   doubt. Before: `c6f1a9d3e7b2` on 2026-11-18 (release PR #349).
-- **Pending**: `b8e2d5f1a3c7` (ticket 82) once PR #415 merges: staging by
+- **Pending**: `b7e2c9d4a1f6` (#450_1 bookmarks, after `c4f8a1d6e2b9`) on
+  its PR, labelled `db-migration`: staging on merge, production with the
+  next release PR. `b8e2d5f1a3c7` (ticket 82) once PR #415 merges: staging by
   the label, production with the next release PR (label it).
   `a6d3f8c2e5b1` (ticket 86, `users.document_layout`, after `b8e2d5f1a3c7`)
   on PR #430, labelled `db-migration`: staging on merge, production with the
@@ -96,6 +104,7 @@ top of the chain below. Per-migration apply history up to 2026-11-04 is in
 the 2026-11-04 archive.
 
 Chain, newest first (where each came from):
+`b7e2c9d4a1f6` bookmarks (#450_1, after `c4f8a1d6e2b9` API keys) ←
 `b8e2d5f1a3c7` Retro link + longer titles (82, PR #415) ←
 `a1b4d7e2c9f6` Glossary (79) ←
 `f3a7c1e9b5d2` several areas + area legends (77/77b, PR #377) ←
@@ -143,6 +152,8 @@ Details in `architecture.md` → Environments, `restore-runbook.md` and
   `AUTH_TOKEN_SECRET`; no Supabase Auth.
 - **Local env files**: `.env` is **production**; `.env.staging` and
   `.env.dev` must be loaded explicitly (`architecture.md` → Local env files).
+- **Dev**: local Docker (Postgres + Garage, `deploy/dev/`); backend only
+  through `deploy/dev/with-dev-env.sh`.
 - The Room PDF needs the Docker image (WeasyPrint + Pango); it does not run
   on the product owner's Windows machine, so only CI and the image render
   PDFs.

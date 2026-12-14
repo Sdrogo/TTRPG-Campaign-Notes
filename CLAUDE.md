@@ -20,6 +20,13 @@ The full product spec with stable IDs (`D-`, `FR-`, `UC-`,
 `VR-`, `I-`, `OQ-`) referenced throughout the files above
 lives in `context/requirements.md`.
 
+Work is split between role agents (Product Owner, UI/UX
+Designer, Developer, Tester, Security reviewer) that hand off
+through GitHub issues and labels: see
+`context/studio-workflow.md`. New tickets are GitHub issues,
+named by issue number (`#452`); `context/feature/` is the
+archive of tickets 01-89.
+
 Update `context/progress-tracker.md` after each
 meaningful implementation change.
 
