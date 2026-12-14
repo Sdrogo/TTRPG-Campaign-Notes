@@ -23,6 +23,14 @@ python="$backend/.venv/Scripts/python.exe"
 [ -x "$python" ] || python="$backend/.venv/bin/python"
 [ -x "$python" ] || { echo "no backend venv: see README -> Backend" >&2; exit 1; }
 
+# Settings already exported in the calling shell (for instance after
+# sourcing the production .env) would still reach the backend for every key
+# .env.dev leaves out. So first clear every setting app/config.py declares,
+# in upper and lower case (pydantic-settings matches either).
+while read -r name; do
+  unset "$name" "${name^^}"
+done < <(grep -oE '^    [a-z][a-z_0-9]*:' "$backend/app/config.py" | tr -d ' :')
+
 set -a
 # shellcheck disable=SC1090
 . <(tr -d '\r' < "$envfile")
