@@ -2052,9 +2052,10 @@
     "editProposal": "Abrir e editar",
     "openProposal": "Abrir o relógio",
     "lists": {
-      "proposed": "Propostos",
       "finished": "Fechados e não ocorridos",
-      "archived": "Arquivados"
+      "archived": "Arquivados",
+      "finishedHint": "Reabre-os daqui ou arquiva-os",
+      "archivedHint": "Fora de jogo, guardados"
     },
     "state": {
       "proposed": "Proposto",
@@ -2101,11 +2102,16 @@
       "archive": "Arquivar",
       "restore": "Restaurar",
       "progress": "{{filled}}/{{segments}}",
-      "document": "→ {{name}}",
       "minus": "Esvaziar um segmento de «{{name}}»",
       "plus": "Marcar um segmento de «{{name}}»",
       "pickKind": "Marcar «{{name}}» com um tipo de marca",
-      "markWith": "Marcar com"
+      "markWith": "Marcar com",
+      "stage": "Etapa {{number}}:",
+      "next": "Próxima etapa:",
+      "details": "Detalhes",
+      "detailsOf": "Detalhes de «{{name}}»",
+      "unlocksWhen": "Desbloqueia quando «{{name}}» fechar",
+      "decisive": "Decisivo: {{label}}"
     },
     "toast": {
       "marked": "{{delta}} em «{{name}}»",
@@ -2172,9 +2178,7 @@
       "createLabel": "Criar «{{name}}»",
       "closingCondition": "Condição de fecho",
       "closingConditionHint": "Visível para todos; a app não a verifica.",
-      "stagesShow": "Adicionar etapas (uma por segmento)",
-      "stagesHide": "Ocultar as etapas",
-      "stagesHint": "Opcionais, como as etapas de uma contagem decrescente.",
+      "stagesHint": "Uma por segmento, opcionais: a mesa vê até onde chegou o relógio.",
       "stage": "Etapa {{number}}",
       "stageDefault": "Etapa {{number}}",
       "consequence": "O que acontece quando fecha",
@@ -2187,7 +2191,28 @@
       "forwardOnlyHint": "As marcas deste relógio nunca se esvaziam.",
       "selectiveLabel": "Quem mais o vê",
       "saveTemplate": "Guardar como modelo",
-      "templateName": "Nome do modelo"
+      "templateName": "Nome do modelo",
+      "sections": {
+        "table": "O que a mesa lê",
+        "look": "Cor e etiquetas",
+        "who": "Quem o vê e quem o marca"
+      },
+      "summary": {
+        "noDescription": "Sem descrição",
+        "description": "Com descrição",
+        "noStages": "sem etapas",
+        "stages_one": "{{count}} etapa",
+        "stages_other": "{{count}} etapas",
+        "empty": "Vazio",
+        "written": "Escrita",
+        "noLabels": "sem etiquetas",
+        "labels_one": "{{count}} etiqueta",
+        "labels_other": "{{count}} etiquetas",
+        "roomRule": "regra da Sala"
+      },
+      "descriptionHint": "Markdown: lê-se nos detalhes do relógio, jogadores incluídos.",
+      "stagesTitle": "Etapas",
+      "consequenceHint": "Os jogadores nunca a veem, nem nos detalhes."
     },
     "templates": {
       "progress": {
@@ -2222,22 +2247,22 @@
     "presets": {
       "simple": {
         "name": "Simples",
-        "detail": "O Master abre e marca"
+        "detail": "O Master abre e marca os relógios; os jogadores observam."
       },
       "wholeTable": {
         "name": "Toda a mesa",
-        "detail": "Todos abrem e marcam"
+        "detail": "Qualquer um abre um relógio e marca os que vê."
       },
       "noReturn": {
         "name": "Sem volta atrás",
-        "detail": "Os jogadores propõem, nenhuma marca se esvazia"
+        "detail": "Os jogadores propõem, todos marcam, e uma marca feita fica."
       }
     },
     "rules": {
       "button": "Regras",
       "title": "Regras dos relógios",
-      "presets": "Predefinições",
-      "presetsHint": "Preenchem as três regras abaixo; as etiquetas e os tipos de marca ficam como estão.",
+      "presets": "Parte de uma predefinição",
+      "presetsHint": "Preenche as três regras abaixo; etiquetas, tipos de marca e modelos ficam como estão.",
       "openPolicy": "Quem abre um relógio",
       "markPolicy": "Quem marca",
       "undo": "Esvaziar marcas",
@@ -2246,9 +2271,9 @@
       "undoNoHint": "As marcas nunca se apagam, nem pelo Master; só fica o anular de um clique errado.",
       "save": "Guardar as regras",
       "labels": "Etiquetas",
-      "labelsHint": "Etiquetas livres da Sala, cada uma com uma cor; um relógio leva até 6.",
+      "labelsHint": "Agrupam os relógios num relance: aparecem no cartão. Um relógio leva até 6.",
       "markKinds": "Tipos de marca",
-      "markKindsHint": "Até 6, opcionais: de que é feita uma marca neste jogo e quem a pode usar.",
+      "markKindsHint": "De que é feita uma marca neste jogo: cada tipo pinta a fatia que marca e diz quem o pode usar. Até 6, opcionais.",
       "addLabel": "Nova etiqueta",
       "addMarkKind": "Novo tipo de marca",
       "who": "Quem o pode usar",
@@ -2258,7 +2283,27 @@
       "deleteLabelBody_other": "«{{name}}» será retirada de {{count}} relógios.",
       "templates": "Modelos da Sala",
       "noTemplates": "Sem modelos: guarda um a partir do diálogo de um relógio.",
-      "deleteTemplate": "Eliminar o modelo «{{name}}»"
+      "deleteTemplate": "Eliminar o modelo «{{name}}»",
+      "tabs": {
+        "rules": "Regras",
+        "items": "Etiquetas e marcas",
+        "templates": "Modelos"
+      },
+      "explain": {
+        "open": {
+          "master": "Os jogadores veem os relógios mas não criam nenhum.",
+          "everyone": "Cada membro cria um relógio sem pedir.",
+          "propose": "O relógio de um jogador espera em «Por aprovar» até o Master o abrir."
+        },
+        "mark": {
+          "master": "Só o Master faz avançar os relógios.",
+          "master_and_creator": "Quem criou um relógio também o pode marcar.",
+          "everyone": "Quem vê um relógio pode marcá-lo."
+        }
+      },
+      "undoYesHint": "Quem marca também pode tirar uma marca com −.",
+      "markPolicyNote": "Um relógio pode ter uma regra própria, no seu diálogo.",
+      "templatesHint": "Um modelo preenche o diálogo de um relógio novo. Guarda-se com «Guardar como modelo» no diálogo do relógio."
     },
     "groups": {
       "create": "Novo grupo",
@@ -2306,6 +2351,39 @@
       "groupChip": "Grupo «{{name}}»",
       "missing": "Já não disponível",
       "noneLeft": "Nenhum outro relógio ou grupo."
+    },
+    "legendTitle": "Tipos de marca:",
+    "retry": "Tentar de novo",
+    "waitingMaster": "À espera do Master",
+    "areas": {
+      "toApprove": "Por aprovar",
+      "yourProposals": "As tuas propostas",
+      "proposals": "Propostas",
+      "groups": "Grupos",
+      "finished": "Concluídos"
+    },
+    "groupModeLine": {
+      "free": "Os relógios estão juntos, mas cada um avança por si.",
+      "race": "Ganha o primeiro relógio que fecha; o Master confirma o resultado.",
+      "turn": "Quando fecha um relógio decisivo, a cena vira e os outros não acontecem.",
+      "sequence": "Marca-se um relógio de cada vez: o seguinte desbloqueia quando o anterior fecha."
+    },
+    "details": {
+      "progress": "{{filled}} de {{segments}}",
+      "wedgeHint": "Clica numa fatia: marca até lá.",
+      "nothingWritten": "Nada para ler: acrescenta uma descrição ou etapas em Editar.",
+      "steps": "Etapas",
+      "stepsCount": "{{filled}} de {{total}}",
+      "current": "Onde está",
+      "reached": "(alcançada)",
+      "masterOnly": "Só Master · os jogadores não a veem",
+      "info": "Informações",
+      "group": "Grupo",
+      "outcome": "Resultado se fechar",
+      "closesWhen": "Fecha quando",
+      "document": "Documento",
+      "whoSees": "Quem o vê",
+      "actions": "Ações do relógio «{{name}}»"
     }
   },
   "admin": {

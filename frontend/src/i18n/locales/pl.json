@@ -2154,9 +2154,10 @@
     "editProposal": "Otwórz i edytuj",
     "openProposal": "Otwórz zegar",
     "lists": {
-      "proposed": "Zaproponowane",
       "finished": "Zamknięte i niezaszłe",
-      "archived": "Zarchiwizowane"
+      "archived": "Zarchiwizowane",
+      "finishedHint": "Otwórz je stąd ponownie lub zarchiwizuj",
+      "archivedHint": "Poza grą, zachowane"
     },
     "state": {
       "proposed": "Zaproponowany",
@@ -2207,11 +2208,16 @@
       "archive": "Archiwizuj",
       "restore": "Przywróć",
       "progress": "{{filled}}/{{segments}}",
-      "document": "→ {{name}}",
       "minus": "Opróżnij jeden segment „{{name}}”",
       "plus": "Zaznacz jeden segment „{{name}}”",
       "pickKind": "Zaznacz „{{name}}” rodzajem znacznika",
-      "markWith": "Zaznacz jako"
+      "markWith": "Zaznacz jako",
+      "stage": "Etap {{number}}:",
+      "next": "Następny etap:",
+      "details": "Szczegóły",
+      "detailsOf": "Szczegóły „{{name}}”",
+      "unlocksWhen": "Odblokuje się, gdy zamknie się „{{name}}”",
+      "decisive": "Rozstrzygający: {{label}}"
     },
     "toast": {
       "marked": "{{delta}} na „{{name}}”",
@@ -2282,9 +2288,7 @@
       "createLabel": "Utwórz „{{name}}”",
       "closingCondition": "Warunek zamknięcia",
       "closingConditionHint": "Widoczny dla wszystkich; aplikacja go nie sprawdza.",
-      "stagesShow": "Dodaj etapy (jeden na segment)",
-      "stagesHide": "Ukryj etapy",
-      "stagesHint": "Opcjonalne, jak etapy odliczania.",
+      "stagesHint": "Jeden na segment, opcjonalne: stół widzi, jak daleko jest zegar.",
       "stage": "Etap {{number}}",
       "stageDefault": "Etap {{number}}",
       "consequence": "Co się dzieje, gdy się zamknie",
@@ -2297,7 +2301,32 @@
       "forwardOnlyHint": "Znaczniki tego zegara nigdy nie są opróżniane.",
       "selectiveLabel": "Kto jeszcze go widzi",
       "saveTemplate": "Zapisz jako szablon",
-      "templateName": "Nazwa szablonu"
+      "templateName": "Nazwa szablonu",
+      "sections": {
+        "table": "Co czyta stół",
+        "look": "Kolor i etykiety",
+        "who": "Kto go widzi i kto go zaznacza"
+      },
+      "summary": {
+        "noDescription": "Brak opisu",
+        "description": "Z opisem",
+        "noStages": "brak etapów",
+        "stages_one": "{{count}} etap",
+        "stages_other": "{{count}} etapu",
+        "empty": "Puste",
+        "written": "Napisane",
+        "noLabels": "brak etykiet",
+        "labels_one": "{{count}} etykieta",
+        "labels_other": "{{count}} etykiety",
+        "roomRule": "zasada pokoju",
+        "stages_few": "{{count}} etapy",
+        "stages_many": "{{count}} etapów",
+        "labels_few": "{{count}} etykiety",
+        "labels_many": "{{count}} etykiet"
+      },
+      "descriptionHint": "Markdown: czyta się go w szczegółach zegara, także gracze.",
+      "stagesTitle": "Etapy",
+      "consequenceHint": "Gracze nigdy tego nie widzą, nawet w szczegółach."
     },
     "templates": {
       "progress": {
@@ -2332,22 +2361,22 @@
     "presets": {
       "simple": {
         "name": "Prosty",
-        "detail": "Master otwiera i zaznacza"
+        "detail": "Master otwiera i zaznacza zegary; gracze je oglądają."
       },
       "wholeTable": {
         "name": "Cały stół",
-        "detail": "Wszyscy otwierają i zaznaczają"
+        "detail": "Każdy otwiera zegar i zaznacza te, które widzi."
       },
       "noReturn": {
         "name": "Bez odwrotu",
-        "detail": "Gracze proponują, żaden znacznik nie jest opróżniany"
+        "detail": "Gracze proponują, wszyscy zaznaczają, a postawiony znacznik zostaje."
       }
     },
     "rules": {
       "button": "Zasady",
       "title": "Zasady zegarów",
-      "presets": "Ustawienia wstępne",
-      "presetsHint": "Wypełniają trzy zasady poniżej; etykiety i rodzaje znaczników się nie zmieniają.",
+      "presets": "Zacznij od ustawienia wstępnego",
+      "presetsHint": "Wypełnia trzy zasady poniżej; etykiety, rodzaje znaczników i szablony zostają bez zmian.",
       "openPolicy": "Kto otwiera zegar",
       "markPolicy": "Kto zaznacza",
       "undo": "Opróżnianie znaczników",
@@ -2356,9 +2385,9 @@
       "undoNoHint": "Znaczniki nigdy nie są kasowane, nawet przez Mastera; zostaje tylko cofnięcie błędnego kliknięcia.",
       "save": "Zapisz zasady",
       "labels": "Etykiety",
-      "labelsHint": "Wolne etykiety pokoju, każda z kolorem; zegar może mieć do 6.",
+      "labelsHint": "Grupują zegary na pierwszy rzut oka: widać je na karcie. Zegar może mieć do 6.",
       "markKinds": "Rodzaje znaczników",
-      "markKindsHint": "Do 6, opcjonalne: z czego w tej grze składa się znacznik i kto może go używać.",
+      "markKindsHint": "Z czego składa się znacznik w tej grze: każdy rodzaj koloruje zaznaczony wycinek i mówi, kto może go używać. Do 6, opcjonalne.",
       "addLabel": "Nowa etykieta",
       "addMarkKind": "Nowy rodzaj znacznika",
       "who": "Kto może go używać",
@@ -2370,7 +2399,27 @@
       "deleteLabelBody_other": "„{{name}}” zostanie usunięta z {{count}} zegara.",
       "templates": "Szablony pokoju",
       "noTemplates": "Brak szablonów: zapisz jeden z okna zegara.",
-      "deleteTemplate": "Usuń szablon „{{name}}”"
+      "deleteTemplate": "Usuń szablon „{{name}}”",
+      "tabs": {
+        "rules": "Zasady",
+        "items": "Etykiety i znaczniki",
+        "templates": "Szablony"
+      },
+      "explain": {
+        "open": {
+          "master": "Gracze widzą zegary, ale ich nie tworzą.",
+          "everyone": "Każdy członek tworzy zegar bez pytania.",
+          "propose": "Zegar gracza czeka w „Do zatwierdzenia”, aż Master go otworzy."
+        },
+        "mark": {
+          "master": "Tylko Master posuwa zegary naprzód.",
+          "master_and_creator": "Kto utworzył zegar, też może go zaznaczać.",
+          "everyone": "Każdy, kto widzi zegar, może go zaznaczać."
+        }
+      },
+      "undoYesHint": "Kto zaznacza, może też cofnąć znacznik przyciskiem −.",
+      "markPolicyNote": "Pojedynczy zegar może mieć własną zasadę, w swoim oknie.",
+      "templatesHint": "Szablon wypełnia okno nowego zegara. Zapisuje się go przyciskiem „Zapisz jako szablon” w oknie zegara."
     },
     "groups": {
       "create": "Nowa grupa",
@@ -2418,6 +2467,39 @@
       "groupChip": "Grupa „{{name}}”",
       "missing": "Już niedostępny",
       "noneLeft": "Brak innych zegarów i grup."
+    },
+    "legendTitle": "Rodzaje znaczników:",
+    "retry": "Spróbuj ponownie",
+    "waitingMaster": "Czeka na Mastera",
+    "areas": {
+      "toApprove": "Do zatwierdzenia",
+      "yourProposals": "Twoje propozycje",
+      "proposals": "Propozycje",
+      "groups": "Grupy",
+      "finished": "Zakończone"
+    },
+    "groupModeLine": {
+      "free": "Zegary są razem, ale każdy biegnie sam.",
+      "race": "Wygrywa pierwszy zegar, który się zamknie; Master potwierdza wynik.",
+      "turn": "Gdy zamknie się zegar rozstrzygający, scena się odwraca, a pozostałe nie zachodzą.",
+      "sequence": "Zaznacza się jeden zegar naraz: następny odblokowuje się, gdy zamknie się poprzedni."
+    },
+    "details": {
+      "progress": "{{filled}} z {{segments}}",
+      "wedgeHint": "Kliknij wycinek: zaznacza do tego miejsca.",
+      "nothingWritten": "Nic do czytania: dodaj opis lub etapy w Edytuj.",
+      "steps": "Etapy",
+      "stepsCount": "{{filled}} z {{total}}",
+      "current": "Gdzie jest",
+      "reached": "(osiągnięty)",
+      "masterOnly": "Tylko Master · gracze tego nie widzą",
+      "info": "Informacje",
+      "group": "Grupa",
+      "outcome": "Wynik, jeśli się zamknie",
+      "closesWhen": "Zamyka się, gdy",
+      "document": "Dokument",
+      "whoSees": "Kto go widzi",
+      "actions": "Akcje zegara „{{name}}”"
     }
   },
   "admin": {

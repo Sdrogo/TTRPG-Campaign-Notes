@@ -113,7 +113,8 @@ describe('RoomClocksPage', { timeout: 20_000 }, () => {
     const { user } = render();
     expect(await screen.findByRole('img', { name: 'Allarme: 4 su 8, Aperto' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Clock' })).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Regole' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Regole' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Nuovo gruppo' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Nuovo clock' })).not.toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Tipi di segno' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Segna un segmento di «Allarme»' }));
@@ -152,7 +153,7 @@ describe('RoomClocksPage', { timeout: 20_000 }, () => {
     const { user } = render();
     await user.click(await screen.findByRole('button', { name: 'Nuovo clock' }));
     const dialog = await screen.findByRole('dialog', { name: 'Nuovo clock' });
-    expect(within(dialog).getByRole('combobox', { name: 'Visibilità' })).toHaveValue('Solo Master (e te)');
+    expect(within(dialog).getByRole('button', { name: /^Chi lo vede e chi lo segna/ })).toHaveTextContent('Solo Master · regola della Stanza');
     await user.type(within(dialog).getByRole('textbox', { name: 'Nome' }), 'Gilda');
     await user.click(within(dialog).getByRole('button', { name: 'Crea il clock' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Nome già usato');
@@ -186,8 +187,11 @@ describe('RoomClocksPage', { timeout: 20_000 }, () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Archivia' }));
     await waitFor(() => expect(patched).toHaveBeenLastCalledWith({ method: 'PATCH', json: { archived: true } }));
 
+    // #452: an archived clock is a mini card; its details hold "Ripristina".
     await user.click(screen.getByRole('button', { name: /Archiviati/ }));
-    await menu('Vecchio');
+    await user.click(await screen.findByRole('button', { name: /Vecchio/ }));
+    const panel = await screen.findByRole('dialog', { name: 'Vecchio' });
+    await user.click(within(panel).getByRole('button', { name: 'Azioni per il clock «Vecchio»' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Ripristina' }));
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/clocks/clock-2', { method: 'PATCH', json: { archived: false } }),
@@ -216,7 +220,7 @@ describe('RoomClocksPage', { timeout: 20_000 }, () => {
     const { user } = render();
     await user.click(await screen.findByRole('button', { name: 'Nuovo clock' }));
     const dialog = await screen.findByRole('dialog', { name: 'Nuovo clock' });
-    expect(within(dialog).getByRole('combobox', { name: 'Visibilità' })).toHaveValue('Stanza (tutti i membri)');
+    expect(within(dialog).getByRole('button', { name: /^Chi lo vede e chi lo segna/ })).toHaveTextContent('Stanza · regola della Stanza');
   });
 
   it('opens the rules, the history and "Segna…"', async () => {
@@ -224,8 +228,7 @@ describe('RoomClocksPage', { timeout: 20_000 }, () => {
     const marks = vi.fn(() => Promise.resolve({ clock: rawClock({ filled: 6 }), mark_id: 'm' }));
     writes['POST /rooms/room-1/clocks/clock-1/marks'] = marks;
     const { user } = render();
-    await user.click(await screen.findByRole('button', { name: 'Azioni' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Regole' }));
+    await user.click(await screen.findByRole('button', { name: 'Regole' }));
     const rules = await screen.findByRole('dialog', { name: 'Regole dei clock' });
     await user.keyboard('{Escape}');
     await waitFor(() => expect(rules).not.toBeInTheDocument());
@@ -286,8 +289,7 @@ describe('RoomClocksPage', { timeout: 20_000 }, () => {
     const band = await screen.findByRole('region', { name: 'Notte' });
     expect(within(band).getByRole('img', { name: 'Allarme: 4 su 8, Aperto' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Azioni' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Nuovo gruppo' }));
+    await user.click(screen.getByRole('button', { name: 'Nuovo gruppo' }));
     const create = await screen.findByRole('dialog', { name: 'Nuovo gruppo' });
     await user.type(within(create).getByRole('textbox', { name: 'Nome del gruppo' }), 'Fuga');
     await user.click(within(create).getByRole('combobox', { name: 'Clock del gruppo' }));
@@ -411,9 +413,120 @@ describe('RoomClocksPage', { timeout: 20_000 }, () => {
     asMaster();
     const { user } = render(true);
     expect(await screen.findByRole('img', { name: 'Allarme: 4 su 8, Aperto' })).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Regole' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Regole' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Nuovo clock' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Segna un segmento di «Allarme»' }));
     expect(fetchMock).not.toHaveBeenCalledWith('/rooms/room-1/clocks/clock-1/marks', expect.anything());
+  });
+
+  describe('#452: areas and details', () => {
+    const stages = ['Un favore', 'Il primo debitore', 'Le porte', 'Kenji', 'La Corte', 'Ogni debito', '', ''];
+
+    it('shows proposals, groups, clocks outside groups and finished ones as distinct areas (AC7)', async () => {
+      asMaster();
+      data.clocks = [
+        rawClock(),
+        rawClock({ id: 'clock-2', name: 'Fuori' }),
+        rawClock({ id: 'clock-3', name: 'Torre', state: 'proposed', created_by: 'user-2' }),
+        rawClock({ id: 'clock-4', name: 'Chiuso', state: 'closed', filled: 8 }),
+        rawClock({ id: 'clock-5', name: 'Vecchio', archived: true }),
+      ];
+      data.groups = [rawGroup({ mode: 'race' })];
+      render();
+      const headings = await screen.findAllByRole('heading', { level: 2 });
+      expect(headings.map((heading) => heading.textContent)).toEqual(['Da approvare', 'Gruppi', 'Fuori dai gruppi', 'Conclusi']);
+      expect(within(screen.getByRole('region', { name: 'Gruppi' })).getByText('Vince il primo clock che si chiude; il Master conferma il risultato.')).toBeInTheDocument();
+      expect(within(screen.getByRole('region', { name: 'Fuori dai gruppi' })).getByRole('img', { name: /Fuori/ })).toBeInTheDocument();
+      const finished = screen.getByRole('region', { name: 'Conclusi' });
+      expect(within(finished).getByRole('button', { name: /Chiusi e non avvenuti/ })).toHaveTextContent('Riaprili da qui o archiviali');
+      expect(within(finished).getByRole('button', { name: /Archiviati/ })).toHaveTextContent('Fuori dal gioco, conservati');
+    });
+
+    it("titles a Player's own proposals and says they wait for the Master", async () => {
+      data.clocks = [rawClock({ state: 'proposed', created_by: 'user-1' })];
+      render();
+      expect(await screen.findByRole('heading', { name: 'Le tue proposte' })).toBeInTheDocument();
+      expect(screen.getByText('In attesa del Master')).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Fuori dai gruppi' })).not.toBeInTheDocument();
+    });
+
+    it('opens the details, where a mark updates the step on the panel and the card at once (AC2, AC3)', async () => {
+      asMaster();
+      data.clocks = [rawClock({ stage_labels: stages, description: 'Il **Registro** brucia', consequence: 'Boom' })];
+      writes['POST /rooms/room-1/clocks/clock-1/marks'] = () =>
+        Promise.resolve({
+          clock: rawClock({ stage_labels: stages, description: 'Il **Registro** brucia', consequence: 'Boom', filled: 5, revision: 4, segment_kinds: [null, null, null, null, null] }),
+          mark_id: 'mark-1',
+        });
+      const { user } = render();
+      expect(await screen.findByText('Tappa 4:')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Dettagli di «Allarme»' }));
+      const panel = await screen.findByRole('dialog', { name: 'Allarme' });
+      expect(within(panel).getByText('Fuori dai gruppi')).toBeInTheDocument();
+      expect(within(panel).getByText('4 di 8')).toBeInTheDocument();
+      expect(within(panel).getByRole('region', { name: 'Cosa succede quando si chiude' })).toHaveTextContent('Boom');
+      await user.click(within(panel).getByRole('button', { name: 'Segna un segmento di «Allarme»' }));
+      expect(await within(panel).findByText('5 di 8')).toBeInTheDocument();
+      expect(within(panel).getByRole('listitem', { current: 'step' })).toHaveTextContent('La Corte');
+      expect(screen.getByText('Tappa 5:')).toBeInTheDocument();
+
+      await user.click(within(panel).getByRole('button', { name: 'Cronologia' }));
+      expect(await screen.findByRole('dialog', { name: 'Cronologia di «Allarme»' })).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Allarme' })).not.toBeInTheDocument());
+    });
+
+    it('closes the details from their close button', async () => {
+      const { user } = render();
+      await user.click(await screen.findByRole('button', { name: 'Allarme' }));
+      const panel = await screen.findByRole('dialog', { name: 'Allarme' });
+      await user.click(within(panel).getByRole('button', { name: 'Chiudi' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Allarme' })).not.toBeInTheDocument());
+    });
+
+    it('shows the Master viewing as a Player the details without the consequence (AC5)', async () => {
+      asMaster();
+      // The API leaves it out under View as; the panel would not show it even if it came.
+      data.clocks = [rawClock({ consequence: 'Boom', description: 'Nella cripta' })];
+      const { user } = render(true);
+      await user.click(await screen.findByRole('button', { name: 'Dettagli di «Allarme»' }));
+      const panel = await screen.findByRole('dialog', { name: 'Allarme' });
+      expect(within(panel).getByText('Nella cripta')).toBeInTheDocument();
+      expect(within(panel).queryByText('Boom')).not.toBeInTheDocument();
+      expect(within(panel).queryByRole('button', { name: 'Modifica' })).not.toBeInTheDocument();
+    });
+
+    it('says what a locked sequence clock waits for', async () => {
+      data.clocks = [rawClock({ id: 'clock-1', name: 'Primo' }), rawClock({ id: 'clock-2', name: 'Secondo', locked: true })];
+      data.groups = [rawGroup({ mode: 'sequence', clock_ids: ['clock-1', 'clock-2'] })];
+      render();
+      expect(await screen.findByText('Si sblocca quando si chiude «Primo»')).toBeInTheDocument();
+    });
+
+    it('offers the Master a new clock from the empty page, and a retry when the clocks cannot load', async () => {
+      asMaster();
+      data.clocks = [];
+      const { user } = render();
+      const empty = (await screen.findByText('Nessun clock, per ora.')).closest('.empty-state') as HTMLElement;
+      await user.click(within(empty).getByRole('button', { name: 'Nuovo clock' }));
+      expect(await screen.findByRole('dialog', { name: 'Nuovo clock' })).toBeInTheDocument();
+    });
+
+    it('offers a Player a proposal from the empty page when the Room lets them propose', async () => {
+      data.clocks = [];
+      data.rules = rawRules({ open_policy: 'propose' });
+      render();
+      const empty = (await screen.findByText('Nessun clock, per ora.')).closest('.empty-state') as HTMLElement;
+      expect(await within(empty).findByRole('button', { name: 'Proponi un clock' })).toBeInTheDocument();
+    });
+
+    it('retries the clocks after a failure', async () => {
+      let fail = true;
+      writes['GET /rooms/room-1/clocks'] = () => (fail ? Promise.reject(new ApiError(500, 'boom')) : Promise.resolve([rawClock()]));
+      const { user } = render();
+      await user.click(await screen.findByRole('button', { name: 'Riprova' }));
+      fail = false;
+      await user.click(screen.getByRole('button', { name: 'Riprova' }));
+      expect(await screen.findByRole('img', { name: 'Allarme: 4 su 8, Aperto' })).toBeInTheDocument();
+    });
   });
 });

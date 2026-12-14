@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import {
+  Alert,
   Badge,
   Box,
   Button,
@@ -13,7 +14,16 @@ import {
   Title,
   UnstyledButton,
 } from '@mantine/core';
-import { CaretDownIcon, CaretRightIcon, GearSixIcon, PlusIcon, SquaresFourIcon, TimerIcon } from '@phosphor-icons/react';
+import {
+  ArrowClockwiseIcon,
+  CaretDownIcon,
+  CaretRightIcon,
+  PlusIcon,
+  SlidersHorizontalIcon,
+  SquaresFourIcon,
+  TimerIcon,
+  WarningIcon,
+} from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../hooks/useSession';
 import { useRoom } from '../hooks/useRooms';
@@ -37,7 +47,7 @@ import {
 } from '../hooks/useClocks';
 import { useClockEvents } from '../hooks/useClockEvents';
 import { useClockMarker } from '../hooks/useClockMarker';
-import { canCreateClocks, emptySettings, groupClocks, groupPrompt, splitClocks } from '../lib/clocks';
+import { canCreateClocks, clockGroup, emptySettings, groupClocks, groupPrompt, splitClocks, waitingFor } from '../lib/clocks';
 import { notifyError } from '../lib/notify';
 import { userDisplayName } from '../lib/members';
 import { FullPageLoader, SectionLoader, SignInRequired } from '../components/PageState';
@@ -46,21 +56,25 @@ import { PageHeading } from '../components/PageHeading';
 import { ActionsMenu } from '../components/ActionsMenu';
 import { useBackState } from '../lib/backNav';
 import { EmptyState } from '../components/EmptyState';
-import { ClockCard, MarkKindLegend, type ClockCardActions } from '../components/clocks/ClockCard';
+import { ClockCard, ClockMiniCard, MarkKindLegend, type ClockCardActions } from '../components/clocks/ClockCard';
+import { ClockDetails } from '../components/clocks/ClockDetails';
+import { ClockFace } from '../components/clocks/ClockFace';
 import { ClockDialog } from '../components/clocks/ClockDialog';
 import { ClockRulesDialog } from '../components/clocks/ClockRulesDialog';
 import { ClockHistoryModal } from '../components/clocks/ClockHistoryModal';
 import { MarkDialog } from '../components/clocks/MarkDialog';
 import { ClockGroupBand, type GroupBandActions } from '../components/clocks/ClockGroupBand';
 import { ClockGroupDialog, type GroupDraft } from '../components/clocks/ClockGroupDialog';
-import type { Clock, ClockFormValues, ClockGroup } from '../types/clock';
+import type { Clock, ClockFormValues, ClockGroup, MarkKind } from '../types/clock';
 
 /**
- * `/rooms/:roomId/clocks` (spec 61 Decision 17): the Room's clocks the viewer
- * sees. Groups first (a band each, with its mode), then the clocks outside
- * groups, in the Master's order; folded "Proposti", "Chiusi e non avvenuti",
- * "Archiviati". "Nuovo clock" (or "Proponi un clock") and, for the Master,
- * "Regole". Marks are live (Decision 22).
+ * `/rooms/:roomId/clocks` (spec 61 Decision 17, laid out by #452): the Room's
+ * clocks the viewer sees, in distinct areas, each absent when empty: "Da
+ * approvare" (a Player reads their proposals), "Gruppi" (a band each, with
+ * what its mode does), "Fuori dai gruppi", then "Conclusi" with the folded
+ * "Chiusi e non avvenuti" and "Archiviati". A clock's details open in a side
+ * panel. "Nuovo clock" (or "Proponi un clock") and, for the Master, "Nuovo
+ * gruppo" and "Regole". Marks are live (Decision 22).
  */
 export function RoomClocksPage() {
   const { t } = useTranslation();
@@ -108,6 +122,8 @@ function RoomClocksContent({ roomId, currentUserId }: { roomId: string; currentU
   const endGroup = useEndGroup(roomId);
   const revealClock = useRevealClock(roomId);
   const [dialog, setDialog] = useState<Dialog>(null);
+  // The clock whose details are open (#452); read from the live list, so marks show at once (AC3).
+  const [detailsId, setDetailsId] = useState<string | null>(null);
   // Prompts the Master put off ("Non ancora"), until the group's state changes.
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
 
@@ -122,33 +138,43 @@ function RoomClocksContent({ roomId, currentUserId }: { roomId: string; currentU
     canCreateClocks(rules.data, me.role === 'master', room.data?.playersCanCreateDocuments === true);
   const proposing = !isMaster && rules.data?.openPolicy === 'propose';
   const close = () => setDialog(null);
+  // A dialog opened from the details panel takes its place.
+  const open = (next: Dialog) => {
+    setDetailsId(null);
+    setDialog(next);
+  };
+  const openDetails = (clock: Clock) => setDetailsId(clock.id);
 
   const actions: ClockCardActions = readOnly
-    ? { onMark: () => undefined }
+    ? { onMark: () => undefined, onDetails: openDetails }
     : {
         onMark: (clock, delta, kindId) => marker.mark(clock, { delta, kindId }),
-        onMarkMany: (clock) => setDialog({ kind: 'mark', clock }),
-        onHistory: (clock) => setDialog({ kind: 'history', clock }),
-        onEdit: (clock) => setDialog({ kind: 'edit', clock }),
+        onMarkMany: (clock) => open({ kind: 'mark', clock }),
+        onHistory: (clock) => open({ kind: 'history', clock }),
+        onEdit: (clock) => open({ kind: 'edit', clock }),
         onArchive: (clock, archived) =>
           archiveClock.mutate({ clockId: clock.id, archived }, { onError: notifyError }),
-        onDelete: (clock) => setDialog({ kind: 'delete', clock }),
+        onDelete: (clock) => open({ kind: 'delete', clock }),
+        onDetails: openDetails,
       };
 
   const all = clocks.data ?? [];
+  const groupList = groups.data ?? [];
   const lists = splitClocks(all);
-  const grouped = new Set((groups.data ?? []).flatMap((group) => group.clockIds));
+  const grouped = new Set(groupList.flatMap((group) => group.clockIds));
   const loose = lists.open.filter((clock) => !grouped.has(clock.id));
   // A group shows its clocks in play; one whose clocks are all archived goes
   // under "Archiviati", whole; an empty one only to the Master, to fill it.
-  const bands = (groups.data ?? []).map((group) => {
+  const bands = groupList.map((group) => {
     const members = group.clockIds.flatMap((id) => all.filter((clock) => clock.id === id));
     const live = groupClocks(group, all);
     return { group, live, members, archived: live.length === 0 && members.length > 0 };
   });
+  const liveBands = bands.filter(({ live, members }) => live.length > 0 || (members.length === 0 && isMaster));
   const archivedGroups = bands.filter((band) => band.archived);
   const inArchivedGroup = new Set(archivedGroups.flatMap((band) => band.members.map((clock) => clock.id)));
   const archivedLoose = lists.archived.filter((clock) => !inArchivedGroup.has(clock.id));
+  const details = all.find((clock) => clock.id === detailsId) ?? null;
   const promptKey = (group: ClockGroup) => `${group.id}:${group.pendingIds.join(',')}:${group.revision}`;
   const groupActions: GroupBandActions | undefined = isMaster
     ? {
@@ -177,6 +203,19 @@ function RoomClocksContent({ roomId, currentUserId }: { roomId: string; currentU
         pending: endGroup.isPending || revealClock.isPending,
       }
     : undefined;
+  const card = (clock: Clock) => (
+    <ClockCard
+      key={clock.id}
+      clock={clock}
+      kinds={kinds}
+      labels={labels}
+      isMaster={isMaster}
+      glowing={glowing.has(clock.id)}
+      waitingFor={waitingFor(clock, groupList, all)}
+      actions={actions}
+    />
+  );
+  const mini = (clock: Clock) => <ClockMiniCard key={clock.id} clock={clock} kinds={kinds} onOpen={openDetails} />;
   const band = ({ group, live, members, archived }: (typeof bands)[number]) => (
     <ClockGroupBand
       key={group.id}
@@ -186,29 +225,23 @@ function RoomClocksContent({ roomId, currentUserId }: { roomId: string; currentU
       prompt={dismissed.has(promptKey(group)) ? null : groupPrompt(group, all)}
       actions={groupActions}
     >
-      {archived
-        ? members.map(card)
-        : live.length > 0
-          ? live.map(card)
-          : (
-              <Text size="sm" c="dimmed">
-                {t('clocks.groups.empty')}
-              </Text>
-            )}
+      {archived ? (
+        <Group gap="xs">{members.map(mini)}</Group>
+      ) : live.length > 0 ? (
+        <Box className="clock-grid">{live.map(card)}</Box>
+      ) : (
+        <Text size="sm" c="dimmed">
+          {t('clocks.groups.empty')}
+        </Text>
+      )}
     </ClockGroupBand>
   );
-  const card = (clock: Clock) => (
-    <ClockCard
-      key={clock.id}
-      roomId={roomId}
-      clock={clock}
-      kinds={kinds}
-      labels={labels}
-      isMaster={isMaster}
-      glowing={glowing.has(clock.id)}
-      actions={actions}
-    />
-  );
+  const proposalsTitle = isMaster
+    ? t('clocks.areas.toApprove')
+    : lists.proposed.every((clock) => clock.createdBy === currentUserId)
+      ? t('clocks.areas.yourProposals')
+      : t('clocks.areas.proposals');
+  const finishedCount = lists.finished.length + lists.archived.length;
 
   return (
     <PageLayout
@@ -230,65 +263,71 @@ function RoomClocksContent({ roomId, currentUserId }: { roomId: string; currentU
                 {proposing ? t('clocks.propose') : t('clocks.create')}
               </Button>
             )}
-            {/* Ticket 84 Decision 8: one filled action, the Master's set-up in the menu. */}
+            {isMaster && (
+              <Button
+                variant="default"
+                leftSection={<SquaresFourIcon size={18} />}
+                onClick={() => setDialog({ kind: 'group', draft: { groupId: null, name: '', mode: 'free', items: [] } })}
+              >
+                {t('clocks.groups.create')}
+              </Button>
+            )}
+            {isMaster && rules.data && (
+              <Button
+                variant="default"
+                leftSection={<SlidersHorizontalIcon size={18} />}
+                onClick={() => setDialog({ kind: 'rules' })}
+              >
+                {t('clocks.rules.button')}
+              </Button>
+            )}
             <ActionsMenu
-              groups={[
-                {
-                  key: 'contents',
-                  label: t('actions.groups.contents'),
-                  items: [
-                    {
-                      key: 'group',
-                      label: t('clocks.groups.create'),
-                      icon: <SquaresFourIcon size={18} />,
-                      onClick: () =>
-                        setDialog({ kind: 'group', draft: { groupId: null, name: '', mode: 'free', items: [] } }),
-                      hidden: !isMaster,
-                    },
-                    {
-                      key: 'rules',
-                      label: t('clocks.rules.button'),
-                      icon: <GearSixIcon size={18} />,
-                      onClick: () => setDialog({ kind: 'rules' }),
-                      hidden: !isMaster || !rules.data,
-                    },
-                  ],
-                },
-              ]}
+              groups={[]}
               footer={{ label: t('common.allTools'), to: `/rooms/${roomId}/tools`, state: backState }}
             />
           </>
         }
       />
-      {(clocks.isPending || rules.isPending) && <SectionLoader />}
-      {clocks.isError && <Text c="red">{t('clocks.loadError')}</Text>}
-      {clocks.data?.length === 0 && (
-        <EmptyState icon={<TimerIcon size={28} weight="duotone" />}>{t('clocks.empty')}</EmptyState>
-      )}
-      <Stack gap="lg">
-        {bands
-          .filter(({ live, members }) => live.length > 0 || (members.length === 0 && isMaster))
-          .map(band)}
-        {loose.length > 0 && (
-          <Card withBorder radius="md" p="lg">
-            {grouped.size > 0 && (
-              <Title order={2} fz="h3" mb="sm" style={{ fontFamily: 'var(--font-display)' }}>
-                {t('clocks.outsideGroups')}
-              </Title>
-            )}
-            <Group gap="xl" align="flex-start">
-              {loose.map(card)}
-            </Group>
-          </Card>
-        )}
+      <Stack gap="xl">
         <MarkKindLegend kinds={kinds} />
+        {(clocks.isPending || rules.isPending) && <SectionLoader />}
+        {clocks.isError && (
+          <Alert color="danger" variant="light" icon={<WarningIcon size={18} />}>
+            <Group justify="space-between" gap="sm">
+              <Text size="sm">{t('clocks.loadError')}</Text>
+              <Button
+                variant="default"
+                size="compact-sm"
+                leftSection={<ArrowClockwiseIcon size={14} />}
+                onClick={() => void clocks.refetch()}
+              >
+                {t('clocks.retry')}
+              </Button>
+            </Group>
+          </Alert>
+        )}
+        {clocks.data?.length === 0 && (
+          <EmptyState
+            icon={<TimerIcon size={28} weight="duotone" />}
+            action={
+              canCreate && (
+                <Button size="sm" leftSection={<PlusIcon size={16} />} onClick={() => setDialog({ kind: 'create' })}>
+                  {proposing ? t('clocks.propose') : t('clocks.create')}
+                </Button>
+              )
+            }
+          >
+            {t('clocks.empty')}
+          </EmptyState>
+        )}
         {lists.proposed.length > 0 && (
-          <Folded title={t('clocks.lists.proposed')} count={lists.proposed.length} defaultOpen>
+          <Area title={proposalsTitle} count={lists.proposed.length}>
             <Stack gap="xs">
               {lists.proposed.map((clock) => (
                 <ProposalRow
                   key={clock.id}
                   clock={clock}
+                  kinds={kinds}
                   proposer={userDisplayName(members.data?.find((m) => m.userId === clock.createdBy))}
                   isMaster={isMaster}
                   pending={openClock.isPending || deleteClock.isPending}
@@ -298,28 +337,57 @@ function RoomClocksContent({ roomId, currentUserId }: { roomId: string; currentU
                 />
               ))}
             </Stack>
-          </Folded>
+          </Area>
         )}
-        {lists.finished.length > 0 && (
-          <Folded title={t('clocks.lists.finished')} count={lists.finished.length}>
-            <Group gap="xl" align="flex-start">
-              {lists.finished.map(card)}
-            </Group>
-          </Folded>
+        {liveBands.length > 0 && (
+          <Area title={t('clocks.areas.groups')} count={liveBands.length}>
+            <Stack gap="md">{liveBands.map(band)}</Stack>
+          </Area>
         )}
-        {lists.archived.length > 0 && (
-          <Folded title={t('clocks.lists.archived')} count={lists.archived.length}>
-            <Stack gap="lg">
-              {archivedGroups.map(band)}
-              {archivedLoose.length > 0 && (
-                <Group gap="xl" align="flex-start">
-                  {archivedLoose.map(card)}
-                </Group>
+        {loose.length > 0 &&
+          (liveBands.length > 0 ? (
+            <Area title={t('clocks.outsideGroups')} count={loose.length}>
+              <Box className="clock-grid">{loose.map(card)}</Box>
+            </Area>
+          ) : (
+            <Box className="clock-grid">{loose.map(card)}</Box>
+          ))}
+        {finishedCount > 0 && (
+          <Area title={t('clocks.areas.finished')}>
+            <Card withBorder radius="md" p={0} className="clock-folds">
+              {lists.finished.length > 0 && (
+                <Folded title={t('clocks.lists.finished')} hint={t('clocks.lists.finishedHint')} count={lists.finished.length}>
+                  <Box className="clock-grid">{lists.finished.map(card)}</Box>
+                </Folded>
               )}
-            </Stack>
-          </Folded>
+              {lists.archived.length > 0 && (
+                <Folded title={t('clocks.lists.archived')} hint={t('clocks.lists.archivedHint')} count={lists.archived.length}>
+                  <Stack gap="md">
+                    {archivedGroups.map(band)}
+                    {archivedLoose.length > 0 && <Group gap="xs">{archivedLoose.map(mini)}</Group>}
+                  </Stack>
+                </Folded>
+              )}
+            </Card>
+          </Area>
         )}
       </Stack>
+
+      {rules.data && (
+        <ClockDetails
+          roomId={roomId}
+          clock={details}
+          group={details && clockGroup(details.id, groupList)}
+          kinds={kinds}
+          labels={labels}
+          isMaster={isMaster}
+          roomMarkPolicy={rules.data.markPolicy}
+          waitingFor={details && waitingFor(details, groupList, all)}
+          glowing={details !== null && glowing.has(details.id)}
+          actions={actions}
+          onClose={() => setDetailsId(null)}
+        />
+      )}
 
       {rules.data && members.data && (dialog?.kind === 'create' || dialog?.kind === 'edit') && (
         <ClockDialog
@@ -482,40 +550,71 @@ function formOf(clock: Clock): ClockFormValues {
   };
 }
 
-/** A folded list under the clocks (Decision 17), with its count. */
+/** One area of the page (#452 AC7): an `h2` with its count, then its clocks. */
+function Area({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
+  return (
+    <Stack gap="sm" component="section" aria-label={title}>
+      <Group gap="xs">
+        <Title order={2} fz="h4" style={{ fontFamily: 'var(--font-display)' }}>
+          {title}
+        </Title>
+        {count !== undefined && (
+          <Badge size="sm" variant="light" color="gray">
+            {count}
+          </Badge>
+        )}
+      </Group>
+      {children}
+    </Stack>
+  );
+}
+
+/** A folded row of "Conclusi" (Decision 17): its name, count and what it holds. */
 function Folded({
   title,
+  hint,
   count,
-  defaultOpen = false,
   children,
 }: {
   title: string;
+  hint: string;
   count: number;
-  defaultOpen?: boolean;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useState(false);
   return (
-    <Box>
-      <UnstyledButton onClick={() => setOpen((o) => !o)} aria-expanded={open} mb="xs">
-        <Group gap={6}>
+    <Box className="clock-fold">
+      <UnstyledButton onClick={() => setOpen((o) => !o)} aria-expanded={open} className="clock-fold-toggle">
+        <Group gap={8} wrap="nowrap">
           {open ? <CaretDownIcon size={14} /> : <CaretRightIcon size={14} />}
-          <Text size="sm" fw={600} tt="uppercase" c="dimmed">
+          <Text size="sm" fw={600}>
             {title}
           </Text>
           <Badge size="sm" variant="light" color="gray">
             {count}
           </Badge>
+          <Text size="xs" c="dimmed" ml="auto" visibleFrom="xs">
+            {hint}
+          </Text>
         </Group>
       </UnstyledButton>
-      <Collapse expanded={open}>{children}</Collapse>
+      <Collapse expanded={open}>
+        <Box p="md" pt={0}>
+          {children}
+        </Box>
+      </Collapse>
     </Box>
   );
 }
 
-/** A proposal (Decision 13): who proposed it, its size; the Master opens, edits or rejects it. */
+/**
+ * A proposal (Decision 13): its empty face, who proposed it and its size;
+ * the Master opens, edits or rejects it, a Player
+ * reads that it waits for the Master.
+ */
 function ProposalRow({
   clock,
+  kinds,
   proposer,
   isMaster,
   pending,
@@ -524,6 +623,7 @@ function ProposalRow({
   onReject,
 }: {
   clock: Clock;
+  kinds: MarkKind[];
   proposer: string;
   isMaster: boolean;
   pending: boolean;
@@ -535,18 +635,18 @@ function ProposalRow({
   return (
     <Card withBorder radius="md" p="sm" className="clock-proposal">
       <Group justify="space-between" wrap="wrap" gap="sm">
-        <Group gap="sm" wrap="wrap">
-          <Badge color="violet" variant="light" size="sm">
-            {t('clocks.state.proposed')}
-          </Badge>
-          <Text fw={600} style={{ fontFamily: 'var(--font-display)' }}>
-            {clock.name}
-          </Text>
-          <Text size="sm" c="dimmed">
-            {t('clocks.proposalDetail', { name: proposer, count: clock.segments })}
-          </Text>
+        <Group gap="sm" wrap="nowrap" style={{ minWidth: 0, flex: '1 1 260px' }}>
+          <ClockFace clock={clock} kinds={kinds} size="xs" />
+          <Stack gap={0} style={{ minWidth: 0 }}>
+            <Text fw={600} style={{ fontFamily: 'var(--font-display)' }}>
+              {clock.name}
+            </Text>
+            <Text size="sm" c="dimmed" lineClamp={1}>
+              {t('clocks.proposalDetail', { name: proposer, count: clock.segments })}
+            </Text>
+          </Stack>
         </Group>
-        {isMaster && (
+        {isMaster ? (
           <Group gap="xs">
             <Button variant="subtle" color="gray" size="xs" disabled={pending} onClick={onReject}>
               {t('clocks.reject')}
@@ -558,6 +658,10 @@ function ProposalRow({
               {t('clocks.openProposal')}
             </Button>
           </Group>
+        ) : (
+          <Badge color="violet" variant="light" size="sm" tt="none">
+            {t('clocks.waitingMaster')}
+          </Badge>
         )}
       </Group>
     </Card>

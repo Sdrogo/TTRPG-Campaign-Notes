@@ -2050,9 +2050,10 @@
     "editProposal": "Öffnen und bearbeiten",
     "openProposal": "Uhr öffnen",
     "lists": {
-      "proposed": "Vorgeschlagen",
       "finished": "Geschlossen und verfallen",
-      "archived": "Archiviert"
+      "archived": "Archiviert",
+      "finishedHint": "Hier wieder öffnen oder archivieren",
+      "archivedHint": "Aus dem Spiel, aufbewahrt"
     },
     "state": {
       "proposed": "Vorgeschlagen",
@@ -2099,11 +2100,16 @@
       "archive": "Archivieren",
       "restore": "Wiederherstellen",
       "progress": "{{filled}}/{{segments}}",
-      "document": "→ {{name}}",
       "minus": "Ein Segment von „{{name}}“ leeren",
       "plus": "Ein Segment von „{{name}}“ markieren",
       "pickKind": "„{{name}}“ mit einer Markierungsart markieren",
-      "markWith": "Markieren mit"
+      "markWith": "Markieren mit",
+      "stage": "Etappe {{number}}:",
+      "next": "Nächste Etappe:",
+      "details": "Details",
+      "detailsOf": "Details von „{{name}}“",
+      "unlocksWhen": "Wird frei, wenn sich „{{name}}“ schließt",
+      "decisive": "Entscheidend: {{label}}"
     },
     "toast": {
       "marked": "{{delta}} auf „{{name}}“",
@@ -2170,9 +2176,7 @@
       "createLabel": "„{{name}}“ erstellen",
       "closingCondition": "Schließbedingung",
       "closingConditionHint": "Für alle sichtbar; die App prüft sie nicht.",
-      "stagesShow": "Etappen hinzufügen (eine pro Segment)",
-      "stagesHide": "Etappen ausblenden",
-      "stagesHint": "Optional, wie die Etappen eines Countdowns.",
+      "stagesHint": "Eine pro Segment, freiwillig: Der Tisch sieht, wie weit die Uhr ist.",
       "stage": "Etappe {{number}}",
       "stageDefault": "Etappe {{number}}",
       "consequence": "Was passiert, wenn sie sich schließt",
@@ -2185,7 +2189,28 @@
       "forwardOnlyHint": "Die Markierungen dieser Uhr werden nie geleert.",
       "selectiveLabel": "Wer sie noch sieht",
       "saveTemplate": "Als Vorlage speichern",
-      "templateName": "Name der Vorlage"
+      "templateName": "Name der Vorlage",
+      "sections": {
+        "table": "Was der Tisch liest",
+        "look": "Farbe und Etiketten",
+        "who": "Wer sie sieht und wer sie markiert"
+      },
+      "summary": {
+        "noDescription": "Keine Beschreibung",
+        "description": "Mit Beschreibung",
+        "noStages": "keine Etappen",
+        "stages_one": "{{count}} Etappe",
+        "stages_other": "{{count}} Etappen",
+        "empty": "Leer",
+        "written": "Geschrieben",
+        "noLabels": "keine Etiketten",
+        "labels_one": "{{count}} Etikett",
+        "labels_other": "{{count}} Etiketten",
+        "roomRule": "Regel des Raums"
+      },
+      "descriptionHint": "Markdown: Man liest sie in den Details der Uhr, auch die Spieler.",
+      "stagesTitle": "Etappen",
+      "consequenceHint": "Die Spieler sehen es nie, auch nicht in den Details."
     },
     "templates": {
       "progress": {
@@ -2220,22 +2245,22 @@
     "presets": {
       "simple": {
         "name": "Einfach",
-        "detail": "Der Master öffnet und markiert"
+        "detail": "Der Master öffnet und markiert die Uhren; die Spieler schauen zu."
       },
       "wholeTable": {
         "name": "Der ganze Tisch",
-        "detail": "Alle öffnen und markieren"
+        "detail": "Jeder öffnet eine Uhr und markiert die, die er sieht."
       },
       "noReturn": {
         "name": "Kein Zurück",
-        "detail": "Spieler schlagen vor, keine Markierung wird geleert"
+        "detail": "Die Spieler schlagen vor, alle markieren, und eine Markierung bleibt."
       }
     },
     "rules": {
       "button": "Regeln",
       "title": "Regeln für Uhren",
-      "presets": "Voreinstellungen",
-      "presetsHint": "Sie füllen die drei Regeln unten; Etiketten und Markierungsarten bleiben, wie sie sind.",
+      "presets": "Von einer Voreinstellung ausgehen",
+      "presetsHint": "Füllt die drei Regeln unten aus; Etiketten, Markierungsarten und Vorlagen bleiben, wie sie sind.",
       "openPolicy": "Wer eine Uhr öffnet",
       "markPolicy": "Wer markiert",
       "undo": "Markierungen leeren",
@@ -2244,9 +2269,9 @@
       "undoNoHint": "Markierungen werden nie gelöscht, auch nicht vom Master; nur das Rückgängigmachen eines Fehlklicks bleibt.",
       "save": "Regeln speichern",
       "labels": "Etiketten",
-      "labelsHint": "Freie Etiketten des Raums, jedes mit einer Farbe; eine Uhr trägt bis zu 6.",
+      "labelsHint": "Sie gruppieren Uhren auf einen Blick: Sie stehen auf der Karte. Eine Uhr trägt bis zu 6.",
       "markKinds": "Markierungsarten",
-      "markKindsHint": "Bis zu 6, optional: woraus eine Markierung in diesem Spiel besteht und wer sie nutzen darf.",
+      "markKindsHint": "Woraus eine Markierung in diesem Spiel besteht: Jede Art färbt das Segment, das sie markiert, und sagt, wer sie nutzen darf. Bis zu 6, freiwillig.",
       "addLabel": "Neues Etikett",
       "addMarkKind": "Neue Markierungsart",
       "who": "Wer sie nutzen darf",
@@ -2256,7 +2281,27 @@
       "deleteLabelBody_other": "„{{name}}“ wird von {{count}} Uhren entfernt.",
       "templates": "Vorlagen des Raums",
       "noTemplates": "Keine Vorlagen: Speichere eine aus dem Dialog einer Uhr.",
-      "deleteTemplate": "Vorlage „{{name}}“ löschen"
+      "deleteTemplate": "Vorlage „{{name}}“ löschen",
+      "tabs": {
+        "rules": "Regeln",
+        "items": "Etiketten und Markierungen",
+        "templates": "Vorlagen"
+      },
+      "explain": {
+        "open": {
+          "master": "Die Spieler sehen die Uhren, erstellen aber keine.",
+          "everyone": "Jedes Mitglied erstellt eine Uhr, ohne zu fragen.",
+          "propose": "Die Uhr eines Spielers wartet unter „Zu bestätigen“, bis der Master sie öffnet."
+        },
+        "mark": {
+          "master": "Nur der Master lässt die Uhren voranschreiten.",
+          "master_and_creator": "Auch wer eine Uhr erstellt hat, kann sie markieren.",
+          "everyone": "Wer eine Uhr sieht, kann sie markieren."
+        }
+      },
+      "undoYesHint": "Wer markiert, kann eine Markierung mit − auch wieder entfernen.",
+      "markPolicyNote": "Eine einzelne Uhr kann in ihrem Dialog eine eigene Regel haben.",
+      "templatesHint": "Eine Vorlage füllt den Dialog einer neuen Uhr aus. Gespeichert wird sie mit „Als Vorlage speichern“ im Dialog der Uhr."
     },
     "groups": {
       "create": "Neue Gruppe",
@@ -2304,6 +2349,39 @@
       "groupChip": "Gruppe „{{name}}“",
       "missing": "Nicht mehr verfügbar",
       "noneLeft": "Keine weitere Uhr oder Gruppe."
+    },
+    "legendTitle": "Markierungsarten:",
+    "retry": "Erneut versuchen",
+    "waitingMaster": "Wartet auf den Master",
+    "areas": {
+      "toApprove": "Zu bestätigen",
+      "yourProposals": "Deine Vorschläge",
+      "proposals": "Vorschläge",
+      "groups": "Gruppen",
+      "finished": "Abgeschlossen"
+    },
+    "groupModeLine": {
+      "free": "Die Uhren gehören zusammen, aber jede läuft für sich.",
+      "race": "Die erste Uhr, die sich schließt, gewinnt; der Master bestätigt das Ergebnis.",
+      "turn": "Schließt sich eine entscheidende Uhr, wendet sich die Szene und die anderen geschehen nicht.",
+      "sequence": "Es wird immer nur eine Uhr markiert: Die nächste wird frei, wenn sich die vorige schließt."
+    },
+    "details": {
+      "progress": "{{filled}} von {{segments}}",
+      "wedgeHint": "Klick auf ein Segment: markiert bis dorthin.",
+      "nothingWritten": "Nichts zu lesen: Füge unter Bearbeiten eine Beschreibung oder Etappen hinzu.",
+      "steps": "Etappen",
+      "stepsCount": "{{filled}} von {{total}}",
+      "current": "Stand",
+      "reached": "(erreicht)",
+      "masterOnly": "Nur Master · die Spieler sehen es nicht",
+      "info": "Informationen",
+      "group": "Gruppe",
+      "outcome": "Ergebnis, wenn sie sich schließt",
+      "closesWhen": "Schließt sich, wenn",
+      "document": "Dokument",
+      "whoSees": "Wer sie sieht",
+      "actions": "Aktionen für die Uhr „{{name}}“"
     }
   },
   "admin": {
