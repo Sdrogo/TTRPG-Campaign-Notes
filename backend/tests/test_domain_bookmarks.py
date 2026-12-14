@@ -185,7 +185,7 @@ def test_layout_with_fewer_visible_slots_keeps_the_hidden_one_in_place() -> None
 def test_layout_refuses_anything_but_each_group_and_visible_bookmark_once(case: str) -> None:
     a = _group("A")
     shown, hidden = _bookmark(a.id, 0), _bookmark(a.id, 1)
-    requests = {
+    requests: dict[str, tuple[list[tuple[uuid.UUID, list[uuid.UUID]]], list[uuid.UUID]]] = {
         "missing group": ([], [shown.id]),
         "repeated group": ([(a.id, [shown.id]), (a.id, [])], []),
         "missing bookmark": ([(a.id, [])], []),
