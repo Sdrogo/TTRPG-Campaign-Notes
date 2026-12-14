@@ -2,6 +2,7 @@ import { waitFor } from '@testing-library/react';
 import type { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '../../lib/apiClient';
+import { notifyError } from '../../lib/notify';
 import type { RoomEvent } from '../../lib/roomEvents';
 import { useRoomEvents } from '../../hooks/useRoomEvents';
 import { renderHookWithProviders } from '../utils';
@@ -26,6 +27,7 @@ vi.mock('../../lib/apiClient', async (importOriginal) => ({
   apiFetch: vi.fn(),
 }));
 vi.mock('../../hooks/useRoomEvents', () => ({ useRoomEvents: vi.fn(() => 'open') }));
+vi.mock('../../lib/notify', () => ({ notifyError: vi.fn(), notifySuccess: vi.fn() }));
 
 const fetchMock = vi.mocked(apiFetch);
 const eventsMock = vi.mocked(useRoomEvents);
@@ -70,6 +72,7 @@ function renderWithList<T>(hook: () => T) {
 }
 
 beforeEach(() => {
+  vi.mocked(notifyError).mockClear();
   fetchMock.mockReset();
   eventsMock.mockClear();
 });
@@ -190,16 +193,55 @@ describe('useMoveBookmark', () => {
       const first = deferred();
       const second = deferred();
       fetchMock.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
-      const rendered = renderWithList(() => useMoveBookmark('room-1'));
+      eventsMock.mockClear();
+      const rendered = renderHookWithProviders(() => {
+        useBookmarkEvents('room-1');
+        return { hook: useMoveBookmark('room-1'), list: useBookmarks('room-1', false) };
+      });
       rendered.queryClient.setQueryData(KEY, LIST);
+      const onEvent = eventsMock.mock.calls[0][1];
+      const event = (topic: RoomEvent['topic']) => onEvent({ topic, kind: 'changed', id: null, revision: null });
       const ungrouped = { groupId: null, spotlight: false };
       rendered.result.current.hook.mutate({ bookmarkId: 'b3', place: ungrouped, beforeId: 'b1' });
       rendered.result.current.hook.mutate({ bookmarkId: 'b2', place: ungrouped, beforeId: 'b3' });
       // Both on screen at once; the second waits for the first to be answered.
       await waitFor(() => expect(ids(rendered.queryClient)).toEqual(['b2', 'b3', 'b1']));
       expect(fetchMock).toHaveBeenCalledTimes(1);
-      return { ...rendered, first, second };
+      return { ...rendered, first, second, event };
     }
+
+    // Re-QA of #450: each answered move sends a `bookmarks` event; a list read
+    // then would lack the move still queued and show it jumping back.
+    it('reads nothing on a stream event while moves are queued, and again once they are done', async () => {
+      const { queryClient, first, second, event } = await twoMoves();
+      const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+      first.resolve(raw([{ id: 'b3' }, { id: 'b1' }, { id: 'b2' }]));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      event('bookmarks');
+      event('document');
+      expect(invalidate).not.toHaveBeenCalled();
+      expect(ids(queryClient)).toEqual(['b2', 'b3', 'b1']);
+
+      // The last answer is the server's whole list.
+      second.resolve(raw([{ id: 'b2' }, { id: 'b3' }, { id: 'b1' }]));
+      await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+      expect(ids(queryClient)).toEqual(['b2', 'b3', 'b1']);
+      // AC13 unchanged with nothing queued: an event reads the list again.
+      event('document');
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: KEY });
+    });
+
+    // Re-QA of #450: a callback given to `mutate` only runs for the latest call.
+    it('says so once when the first of two queued moves fails', async () => {
+      const { queryClient, first, second } = await twoMoves();
+      first.reject(new Error('boom'));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      expect(notifyError).toHaveBeenCalledTimes(1);
+      expect(notifyError).toHaveBeenCalledWith(new Error('boom'));
+      second.resolve(raw([{ id: 'b1' }, { id: 'b2' }, { id: 'b3' }]));
+      await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+      expect(notifyError).toHaveBeenCalledTimes(1);
+    });
 
     it('keeps the second move on screen when the first is answered', async () => {
       const { queryClient, first, second } = await twoMoves();
