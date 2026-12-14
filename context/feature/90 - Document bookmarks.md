@@ -91,7 +91,7 @@
 10. **Not Room content**: bookmarks are not in the Room's JSON/Markdown/PDF
     export, not copied by Duplicate Room, not imported, not in the history
     and not AuditLogged (no visibility, role or Ownership change). They
-    **are** in the user's personal data export (GDPR, spec 31) and deleted
+    **are** in the user's personal data export (GDPR, spec 31, visible Documents only) and deleted
     with the account.
 11. **Live updates**: no push (they are personal). The list is read again
     when the panel opens and when the window regains focus, so a bookmark
@@ -142,7 +142,10 @@ Every route is for the caller's own bookmarks in a Room they belong to.
   missing, foreign or repeated id.
 - `DocumentResponse` / `DocumentDetailResponse` gain `bookmarked: bool`
   for the caller (one extra query on the list, for the card's corner).
-- GDPR export: a `bookmarks` section per Room (group names, Document names).
+- GDPR export: a `bookmarks` section per Room (group names, and the
+  names of the bookmarked Documents the user **currently sees**, with the
+  same visibility filter as `GET`; a bookmark on a hidden Document is left
+  out, so the export never names it).
 
 ### Frontend
 
@@ -218,7 +221,7 @@ units, plus the product owner's review on staging.
   returns when shown; another member's bookmarks are never listed or
   editable (404); deleting a group moves or removes its bookmarks; leaving
   the Room and deleting the account remove the rows; the GDPR export
-  carries them; `bookmarked` on the Documents list.
+  carries them and leaves out a bookmark whose Document is now hidden; `bookmarked` on the Documents list.
 - Frontend: toggle on the Document page and in the split pane; the
   popover files a new bookmark in a group; the Drawer from every Room page
   and `Alt+B`; drag and drop and the "Sposta in…" fallback save the
