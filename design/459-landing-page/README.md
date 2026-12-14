@@ -46,4 +46,12 @@ locale files.
 
 ## Decisions
 
-Waiting for the product owner's choice.
+- **Direction A, Archivio** (product owner, 2026-12-14: "Scelgo A Archivio"):
+  hero on two columns (message and "Prova la demo" left, live preview right),
+  then Per chi gioca, Invece di… (table on desktop, one card per tool on a
+  phone), Cosa puoi fare (the 9 features, each opening its tour step), one
+  "Accedi e crea una Stanza" strip, footer.
+- Not chosen: **B** (centred hero, preview as the centrepiece, comparison in
+  three sentences, features as a line of links) and **C** (Master and Player
+  views side by side). Their screenshots stay here for reference.
+- v1 rejected: it did not look like the real app (see `v1/README.md`).
