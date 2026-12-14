@@ -1,0 +1,45 @@
+# The local dev environment (2026-12-14): the same Postgres and Garage as
+# production (deploy/compose.yaml, pinned by digest), on this machine only.
+# Ports are bound to 127.0.0.1. Set up with deploy/dev/setup.sh; see
+# context/architecture.md -> Local env files.
+name: exlibris-dev
+
+services:
+  db:
+    image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    environment:
+      # The migrations alter default privileges `FOR ROLE postgres`, as on
+      # Supabase and in CI, so the app connects as `postgres` here too.
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: exlibris_dev
+    ports:
+      - 127.0.0.1:5432:5432
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      # Runs once, on an empty volume: the Supabase roles and auth.users the
+      # early migrations rely on (as in CI). It is not re-runnable.
+      - ../../backend/tests/ci/supabase_shim.sql:/docker-entrypoint-initdb.d/10-supabase-shim.sql:ro
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "exlibris_dev"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  garage:
+    image: dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
+    env_file:
+      - path: garage.env  # GARAGE_RPC_SECRET, written by setup.sh (gitignored)
+        required: false
+    ports:
+      - 127.0.0.1:3900:3900
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      - garage_meta:/var/lib/garage/meta
+      - garage_data:/var/lib/garage/data
+
+volumes:
+  pg_data:
+  garage_meta:
+  garage_data:
