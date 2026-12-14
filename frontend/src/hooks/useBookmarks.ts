@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../lib/apiClient';
+import { notifyError } from '../lib/notify';
 import { moveLocally } from '../lib/bookmarks';
 import type { RoomEvent } from '../lib/roomEvents';
 import type { Bookmark, BookmarkPlace, Bookmarks, SpotlightPlayer } from '../types/bookmark';
@@ -60,16 +61,28 @@ export function useBookmarks(roomId: string, enabled: boolean) {
   });
 }
 
+/** The key the Room's reordering writes share (moves of bookmarks, the groups' order): one queue. */
+export const bookmarkReorderKey = (roomId: string) => ['rooms', roomId, 'bookmarks', 'reorder'];
+
 /**
  * Reads the list again when the Room stream says it may have changed: a
  * `bookmarks` event (the caller's own change on another tab or device, a
  * spotlight) or a `document` one, since a visibility change, a Reveal, an
  * Ownership or a Selective grant is how a hidden bookmark comes back or
  * goes (AC13, AC14). Also after the stream was down.
+ *
+ * Not while reordering writes are queued: each answered move sends a
+ * `bookmarks` event, and a list read then lacks the moves still waiting, so
+ * they would jump back on screen (re-QA of #450). Nothing is lost: the last
+ * write of the queue puts the server's whole list in the cache, other tabs'
+ * changes and visibility included, or reads it again if it fails.
  */
 export function useBookmarkEvents(roomId: string) {
   const queryClient = useQueryClient();
-  const reread = () => void queryClient.invalidateQueries({ queryKey: bookmarksQueryKey(roomId) });
+  const reread = () => {
+    if (queryClient.isMutating({ mutationKey: bookmarkReorderKey(roomId) }) > 0) return;
+    void queryClient.invalidateQueries({ queryKey: bookmarksQueryKey(roomId) });
+  };
   useRoomEvents(
     roomId,
     (event: RoomEvent) => {
@@ -123,7 +136,7 @@ function useReorderWrite<Input>(
   change: (data: Bookmarks, input: Input) => Bookmarks,
 ) {
   const queryClient = useQueryClient();
-  const mutationKey = ['rooms', roomId, 'bookmarks', 'reorder'];
+  const mutationKey = bookmarkReorderKey(roomId);
   // Inside a write's own callbacks it still counts itself: 1 means no other is waiting.
   const isLast = () => queryClient.isMutating({ mutationKey }) === 1;
   return useMutation({
@@ -134,8 +147,11 @@ function useReorderWrite<Input>(
     onSuccess: (data) => {
       if (isLast()) queryClient.setQueryData(bookmarksQueryKey(roomId), data);
     },
-    // Not last: the later writes stay on screen; the last one settles the list.
-    onError: (_error, _input, context) => {
+    // Every failed write says so (a callback given to `mutate` would only run
+    // for the latest call). Not last: the later writes stay on screen; the
+    // last one settles the list.
+    onError: (error, _input, context) => {
+      notifyError(error);
       if (isLast()) rollback(queryClient, roomId, context?.previous);
     },
   });

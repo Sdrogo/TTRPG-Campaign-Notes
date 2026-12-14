@@ -64,7 +64,8 @@ export function BookmarkList({ roomId, data, tags, reordering, readOnly, onNavig
     .filter((section) => !collapsed.has(section.key))
     .flatMap((section) => section.bookmarks.map((bookmark) => bookmark.id));
 
-  const moveBookmark = (change: BookmarkMove) => move.mutate(change, { onError: notifyError });
+  // A failed move says so from the hook itself (every one of a queue).
+  const moveBookmark = (change: BookmarkMove) => move.mutate(change);
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     const target = over && dropTarget(data, String(active.id), String(over.id));
     if (target) moveBookmark({ bookmarkId: String(active.id), ...target });

@@ -84,7 +84,8 @@ export function BookmarkSectionView({
   // The group order after a step up or down; null at either end, where the entry is disabled.
   const upOrder = group && stepGroup(data.groups, group.id, -1);
   const downOrder = group && stepGroup(data.groups, group.id, 1);
-  const reorder = (ids: string[]) => order.mutate(ids, { onError: notifyError });
+  // A failed reorder says so from the hook itself.
+  const reorder = (ids: string[]) => order.mutate(ids);
 
   return (
     <Box component="section" aria-label={name}>
