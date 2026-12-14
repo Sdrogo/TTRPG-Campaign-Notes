@@ -20,8 +20,8 @@
   (A-F, desktop and phone each, `index.html` shows them side by side).
 - **Status: Q1, Q2, Q4, Q5, Q6 answered by the product owner on
   2026-12-14 (see Answers); Q1 added "In evidenza dal Master" (Decision
-  12). Q3 (where the list lives) is open: the product owner wants to
-  choose among the variants A-F.**
+  12). Q3 answered the same day: variant A (top bar button + right
+  panel). Awaiting the go-ahead to build.**
 
 ## Decisions (proposed)
 
@@ -38,8 +38,8 @@
    A deleted Document deletes its bookmarks. Leaving or being removed from
    a Room deletes one's bookmarks and groups in it. (Q2, answered: hide,
    never delete)
-3. **Where the list lives (Q3, open; variant A is described here, the
-   others are in "Placement variants")**: a "Segnalibri" button in the Room top bar, on
+3. **Where the list lives (Q3, answered 2026-12-14: variant A)**: a
+   "Segnalibri" button in the Room top bar, on
    every Room page (landing, Sections, Documents, a Document, maps,
    Session 0, Clocks, Glossary, Tools), right beside "Cerca": from `md` a
    `default` Button with a bookmark icon and the count, below `md` a
@@ -273,9 +273,10 @@ units (the highlight adds about an hour), plus the product owner's review on sta
 - Q4: yes, an optional group color.
 - Q5: yes, the small mark on bookmarked cards.
 - Q6: 200 bookmarks and 30 groups per user per Room are fine.
-- Q3: open, the product owner wants to see several mockups first.
+- Q3: after the placement mockups, variant A (top bar button + right
+  panel).
 
-## Placement variants (Q3, open)
+## Placement variants (Q3, A chosen)
 
 Mockups in `/mnt/project-files/bookmarks-90/posizione/` (`A-desktop.png`,
 `A-phone.png`, ... `F-phone.png`).
