@@ -1,38 +1,49 @@
 # #459 Landing page: design
 
-Mockups v1, 2026-12-14 (UI/UX Designer). Open `index.html`, or the PNGs.
-Tokens, fonts and radii from `context/ui-context.md` (dark only); Italian copy;
-sample data from the Demo Room ("La notte del Registro", `demoData`).
+**v2**, 2026-12-14 (UI/UX Designer): a throwaway prototype on the real
+frontend, saved as `prototype.diff` and **not** applied to `frontend/`. It uses
+the app's own components and styles: `PublicTopBar`, Mantine's theme, the
+`SegmentedControl` of the Demo banner ("Vedi come"), `VisibilityBadge`,
+`RevealedBadge`, the Note header of `NoteItem`, the orange Reveal button of
+`RevealModal`, `#mention` links, the landing's existing `.landing-*` classes.
+v1 (static HTML drawn from the tokens only) is in `v1/`, with why it was rejected.
 
 | File | Screen |
 |---|---|
-| `A-archivio` | **A, Archivio**: two-column hero, message left, live preview right as an app window; ruled sections Per chi gioca, Invece di… (table), Cosa puoi fare (9 features), one sign-in call |
-| `B-segreto` | **B, Il segreto al centro**: short centred hero, the live preview as the page's centrepiece; comparison in three sentences, features as one line of links |
-| `C-due-sguardi` | **C, Due sguardi**: the Master's and a Player's view of the same Document side by side (drawn static here); stacked on a phone |
-| `D-stati-anteprima` | The live preview's states: Master, Marco, Giulia, after Reveal, keyboard and screen reader, phone |
+| `today-landing.png`, `today-doc-master.png`, `today-doc-marco.png` | The app today: the landing, and the Demo's "Hoshino Mirai" as the Master and as Marco |
+| `A-desktop.png`, `A-phone.png` | **A, Archivio**: hero on two columns, message left, live preview right; Per chi gioca, Invece di… (table), Cosa puoi fare, one sign-in call |
+| `B-desktop.png`, `B-phone.png` | **B, Il segreto al centro**: centred hero, the live preview as the page's centrepiece; comparison in three sentences; features as one line of links |
+| `C-desktop.png`, `C-phone.png` | **C, Due sguardi**: the Master's and a Player's view of the same Document side by side; Reveal on the left shows the Note on the right |
+| `state-marco.png` | B, the preview as Marco: "Cosa nasconde" is gone, nothing hints at it |
+| `state-revealed-marco.png` | B, after Rivela, as Marco: the Note with the Rivelato badge and a red rule on its left |
 
-Each sheet shows desktop (1280 px) and phone (375 px). The previews in A, B and
-D work: click or use the arrow keys to change who is looking, Rivela, Ricomincia.
+## Try it
 
-## The live preview
+```bash
+git apply design/459-landing-page/prototype.diff
+cd frontend && npx vite --port 5173 --strictPort
+```
 
-- **Sample**: Document "Hoshino Mirai" with a Room Note ("Legami") and a
-  Master-only Note ("Cosa nasconde"), and a list of five Documents: three for the
-  Room, "La Collezionista" (Master only) and "Il manga kissa" (private to Marco).
-- **Who is looking**: Morgan (Master) sees 5 Documents and 2 Notes; Marco sees 4
-  and 1; Giulia sees 3 and 1. Nothing hints at what a Player can't see, as in
-  the app; the caption under the preview says it instead.
-- **Rivela** (Master only, `--state-warning`, as in the app): the Note becomes
-  visible to the Room; a Player then sees it with the "Rivelato" badge and border.
-- **Ricomincia** and a reload go back to the Master, nothing revealed.
-- Selector: a radio group (Tab in, arrows to move); the caption is an
-  `aria-live="polite"` region; no animation under reduced motion.
+Open `http://localhost:5173/?v=a`, `?v=b` or `?v=c` signed out (no backend
+needed). Undo with `git apply -R design/459-landing-page/prototype.diff`.
+Texts are hard-coded Italian in the prototype; the Developer moves them to the
+locale files.
+
+## The live preview (all directions)
+
+- The real Document layout of "Hoshino Mirai" from the Demo Room ("Tokyo by
+  Night"): kicker, name, subtitle, visibility badge, `#Tag` links, description
+  with `#mentions`, Notes with their header badges, portrait on the right
+  (hidden on a phone).
+- **Vedi come** Master / Marco / Giulia, the Demo banner's switch. The Master
+  sees "Legami" (Stanza, Link relazionale) and "Cosa nasconde" (Solo Master)
+  with **Rivela**; a Player sees only "Legami", without the visibility badge,
+  as in the app (badges show only to who can edit).
+- After **Rivela** a Player sees "Cosa nasconde" with `RevealedBadge`; the
+  Master sees it as Stanza. **Ricomincia** and a reload go back to the start.
+- A caption under the preview (`aria-live="polite"`) says what changed.
+- Static sample data, no request, Demo mode untouched (AC4).
 
 ## Decisions
 
 Waiting for the product owner's choice.
-
-`gen-mockups.js` regenerates the HTML (`node gen-mockups.js .`, run inside the
-repository: it inlines EB Garamond from `frontend/node_modules` and the sample
-images from `frontend/public/demo`). PNGs: Playwright Chromium, full page,
-scaled to 1400 px wide and quantised.

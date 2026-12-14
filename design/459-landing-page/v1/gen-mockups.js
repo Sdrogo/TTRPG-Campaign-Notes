@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const out = process.argv[2] || '.';
-const root = path.resolve(__dirname, '..', '..');
+const root = path.resolve(__dirname, '..', '..', '..');
 const b64 = (p) => fs.readFileSync(path.join(root, p)).toString('base64');
 const font = (w, s = 'normal') => `@font-face{font-family:'EB Garamond';font-style:${s};font-weight:${w};src:url(data:font/woff2;base64,${b64(`frontend/node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-${w}-${s}.woff2`)}) format('woff2')}`;
 const img = (f) => `data:image/webp;base64,${b64(`frontend/public/demo/${f}.webp`)}`;
