@@ -1175,37 +1175,80 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
 ## Clocks (spec 61)
 
 - **Face** (`ClockFace`, `.clock-face`): an SVG circle of wedges, one per
-  segment, 64 / 96 / 140 px (`sm` / `md` / `lg`). A filled wedge takes its
+  segment, 28 / 64 / 84 / 140 px (`xs` / `sm` / `md` / `lg`, #452). A filled wedge takes its
   mark kind's colour, else the clock's colour from the map palette; empty
   wedges are `--bg-base` with a dark stroke. Each wedge is a `button` (fill
   to it, or empty from it), focus ring on `:focus-visible`; a wedge marked
   by someone else glows for 300 ms (`.clock-wedge-glow`, off under reduced
   motion). A corner badge shows closed (check), lapsed (minus) or locked
   (padlock). The face's `aria-label` reads "Name: 4 of 8, Open".
-- **Card** (`ClockCard`, `.clock-card`, 180 px, 220 px at `lg`): face, name
-  in the display font, `n/m`, the current stage label, Room labels as
-  outline badges, the linked Document as a red "→" link, then − / + and a
-  kind picker chevron; a ⋮ menu (`.clock-card-menu`) for "Segna…", history,
-  edit, archive, delete. The legend under a list (`MarkKindLegend`) shows
-  each mark kind's swatch and who may use it.
-- **Clocks page**: groups first, each a bordered `Card` band with its name
-  (display font, `h4` size), its mode as an outline gray badge, "Ended"
-  and its result line, and the Master's ⋮ menu; a Master prompt is a
-  light yellow `Alert` (`role="status"`) with a filled `xs` button and a
-  subtle "Not yet". Then "Outside groups", then folded "Proposed"
-  (violet badge rows, `.clock-proposal`), "Closed and lapsed",
-  "Archived" (uppercase dimmed `sm` header with a count badge).
-  Header actions: Rules (default), New group (default, Master), New clock
-  (filled).
-- **Clocks block** in Sections: a row of `sm` cards and the legend; one
-  card per row on a phone. In edit mode its `BlockBar` shows the "All
-  open clocks" switch and sortable chips (a group reads "Group «Name»"),
-  then "+ Clock" opening a picker with the free groups and clocks and
-  "New clock…".
-- Dialogs: `ClockDialog` (template tiles `.clock-template-tile`, fields,
-  Master-only fields in a tinted box `.clock-dialog-master-only`),
-  `ClockRulesDialog`, `ClockGroupDialog`, `MarkDialog`, `ClockHistoryModal`
-  (`.clock-history`). Screenshots: `clocks/` in the project files.
+- **Card** (`ClockCard`, `.clock-card`, #452): horizontal, 340 px (290 px
+  `sm` in a Section block, the whole width on a phone), a bordered `Card`.
+  Face left (84 px `md`, 64 px `sm`); the name in the display font (two
+  lines, a button opening the details), "n/m" in mono, then state, Room
+  label and "Decisivo: …" badges on one row; then **one** content line: "Tappa
+  N: <label>" with a 2px left rule in the clock's colour (`.clock-card-stage`,
+  a 300 ms tint when the clock is marked live, none under reduced motion), a
+  dashed rule and "Prossima tappa: …" while nothing is marked, else a 2-line
+  plain excerpt of the description, else nothing. Under a rule
+  (`.clock-card-controls`): − / + / kind chevron, or "Si sblocca quando si
+  chiude «X»" for a locked sequence clock; "Dettagli" (subtle, sidebar icon)
+  on the right. The ⋮ menu (`.clock-card-menu`) top right: "Segna…",
+  history, edit, archive, delete. Closing condition and Document live in the
+  details. `ClockMiniCard` (`.clock-mini-card`): a 28 px face and the name,
+  for archived clocks. The legend (`MarkKindLegend`): "Tipi di segno:" and
+  each kind's swatch with who may use it.
+- **Details** (`ClockDetails`, #452): a right `Drawer` 440 px, a bottom
+  sheet at 92dvh below 48em. Header: the group (or "Fuori dai gruppi") as a
+  dimmed kicker, the name, state and decisive badges. Face 140 px with "N su
+  M", − / + / a labelled "Segna con" button and a dimmed wedge hint. Sections
+  only when filled: Descrizione (`MarkdownText`), Tappe with an "N di M"
+  badge (`ClockStepList`: reached steps filled in the clock's colour with a
+  check, the last reached one bold with "A che punto è"), the Master's
+  consequence in a warning-tinted box (`.clock-details-consequence`, eye-slash
+  icon, "Solo Master · i Giocatori non la vedono"), Informazioni (a `dl`:
+  group and mode, outcome, closing condition, Document, who marks, who sees).
+  Footer: Cronologia, Modifica (Master) and an `ActionsMenu` (Segna…,
+  archive/restore, delete). It reads the clock from the live list, so marks
+  update it with the card.
+- **Clocks page** (#452): `PageHeading` with New clock (filled), New group
+  and Rules (default, Master) and the Actions menu ("Tutti gli strumenti");
+  the legend under it; then areas, each an `h2` (`h4` size, display font)
+  with a count badge, absent when empty: "Da approvare" (a Player reads "Le
+  tue proposte", or "Proposte" when others' show too, with a violet "In
+  attesa del Master" badge; rows `.clock-proposal` with a violet left
+  border and a 28 px face), "Gruppi" (bands: a bordered `Card`, the name as
+  an `h3`, the mode as an outline badge, one dimmed line on what the mode
+  does, "Terminato" and the result, the Master's ⋮ and yellow prompt), "Fuori
+  dai gruppi" (no heading when there are no groups), "Conclusi" (one
+  bordered box, `.clock-fold` rows "Chiusi e non avvenuti" and "Archiviati"
+  with count and a dimmed hint, folded; archived clocks as mini cards). Cards
+  wrap in `.clock-grid`. Empty: `EmptyState` with New clock; error: a danger
+  `Alert` with "Riprova".
+- **Clocks block** in Sections: the `sm` cards in `.clock-grid` and the
+  legend; "Dettagli" opens the same panel. In edit mode its `BlockBar` shows
+  the "All open clocks" switch and sortable chips (a group reads "Group
+  «Name»"), then "+ Clock" opening a picker with the free groups and clocks
+  and "New clock…".
+- **Clock dialog** (`ClockDialog`, #452): `lg`, full screen below 48em.
+  Templates (`.clock-template-tile`) on create, Name and Size; then a
+  contained `Accordion` (multiple, chevron left) of four sections, each with
+  a dimmed summary on the right while closed: "Cosa legge il tavolo"
+  (description, one numbered step input per segment, closing condition,
+  Document), "Cosa succede quando si chiude" (Master only, warning tint
+  `.clock-dialog-master-only`, "Solo Master" badge), "Colore ed etichette",
+  "Chi lo vede e chi lo segna" (visibility, selective members, mark policy,
+  "Solo avanti" when the Room allows emptying). Create opens them all
+  closed; edit opens those that hold a value. "Salva come modello" on the
+  footer's left.
+- **Rules dialog** (`ClockRulesDialog`, #452): `Tabs` "Regole", "Etichette
+  e segni" and "Modelli" (count badges). Regole: presets and the three
+  policies as `Radio.Card`s (`.clock-choice`, accent border when checked),
+  each with one dimmed sentence on what it changes; "Annulla" / "Salva le
+  regole" only on this tab. The other tabs keep the per-row forms.
+- Other dialogs: `ClockGroupDialog`, `MarkDialog`, `ClockHistoryModal`
+  (`.clock-history`). Screenshots: `clocks/` in the project files; the #452
+  mockups in `design/452-clocks-ux/`.
 
 ## Demo (spec 45_2)
 
