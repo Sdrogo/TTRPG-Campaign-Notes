@@ -292,7 +292,8 @@ pytest, split by what a test needs rather than by what it covers.
   `staging` → `main` PR when a batch is ready to ship. That keeps the
   number of production deploys down.
 - Feature branches are cut from an up-to-date `origin/staging`
-  (`git fetch origin staging` first) and merged back into it.
+  (`git fetch origin staging` first) and merged back into it. A ticket's
+  branch is `ticket/<issue>-<slug>` (`studio-workflow.md`, 2026-12-14).
 - The `staging` → `main` release PR is opened only when the product
   owner asks for a release. A migration that ships in it runs on the
   live database when the product owner puts the `db-migration` label on

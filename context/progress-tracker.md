@@ -22,6 +22,7 @@ Full history is archived; read it only when you need that detail:
 
 ## Current Status (2026-11-29)
 
+- **2026-12-14 virtual studio**: work now flows through role agents (`.claude/agents/`, commands `/ticket`, `/design`, `/implement`, `/qa`, `/security`) and GitHub issues with `status:`/`qa:`/`security:` labels; see `studio-workflow.md`. New tickets are issues; `context/feature/` is the archive up to 89. A dashboard of what each agent is doing will live in a separate repository (no code here).
 - **Built**: features 01 to 80 (27b, 46b-d, 47b, 57b/c, 62b/c, 77b, 79c included);
   23c, 25 and 25b were dropped by the product owner; 46b (DDI invitation)
   is not written yet. Latest: 80 faster Room PDF (PR #393, layout decided per

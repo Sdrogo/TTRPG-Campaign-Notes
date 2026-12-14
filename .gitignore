@@ -51,3 +51,7 @@ backend/dist/
 # ssh-keygen output written by mistake (2026-10-08)
 /y
 /y.pub
+
+# deploy/dev/ (local dev environment)
+deploy/dev/.run/
+deploy/dev/garage.env
