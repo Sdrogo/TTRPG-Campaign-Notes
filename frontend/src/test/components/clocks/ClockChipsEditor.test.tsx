@@ -135,7 +135,7 @@ describe('ClockChipsEditor', { timeout: 20_000 }, () => {
     await user.click(screen.getByRole('button', { name: 'Clock' }));
     await user.click(await screen.findByRole('button', { name: 'Nuovo clock…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Nuovo clock' });
-    await waitFor(() => expect(within(dialog).getByRole('combobox', { name: 'Visibilità' })).toHaveValue('Solo Master (e te)'));
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: /^Chi lo vede e chi lo segna/ })).toHaveTextContent('Solo Master · regola della Stanza'));
     await user.type(within(dialog).getByRole('textbox', { name: 'Nome' }), 'Nuovo');
     await user.click(within(dialog).getByRole('button', { name: 'Crea il clock' }));
     await waitFor(() => expect(onChange).toHaveBeenCalledWith(block({ clockChips: [{ clockId: 'clock-9', groupId: null }] })));
@@ -150,7 +150,7 @@ describe('ClockChipsEditor', { timeout: 20_000 }, () => {
     await user.click(screen.getByRole('button', { name: 'Clock' }));
     await user.click(await screen.findByRole('button', { name: 'Nuovo clock…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Nuovo clock' });
-    expect(within(dialog).getByRole('combobox', { name: 'Visibilità' })).toHaveValue('Stanza (tutti i membri)');
+    expect(within(dialog).getByRole('button', { name: /^Chi lo vede e chi lo segna/ })).toHaveTextContent('Stanza · regola della Stanza');
     await user.type(within(dialog).getByRole('textbox', { name: 'Nome' }), 'Nuovo');
     await user.click(within(dialog).getByRole('button', { name: 'Crea il clock' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Troppi clock');

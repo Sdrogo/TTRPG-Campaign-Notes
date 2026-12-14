@@ -211,6 +211,10 @@
         "title": "Search",
         "body": "Search every Document, Note and Comment you can see. Ctrl K opens it from anywhere in the Room."
       },
+      "bookmarks": {
+        "title": "Bookmarks",
+        "body": "The bookmark beside a Document's name adds it to your quick access list, which opens from here (or with Ctrl B) on every page of the Room. Sort it into groups; the Master can spotlight a Document for the Players."
+      },
       "freeMap": {
         "title": "Free boards",
         "body": "Document cards and arrows on a free board, to follow who wants what. Arrows between the same two cards bend apart. The Master can let Players draw on it too."
@@ -1260,7 +1264,7 @@
       },
       "data": {
         "title": "What data we process",
-        "body": "Only what the app needs to work:\n\n- Sign-in data from the provider you choose (Google, Discord or GitHub): an account identifier, your email address, and your name and picture, which are copied once as the default name and avatar of your profile. The app has no passwords.\n- Your sign-in sessions: when each one started and when it expires, and the description your browser sends of itself (browser and operating system).\n- The keys for apps and bots you create on the Account page: name, first characters, and when each was created, last used or revoked. The key itself is not stored.\n- Your profile and settings: display name, pronouns, description, avatar and the palette chosen under \"Map colors\", which you can change at any time on the Account page.\n- What you write and upload in Rooms: Documents, Notes, Comments, reactions, maps, Glossary entries, Clocks, Session 0 post-its, answers and poll votes, images and PDF attachments, with who created them and when.\n- Your Friends, friend requests and friend code, and the Room invitations you send or receive.\n- Usage data: when you last opened each Document, the change history of Documents, and each Room's log of role and visibility changes.\n- Technical data the servers record to deliver and protect the service: for each request the time, the address asked for and your browser, with your IP address shortened (its last part removed) before it is written. Sign-in, invitation and friend codes, cookies and file access keys are masked in these records. The app also counts requests and errors per hour, with no user identifier."
+        "body": "Only what the app needs to work:\n\n- Sign-in data from the provider you choose (Google, Discord or GitHub): an account identifier, your email address, and your name and picture, which are copied once as the default name and avatar of your profile. The app has no passwords.\n- Your sign-in sessions: when each one started and when it expires, and the description your browser sends of itself (browser and operating system).\n- The keys for apps and bots you create on the Account page: name, first characters, and when each was created, last used or revoked. The key itself is not stored.\n- Your profile and settings: display name, pronouns, description, avatar and the palette chosen under \"Map colors\", which you can change at any time on the Account page.\n- What you write and upload in Rooms: Documents, Notes, Comments, reactions, maps, Glossary entries, Clocks, Session 0 post-its, answers and poll votes, images and PDF attachments, with who created them and when.\n- Your bookmarks in each Room and their groups, which only you see (the Master only sees whom they spotlighted a Document for).\n- Your Friends, friend requests and friend code, and the Room invitations you send or receive.\n- Usage data: when you last opened each Document, the change history of Documents, and each Room's log of role and visibility changes.\n- Technical data the servers record to deliver and protect the service: for each request the time, the address asked for and your browser, with your IP address shortened (its last part removed) before it is written. Sign-in, invitation and friend codes, cookies and file access keys are masked in these records. The app also counts requests and errors per hour, with no user identifier."
       },
       "purposes": {
         "title": "Why, and on what legal basis",
@@ -2046,9 +2050,10 @@
     "editProposal": "Open and edit",
     "openProposal": "Open the clock",
     "lists": {
-      "proposed": "Proposed",
       "finished": "Closed and lapsed",
-      "archived": "Archived"
+      "archived": "Archived",
+      "finishedHint": "Reopen them here or archive them",
+      "archivedHint": "Out of play, kept"
     },
     "state": {
       "proposed": "Proposed",
@@ -2095,11 +2100,16 @@
       "archive": "Archive",
       "restore": "Restore",
       "progress": "{{filled}}/{{segments}}",
-      "document": "→ {{name}}",
       "minus": "Empty one segment of “{{name}}”",
       "plus": "Mark one segment of “{{name}}”",
       "pickKind": "Mark “{{name}}” with a mark kind",
-      "markWith": "Mark with"
+      "markWith": "Mark with",
+      "stage": "Stage {{number}}:",
+      "next": "Next stage:",
+      "details": "Details",
+      "detailsOf": "Details of “{{name}}”",
+      "unlocksWhen": "Unlocks when “{{name}}” closes",
+      "decisive": "Decisive: {{label}}"
     },
     "toast": {
       "marked": "{{delta}} on “{{name}}”",
@@ -2166,9 +2176,7 @@
       "createLabel": "Create “{{name}}”",
       "closingCondition": "Closing condition",
       "closingConditionHint": "Seen by everyone; the app doesn't check it.",
-      "stagesShow": "Add stages (one per segment)",
-      "stagesHide": "Hide the stages",
-      "stagesHint": "Optional, like the stages of a countdown.",
+      "stagesHint": "One per segment, optional: the table sees how far the clock has gone.",
       "stage": "Stage {{number}}",
       "stageDefault": "Stage {{number}}",
       "consequence": "What happens when it closes",
@@ -2181,7 +2189,28 @@
       "forwardOnlyHint": "This clock's marks are never emptied.",
       "selectiveLabel": "Who else sees it",
       "saveTemplate": "Save as template",
-      "templateName": "Template name"
+      "templateName": "Template name",
+      "sections": {
+        "table": "What the table reads",
+        "look": "Colour and labels",
+        "who": "Who sees it and who marks it"
+      },
+      "summary": {
+        "noDescription": "No description",
+        "description": "With a description",
+        "noStages": "no stages",
+        "stages_one": "{{count}} stage",
+        "stages_other": "{{count}} stages",
+        "empty": "Empty",
+        "written": "Written",
+        "noLabels": "no labels",
+        "labels_one": "{{count}} label",
+        "labels_other": "{{count}} labels",
+        "roomRule": "the Room's rule"
+      },
+      "descriptionHint": "Markdown: it is read in the clock's details, Players included.",
+      "stagesTitle": "Stages",
+      "consequenceHint": "Players never see it, not even in the details."
     },
     "templates": {
       "progress": {
@@ -2216,22 +2245,22 @@
     "presets": {
       "simple": {
         "name": "Simple",
-        "detail": "The Master opens and marks"
+        "detail": "The Master opens and marks the clocks; the Players watch them."
       },
       "wholeTable": {
         "name": "Whole table",
-        "detail": "Everyone opens and marks"
+        "detail": "Anyone opens a clock and marks the ones they see."
       },
       "noReturn": {
         "name": "No going back",
-        "detail": "Players propose, no mark is emptied"
+        "detail": "Players propose, everyone marks, and a mark once made stays."
       }
     },
     "rules": {
       "button": "Rules",
       "title": "Clock rules",
-      "presets": "Presets",
-      "presetsHint": "They fill the three rules below; labels and mark kinds stay as they are.",
+      "presets": "Start from a preset",
+      "presetsHint": "It fills the three rules below; labels, mark kinds and templates stay as they are.",
       "openPolicy": "Who opens a clock",
       "markPolicy": "Who marks",
       "undo": "Emptying marks",
@@ -2240,9 +2269,9 @@
       "undoNoHint": "Marks are never erased, not even by the Master; only the undo of a mistaken click stays.",
       "save": "Save the rules",
       "labels": "Labels",
-      "labelsHint": "The Room's free labels, each with a colour; a clock carries up to 6.",
+      "labelsHint": "They group clocks at a glance: they show on the card. A clock carries up to 6.",
       "markKinds": "Mark kinds",
-      "markKindsHint": "Up to 6, optional: what a mark is made of in this game and who may use it.",
+      "markKindsHint": "What a mark is made of in this game: each kind colours the wedge it marks and says who can use it. Up to 6, optional.",
       "addLabel": "New label",
       "addMarkKind": "New mark kind",
       "who": "Who may use it",
@@ -2252,7 +2281,27 @@
       "deleteLabelBody_other": "“{{name}}” will be removed from {{count}} clocks.",
       "templates": "Room templates",
       "noTemplates": "No templates: save one from a clock's dialog.",
-      "deleteTemplate": "Delete the template “{{name}}”"
+      "deleteTemplate": "Delete the template “{{name}}”",
+      "tabs": {
+        "rules": "Rules",
+        "items": "Labels and marks",
+        "templates": "Templates"
+      },
+      "explain": {
+        "open": {
+          "master": "Players see the clocks but do not create any.",
+          "everyone": "Every member creates a clock without asking.",
+          "propose": "A Player's clock waits in “To approve” until the Master opens it."
+        },
+        "mark": {
+          "master": "Only the Master moves the clocks forward.",
+          "master_and_creator": "Whoever created a clock can mark it too.",
+          "everyone": "Anyone who sees a clock can mark it."
+        }
+      },
+      "undoYesHint": "Whoever marks can also take a mark back with −.",
+      "markPolicyNote": "A single clock can have a rule of its own, in its dialog.",
+      "templatesHint": "A template fills in the dialog of a new clock. Save one with “Save as template” in the clock dialog."
     },
     "groups": {
       "create": "New group",
@@ -2300,6 +2349,39 @@
       "groupChip": "Group “{{name}}”",
       "missing": "No longer available",
       "noneLeft": "No other clock or group."
+    },
+    "legendTitle": "Mark kinds:",
+    "retry": "Retry",
+    "waitingMaster": "Waiting for the Master",
+    "areas": {
+      "toApprove": "To approve",
+      "yourProposals": "Your proposals",
+      "proposals": "Proposals",
+      "groups": "Groups",
+      "finished": "Finished"
+    },
+    "groupModeLine": {
+      "free": "The clocks belong together but each runs on its own.",
+      "race": "The first clock to close wins; the Master confirms the result.",
+      "turn": "When a decisive clock closes, the scene turns and the others do not happen.",
+      "sequence": "One clock is marked at a time: the next one unlocks when the one before it closes."
+    },
+    "details": {
+      "progress": "{{filled}} of {{segments}}",
+      "wedgeHint": "Click a wedge: marks up to there.",
+      "nothingWritten": "Nothing to read: add a description or stages from Edit.",
+      "steps": "Stages",
+      "stepsCount": "{{filled}} of {{total}}",
+      "current": "Where it stands",
+      "reached": "(reached)",
+      "masterOnly": "Master only · Players do not see it",
+      "info": "Information",
+      "group": "Group",
+      "outcome": "Outcome if it closes",
+      "closesWhen": "Closes when",
+      "document": "Document",
+      "whoSees": "Who sees it",
+      "actions": "Actions for the clock “{{name}}”"
     }
   },
   "admin": {
@@ -2471,5 +2553,57 @@
     "conflictsTitle": "Fields you both changed",
     "conflictsBody": "The other save's version stayed here: {{list}}. Copy your text if you want to take part of it back.",
     "noteNamed": "Note \"{{title}}\""
+  },
+  "bookmarks": {
+    "title": "Bookmarks",
+    "openWithShortcut": "Bookmarks ({{shortcut}})",
+    "spotlightGroup": "Spotlighted by the Master",
+    "ungrouped": "No group",
+    "count_one": "{{count}} bookmark",
+    "count_other": "{{count}} bookmarks",
+    "isNew": "New",
+    "loading": "Loading bookmarks",
+    "empty": "No bookmarks",
+    "emptyHint": "Use the bookmark on a Document to find it here from every page of the Room.",
+    "loadFailed": "Couldn't load your bookmarks.",
+    "retry": "Try again",
+    "reorder": "Reorder",
+    "done": "Done",
+    "drag": "Drag “{{name}}”",
+    "dragInstructions": "To move a bookmark press Space, then the arrow keys; Space to drop it, Esc to cancel.",
+    "rowActions": "Actions for “{{name}}”",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "moveToGroup": "Move to group",
+    "newGroup": "New group",
+    "newGroupEllipsis": "New group…",
+    "newGroupName": "New group name",
+    "add": "Add to bookmarks",
+    "remove": "Remove from bookmarks",
+    "group": {
+      "actions": "Actions for the group “{{name}}”",
+      "rename": "Rename",
+      "renameLabel": "Group's new name",
+      "delete": "Delete group",
+      "deleteTitle": "Delete the group “{{name}}”?",
+      "deleteBody_one": "Its bookmark stays, with no group.",
+      "deleteBody_other": "Its {{count}} bookmarks stay, with no group.",
+      "deleteEmpty": "The group is empty."
+    },
+    "spotlight": {
+      "action": "Spotlight",
+      "title": "Spotlight",
+      "intro": "“{{name}}” will appear in the chosen Players' bookmarks, in the “<gold>Spotlighted by the Master</gold>” group. Then each of them does what they like with it.",
+      "all": "All Players",
+      "choose": "Choose Players",
+      "notYet": "can't see it yet",
+      "waiting_one": "{{names}} can't see this Document yet: the bookmark will appear once they can, revealing nothing before.",
+      "waiting_other": "{{names}} can't see this Document yet: the bookmark will appear once they can, revealing nothing before.",
+      "noPlayers": "There are no Players in the Room.",
+      "loadFailed": "Couldn't load the Players.",
+      "confirm": "Spotlight",
+      "done_one": "Spotlighted for {{count}} Player",
+      "done_other": "Spotlighted for {{count}} Players"
+    }
   }
 }

@@ -22,12 +22,16 @@ const fetchMock = vi.mocked(apiFetch);
 
 function render(overrides: Partial<RawRules> = {}) {
   const user = userEvent.setup();
-  renderWithProviders(<ClockRulesDialog roomId="room-1" rules={toRules(rawRules(overrides))} onClose={vi.fn()} />);
-  return { user };
+  const onClose = vi.fn();
+  renderWithProviders(<ClockRulesDialog roomId="room-1" rules={toRules(rawRules(overrides))} onClose={onClose} />);
+  // #452: rules, labels and kinds, templates in three tabs.
+  const tab = (name: RegExp) => user.click(screen.getByRole('tab', { name }));
+  return { user, tab, onClose };
 }
 
 const saveRules = () => screen.getByRole('button', { name: 'Salva le regole' });
 const lastCall = () => fetchMock.mock.calls.at(-1);
+const group = (name: string) => screen.getByRole('radiogroup', { name });
 
 beforeEach(() => {
   fetchMock.mockReset();
@@ -41,7 +45,8 @@ describe('ClockRulesDialog', { timeout: 20_000 }, () => {
     expect(screen.getByRole('radio', { name: /Semplice/ })).toHaveAttribute('aria-checked', 'true');
     expect(saveRules()).toBeDisabled();
     await user.click(screen.getByRole('radio', { name: /Tutto il tavolo/ }));
-    expect(screen.getByRole('combobox', { name: 'Chi apre un clock' })).toHaveValue('Tutti');
+    expect(within(group('Chi apre un clock')).getByRole('radio', { name: /^Tutti/ })).toHaveAttribute('aria-checked', 'true');
+    expect(within(group('Chi segna')).getByRole('radio', { name: /^Tutti quelli/ })).toHaveAttribute('aria-checked', 'true');
     await user.click(saveRules());
     expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/clock-rules', {
       method: 'PUT',
@@ -52,10 +57,8 @@ describe('ClockRulesDialog', { timeout: 20_000 }, () => {
   it('sets each policy by hand and shows a failed save', async () => {
     fetchMock.mockRejectedValue(new ApiError(403, 'Non sei il Master'));
     const { user } = render();
-    await user.click(screen.getByRole('combobox', { name: 'Chi apre un clock' }));
-    await user.click(screen.getByRole('option', { name: 'I giocatori propongono, il Master approva' }));
-    await user.click(screen.getByRole('combobox', { name: 'Chi segna' }));
-    await user.click(screen.getByRole('option', { name: "Il Master e chi l'ha aperto" }));
+    await user.click(within(group('Chi apre un clock')).getByRole('radio', { name: /^I giocatori propongono/ }));
+    await user.click(within(group('Chi segna')).getByRole('radio', { name: /^Il Master e chi l'ha aperto/ }));
     await user.click(screen.getByRole('radio', { name: /Non si torna indietro/ }));
     expect(screen.queryByRole('radio', { checked: true, name: /Semplice|Tutto|Senza/ })).not.toBeInTheDocument();
     await user.click(saveRules());
@@ -63,12 +66,36 @@ describe('ClockRulesDialog', { timeout: 20_000 }, () => {
     expect(lastCall()?.[1]).toMatchObject({
       json: { open_policy: 'propose', mark_policy: 'master_and_creator', allow_unmark: false },
     });
-    await user.click(screen.getByRole('radio', { name: 'Si può svuotare' }));
+    await user.click(screen.getByRole('radio', { name: /^Si può svuotare/ }));
+  });
+
+  it('says in one sentence what each preset and choice changes in play (AC10)', async () => {
+    const { user, onClose } = render();
+    for (const sentence of [
+      'Il Master apre e segna i clock; i Giocatori li guardano.',
+      'Chiunque apre un clock e segna quelli che vede.',
+      'I Giocatori propongono, tutti segnano, e un segno messo resta.',
+      'I Giocatori vedono i clock ma non ne creano.',
+      'Ogni membro crea un clock senza chiedere.',
+      'Il clock di un Giocatore aspetta in «Da approvare» finché il Master non lo apre.',
+      'Solo il Master fa avanzare i clock.',
+      'Anche chi ha creato un clock può segnarlo.',
+      'Chiunque veda un clock può segnarlo.',
+      'Chi segna può anche togliere un segno con −.',
+      "I segni non si cancellano mai, nemmeno dal Master; resta solo l'annulla di un clic sbagliato.",
+    ]) {
+      expect(screen.getByText(sentence)).toBeInTheDocument();
+    }
+    expect(screen.getByRole('tab', { name: /Etichette e segni/ })).toHaveTextContent('3');
+    expect(screen.getByRole('tab', { name: /Modelli/ })).toHaveTextContent('1');
+    await user.click(screen.getByRole('button', { name: 'Annulla' }));
+    expect(onClose).toHaveBeenCalled();
   });
 
   it('adds a label, then cancels another', async () => {
     fetchMock.mockResolvedValue({ id: 'l2', name: 'Rock', color: 'red', position: 1, clock_count: 0 });
-    const { user } = render();
+    const { user, tab } = render();
+    await tab(/Etichette e segni/);
     await user.click(screen.getByRole('button', { name: 'Nuova etichetta' }));
     const names = screen.getAllByRole('textbox', { name: 'Nome' });
     await user.type(names[names.length - 3], 'Rock');
@@ -85,7 +112,8 @@ describe('ClockRulesDialog', { timeout: 20_000 }, () => {
 
   it('adds a mark kind, and shows a failure', async () => {
     fetchMock.mockRejectedValue(new ApiError(400, 'Troppi tipi'));
-    const { user } = render();
+    const { user, tab } = render();
+    await tab(/Etichette e segni/);
     await user.click(screen.getByRole('button', { name: 'Nuovo tipo di segno' }));
     const names = screen.getAllByRole('textbox', { name: 'Nome' });
     await user.type(names[names.length - 1], 'Rischio');
@@ -99,7 +127,8 @@ describe('ClockRulesDialog', { timeout: 20_000 }, () => {
 
   it("saves a kind's new name, colour and who, only once changed", async () => {
     fetchMock.mockRejectedValueOnce(new ApiError(400, 'No')).mockResolvedValue({});
-    const { user } = render();
+    const { user, tab } = render();
+    await tab(/Etichette e segni/);
     expect(screen.queryByRole('button', { name: 'Salva' })).not.toBeInTheDocument();
     const shock = screen.getByDisplayValue('Shock');
     await user.clear(shock);
@@ -120,7 +149,8 @@ describe('ClockRulesDialog', { timeout: 20_000 }, () => {
 
   it('renames a label', async () => {
     fetchMock.mockResolvedValue({});
-    const { user } = render();
+    const { user, tab } = render();
+    await tab(/Etichette e segni/);
     const jazz = screen.getByDisplayValue('Jazz');
     await user.type(jazz, '!');
     await user.click(screen.getByRole('button', { name: 'Salva' }));
@@ -134,7 +164,8 @@ describe('ClockRulesDialog', { timeout: 20_000 }, () => {
 
   it('confirms deleting a label in use', async () => {
     fetchMock.mockRejectedValueOnce(new ApiError(500, 'Errore')).mockResolvedValue(undefined);
-    const { user } = render();
+    const { user, tab } = render();
+    await tab(/Etichette e segni/);
     await user.click(screen.getByRole('button', { name: 'Elimina «Jazz»' }));
     const dialog = await screen.findByRole('dialog', { name: "Eliminare l'etichetta?" });
     expect(dialog).toHaveTextContent('«Jazz» verrà tolta da 2 clock.');
@@ -155,16 +186,18 @@ describe('ClockRulesDialog', { timeout: 20_000 }, () => {
 
   it('deletes an unused label, a kind and a template at once', async () => {
     fetchMock.mockRejectedValueOnce(new ApiError(500, 'Errore')).mockResolvedValue(undefined);
-    const { user } = render({
+    const { user, tab } = render({
       labels: [
         { id: 'l', name: 'Rock', color: 'red', position: 0, clock_count: 0 },
         { id: 'p', name: 'Pop', color: 'red', position: 1 },
       ],
     });
+    await tab(/Etichette e segni/);
     await user.click(screen.getByRole('button', { name: 'Elimina «Rock»' }));
     await waitFor(() => expect(notifications.show).toHaveBeenCalled());
     await user.click(screen.getByRole('button', { name: 'Elimina «Pop»' }));
     await user.click(screen.getByRole('button', { name: 'Elimina «Successo»' }));
+    await tab(/Modelli/);
     fetchMock.mockReturnValueOnce(new Promise(() => {}));
     await user.click(screen.getByRole('button', { name: 'Elimina il modello «Bomba»' }));
     await waitFor(() =>
@@ -180,10 +213,13 @@ describe('ClockRulesDialog', { timeout: 20_000 }, () => {
     );
   });
 
-  it('says when there are no templates, and stops at six kinds', () => {
+  it('says when there are no templates, and stops at six kinds', async () => {
     const kind = (i: number) => ({ id: `k${i}`, name: `K${i}`, color: 'red' as const, who: 'everyone' as const, position: i });
-    render({ templates: [], mark_kinds: [0, 1, 2, 3, 4, 5].map(kind) });
-    expect(screen.getByText('Nessun modello: salvane uno dal dialogo di un clock.')).toBeInTheDocument();
+    const { tab } = render({ templates: [], mark_kinds: [0, 1, 2, 3, 4, 5].map(kind) });
+    await tab(/Etichette e segni/);
     expect(screen.getByRole('button', { name: 'Nuovo tipo di segno' })).toBeDisabled();
+    await tab(/Modelli/);
+    expect(screen.getByText('Nessun modello: salvane uno dal dialogo di un clock.')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Modelli' })).not.toHaveTextContent('0');
   });
 });

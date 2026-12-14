@@ -5,10 +5,13 @@ import { colorValue } from '../../lib/maps';
 import { clockSummary, wedgeColors, wedgeDelta, wedgePath } from '../../lib/clocks';
 import type { Clock, MarkKind } from '../../types/clock';
 
-/** The face's sizes (spec 61 Decision 24): a chip, a card, the detail. */
-export type ClockFaceSize = 'sm' | 'md' | 'lg';
+/**
+ * The face's sizes (spec 61 Decision 24, #452): an archived clock's mini card,
+ * a Section block's card, the page's card, the details panel.
+ */
+export type ClockFaceSize = 'xs' | 'sm' | 'md' | 'lg';
 
-const DIAMETERS: Record<ClockFaceSize, number> = { sm: 64, md: 96, lg: 140 };
+const DIAMETERS: Record<ClockFaceSize, number> = { xs: 28, sm: 64, md: 84, lg: 140 };
 
 /**
  * A clock's face (Decision 24): wedges clockwise from twelve o'clock, with a

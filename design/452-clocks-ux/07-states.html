@@ -1,0 +1,175 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8"><title>#452 Stati</title><style>
+:root{--bg-base:#0d0a0f;--bg-surface:#17121c;--bg-raised:#1f1826;--text-primary:#e8e3ea;--text-muted:#9b8ba3;
+--accent-primary:#ea3333;--accent-strong:#f75555;--border-default:#2a2230;--d4:#3a3042;--d5:#2c2433;
+--state-warning:#c2820a;--state-success:#4f9c6c;--state-error:#dc2626;--violet:#8f76d6;
+--font-display:'EB Garamond',Garamond,Georgia,serif;--font-sans:Inter,'Segoe UI',system-ui,sans-serif;--font-mono:'JetBrains Mono',Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:#08060a;color:var(--text-primary);font:16px/1.5 var(--font-sans);padding:32px}
+h1.sheet{font:600 28px var(--font-display);margin:0 0 4px}p.sheet{color:var(--text-muted);margin:0 0 24px;max-width:960px}
+.row{display:flex;gap:32px;align-items:flex-start;flex-wrap:wrap}.row>div{width:min-content}.row>div>.frame{flex:none}
+.cap{color:var(--text-muted);font-size:14px;margin:8px 0 0;max-width:560px}.cap b{color:var(--text-primary)}
+.frame{background:var(--bg-base);border:1px solid var(--border-default);border-radius:8px;overflow:hidden;position:relative}
+.desk{width:1240px}.phone{width:375px}
+.top{height:56px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 16px;border-bottom:1px solid var(--border-default)}
+.top .l,.top .r{display:flex;align-items:center;gap:8px}.top .r{justify-content:flex-end}
+.top .app{font:600 20px var(--font-display)}
+.btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:4px;border:1px solid var(--d4);background:var(--bg-raised);color:var(--text-primary);font:500 15px var(--font-sans);white-space:nowrap}
+.btn.sm{height:30px;padding:0 10px;font-size:14px}
+.btn.primary{background:var(--accent-primary);border-color:var(--accent-primary);color:#fff}
+.btn.subtle{background:none;border-color:transparent;color:var(--text-muted)}
+.btn.light{background:rgba(234,51,51,.14);border-color:transparent;color:#ff8a8a}
+.btn.danger{background:none;border-color:var(--state-error);color:#f87171}
+.btn.dis{opacity:.45}
+.kbd{font:12px var(--font-mono);border:1px solid var(--d4);border-bottom-width:2px;border-radius:4px;padding:0 5px;color:var(--text-muted)}
+.ai{width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;color:var(--text-muted);border:1px solid transparent;flex:none}
+.ai.box{border-color:var(--d4);background:var(--bg-raised);color:var(--text-primary)}.ai.sm{width:28px;height:28px}
+.avatar{width:32px;height:32px;border-radius:50%;background:#4a3556;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:600}
+svg.i{width:18px;height:18px;flex:none}svg.i.s{width:16px;height:16px}svg.i.xs{width:14px;height:14px}svg.i.l{width:32px;height:32px}
+.page{padding:24px 48px 40px}.phone .page{padding:16px 16px 32px}
+.crumb{color:var(--text-muted);font-size:14px}
+.ph{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--border-default)}
+.ph h1{font:600 26px var(--font-display);margin:2px 0 0}.ph .desc{color:var(--text-muted);font-size:15px;margin:2px 0 0}
+.ph .acts{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.phone .ph .acts{margin-left:0}
+.legend{display:flex;gap:16px;align-items:center;flex-wrap:wrap;color:var(--text-muted);font-size:14px;margin-top:12px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:6px}
+.badge{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 7px;border-radius:4px;font-size:12px;font-weight:600;border:1px solid var(--d4);color:var(--text-muted);white-space:nowrap}
+.badge.light{border-color:transparent;background:var(--bg-raised)}
+.badge.green{border-color:transparent;background:rgba(79,156,108,.18);color:#8fd3a8}
+.badge.yellow{border-color:transparent;background:rgba(194,130,10,.18);color:#f0c36a}
+.badge.violet{border-color:transparent;background:rgba(143,118,214,.18);color:#b9a6f0}
+.badge.count{border-color:transparent;background:var(--d5);color:var(--text-muted);font-family:var(--font-sans)}
+.muted{color:var(--text-muted)}.xs{font-size:14px}.sm{font-size:15px}.sb{font-weight:600}
+a,.link{color:var(--accent-primary);text-decoration:none}
+.region{margin-top:28px}
+.rh{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.rh h2{font:600 20px var(--font-display);margin:0}
+.band{border:1px solid var(--border-default);border-radius:6px;background:var(--bg-surface);padding:14px 16px 16px;margin-bottom:14px}
+.bh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bh h3{font:600 20px var(--font-display);margin:0}
+.bh .rule{color:var(--text-muted);font-size:14px;flex-basis:100%}
+.bh .ai{margin-left:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(272px,1fr));gap:12px;margin-top:12px}
+.phone .grid{grid-template-columns:1fr}
+/* the new card */
+.cc{background:var(--bg-surface);border:1px solid var(--border-default);border-radius:6px;padding:12px;display:grid;grid-template-columns:auto 1fr;column-gap:14px;row-gap:10px;position:relative}
+.band .cc{background:var(--bg-base)}
+.cc.sel{border-color:var(--accent-primary);box-shadow:0 0 0 1px var(--accent-primary)}
+.cc .info{min-width:0;display:flex;flex-direction:column;gap:4px}
+.cc .nm{font:600 18px/1.25 var(--font-display);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding-right:26px}
+.cc .meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px;color:var(--text-muted)}
+.cc .meta .n{font-family:var(--font-mono);font-size:13px;color:var(--text-primary)}
+.cc .step{font-size:14px;line-height:1.35;border-left:2px solid var(--c,var(--d4));padding-left:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cc .step .k{color:var(--text-muted)}
+.cc .step.next{color:var(--text-muted);border-left-style:dashed}
+.cc .ex{font-size:14px;color:var(--text-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.35}
+.cc .ctl{grid-column:1/-1;display:flex;align-items:center;gap:6px;border-top:1px solid var(--border-default);padding-top:10px}
+.cc .ctl .more{margin-left:auto}
+.cc .menu-ai{position:absolute;top:8px;right:8px}
+.cc.glow .step{animation:none;background:rgba(252,196,25,.10)}
+.cc.dim{opacity:.62}
+.cc.sm2{grid-template-columns:auto 1fr;padding:10px}.cc.sm2 .nm{font-size:16px}
+/* face */
+.face{position:relative;flex:none}.face svg{display:block}
+.fbadge{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;background:var(--bg-base);display:flex;align-items:center;justify-content:center;border:1px solid var(--d4)}
+/* proposals */
+.prop{border:1px solid var(--border-default);border-left:3px solid var(--violet);border-radius:6px;background:var(--bg-surface);padding:12px 16px}
+.prow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 0}.prow+.prow{border-top:1px solid var(--border-default)}
+.prow .t{flex:1;min-width:180px}.prow .t b{font:600 17px var(--font-display)}
+/* folded lists */
+.fold{border:1px solid var(--border-default);border-radius:6px;overflow:hidden}
+.frow{display:flex;align-items:center;gap:10px;padding:11px 14px;font-size:15px}.frow+.frow{border-top:1px solid var(--border-default)}
+.frow .hint{color:var(--text-muted);font-size:14px;margin-left:auto}
+.frow.open{background:var(--bg-surface)}
+.mini{display:flex;gap:10px;flex-wrap:wrap;padding:4px 14px 14px;background:var(--bg-surface)}
+.mini .m{display:flex;align-items:center;gap:8px;border:1px solid var(--border-default);border-radius:4px;padding:6px 10px;font-size:14px;background:var(--bg-base)}
+/* drawer */
+.overlay{position:absolute;inset:0;background:rgba(5,3,7,.55)}
+.drawer{position:absolute;top:0;right:0;bottom:0;width:440px;background:var(--bg-raised);border-left:1px solid var(--d4);box-shadow:-12px 0 32px rgba(0,0,0,.45);display:flex;flex-direction:column}
+.drawer.static{position:relative;height:auto;box-shadow:none;border:1px solid var(--d4);border-radius:8px}
+.dh{display:flex;align-items:flex-start;gap:8px;padding:16px 18px 12px;border-bottom:1px solid var(--border-default)}
+.dh .tt{flex:1;min-width:0}.dh h2{font:600 24px/1.2 var(--font-display);margin:2px 0 6px}
+.db{padding:16px 18px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:20px}
+.df{display:flex;gap:8px;padding:12px 18px;border-top:1px solid var(--border-default);flex-wrap:wrap}
+.dface{display:flex;align-items:center;gap:18px}
+.dface .side{display:flex;flex-direction:column;gap:8px}
+.dface .big{font:600 15px var(--font-sans)}.dface .big span{font:500 24px var(--font-mono)}
+.sec h3{font:600 18px var(--font-display);margin:0 0 6px;display:flex;align-items:center;gap:8px}
+.md p{margin:0 0 8px;font-size:16px;line-height:1.55;max-width:62ch}.md p:last-child{margin:0}
+.md .men{color:var(--accent-primary)}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.steps li{display:grid;grid-template-columns:26px 1fr auto;gap:10px;align-items:start;padding:7px 0;position:relative;font-size:15px;line-height:1.35}
+.steps li::before{content:'';position:absolute;left:12px;top:0;bottom:0;width:2px;background:var(--d4)}
+.steps li:first-child::before{top:14px}.steps li:last-child::before{bottom:calc(100% - 14px)}
+.steps li.done::before{background:var(--c)}
+.steps .dot{position:relative;z-index:1;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:600 12px var(--font-mono);background:var(--bg-raised);border:2px solid var(--d4);color:var(--text-muted)}
+.steps li.done .dot{background:var(--c);border-color:var(--c);color:#14101a}
+.steps li.cur .dot{box-shadow:0 0 0 3px rgba(255,255,255,.08)}
+.steps li.done .tx{color:var(--text-primary)}.steps li .tx{color:var(--text-muted);padding-top:3px}
+.steps li.cur .tx{font-weight:600}
+.facts{display:grid;grid-template-columns:132px 1fr;gap:8px 12px;font-size:15px}
+.facts dt{color:var(--text-muted)}.facts dd{margin:0}
+.master{border:1px solid #5a4313;background:rgba(194,130,10,.08);border-radius:6px;padding:12px 14px}
+.master .mh{display:flex;align-items:center;gap:8px;color:#f0c36a;font-weight:600;font-size:14px;margin-bottom:6px}
+.master .mh{flex-wrap:wrap}.master .mh .who{flex-basis:100%;font-weight:500;color:#cfae6c;font-size:13px;margin-left:24px}
+.inline{grid-column:1/-1;border:1px solid var(--accent-primary);border-radius:6px;background:var(--bg-raised);padding:18px;display:grid;grid-template-columns:1.2fr 1fr;gap:28px}
+/* modal */
+.mod{background:var(--bg-raised);border:1px solid var(--d4);border-radius:8px;box-shadow:0 20px 50px rgba(0,0,0,.6);width:640px}
+.phone .mod,.mod.full{width:100%;border-radius:0;border:none;box-shadow:none}
+.mh2{display:flex;align-items:center;padding:16px 20px;border-bottom:1px solid var(--border-default)}.mh2 h3{margin:0;font:600 22px var(--font-display);flex:1}
+.mb{padding:16px 20px;display:flex;flex-direction:column;gap:14px}
+.mf{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid var(--border-default);flex-wrap:wrap}
+.lbl{font-size:15px;font-weight:600;margin-bottom:2px}.hint{font-size:14px;color:var(--text-muted);margin-bottom:6px}
+.inp{min-height:36px;border:1px solid var(--d4);border-radius:4px;background:var(--bg-surface);padding:6px 10px;display:flex;align-items:center;gap:8px;font-size:15px}
+.inp.ph{color:var(--text-muted)}.inp.ta{align-items:flex-start;min-height:72px}.inp.focus{border-color:var(--accent-primary)}
+.tiles{display:flex;gap:8px;flex-wrap:wrap}
+.tile{border:1px solid var(--border-default);border-radius:6px;padding:8px 12px;display:flex;align-items:center;gap:10px;min-width:150px;background:var(--bg-surface)}
+.tile.on{border-color:var(--accent-primary);background:rgba(234,51,51,.08)}.tile.dash{border-style:dashed}
+.tile .dot2{width:14px;height:14px;border-radius:50%}
+.tile .n{font-size:15px;font-weight:600;line-height:1.2}.tile .d{font-size:13px;color:var(--text-muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.phone .two{grid-template-columns:1fr}
+.acc{border:1px solid var(--border-default);border-radius:6px;overflow:hidden}
+.acc+.acc{margin-top:-6px}
+.ah{display:flex;align-items:center;gap:10px;padding:11px 14px;background:var(--bg-surface)}
+.ah .t{font-weight:600;font-size:15px}.ah .sum{color:var(--text-muted);font-size:14px;flex:1;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ah{justify-content:flex-start}
+.ah.mst{background:rgba(194,130,10,.07)}
+.ab{padding:12px 14px 14px;display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--border-default)}
+.seg{display:inline-flex;border:1px solid var(--d4);border-radius:4px;overflow:hidden}.seg div{padding:5px 10px;font-size:14px;color:var(--text-muted)}.seg .a{background:var(--d5);color:var(--text-primary);font-weight:600}
+.stepin{display:grid;grid-template-columns:26px 1fr;gap:8px;align-items:center}
+.stepin .no{font:600 12px var(--font-mono);color:var(--text-muted);text-align:center}
+.chk{display:flex;gap:10px;align-items:flex-start}.box{width:18px;height:18px;border:1px solid var(--d4);border-radius:4px;flex:none;margin-top:3px;background:var(--bg-surface)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border-default);padding:0 20px;overflow-x:auto}
+.tabs div{padding:10px 12px;font-size:15px;color:var(--text-muted);border-bottom:2px solid transparent;white-space:nowrap;display:flex;gap:6px;align-items:center}
+.tabs .a{color:var(--text-primary);border-color:var(--accent-primary);font-weight:600}
+.radio{display:flex;flex-direction:column;gap:6px}
+.ro{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--border-default);border-radius:6px;padding:9px 12px;background:var(--bg-surface)}
+.ro.on{border-color:var(--accent-primary);background:rgba(234,51,51,.06)}
+.rd{width:18px;height:18px;border-radius:50%;border:1px solid var(--d4);flex:none;margin-top:2px;background:var(--bg-base)}
+.ro.on .rd{border:5px solid var(--accent-primary)}
+.ro .n{font-size:15px;font-weight:600;line-height:1.3}.ro .d{font-size:14px;color:var(--text-muted);line-height:1.35}
+.rule-h{font:600 18px var(--font-display);margin:4px 0 0}
+.irow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.irow .inp{flex:1 1 140px}
+.empty{border:1px dashed var(--d4);border-radius:6px;padding:36px 18px;text-align:center;color:var(--text-muted)}
+.loader{display:flex;justify-content:center;padding:48px 0}.spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--d5);border-top-color:var(--accent-primary)}
+.err{border:1px solid #5b2020;background:rgba(220,38,38,.08);border-radius:6px;padding:12px 14px;color:#fca5a5;font-size:15px;display:flex;gap:10px;align-items:center}
+.toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:var(--bg-raised);border:1px solid var(--d4);border-radius:6px;padding:10px 14px;font-size:15px;box-shadow:0 10px 28px rgba(0,0,0,.5);white-space:nowrap;display:flex;gap:14px;align-items:center}
+.viewas{background:rgba(143,118,214,.14);border-bottom:1px solid rgba(143,118,214,.4);color:#cfc2f5;font-size:14px;padding:8px 16px;display:flex;gap:10px;align-items:center}
+.sheetd{position:absolute;left:0;right:0;bottom:0;top:48px;background:var(--bg-raised);border-top:1px solid var(--d4);border-radius:8px 8px 0 0;display:flex;flex-direction:column}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--d4);margin:8px auto 0}
+.note{font-size:14px;color:var(--text-muted);border-left:2px solid var(--d4);padding-left:10px}
+.notes{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;max-width:1240px;margin-top:24px}
+.notes .card{background:var(--bg-surface);border:1px solid var(--border-default);border-radius:6px;padding:14px 16px}
+.notes h4{margin:0 0 6px;font:600 18px var(--font-display)}.notes p{margin:0;color:var(--text-muted);font-size:15px}
+.mark{outline:2px dashed var(--state-warning);outline-offset:3px;border-radius:4px}
+.pin{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--state-warning);color:#1a1205;font:700 12px var(--font-sans)}
+</style></head><body><h1 class="sheet">07 · Stati</h1><p class="sheet">Vuoto, caricamento ed errore come nel resto dell'app (<code>EmptyState</code>, <code>SectionLoader</code>, <code>Alert</code>); il Giocatore e «Vedi come Giocatore»; un clock senza niente da leggere.</p>
+<div class="row">
+<div><div class="frame" style="width:600px"><div class="page" style="padding:20px"><div class="crumb">La Porta Rossa ›</div><div class="ph"><div><h1>Clock</h1><div class="desc">I clock della Stanza: quelli in scena, quelli sullo sfondo e quelli già chiusi.</div></div><div class="acts"><span class="btn primary"><svg class="i s" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M40 128h176M128 40v176"/></svg> Nuovo clock</span><span class="btn">Nuovo gruppo</span><span class="btn"><svg class="i s" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M64 168V40M64 216v-16M192 104V40M192 216v-80M128 72V40M128 216V104M40 184h48M168 120h48M104 88h48"/></svg> Regole</span></div></div><div class="legend"><span>Tipi di segno:</span><span><span class="sw" style="background:#51cf66"></span>Successo (Tutti)</span><span><span class="sw" style="background:#f75555"></span>Shock (Master)</span></div><div class="region"><div class="empty"><svg class="i l" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M128 224a96 96 0 1 0 0-192 96 96 0 0 0 0 192ZM128 72v56h56"/></svg><div style="margin:8px 0 12px">Nessun clock, per ora.</div><span class="btn primary sm"><svg class="i s" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M40 128h176M128 40v176"/></svg> Nuovo clock</span></div></div></div></div><p class="cap"><b>Vuoto.</b> Al Master col bottone; un Giocatore vede la sola frase (o «Proponi un clock» se la Stanza lo permette). Le aree vuote (Gruppi, Da approvare, Conclusi) non compaiono affatto.</p></div>
+<div><div class="frame" style="width:600px"><div class="page" style="padding:20px"><div class="crumb">La Porta Rossa ›</div><div class="ph"><div><h1>Clock</h1><div class="desc">I clock della Stanza: quelli in scena, quelli sullo sfondo e quelli già chiusi.</div></div><div class="acts"><span class="btn primary"><svg class="i s" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M40 128h176M128 40v176"/></svg> Nuovo clock</span><span class="btn">Nuovo gruppo</span><span class="btn"><svg class="i s" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M64 168V40M64 216v-16M192 104V40M192 216v-80M128 72V40M128 216V104M40 184h48M168 120h48M104 88h48"/></svg> Regole</span></div></div><div class="legend"><span>Tipi di segno:</span><span><span class="sw" style="background:#51cf66"></span>Successo (Tutti)</span><span><span class="sw" style="background:#f75555"></span>Shock (Master)</span></div><div class="loader"><div class="spin"></div></div></div></div><p class="cap"><b>Caricamento.</b> Intestazione subito, <code>SectionLoader</code> sotto.</p></div>
+<div><div class="frame" style="width:600px"><div class="page" style="padding:20px"><div class="crumb">La Porta Rossa ›</div><div class="ph"><div><h1>Clock</h1><div class="desc">I clock della Stanza: quelli in scena, quelli sullo sfondo e quelli già chiusi.</div></div><div class="acts"><span class="btn primary"><svg class="i s" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M40 128h176M128 40v176"/></svg> Nuovo clock</span><span class="btn">Nuovo gruppo</span><span class="btn"><svg class="i s" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M64 168V40M64 216v-16M192 104V40M192 216v-80M128 72V40M128 216V104M40 184h48M168 120h48M104 88h48"/></svg> Regole</span></div></div><div class="legend"><span>Tipi di segno:</span><span><span class="sw" style="background:#51cf66"></span>Successo (Tutti)</span><span><span class="sw" style="background:#f75555"></span>Shock (Master)</span></div><div class="region"><div class="err"><svg class="i s" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M128 104v40M128 176v.1M114 40 22 200a16 16 0 0 0 14 24h184a16 16 0 0 0 14-24L142 40a16 16 0 0 0-28 0Z"/></svg> Impossibile caricare i clock.<span class="btn sm" style="margin-left:auto"><svg class="i s" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M176 104h48V56M190 190a88 88 0 1 1 2-126l32 40"/></svg> Riprova</span></div></div></div></div><p class="cap"><b>Errore.</b></p></div>
+<div><div class="frame" style="width:600px"><div class="viewas"><svg class="i s" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M128 56C48 56 16 128 16 128s32 72 112 72 112-72 112-72-32-72-112-72ZM128 168a40 40 0 1 0 0-80 40 40 0 0 0 0 80Z"/></svg> Stai vedendo la Stanza come un Giocatore <span class="btn sm subtle" style="margin-left:auto;color:#cfc2f5">Esci</span></div><div class="drawer static" style="border:none;border-radius:0"><div class="dh"><div class="tt"><div class="crumb">La notte del Registro</div><h2>Il piano della Collezionista</h2><div class="irow"><span class="badge light">Aperto</span><span class="badge">Decisivo: Ogni debito scade</span></div></div><span class="ai"><svg class="i " viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M200 56L56 200M200 200L56 56"/></svg></span></div>
+  <div class="db"><div class="dface"><span class="face" style="width:140px;height:140px"><svg width="140" height="140" viewBox="0 0 140 140"><path d="M70 70L70.00 2.00A68 68 0 0 1 128.89 36.00Z" fill="#f75555" stroke="#3a3042" stroke-width="2"/><path d="M70 70L128.89 36.00A68 68 0 0 1 128.89 104.00Z" fill="#f75555" stroke="#3a3042" stroke-width="2"/><path d="M70 70L128.89 104.00A68 68 0 0 1 70.00 138.00Z" fill="#51cf66" stroke="#3a3042" stroke-width="2"/><path d="M70 70L70.00 138.00A68 68 0 0 1 11.11 104.00Z" fill="#f75555" stroke="#3a3042" stroke-width="2"/><path d="M70 70L11.11 104.00A68 68 0 0 1 11.11 36.00Z" fill="var(--bg-base)" stroke="#3a3042" stroke-width="2"/><path d="M70 70L11.11 36.00A68 68 0 0 1 70.00 2.00Z" fill="var(--bg-base)" stroke="#3a3042" stroke-width="2"/></svg></span><div class="side"><div class="big"><span>4</span> su 6</div><div class="irow"><span class="ai box"><svg class="i s" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M40 128h176M128 40v176"/></svg></span><span class="btn sm">Segna con <svg class="i xs" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M208 96l-80 80-80-80"/></svg></span></div><div class="muted xs">Tu puoi segnare Successo.</div></div></div>
+  <section class="sec"><h3>Descrizione</h3><div class="md"><p>La Collezionista vuole il <b>Registro</b> prima dell'alba. Ogni segno è un debitore che lei richiama: un favore riscosso, una porta che si apre per lei.</p><p>Se qualcuno la vede a <span class="men">#Shinjuku</span>, il clock sale di uno. <i>Shock</i> segna i colpi che la coterie subisce per mano dei suoi debitori.</p></div></section><section class="sec"><h3>Tappe <span class="badge count">4 di 6</span></h3><ol class="steps" style="--c:#8f76d6"><li class="done "><span class="dot">✓</span><span class="tx">Un favore riscosso</span></li><li class="done "><span class="dot">✓</span><span class="tx">Il primo debitore cede</span></li><li class="done "><span class="dot">✓</span><span class="tx">Le porte di Shinjuku si aprono</span></li><li class="done cur"><span class="dot">✓</span><span class="tx">Kenji le deve la vita</span><span class="badge light">A che punto è</span></li><li class=" "><span class="dot">5</span><span class="tx">La Corte tace</span></li><li class=" "><span class="dot">6</span><span class="tx">Ogni debito scade</span></li></ol></section><section class="sec"><h3>Informazioni</h3><dl class="facts"><dt>Gruppo</dt><dd>La notte del Registro <span class="badge">Svolta</span></dd><dt>Esito se si chiude</dt><dd>Ogni debito scade</dd><dt>Documento</dt><dd><a href="#"><svg class="i xs" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M200 224H56a8 8 0 0 1-8-8V40a8 8 0 0 1 8-8h96l56 56v128a8 8 0 0 1-8 8ZM152 32v56h56M96 136h64M96 168h64"/></svg> La Collezionista</a></dd><dt>Chi lo segna</dt><dd>Regola della Stanza (Solo il Master)</dd><dt>Chi lo vede</dt><dd>Tutta la Stanza</dd></dl></section></div><div class="df"><span class="btn sm"><svg class="i s" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M128 80v48l40 24M72 104H32V64M67 189a88 88 0 1 0-1-123L32 104"/></svg> Cronologia</span></div></div></div><p class="cap"><b>«Vedi come Giocatore»</b> (AC5): il pannello è quello del Giocatore, senza conseguenza né Modifica.</p></div>
+<div><div class="drawer static" style="width:440px"><div class="dh"><div class="tt"><div class="crumb">Fuori dai gruppi</div><h2>Turno di guardia</h2><span class="badge light">Aperto</span></div><span class="ai"><svg class="i " viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M200 56L56 200M200 200L56 56"/></svg></span></div><div class="db"><div class="dface"><span class="face" style="width:140px;height:140px"><svg width="140" height="140" viewBox="0 0 140 140"><path d="M70 70L70.00 2.00A68 68 0 0 1 138.00 70.00Z" fill="var(--bg-base)" stroke="#3a3042" stroke-width="2"/><path d="M70 70L138.00 70.00A68 68 0 0 1 70.00 138.00Z" fill="var(--bg-base)" stroke="#3a3042" stroke-width="2"/><path d="M70 70L70.00 138.00A68 68 0 0 1 2.00 70.00Z" fill="var(--bg-base)" stroke="#3a3042" stroke-width="2"/><path d="M70 70L2.00 70.00A68 68 0 0 1 70.00 2.00Z" fill="var(--bg-base)" stroke="#3a3042" stroke-width="2"/></svg></span><div class="side"><div class="big"><span>0</span> su 4</div><div class="irow"><span class="ai box"><svg class="i s" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M40 128h176M128 40v176"/></svg></span></div></div></div><section class="sec"><h3>Informazioni</h3><dl class="facts"><dt>Chi lo segna</dt><dd>Regola della Stanza (Solo il Master)</dd><dt>Chi lo vede</dt><dd>Tutta la Stanza</dd></dl></section><div class="note">Solo al Master: «Aggiungi una descrizione o le tappe da <a href="#">Modifica</a>.»</div></div><div class="df"><span class="btn sm"><svg class="i s" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M128 80v48l40 24M72 104H32V64M67 189a88 88 0 1 0-1-123L32 104"/></svg> Cronologia</span><span class="btn sm"><svg class="i s" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M92 216H48v-44L168 52l44 44ZM136 84l44 44"/></svg> Modifica</span></div></div><p class="cap"><b>Clock senza descrizione, tappe né conseguenza</b> (AC6): niente titoli vuoti; restano quadrante e informazioni. Al Master una riga tenue che porta a Modifica.</p></div>
+<div><div class="frame" style="width:600px"><div class="page" style="padding:20px"><div class="crumb">La Porta Rossa ›</div><div class="ph"><div><h1>Clock</h1><div class="desc">I clock della Stanza: quelli in scena, quelli sullo sfondo e quelli già chiusi.</div></div><div class="acts"><span class="btn primary"><svg class="i s" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M40 128h176M128 40v176"/></svg> Nuovo clock</span><span class="btn">Nuovo gruppo</span><span class="btn"><svg class="i s" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M64 168V40M64 216v-16M192 104V40M192 216v-80M128 72V40M128 216V104M40 184h48M168 120h48M104 88h48"/></svg> Regole</span></div></div><div class="legend"><span>Tipi di segno:</span><span><span class="sw" style="background:#51cf66"></span>Successo (Tutti)</span><span><span class="sw" style="background:#f75555"></span>Shock (Master)</span></div><section class="region"><div class="rh"><h2>Conclusi</h2></div><div class="fold"><div class="frow"><svg class="i s" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M96 48l80 80-80 80"/></svg><span class="sb">Chiusi e non avvenuti</span><span class="badge count">2</span><span class="hint">Riaprili da qui o archiviali</span></div><div class="frow open"><svg class="i s" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M208 96l-80 80-80-80"/></svg><span class="sb">Archiviati</span><span class="badge count">3</span></div><div class="mini"><div class="m"><span class="face" style="width:28px;height:28px"><svg width="28" height="28" viewBox="0 0 28 28"><path d="M14 14L14.00 2.00A12 12 0 0 1 26.00 14.00Z" fill="#f75555" stroke="#3a3042" stroke-width="2"/><path d="M14 14L26.00 14.00A12 12 0 0 1 14.00 26.00Z" fill="#f75555" stroke="#3a3042" stroke-width="2"/><path d="M14 14L14.00 26.00A12 12 0 0 1 2.00 14.00Z" fill="#f75555" stroke="#3a3042" stroke-width="2"/><path d="M14 14L2.00 14.00A12 12 0 0 1 14.00 2.00Z" fill="#f75555" stroke="#3a3042" stroke-width="2"/></svg><span class="fbadge"><svg class="i xs" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M40 144l56 56L224 72"/></svg></span></span>Il debito di Kenji</div><div class="m"><span class="face" style="width:28px;height:28px"><svg width="28" height="28" viewBox="0 0 28 28"><path d="M14 14L14.00 2.00A12 12 0 0 1 24.39 8.00Z" fill="#51cf66" stroke="#3a3042" stroke-width="2"/><path d="M14 14L24.39 8.00A12 12 0 0 1 24.39 20.00Z" fill="#51cf66" stroke="#3a3042" stroke-width="2"/><path d="M14 14L24.39 20.00A12 12 0 0 1 14.00 26.00Z" fill="var(--bg-base)" stroke="#3a3042" stroke-width="2"/><path d="M14 14L14.00 26.00A12 12 0 0 1 3.61 20.00Z" fill="var(--bg-base)" stroke="#3a3042" stroke-width="2"/><path d="M14 14L3.61 20.00A12 12 0 0 1 3.61 8.00Z" fill="var(--bg-base)" stroke="#3a3042" stroke-width="2"/><path d="M14 14L3.61 8.00A12 12 0 0 1 14.00 2.00Z" fill="var(--bg-base)" stroke="#3a3042" stroke-width="2"/></svg></span>La festa al Club Elysium</div><div class="m"><span class="face" style="width:28px;height:28px"><svg width="28" height="28" viewBox="0 0 28 28"><path d="M14 14L14.00 2.00A12 12 0 0 1 22.49 5.51Z" fill="#339af0" stroke="#3a3042" stroke-width="2"/><path d="M14 14L22.49 5.51A12 12 0 0 1 26.00 14.00Z" fill="#339af0" stroke="#3a3042" stroke-width="2"/><path d="M14 14L26.00 14.00A12 12 0 0 1 22.49 22.49Z" fill="#339af0" stroke="#3a3042" stroke-width="2"/><path d="M14 14L22.49 22.49A12 12 0 0 1 14.00 26.00Z" fill="#339af0" stroke="#3a3042" stroke-width="2"/><path d="M14 14L14.00 26.00A12 12 0 0 1 5.51 22.49Z" fill="#339af0" stroke="#3a3042" stroke-width="2"/><path d="M14 14L5.51 22.49A12 12 0 0 1 2.00 14.00Z" fill="#339af0" stroke="#3a3042" stroke-width="2"/><path d="M14 14L2.00 14.00A12 12 0 0 1 5.51 5.51Z" fill="#339af0" stroke="#3a3042" stroke-width="2"/><path d="M14 14L5.51 5.51A12 12 0 0 1 14.00 2.00Z" fill="#339af0" stroke="#3a3042" stroke-width="2"/></svg><span class="fbadge"><svg class="i xs" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M40 144l56 56L224 72"/></svg></span></span>Trovare il rifugio</div></div></div></section></div></div><p class="cap"><b>Archiviati aperto.</b> Una striscia di mini-card (quadrante 28 px e nome); toccandone una si apre il pannello dei dettagli con Ripristina tra le Azioni.</p></div>
+</div></body></html>

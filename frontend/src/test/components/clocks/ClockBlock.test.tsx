@@ -93,6 +93,17 @@ describe('ClockBlock', { timeout: 20_000 }, () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Segna «Allarme»' })).not.toBeInTheDocument());
   });
 
+  it("opens a clock's details from its card, and the history from there (#452, AC13)", async () => {
+    const { user } = render();
+    await user.click(await screen.findByRole('button', { name: 'Dettagli di «Allarme»' }));
+    const panel = await screen.findByRole('dialog', { name: 'Allarme' });
+    await user.click(within(panel).getByRole('button', { name: 'Chiudi' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Allarme' })).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Dettagli di «Allarme»' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Allarme' })).getByRole('button', { name: 'Cronologia' }));
+    expect(await screen.findByRole('dialog', { name: 'Cronologia di «Allarme»' })).toBeInTheDocument();
+  });
+
   it('tells the Master it has nothing to show, and leaves it out for a Player', async () => {
     clocks = [];
     render();

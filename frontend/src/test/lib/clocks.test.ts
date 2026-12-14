@@ -4,6 +4,9 @@ import {
   blockClocks,
   builtInSettings,
   canCreateClocks,
+  cardLine,
+  clockGroup,
+  clockSteps,
   clockSummary,
   emptySettings,
   groupClocks,
@@ -25,6 +28,7 @@ import {
   toSettingsBody,
   toUpdateBody,
   usableKinds,
+  waitingFor,
   wedgeColors,
   wedgeDelta,
   wedgePath,
@@ -327,5 +331,62 @@ describe('Clocks blocks (Decision 18)', () => {
       { clockId: null, groupId: 'gone' },
     ] as const;
     expect(blockClocks({ allClocks: false, clockChips: [...chips] }, clocks, groups).map((c) => c.id)).toEqual(['b', 'a']);
+  });
+});
+
+describe('What a clock says (#452)', () => {
+  const stages = ['Cielo grigio', '', 'Treni', 'Strade'];
+
+  it('lists no steps when none has words, so no heading shows (AC6)', () => {
+    expect(clockSteps(clock())).toEqual([]);
+    expect(clockSteps(clock({ stage_labels: [' ', ''] }))).toEqual([]);
+  });
+
+  it('lists one step per segment, the reached ones and where the clock stands (AC2)', () => {
+    const steps = clockSteps(clock({ segments: 4, filled: 2, stage_labels: [...stages, 'Oltre'] }));
+    expect(steps).toEqual([
+      { number: 1, label: 'Cielo grigio', reached: true, current: false },
+      { number: 2, label: '', reached: true, current: true },
+      { number: 3, label: 'Treni', reached: false, current: false },
+      { number: 4, label: 'Strade', reached: false, current: false },
+    ]);
+    expect(clockSteps(clock({ segments: 6, filled: 0, stage_labels: ['Uno'] }))).toHaveLength(6);
+  });
+
+  it("shows on the card the step reached, or the next one while nothing is marked", () => {
+    expect(cardLine(clock({ segments: 4, filled: 3, stage_labels: stages }))).toEqual({ kind: 'stage', number: 3, label: 'Treni' });
+    expect(cardLine(clock({ segments: 4, filled: 0, stage_labels: stages }))).toEqual({ kind: 'next', label: 'Cielo grigio' });
+  });
+
+  it('falls back on the description in plain words, then on nothing (AC1, AC6)', () => {
+    const described = { description: 'La **Collezionista** vuole\n\nil Registro', segments: 4 };
+    expect(cardLine(clock({ ...described, filled: 2, stage_labels: stages }))).toEqual({
+      kind: 'excerpt',
+      text: 'La Collezionista vuole il Registro',
+    });
+    expect(cardLine(clock({ ...described, filled: 0, stage_labels: ['', 'Due'] }))).toEqual({
+      kind: 'excerpt',
+      text: 'La Collezionista vuole il Registro',
+    });
+    expect(cardLine(clock())).toBeNull();
+  });
+
+  it('finds the group holding a clock, or none', () => {
+    const groups = [toGroup(rawGroup({ id: 'g1', clock_ids: ['a'] })), toGroup(rawGroup({ id: 'g2', clock_ids: ['b'] }))];
+    expect(clockGroup('b', groups)?.id).toBe('g2');
+    expect(clockGroup('c', groups)).toBeNull();
+  });
+
+  it('names the clock a locked sequence clock waits for', () => {
+    const first = clock({ id: 'a', name: 'Primo' });
+    const second = clock({ id: 'b', locked: true });
+    const loose = clock({ id: 'c', locked: true });
+    const sequence = toGroup(rawGroup({ mode: 'sequence', clock_ids: ['a', 'b'] }));
+    const race = toGroup(rawGroup({ id: 'g2', mode: 'race', clock_ids: ['c'] }));
+    const all = [first, second, loose];
+    expect(waitingFor(second, [race, sequence], all)).toBe(first);
+    expect(waitingFor(first, [sequence], all)).toBeNull();
+    expect(waitingFor(loose, [race, sequence], all)).toBeNull();
+    expect(waitingFor(clock({ id: 'a', locked: true }), [sequence], all)).toBeNull();
   });
 });

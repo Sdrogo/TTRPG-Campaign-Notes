@@ -211,6 +211,10 @@
         "title": "Zoeken",
         "body": "Zoek in elk Document, elke Notitie en Opmerking die je kunt zien. Ctrl K opent het overal in de Kamer."
       },
+      "bookmarks": {
+        "title": "Bladwijzers",
+        "body": "De bladwijzer naast de naam van een Document zet het in je snelle-toegangslijst, die hier (of met Ctrl B) op elke pagina van de Kamer opent. Orden hem in groepen; de Master kan een Document uitlichten voor de Players."
+      },
       "freeMap": {
         "title": "Vrije borden",
         "body": "Documentkaarten en pijlen op een vrij bord, om te volgen wie wat wil. Pijlen tussen dezelfde twee kaarten buigen uit elkaar. De Master kan ook Players laten tekenen."
@@ -1260,7 +1264,7 @@
       },
       "data": {
         "title": "Welke gegevens we verwerken",
-        "body": "Alleen wat nodig is om de app te laten werken:\n\n- Inloggegevens van de provider die je kiest (Google, Discord of GitHub): een accountidentificatie, je e-mailadres, je naam en je afbeelding, eenmalig gekopieerd als standaardnaam en -avatar van je profiel. De app gebruikt geen wachtwoorden.\n- Je inlogsessies: wanneer elke sessie begon en wanneer ze verloopt, en de beschrijving die je browser van zichzelf stuurt (browser en besturingssysteem).\n- De sleutels voor apps en bots die je op de accountpagina maakt: naam, eerste tekens en wanneer elke sleutel is gemaakt, voor het laatst gebruikt of ingetrokken. De sleutel zelf wordt niet bewaard.\n- Je profiel en instellingen: weergavenaam, voornaamwoorden, beschrijving, avatar en het palet gekozen bij 'Kaartkleuren', die je op elk moment kunt wijzigen via de Account-pagina.\n- Wat je schrijft en uploadt in de Kamers: Documenten, Notities, Opmerkingen, reacties, kaarten, items in de Woordenlijst, klokken, post-its, antwoorden en stemmen in peilingen van Sessie 0, afbeeldingen en pdf-bijlagen, met wie ze heeft gemaakt en wanneer.\n- Je Vrienden, vriendschapsverzoeken en je vriendencode, en de uitnodigingen voor Kamers die je verstuurt of ontvangt.\n- Gebruiksgegevens: wanneer je elk Document het laatst hebt geopend, de wijzigingsgeschiedenis van Documenten en het logboek van elke Kamer met rol- en zichtbaarheidswijzigingen.\n- Technische gegevens die de servers vastleggen om de dienst te leveren en te beveiligen: per verzoek het tijdstip, het opgevraagde adres en je browser, waarbij je IP-adres wordt ingekort (zonder het laatste deel) voordat het wordt opgeslagen. Inlog-, uitnodigings- en vriendencodes, cookies en toegangssleutels voor bestanden worden in deze gegevens afgeschermd. De app telt ook verzoeken en fouten per uur, zonder gebruikersidentificatie."
+        "body": "Alleen wat nodig is om de app te laten werken:\n\n- Inloggegevens van de provider die je kiest (Google, Discord of GitHub): een accountidentificatie, je e-mailadres, je naam en je afbeelding, eenmalig gekopieerd als standaardnaam en -avatar van je profiel. De app gebruikt geen wachtwoorden.\n- Je inlogsessies: wanneer elke sessie begon en wanneer ze verloopt, en de beschrijving die je browser van zichzelf stuurt (browser en besturingssysteem).\n- De sleutels voor apps en bots die je op de accountpagina maakt: naam, eerste tekens en wanneer elke sleutel is gemaakt, voor het laatst gebruikt of ingetrokken. De sleutel zelf wordt niet bewaard.\n- Je profiel en instellingen: weergavenaam, voornaamwoorden, beschrijving, avatar en het palet gekozen bij 'Kaartkleuren', die je op elk moment kunt wijzigen via de Account-pagina.\n- Wat je schrijft en uploadt in de Kamers: Documenten, Notities, Opmerkingen, reacties, kaarten, items in de Woordenlijst, klokken, post-its, antwoorden en stemmen in peilingen van Sessie 0, afbeeldingen en pdf-bijlagen, met wie ze heeft gemaakt en wanneer.\n- Je bladwijzers in elke Kamer en hun groepen, die alleen jij ziet (de Master ziet alleen voor wie hij een Document heeft uitgelicht).\n- Je Vrienden, vriendschapsverzoeken en je vriendencode, en de uitnodigingen voor Kamers die je verstuurt of ontvangt.\n- Gebruiksgegevens: wanneer je elk Document het laatst hebt geopend, de wijzigingsgeschiedenis van Documenten en het logboek van elke Kamer met rol- en zichtbaarheidswijzigingen.\n- Technische gegevens die de servers vastleggen om de dienst te leveren en te beveiligen: per verzoek het tijdstip, het opgevraagde adres en je browser, waarbij je IP-adres wordt ingekort (zonder het laatste deel) voordat het wordt opgeslagen. Inlog-, uitnodigings- en vriendencodes, cookies en toegangssleutels voor bestanden worden in deze gegevens afgeschermd. De app telt ook verzoeken en fouten per uur, zonder gebruikersidentificatie."
       },
       "purposes": {
         "title": "Waarom, en op welke rechtsgrond",
@@ -2046,9 +2050,10 @@
     "editProposal": "Openen en bewerken",
     "openProposal": "Klok openen",
     "lists": {
-      "proposed": "Voorgesteld",
       "finished": "Gesloten en vervallen",
-      "archived": "Gearchiveerd"
+      "archived": "Gearchiveerd",
+      "finishedHint": "Open ze hier opnieuw of archiveer ze",
+      "archivedHint": "Uit het spel, bewaard"
     },
     "state": {
       "proposed": "Voorgesteld",
@@ -2095,11 +2100,16 @@
       "archive": "Archiveren",
       "restore": "Herstellen",
       "progress": "{{filled}}/{{segments}}",
-      "document": "→ {{name}}",
       "minus": "Eén segment van ‘{{name}}’ legen",
       "plus": "Eén segment van ‘{{name}}’ markeren",
       "pickKind": "‘{{name}}’ markeren met een soort markering",
-      "markWith": "Markeren met"
+      "markWith": "Markeren met",
+      "stage": "Etappe {{number}}:",
+      "next": "Volgende etappe:",
+      "details": "Details",
+      "detailsOf": "Details van ‘{{name}}’",
+      "unlocksWhen": "Komt vrij als ‘{{name}}’ sluit",
+      "decisive": "Beslissend: {{label}}"
     },
     "toast": {
       "marked": "{{delta}} op ‘{{name}}’",
@@ -2166,9 +2176,7 @@
       "createLabel": "‘{{name}}’ maken",
       "closingCondition": "Sluitvoorwaarde",
       "closingConditionHint": "Zichtbaar voor iedereen; de app controleert hem niet.",
-      "stagesShow": "Etappes toevoegen (één per segment)",
-      "stagesHide": "Etappes verbergen",
-      "stagesHint": "Optioneel, zoals de etappes van een aftelling.",
+      "stagesHint": "Eén per segment, optioneel: de tafel ziet hoe ver de klok is.",
       "stage": "Etappe {{number}}",
       "stageDefault": "Etappe {{number}}",
       "consequence": "Wat er gebeurt als hij sluit",
@@ -2181,7 +2189,28 @@
       "forwardOnlyHint": "De markeringen van deze klok worden nooit geleegd.",
       "selectiveLabel": "Wie hem nog meer ziet",
       "saveTemplate": "Opslaan als sjabloon",
-      "templateName": "Naam van het sjabloon"
+      "templateName": "Naam van het sjabloon",
+      "sections": {
+        "table": "Wat de tafel leest",
+        "look": "Kleur en labels",
+        "who": "Wie hem ziet en wie hem markeert"
+      },
+      "summary": {
+        "noDescription": "Geen beschrijving",
+        "description": "Met beschrijving",
+        "noStages": "geen etappes",
+        "stages_one": "{{count}} etappe",
+        "stages_other": "{{count}} etappes",
+        "empty": "Leeg",
+        "written": "Geschreven",
+        "noLabels": "geen labels",
+        "labels_one": "{{count}} label",
+        "labels_other": "{{count}} labels",
+        "roomRule": "regel van de Kamer"
+      },
+      "descriptionHint": "Markdown: je leest het in de details van de klok, spelers ook.",
+      "stagesTitle": "Etappes",
+      "consequenceHint": "Spelers zien dit nooit, ook niet in de details."
     },
     "templates": {
       "progress": {
@@ -2216,22 +2245,22 @@
     "presets": {
       "simple": {
         "name": "Eenvoudig",
-        "detail": "De Master opent en markeert"
+        "detail": "De Master opent en markeert de klokken; de spelers kijken toe."
       },
       "wholeTable": {
         "name": "De hele tafel",
-        "detail": "Iedereen opent en markeert"
+        "detail": "Iedereen opent een klok en markeert de klokken die hij ziet."
       },
       "noReturn": {
         "name": "Geen weg terug",
-        "detail": "Spelers stellen voor, geen markering wordt geleegd"
+        "detail": "Spelers stellen voor, iedereen markeert, en een markering blijft staan."
       }
     },
     "rules": {
       "button": "Regels",
       "title": "Regels voor klokken",
-      "presets": "Voorinstellingen",
-      "presetsHint": "Ze vullen de drie regels hieronder in; labels en soorten markering blijven zoals ze zijn.",
+      "presets": "Begin met een voorinstelling",
+      "presetsHint": "Vult de drie regels hieronder in; labels, soorten markering en sjablonen blijven zoals ze zijn.",
       "openPolicy": "Wie een klok opent",
       "markPolicy": "Wie markeert",
       "undo": "Markeringen legen",
@@ -2240,9 +2269,9 @@
       "undoNoHint": "Markeringen worden nooit gewist, ook niet door de Master; alleen het ongedaan maken van een verkeerde klik blijft.",
       "save": "Regels opslaan",
       "labels": "Labels",
-      "labelsHint": "Vrije labels van de Kamer, elk met een kleur; een klok draagt er maximaal 6.",
+      "labelsHint": "Ze groeperen klokken in één oogopslag: ze staan op de kaart. Een klok draagt er tot 6.",
       "markKinds": "Soorten markering",
-      "markKindsHint": "Maximaal 6, optioneel: waaruit een markering in dit spel bestaat en wie hem mag gebruiken.",
+      "markKindsHint": "Waar een markering in dit spel uit bestaat: elke soort kleurt het segment dat hij markeert en zegt wie hem mag gebruiken. Tot 6, optioneel.",
       "addLabel": "Nieuw label",
       "addMarkKind": "Nieuwe soort markering",
       "who": "Wie mag hem gebruiken",
@@ -2252,7 +2281,27 @@
       "deleteLabelBody_other": "‘{{name}}’ wordt van {{count}} klokken verwijderd.",
       "templates": "Sjablonen van de Kamer",
       "noTemplates": "Geen sjablonen: sla er een op vanuit het venster van een klok.",
-      "deleteTemplate": "Sjabloon ‘{{name}}’ verwijderen"
+      "deleteTemplate": "Sjabloon ‘{{name}}’ verwijderen",
+      "tabs": {
+        "rules": "Regels",
+        "items": "Labels en markeringen",
+        "templates": "Sjablonen"
+      },
+      "explain": {
+        "open": {
+          "master": "Spelers zien de klokken maar maken er geen.",
+          "everyone": "Elk lid maakt een klok zonder te vragen.",
+          "propose": "De klok van een speler wacht in ‘Goed te keuren’ tot de Master hem opent."
+        },
+        "mark": {
+          "master": "Alleen de Master laat de klokken vooruitgaan.",
+          "master_and_creator": "Wie een klok maakte, kan hem ook markeren.",
+          "everyone": "Iedereen die een klok ziet, kan hem markeren."
+        }
+      },
+      "undoYesHint": "Wie markeert, kan een markering ook weghalen met −.",
+      "markPolicyNote": "Een losse klok kan een eigen regel hebben, in zijn dialoog.",
+      "templatesHint": "Een sjabloon vult de dialoog van een nieuwe klok in. Je bewaart er een met ‘Opslaan als sjabloon’ in de dialoog van de klok."
     },
     "groups": {
       "create": "Nieuwe groep",
@@ -2300,6 +2349,39 @@
       "groupChip": "Groep ‘{{name}}’",
       "missing": "Niet meer beschikbaar",
       "noneLeft": "Geen andere klok of groep."
+    },
+    "legendTitle": "Soorten markering:",
+    "retry": "Opnieuw",
+    "waitingMaster": "Wacht op de Master",
+    "areas": {
+      "toApprove": "Goed te keuren",
+      "yourProposals": "Jouw voorstellen",
+      "proposals": "Voorstellen",
+      "groups": "Groepen",
+      "finished": "Afgerond"
+    },
+    "groupModeLine": {
+      "free": "De klokken horen bij elkaar, maar elke klok loopt op zichzelf.",
+      "race": "De eerste klok die sluit wint; de Master bevestigt de uitslag.",
+      "turn": "Als een beslissende klok sluit, kantelt de scène en gebeuren de andere niet.",
+      "sequence": "Er wordt één klok tegelijk gemarkeerd: de volgende komt vrij als de vorige sluit."
+    },
+    "details": {
+      "progress": "{{filled}} van {{segments}}",
+      "wedgeHint": "Klik op een segment: markeert tot daar.",
+      "nothingWritten": "Niets te lezen: voeg via Bewerken een beschrijving of etappes toe.",
+      "steps": "Etappes",
+      "stepsCount": "{{filled}} van {{total}}",
+      "current": "Waar hij staat",
+      "reached": "(bereikt)",
+      "masterOnly": "Alleen Master · spelers zien dit niet",
+      "info": "Informatie",
+      "group": "Groep",
+      "outcome": "Uitkomst als hij sluit",
+      "closesWhen": "Sluit als",
+      "document": "Document",
+      "whoSees": "Wie hem ziet",
+      "actions": "Acties voor de klok ‘{{name}}’"
     }
   },
   "admin": {
@@ -2471,5 +2553,57 @@
     "conflictsTitle": "Velden die jullie allebei wijzigden",
     "conflictsBody": "Hier bleef de versie van de andere opslag staan: {{list}}. Kopieer je tekst als je er iets van terug wilt.",
     "noteNamed": "Notitie \"{{title}}\""
+  },
+  "bookmarks": {
+    "title": "Bladwijzers",
+    "openWithShortcut": "Bladwijzers ({{shortcut}})",
+    "spotlightGroup": "Uitgelicht door de Master",
+    "ungrouped": "Zonder groep",
+    "count_one": "{{count}} bladwijzer",
+    "count_other": "{{count}} bladwijzers",
+    "isNew": "Nieuw",
+    "loading": "Bladwijzers laden",
+    "empty": "Geen bladwijzers",
+    "emptyHint": "Gebruik de bladwijzer op een Document om het hier vanaf elke pagina van de Kamer terug te vinden.",
+    "loadFailed": "De bladwijzers konden niet worden geladen.",
+    "retry": "Opnieuw proberen",
+    "reorder": "Herschikken",
+    "done": "Klaar",
+    "drag": "„{{name}}” slepen",
+    "dragInstructions": "Om een bladwijzer te verplaatsen druk je op Spatie en daarna op de pijltjestoetsen; Spatie om los te laten, Esc om te annuleren.",
+    "rowActions": "Acties voor „{{name}}”",
+    "moveUp": "Omhoog",
+    "moveDown": "Omlaag",
+    "moveToGroup": "Naar groep verplaatsen",
+    "newGroup": "Nieuwe groep",
+    "newGroupEllipsis": "Nieuwe groep…",
+    "newGroupName": "Naam van de nieuwe groep",
+    "add": "Aan bladwijzers toevoegen",
+    "remove": "Uit bladwijzers halen",
+    "group": {
+      "actions": "Acties voor de groep „{{name}}”",
+      "rename": "Hernoemen",
+      "renameLabel": "Nieuwe naam van de groep",
+      "delete": "Groep verwijderen",
+      "deleteTitle": "De groep „{{name}}” verwijderen?",
+      "deleteBody_one": "De bladwijzer blijft, zonder groep.",
+      "deleteBody_other": "De {{count}} bladwijzers blijven, zonder groep.",
+      "deleteEmpty": "De groep is leeg."
+    },
+    "spotlight": {
+      "action": "Uitlichten",
+      "title": "Uitlichten",
+      "intro": "„{{name}}” verschijnt in de bladwijzers van de gekozen Players, in de groep „<gold>Uitgelicht door de Master</gold>”. Daarna doet ieder ermee wat hij wil.",
+      "all": "Alle Players",
+      "choose": "Players kiezen",
+      "notYet": "ziet het nog niet",
+      "waiting_one": "{{names}} kan dit Document nog niet zien: de bladwijzer verschijnt zodra dat kan, zonder vooraf iets te onthullen.",
+      "waiting_other": "{{names}} kunnen dit Document nog niet zien: de bladwijzer verschijnt zodra dat kan, zonder vooraf iets te onthullen.",
+      "noPlayers": "Er zijn geen Players in de Kamer.",
+      "loadFailed": "De Players konden niet worden geladen.",
+      "confirm": "Uitlichten",
+      "done_one": "Uitgelicht voor {{count}} Player",
+      "done_other": "Uitgelicht voor {{count}} Players"
+    }
   }
 }

@@ -211,6 +211,10 @@
         "title": "Buscar",
         "body": "Busca en cada Documento, Nota y Comentario que puedes ver. Ctrl K lo abre desde cualquier punto de la Sala."
       },
+      "bookmarks": {
+        "title": "Marcadores",
+        "body": "El marcador junto al nombre de un Documento lo añade a tu lista de acceso rápido, que se abre desde aquí (o con Ctrl B) en cada página de la Sala. Ordénala en grupos; el Master puede destacar un Documento para los Player."
+      },
       "freeMap": {
         "title": "Pizarras libres",
         "body": "Tarjetas de Documentos y flechas en una pizarra libre, para seguir quién quiere qué. Las flechas entre las mismas dos tarjetas se curvan para no solaparse. El Master puede dejar que los Players también dibujen."
@@ -1260,7 +1264,7 @@
       },
       "data": {
         "title": "Qué datos tratamos",
-        "body": "Solo los necesarios para el funcionamiento de la app:\n\n- Datos de acceso del proveedor que elijas (Google, Discord o GitHub): un identificador de la cuenta, tu dirección de correo, tu nombre y tu imagen, copiados una sola vez como nombre y avatar predeterminados del perfil. La app no usa contraseñas.\n- Tus sesiones de acceso: cuándo empezó y cuándo caduca cada una, y la descripción que tu navegador envía de sí mismo (navegador y sistema operativo).\n- Las claves para apps y bots que creas en la página Cuenta: nombre, primeros caracteres y cuándo se creó, se usó por última vez o se revocó cada una. La clave en sí no se guarda.\n- Tu perfil y tus ajustes: nombre visible, pronombres, descripción, avatar y la paleta elegida en «Colores de los mapas», que puedes cambiar en cualquier momento desde la página de Cuenta.\n- Lo que escribes y subes en las Salas: Documentos, Notas, Comentarios, reacciones, mapas, entradas del Glosario, relojes, notas, respuestas y votos de encuestas de la Sesión 0, imágenes y adjuntos PDF, con quién los creó y cuándo.\n- Tus Amigos, las solicitudes de amistad y tu código de amigo, y las invitaciones a Salas que envías o recibes.\n- Datos de uso: cuándo abriste por última vez cada Documento, el historial de cambios de los Documentos y el registro de cada Sala con los cambios de rol y de visibilidad.\n- Datos técnicos que los servidores registran para prestar y proteger el servicio: en cada petición, la hora, la dirección solicitada y tu navegador, con tu dirección IP acortada (sin su última parte) antes de escribirse. En estos registros se ocultan los códigos de acceso, de invitación y de amigo, las cookies y las claves de acceso a los archivos. La app también cuenta las peticiones y los errores por hora, sin ningún identificador de usuario."
+        "body": "Solo los necesarios para el funcionamiento de la app:\n\n- Datos de acceso del proveedor que elijas (Google, Discord o GitHub): un identificador de la cuenta, tu dirección de correo, tu nombre y tu imagen, copiados una sola vez como nombre y avatar predeterminados del perfil. La app no usa contraseñas.\n- Tus sesiones de acceso: cuándo empezó y cuándo caduca cada una, y la descripción que tu navegador envía de sí mismo (navegador y sistema operativo).\n- Las claves para apps y bots que creas en la página Cuenta: nombre, primeros caracteres y cuándo se creó, se usó por última vez o se revocó cada una. La clave en sí no se guarda.\n- Tu perfil y tus ajustes: nombre visible, pronombres, descripción, avatar y la paleta elegida en «Colores de los mapas», que puedes cambiar en cualquier momento desde la página de Cuenta.\n- Lo que escribes y subes en las Salas: Documentos, Notas, Comentarios, reacciones, mapas, entradas del Glosario, relojes, notas, respuestas y votos de encuestas de la Sesión 0, imágenes y adjuntos PDF, con quién los creó y cuándo.\n- Tus marcadores en cada Sala y sus grupos, que solo ves tú (el Master solo ve para quién destacó un Documento).\n- Tus Amigos, las solicitudes de amistad y tu código de amigo, y las invitaciones a Salas que envías o recibes.\n- Datos de uso: cuándo abriste por última vez cada Documento, el historial de cambios de los Documentos y el registro de cada Sala con los cambios de rol y de visibilidad.\n- Datos técnicos que los servidores registran para prestar y proteger el servicio: en cada petición, la hora, la dirección solicitada y tu navegador, con tu dirección IP acortada (sin su última parte) antes de escribirse. En estos registros se ocultan los códigos de acceso, de invitación y de amigo, las cookies y las claves de acceso a los archivos. La app también cuenta las peticiones y los errores por hora, sin ningún identificador de usuario."
       },
       "purposes": {
         "title": "Por qué, y con qué base jurídica",
@@ -2046,9 +2050,10 @@
     "editProposal": "Abrir y editar",
     "openProposal": "Abrir el reloj",
     "lists": {
-      "proposed": "Propuestos",
       "finished": "Cerrados y no ocurridos",
-      "archived": "Archivados"
+      "archived": "Archivados",
+      "finishedHint": "Reábrelos desde aquí o archívalos",
+      "archivedHint": "Fuera de juego, guardados"
     },
     "state": {
       "proposed": "Propuesto",
@@ -2095,11 +2100,16 @@
       "archive": "Archivar",
       "restore": "Restaurar",
       "progress": "{{filled}}/{{segments}}",
-      "document": "→ {{name}}",
       "minus": "Vaciar un segmento de «{{name}}»",
       "plus": "Marcar un segmento de «{{name}}»",
       "pickKind": "Marcar «{{name}}» con un tipo de marca",
-      "markWith": "Marcar con"
+      "markWith": "Marcar con",
+      "stage": "Etapa {{number}}:",
+      "next": "Próxima etapa:",
+      "details": "Detalles",
+      "detailsOf": "Detalles de «{{name}}»",
+      "unlocksWhen": "Se desbloquea cuando se cierre «{{name}}»",
+      "decisive": "Decisivo: {{label}}"
     },
     "toast": {
       "marked": "{{delta}} en «{{name}}»",
@@ -2166,9 +2176,7 @@
       "createLabel": "Crear «{{name}}»",
       "closingCondition": "Condición de cierre",
       "closingConditionHint": "Visible para todos; la app no la comprueba.",
-      "stagesShow": "Añadir etapas (una por segmento)",
-      "stagesHide": "Ocultar las etapas",
-      "stagesHint": "Opcionales, como las etapas de una cuenta atrás.",
+      "stagesHint": "Una por segmento, opcionales: la mesa ve hasta dónde ha llegado el reloj.",
       "stage": "Etapa {{number}}",
       "stageDefault": "Etapa {{number}}",
       "consequence": "Qué pasa cuando se cierra",
@@ -2181,7 +2189,28 @@
       "forwardOnlyHint": "Las marcas de este reloj nunca se vacían.",
       "selectiveLabel": "Quién más lo ve",
       "saveTemplate": "Guardar como plantilla",
-      "templateName": "Nombre de la plantilla"
+      "templateName": "Nombre de la plantilla",
+      "sections": {
+        "table": "Lo que lee la mesa",
+        "look": "Color y etiquetas",
+        "who": "Quién lo ve y quién lo marca"
+      },
+      "summary": {
+        "noDescription": "Sin descripción",
+        "description": "Con descripción",
+        "noStages": "sin etapas",
+        "stages_one": "{{count}} etapa",
+        "stages_other": "{{count}} etapas",
+        "empty": "Vacío",
+        "written": "Escrita",
+        "noLabels": "sin etiquetas",
+        "labels_one": "{{count}} etiqueta",
+        "labels_other": "{{count}} etiquetas",
+        "roomRule": "regla de la Sala"
+      },
+      "descriptionHint": "Markdown: se lee en los detalles del reloj, también los jugadores.",
+      "stagesTitle": "Etapas",
+      "consequenceHint": "Los jugadores nunca la ven, ni siquiera en los detalles."
     },
     "templates": {
       "progress": {
@@ -2216,22 +2245,22 @@
     "presets": {
       "simple": {
         "name": "Sencillo",
-        "detail": "El Master abre y marca"
+        "detail": "El Master abre y marca los relojes; los jugadores los miran."
       },
       "wholeTable": {
         "name": "Toda la mesa",
-        "detail": "Todos abren y marcan"
+        "detail": "Cualquiera abre un reloj y marca los que ve."
       },
       "noReturn": {
         "name": "Sin vuelta atrás",
-        "detail": "Los jugadores proponen, ninguna marca se vacía"
+        "detail": "Los jugadores proponen, todos marcan y una marca puesta se queda."
       }
     },
     "rules": {
       "button": "Reglas",
       "title": "Reglas de los relojes",
-      "presets": "Preajustes",
-      "presetsHint": "Rellenan las tres reglas de abajo; las etiquetas y los tipos de marca no cambian.",
+      "presets": "Parte de un ajuste predefinido",
+      "presetsHint": "Rellena las tres reglas de abajo; etiquetas, tipos de marca y plantillas se quedan como están.",
       "openPolicy": "Quién abre un reloj",
       "markPolicy": "Quién marca",
       "undo": "Vaciar marcas",
@@ -2240,9 +2269,9 @@
       "undoNoHint": "Las marcas nunca se borran, ni siquiera el Master; solo queda deshacer un clic equivocado.",
       "save": "Guardar las reglas",
       "labels": "Etiquetas",
-      "labelsHint": "Etiquetas libres de la Sala, cada una con un color; un reloj lleva hasta 6.",
+      "labelsHint": "Agrupan los relojes de un vistazo: aparecen en la tarjeta. Un reloj lleva hasta 6.",
       "markKinds": "Tipos de marca",
-      "markKindsHint": "Hasta 6, opcionales: de qué está hecha una marca en este juego y quién puede usarla.",
+      "markKindsHint": "De qué está hecha una marca en este juego: cada tipo colorea la porción que marca y dice quién puede usarlo. Hasta 6, opcionales.",
       "addLabel": "Nueva etiqueta",
       "addMarkKind": "Nuevo tipo de marca",
       "who": "Quién puede usarlo",
@@ -2252,7 +2281,27 @@
       "deleteLabelBody_other": "«{{name}}» se quitará de {{count}} relojes.",
       "templates": "Plantillas de la Sala",
       "noTemplates": "Sin plantillas: guarda una desde el diálogo de un reloj.",
-      "deleteTemplate": "Eliminar la plantilla «{{name}}»"
+      "deleteTemplate": "Eliminar la plantilla «{{name}}»",
+      "tabs": {
+        "rules": "Reglas",
+        "items": "Etiquetas y marcas",
+        "templates": "Plantillas"
+      },
+      "explain": {
+        "open": {
+          "master": "Los jugadores ven los relojes pero no crean ninguno.",
+          "everyone": "Cada miembro crea un reloj sin pedir permiso.",
+          "propose": "El reloj de un jugador espera en «Por aprobar» hasta que el Master lo abre."
+        },
+        "mark": {
+          "master": "Solo el Master hace avanzar los relojes.",
+          "master_and_creator": "Quien creó un reloj también puede marcarlo.",
+          "everyone": "Cualquiera que vea un reloj puede marcarlo."
+        }
+      },
+      "undoYesHint": "Quien marca también puede quitar una marca con −.",
+      "markPolicyNote": "Un reloj concreto puede tener su propia regla, en su diálogo.",
+      "templatesHint": "Una plantilla rellena el diálogo de un reloj nuevo. Se guarda con «Guardar como plantilla» en el diálogo del reloj."
     },
     "groups": {
       "create": "Nuevo grupo",
@@ -2300,6 +2349,39 @@
       "groupChip": "Grupo «{{name}}»",
       "missing": "Ya no disponible",
       "noneLeft": "Ningún otro reloj o grupo."
+    },
+    "legendTitle": "Tipos de marca:",
+    "retry": "Reintentar",
+    "waitingMaster": "Esperando al Master",
+    "areas": {
+      "toApprove": "Por aprobar",
+      "yourProposals": "Tus propuestas",
+      "proposals": "Propuestas",
+      "groups": "Grupos",
+      "finished": "Terminados"
+    },
+    "groupModeLine": {
+      "free": "Los relojes van juntos, pero cada uno avanza por su cuenta.",
+      "race": "Gana el primer reloj que se cierra; el Master confirma el resultado.",
+      "turn": "Cuando se cierra un reloj decisivo, la escena gira y los demás no ocurren.",
+      "sequence": "Se marca un reloj a la vez: el siguiente se desbloquea cuando se cierra el anterior."
+    },
+    "details": {
+      "progress": "{{filled}} de {{segments}}",
+      "wedgeHint": "Haz clic en una porción: marca hasta ahí.",
+      "nothingWritten": "Nada que leer: añade una descripción o etapas desde Editar.",
+      "steps": "Etapas",
+      "stepsCount": "{{filled}} de {{total}}",
+      "current": "Dónde está",
+      "reached": "(alcanzada)",
+      "masterOnly": "Solo Master · los jugadores no la ven",
+      "info": "Información",
+      "group": "Grupo",
+      "outcome": "Resultado si se cierra",
+      "closesWhen": "Se cierra cuando",
+      "document": "Documento",
+      "whoSees": "Quién lo ve",
+      "actions": "Acciones del reloj «{{name}}»"
     }
   },
   "admin": {
@@ -2471,5 +2553,57 @@
     "conflictsTitle": "Campos cambiados por ambos",
     "conflictsBody": "Aquí quedó la versión del otro guardado: {{list}}. Copia tu texto si quieres recuperar una parte.",
     "noteNamed": "Nota \"{{title}}\""
+  },
+  "bookmarks": {
+    "title": "Marcadores",
+    "openWithShortcut": "Marcadores ({{shortcut}})",
+    "spotlightGroup": "Destacados por el Master",
+    "ungrouped": "Sin grupo",
+    "count_one": "{{count}} marcador",
+    "count_other": "{{count}} marcadores",
+    "isNew": "Nuevo",
+    "loading": "Cargando marcadores",
+    "empty": "Ningún marcador",
+    "emptyHint": "Usa el marcador de un Documento para encontrarlo aquí desde cualquier página de la Sala.",
+    "loadFailed": "No se pudieron cargar los marcadores.",
+    "retry": "Reintentar",
+    "reorder": "Reordenar",
+    "done": "Listo",
+    "drag": "Arrastrar «{{name}}»",
+    "dragInstructions": "Para mover un marcador pulsa Espacio y luego las flechas; Espacio para soltarlo, Esc para cancelar.",
+    "rowActions": "Acciones para «{{name}}»",
+    "moveUp": "Subir",
+    "moveDown": "Bajar",
+    "moveToGroup": "Mover a un grupo",
+    "newGroup": "Nuevo grupo",
+    "newGroupEllipsis": "Nuevo grupo…",
+    "newGroupName": "Nombre del nuevo grupo",
+    "add": "Añadir a marcadores",
+    "remove": "Quitar de marcadores",
+    "group": {
+      "actions": "Acciones para el grupo «{{name}}»",
+      "rename": "Renombrar",
+      "renameLabel": "Nuevo nombre del grupo",
+      "delete": "Eliminar grupo",
+      "deleteTitle": "¿Eliminar el grupo «{{name}}»?",
+      "deleteBody_one": "El marcador se queda, sin grupo.",
+      "deleteBody_other": "Los {{count}} marcadores se quedan, sin grupo.",
+      "deleteEmpty": "El grupo está vacío."
+    },
+    "spotlight": {
+      "action": "Destacar",
+      "title": "Destacar",
+      "intro": "«{{name}}» aparecerá en los marcadores de los Player elegidos, en el grupo «<gold>Destacados por el Master</gold>». Luego cada uno lo gestiona como quiera.",
+      "all": "Todos los Player",
+      "choose": "Elegir Player",
+      "notYet": "aún no lo ve",
+      "waiting_one": "{{names}} aún no puede ver este Documento: el marcador aparecerá cuando pueda verlo, sin revelar nada antes.",
+      "waiting_other": "{{names}} aún no pueden ver este Documento: el marcador aparecerá cuando puedan verlo, sin revelar nada antes.",
+      "noPlayers": "No hay Player en la Sala.",
+      "loadFailed": "No se pudieron cargar los Player.",
+      "confirm": "Destacar",
+      "done_one": "Destacado para {{count}} Player",
+      "done_other": "Destacado para {{count}} Player"
+    }
   }
 }

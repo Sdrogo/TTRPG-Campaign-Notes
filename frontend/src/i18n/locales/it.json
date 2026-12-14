@@ -211,6 +211,10 @@
         "title": "Cerca",
         "body": "Cerca in ogni Documento, Nota e Commento che puoi vedere. Ctrl K la apre da qualsiasi punto della Stanza."
       },
+      "bookmarks": {
+        "title": "Segnalibri",
+        "body": "Il segnalibro accanto al nome di un Documento lo aggiunge alla tua lista di accesso rapido, che si apre da qui (o con Ctrl B) su ogni pagina della Stanza. Puoi ordinarla in gruppi; il Master può mettere un Documento in evidenza per i Player."
+      },
       "freeMap": {
         "title": "Lavagne libere",
         "body": "Card di Documenti e frecce su una lavagna libera, per seguire chi vuole cosa. Le frecce tra le stesse due card si curvano per non sovrapporsi. Il Master può lasciar disegnare anche i Player."
@@ -1260,7 +1264,7 @@
       },
       "data": {
         "title": "Quali dati trattiamo",
-        "body": "Solo quelli necessari al funzionamento dell'app:\n\n- Dati di accesso dal provider che scegli (Google, Discord o GitHub): un identificativo dell'account, il tuo indirizzo email, il tuo nome e la tua immagine, copiati una sola volta come nome e avatar predefiniti del profilo. L'app non usa password.\n- Le tue sessioni di accesso: quando è iniziata e quando scade ciascuna, e la descrizione che il tuo browser invia di sé (browser e sistema operativo).\n- Le chiavi per app e bot che crei nella pagina Account: nome, primi caratteri e quando è stata creata, usata l'ultima volta o revocata. La chiave stessa non viene conservata.\n- Il tuo profilo e le tue impostazioni: nome visualizzato, pronomi, descrizione, avatar e la tavolozza scelta in \"Colori delle mappe\", che puoi modificare in qualsiasi momento dalla pagina Account.\n- Ciò che scrivi e carichi nelle Stanze: Documenti, Note, Commenti, reazioni, mappe, voci del Glossario, Clock, post-it, risposte e voti nei sondaggi della Sessione 0, immagini e allegati PDF, con chi li ha creati e quando.\n- I tuoi Amici, le richieste di amicizia e il tuo codice amico, e gli inviti alle Stanze che invii o ricevi.\n- Dati di utilizzo: quando hai aperto per l'ultima volta ogni Documento, la cronologia delle modifiche ai Documenti e il registro di ogni Stanza dei cambi di ruolo e di visibilità.\n- Dati tecnici che i server registrano per erogare e proteggere il servizio: per ogni richiesta l'orario, l'indirizzo richiesto e il tuo browser, con il tuo indirizzo IP accorciato (senza l'ultima parte) prima di essere scritto. In queste registrazioni i codici di accesso, di invito e amico, i cookie e le chiavi di accesso ai file sono mascherati. L'app conta anche richieste ed errori per ora, senza alcun identificativo dell'utente."
+        "body": "Solo quelli necessari al funzionamento dell'app:\n\n- Dati di accesso dal provider che scegli (Google, Discord o GitHub): un identificativo dell'account, il tuo indirizzo email, il tuo nome e la tua immagine, copiati una sola volta come nome e avatar predefiniti del profilo. L'app non usa password.\n- Le tue sessioni di accesso: quando è iniziata e quando scade ciascuna, e la descrizione che il tuo browser invia di sé (browser e sistema operativo).\n- Le chiavi per app e bot che crei nella pagina Account: nome, primi caratteri e quando è stata creata, usata l'ultima volta o revocata. La chiave stessa non viene conservata.\n- Il tuo profilo e le tue impostazioni: nome visualizzato, pronomi, descrizione, avatar e la tavolozza scelta in \"Colori delle mappe\", che puoi modificare in qualsiasi momento dalla pagina Account.\n- Ciò che scrivi e carichi nelle Stanze: Documenti, Note, Commenti, reazioni, mappe, voci del Glossario, Clock, post-it, risposte e voti nei sondaggi della Sessione 0, immagini e allegati PDF, con chi li ha creati e quando.\n- I tuoi segnalibri in ogni Stanza e i loro gruppi, che vedi solo tu (il Master vede soltanto per chi ha messo in evidenza un Documento).\n- I tuoi Amici, le richieste di amicizia e il tuo codice amico, e gli inviti alle Stanze che invii o ricevi.\n- Dati di utilizzo: quando hai aperto per l'ultima volta ogni Documento, la cronologia delle modifiche ai Documenti e il registro di ogni Stanza dei cambi di ruolo e di visibilità.\n- Dati tecnici che i server registrano per erogare e proteggere il servizio: per ogni richiesta l'orario, l'indirizzo richiesto e il tuo browser, con il tuo indirizzo IP accorciato (senza l'ultima parte) prima di essere scritto. In queste registrazioni i codici di accesso, di invito e amico, i cookie e le chiavi di accesso ai file sono mascherati. L'app conta anche richieste ed errori per ora, senza alcun identificativo dell'utente."
       },
       "purposes": {
         "title": "Perché, e su quale base giuridica",
@@ -2046,9 +2050,10 @@
     "editProposal": "Apri e modifica",
     "openProposal": "Apri il clock",
     "lists": {
-      "proposed": "Proposti",
       "finished": "Chiusi e non avvenuti",
-      "archived": "Archiviati"
+      "archived": "Archiviati",
+      "finishedHint": "Riaprili da qui o archiviali",
+      "archivedHint": "Fuori dal gioco, conservati"
     },
     "state": {
       "proposed": "Proposto",
@@ -2095,11 +2100,16 @@
       "archive": "Archivia",
       "restore": "Ripristina",
       "progress": "{{filled}}/{{segments}}",
-      "document": "→ {{name}}",
       "minus": "Svuota un segmento di «{{name}}»",
       "plus": "Segna un segmento di «{{name}}»",
       "pickKind": "Segna «{{name}}» con un tipo di segno",
-      "markWith": "Segna con"
+      "markWith": "Segna con",
+      "stage": "Tappa {{number}}:",
+      "next": "Prossima tappa:",
+      "details": "Dettagli",
+      "detailsOf": "Dettagli di «{{name}}»",
+      "unlocksWhen": "Si sblocca quando si chiude «{{name}}»",
+      "decisive": "Decisivo: {{label}}"
     },
     "toast": {
       "marked": "{{delta}} su «{{name}}»",
@@ -2166,9 +2176,7 @@
       "createLabel": "Crea «{{name}}»",
       "closingCondition": "Condizione di chiusura",
       "closingConditionHint": "Visibile a tutti; l'app non la verifica.",
-      "stagesShow": "Aggiungi le tappe (una per segmento)",
-      "stagesHide": "Nascondi le tappe",
-      "stagesHint": "Facoltative, come le tappe di un conto alla rovescia.",
+      "stagesHint": "Una per segmento, facoltative: il tavolo vede a che punto è il clock.",
       "stage": "Tappa {{number}}",
       "stageDefault": "Tappa {{number}}",
       "consequence": "Cosa succede quando si chiude",
@@ -2181,7 +2189,28 @@
       "forwardOnlyHint": "I segni di questo clock non si svuotano.",
       "selectiveLabel": "Chi altro lo vede",
       "saveTemplate": "Salva come modello",
-      "templateName": "Nome del modello"
+      "templateName": "Nome del modello",
+      "sections": {
+        "table": "Cosa legge il tavolo",
+        "look": "Colore ed etichette",
+        "who": "Chi lo vede e chi lo segna"
+      },
+      "summary": {
+        "noDescription": "Nessuna descrizione",
+        "description": "Con descrizione",
+        "noStages": "nessuna tappa",
+        "stages_one": "{{count}} tappa",
+        "stages_other": "{{count}} tappe",
+        "empty": "Vuoto",
+        "written": "Scritta",
+        "noLabels": "nessuna etichetta",
+        "labels_one": "{{count}} etichetta",
+        "labels_other": "{{count}} etichette",
+        "roomRule": "regola della Stanza"
+      },
+      "descriptionHint": "Markdown: si legge nei dettagli del clock, Giocatori compresi.",
+      "stagesTitle": "Tappe",
+      "consequenceHint": "I Giocatori non la vedono mai, nemmeno nei dettagli."
     },
     "templates": {
       "progress": {
@@ -2216,22 +2245,22 @@
     "presets": {
       "simple": {
         "name": "Semplice",
-        "detail": "Il Master apre e segna"
+        "detail": "Il Master apre e segna i clock; i Giocatori li guardano."
       },
       "wholeTable": {
         "name": "Tutto il tavolo",
-        "detail": "Tutti aprono e segnano"
+        "detail": "Chiunque apre un clock e segna quelli che vede."
       },
       "noReturn": {
         "name": "Senza ritorno",
-        "detail": "I giocatori propongono, nessun segno si svuota"
+        "detail": "I Giocatori propongono, tutti segnano, e un segno messo resta."
       }
     },
     "rules": {
       "button": "Regole",
       "title": "Regole dei clock",
-      "presets": "Preimpostazioni",
-      "presetsHint": "Riempiono le tre regole qui sotto; etichette e tipi di segno restano come sono.",
+      "presets": "Parti da una preimpostazione",
+      "presetsHint": "Riempie le tre regole qui sotto; etichette, tipi di segno e modelli restano come sono.",
       "openPolicy": "Chi apre un clock",
       "markPolicy": "Chi segna",
       "undo": "Svuotare i segni",
@@ -2240,9 +2269,9 @@
       "undoNoHint": "I segni non si cancellano mai, nemmeno dal Master; resta solo l'annulla di un clic sbagliato.",
       "save": "Salva le regole",
       "labels": "Etichette",
-      "labelsHint": "Etichette libere della Stanza, con un colore; un clock ne porta fino a 6.",
+      "labelsHint": "Raggruppano i clock a colpo d'occhio: compaiono sulla card. Un clock ne porta fino a 6.",
       "markKinds": "Tipi di segno",
-      "markKindsHint": "Fino a 6, facoltativi: di cosa è fatto un segno in questo gioco e chi può usarlo.",
+      "markKindsHint": "Di cosa è fatto un segno in questo gioco: ogni tipo colora lo spicchio che segna e dice chi può usarlo. Fino a 6, facoltativi.",
       "addLabel": "Nuova etichetta",
       "addMarkKind": "Nuovo tipo di segno",
       "who": "Chi può usarlo",
@@ -2252,7 +2281,27 @@
       "deleteLabelBody_other": "«{{name}}» verrà tolta da {{count}} clock.",
       "templates": "Modelli della Stanza",
       "noTemplates": "Nessun modello: salvane uno dal dialogo di un clock.",
-      "deleteTemplate": "Elimina il modello «{{name}}»"
+      "deleteTemplate": "Elimina il modello «{{name}}»",
+      "tabs": {
+        "rules": "Regole",
+        "items": "Etichette e segni",
+        "templates": "Modelli"
+      },
+      "explain": {
+        "open": {
+          "master": "I Giocatori vedono i clock ma non ne creano.",
+          "everyone": "Ogni membro crea un clock senza chiedere.",
+          "propose": "Il clock di un Giocatore aspetta in «Da approvare» finché il Master non lo apre."
+        },
+        "mark": {
+          "master": "Solo il Master fa avanzare i clock.",
+          "master_and_creator": "Anche chi ha creato un clock può segnarlo.",
+          "everyone": "Chiunque veda un clock può segnarlo."
+        }
+      },
+      "undoYesHint": "Chi segna può anche togliere un segno con −.",
+      "markPolicyNote": "Un singolo clock può avere una regola sua, nel suo dialogo.",
+      "templatesHint": "Un modello riempie il dialogo di un nuovo clock. Si salva da «Salva come modello» nel dialogo del clock."
     },
     "groups": {
       "create": "Nuovo gruppo",
@@ -2300,6 +2349,39 @@
       "groupChip": "Gruppo «{{name}}»",
       "missing": "Non più disponibile",
       "noneLeft": "Nessun altro clock o gruppo."
+    },
+    "legendTitle": "Tipi di segno:",
+    "retry": "Riprova",
+    "waitingMaster": "In attesa del Master",
+    "areas": {
+      "toApprove": "Da approvare",
+      "yourProposals": "Le tue proposte",
+      "proposals": "Proposte",
+      "groups": "Gruppi",
+      "finished": "Conclusi"
+    },
+    "groupModeLine": {
+      "free": "I clock stanno insieme ma vanno ognuno per conto suo.",
+      "race": "Vince il primo clock che si chiude; il Master conferma il risultato.",
+      "turn": "Quando si chiude un clock decisivo, la scena gira e gli altri non avvengono.",
+      "sequence": "Si segna un clock alla volta: il successivo si sblocca quando si chiude quello prima."
+    },
+    "details": {
+      "progress": "{{filled}} su {{segments}}",
+      "wedgeHint": "Clic su uno spicchio: segna fino a lì.",
+      "nothingWritten": "Niente da leggere: aggiungi una descrizione o le tappe da Modifica.",
+      "steps": "Tappe",
+      "stepsCount": "{{filled}} di {{total}}",
+      "current": "A che punto è",
+      "reached": "(raggiunta)",
+      "masterOnly": "Solo Master · i Giocatori non la vedono",
+      "info": "Informazioni",
+      "group": "Gruppo",
+      "outcome": "Esito se si chiude",
+      "closesWhen": "Si chiude quando",
+      "document": "Documento",
+      "whoSees": "Chi lo vede",
+      "actions": "Azioni per il clock «{{name}}»"
     }
   },
   "admin": {
@@ -2471,5 +2553,57 @@
     "conflictsTitle": "Campi cambiati da entrambi",
     "conflictsBody": "Qui è rimasta la versione dell'altro salvataggio: {{list}}. Copia il tuo testo se vuoi riprenderne una parte.",
     "noteNamed": "Nota \"{{title}}\""
+  },
+  "bookmarks": {
+    "title": "Segnalibri",
+    "openWithShortcut": "Segnalibri ({{shortcut}})",
+    "spotlightGroup": "In evidenza dal Master",
+    "ungrouped": "Senza gruppo",
+    "count_one": "{{count}} segnalibro",
+    "count_other": "{{count}} segnalibri",
+    "isNew": "Nuovo",
+    "loading": "Caricamento dei segnalibri",
+    "empty": "Nessun segnalibro",
+    "emptyHint": "Usa il segnalibro su un Documento per ritrovarlo qui da ogni pagina della Stanza.",
+    "loadFailed": "Non è stato possibile caricare i segnalibri.",
+    "retry": "Riprova",
+    "reorder": "Riordina",
+    "done": "Fatto",
+    "drag": "Trascina «{{name}}»",
+    "dragInstructions": "Per spostare un segnalibro premi Spazio, poi le frecce; Spazio per lasciarlo, Esc per annullare.",
+    "rowActions": "Azioni per «{{name}}»",
+    "moveUp": "Sposta su",
+    "moveDown": "Sposta giù",
+    "moveToGroup": "Sposta in gruppo",
+    "newGroup": "Nuovo gruppo",
+    "newGroupEllipsis": "Nuovo gruppo…",
+    "newGroupName": "Nome del nuovo gruppo",
+    "add": "Aggiungi ai segnalibri",
+    "remove": "Togli dai segnalibri",
+    "group": {
+      "actions": "Azioni per il gruppo «{{name}}»",
+      "rename": "Rinomina",
+      "renameLabel": "Nuovo nome del gruppo",
+      "delete": "Elimina gruppo",
+      "deleteTitle": "Eliminare il gruppo «{{name}}»?",
+      "deleteBody_one": "Il segnalibro resta, senza gruppo.",
+      "deleteBody_other": "I {{count}} segnalibri restano, senza gruppo.",
+      "deleteEmpty": "Il gruppo è vuoto."
+    },
+    "spotlight": {
+      "action": "Metti in evidenza",
+      "title": "Metti in evidenza",
+      "intro": "«{{name}}» comparirà tra i segnalibri dei Player scelti, nel gruppo «<gold>In evidenza dal Master</gold>». Poi ognuno lo gestisce come vuole.",
+      "all": "Tutti i Player",
+      "choose": "Scegli i Player",
+      "notYet": "non lo vede ancora",
+      "waiting_one": "{{names}} non può ancora vedere questo Documento: il segnalibro comparirà quando potrà vederlo, senza rivelare nulla prima.",
+      "waiting_other": "{{names}} non possono ancora vedere questo Documento: il segnalibro comparirà quando potranno vederlo, senza rivelare nulla prima.",
+      "noPlayers": "Nella Stanza non ci sono Player.",
+      "loadFailed": "Non è stato possibile caricare i Player.",
+      "confirm": "Metti in evidenza",
+      "done_one": "In evidenza per {{count}} Player",
+      "done_other": "In evidenza per {{count}} Player"
+    }
   }
 }

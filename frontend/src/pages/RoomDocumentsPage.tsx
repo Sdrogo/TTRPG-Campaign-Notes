@@ -20,6 +20,8 @@ import { useMainItems, useSetMainItems } from '../hooks/useMainItems';
 import { useMembers } from '../hooks/useMembers';
 import { useRoom, useUpdateRoomSettings } from '../hooks/useRooms';
 import { DocumentCard } from '../components/DocumentCard';
+import { BookmarkButton } from '../components/bookmarks/BookmarkButton';
+import { SpotlightButton } from '../components/bookmarks/SpotlightButton';
 import { CreateDocumentModal } from '../components/CreateDocumentModal';
 import { FullPageLoader, SignInRequired, SectionLoader } from '../components/PageState';
 import { PageLayout } from '../components/PageLayout';
@@ -256,6 +258,8 @@ function RoomDocumentsContent({ roomId, currentUserId }: { roomId: string; curre
             memberList={members.data ?? []}
             groupBy={groupBy}
             canEditGroups={canEditGroups}
+            canBookmark={!readOnly}
+            isMaster={isMaster}
           />
         )}
         {/* A Tag has no page, so where it is mentioned shows on the list
@@ -326,6 +330,8 @@ function DocumentsGrid({
   memberList,
   groupBy,
   canEditGroups,
+  canBookmark,
+  isMaster,
 }: {
   documents: Document[];
   roomId: string;
@@ -335,6 +341,10 @@ function DocumentsGrid({
   groupBy: DocumentGroupBy;
   /** The Administrator drags the groups by their heading (spec 60 Decision 14b). */
   canEditGroups: boolean;
+  /** Each card offers its bookmark toggle (ticket #450); not while previewing as a member. */
+  canBookmark: boolean;
+  /** The Master also gets each card's spotlight star. */
+  isMaster: boolean;
 }) {
   const { t } = useTranslation();
   const setItems = useSetMainItems(roomId);
@@ -367,6 +377,22 @@ function DocumentsGrid({
           headingOrder={headingOrder}
           revealed={hasUnseenReveal(reveals.data, document.id)}
           mentionLinks
+          actions={
+            canBookmark && (
+              <>
+                <BookmarkButton roomId={roomId} documentId={document.id} size="xs" />
+                {isMaster && (
+                  <SpotlightButton
+                    roomId={roomId}
+                    documentId={document.id}
+                    documentName={document.name}
+                    members={memberList}
+                    size="xs"
+                  />
+                )}
+              </>
+            )
+          }
         />
       ))}
     </CardGrid>

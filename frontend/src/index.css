@@ -2059,14 +2059,206 @@ html body[data-scroll-locked] {
   }
 }
 
+/* #452: a horizontal card, face left, controls under a rule; 340px, the
+   whole width on a phone. */
+.clock-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-md);
+  align-items: stretch;
+}
+
 .clock-card {
-  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-sm);
+  width: 340px;
+  max-width: 100%;
+}
+
+.clock-card[data-size='sm'] {
+  width: 290px;
+}
+
+.clock-card-name {
+  text-align: left;
+  border-radius: 4px;
+}
+
+.clock-card-name:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .clock-card-menu {
+  flex: none;
+}
+
+.clock-card-controls {
+  padding-top: var(--mantine-spacing-xs);
+  border-top: 1px solid var(--border-default);
+}
+
+/* The step reached: a rule in the clock's colour; the next one, dashed. */
+.clock-card-stage {
+  padding-left: 8px;
+  border-left: 2px solid;
+  border-radius: 2px;
+}
+
+.clock-card-stage[data-next] {
+  border-left-style: dashed;
+}
+
+.clock-card-stage[data-glowing] {
+  animation: clock-stage-glow 300ms ease-out;
+}
+
+@keyframes clock-stage-glow {
+  from {
+    background: color-mix(in srgb, var(--state-warning) 18%, transparent);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clock-card-stage[data-glowing] {
+    animation: none;
+  }
+}
+
+/* An archived clock in the "Archiviati" strip: a 28px face and its name. */
+.clock-mini-card {
+  max-width: 220px;
+  padding: 4px 10px 4px 4px;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  background: var(--bg-surface);
+}
+
+.clock-mini-card:hover {
+  background: var(--bg-raised);
+}
+
+/* "Conclusi": two folded rows in one bordered box. */
+.clock-fold + .clock-fold {
+  border-top: 1px solid var(--border-default);
+}
+
+.clock-fold-toggle {
+  display: block;
+  width: 100%;
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+}
+
+.clock-fold-toggle:hover {
+  background: var(--bg-raised);
+}
+
+/* The details panel (#452). */
+.clock-details-header {
+  align-items: flex-start;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.clock-steps {
+  list-style: none;
+}
+
+.clock-step {
+  position: relative;
+  padding: 6px 0;
+}
+
+/* The thread between two steps, in the clock's colour up to where it stands. */
+.clock-step + .clock-step::before {
+  content: '';
   position: absolute;
-  top: 0;
-  right: -32px;
+  top: -10px;
+  left: 10px;
+  height: 20px;
+  border-left: 2px solid var(--border-default);
+}
+
+.clock-step-dot {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--border-default);
+  border-radius: 50%;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 11px;
+}
+
+.clock-step[data-reached] .clock-step-dot {
+  color: var(--bg-base);
+}
+
+.clock-step[aria-current] .clock-step-dot {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text-primary) 20%, transparent);
+}
+
+/* The Master's consequence: the warning tint of the dialog's Master-only field. */
+.clock-details-consequence {
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  border: 1px solid color-mix(in srgb, var(--state-warning) 45%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--state-warning) 10%, transparent);
+}
+
+.clock-details-consequence svg {
+  color: var(--state-warning);
+}
+
+.clock-details-info {
+  display: grid;
+  grid-template-columns: minmax(110px, auto) 1fr;
+  gap: 6px var(--mantine-spacing-md);
+  margin: 0;
+}
+
+.clock-details-footer {
+  padding-top: var(--mantine-spacing-sm);
+  border-top: 1px solid var(--border-default);
+}
+
+/* The Rules dialog's tabs stay on one row (QA #455): tighter on a phone,
+   scrolling sideways inside the strip if a language's labels still don't fit. */
+.clock-rules-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.clock-rules-tabs .mantine-Tabs-tab {
+  flex: none;
+  white-space: nowrap;
+}
+
+@media (max-width: 48em) {
+  .clock-rules-tabs .mantine-Tabs-tab {
+    padding-inline: var(--mantine-spacing-xs);
+  }
+}
+
+/* A rule's choice as a radio card (#452 AC10). */
+.clock-choice {
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+}
+
+.clock-choice[data-checked] {
+  border-color: var(--accent-primary);
+  background: color-mix(in srgb, var(--accent-primary) 8%, var(--bg-surface));
 }
 
 .clock-template-tile {
@@ -2097,12 +2289,12 @@ html body[data-scroll-locked] {
 }
 
 .clock-dialog-master-only {
-  padding-left: 10px;
+  background: color-mix(in srgb, var(--state-warning) 8%, transparent);
   border-left: 2px solid var(--state-warning);
 }
 
 .clock-proposal {
-  border-style: dashed;
+  border-left: 3px solid var(--mantine-color-violet-5);
 }
 
 .clock-history {
@@ -2163,4 +2355,184 @@ html body[data-scroll-locked] {
 [data-dragging] > .note-edit-card {
   box-shadow: var(--mantine-shadow-md);
   border-color: var(--mantine-primary-color-filled);
+}
+
+/* Bookmarks panel (ticket #450, design v1). */
+.bookmarks-header {
+  gap: var(--mantine-spacing-xs);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.bookmarks-heading {
+  margin-top: var(--mantine-spacing-xs);
+  border-radius: var(--mantine-radius-sm);
+}
+
+.bookmarks-heading[data-over] {
+  box-shadow: inset 0 -2px 0 var(--accent-primary);
+}
+
+.bookmarks-heading-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 6px;
+  color: var(--text-muted);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.bookmarks-heading[data-spotlight] .bookmarks-heading-toggle {
+  color: var(--accent-spotlight);
+}
+
+.bookmarks-heading-name {
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+}
+
+.bookmarks-heading-count {
+  font-size: 11px;
+  font-weight: 500;
+  color: inherit;
+  opacity: 0.8;
+}
+
+.bookmark-row {
+  min-height: 36px;
+  padding-right: 2px;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.bookmark-row:hover,
+.bookmark-row:focus-within {
+  background: var(--bg-raised);
+}
+
+.bookmark-row[data-current] {
+  box-shadow: inset 2px 0 0 var(--accent-primary);
+}
+
+.bookmark-row[data-dragging] {
+  background: var(--bg-raised);
+  box-shadow: var(--mantine-shadow-md);
+}
+
+.bookmark-link {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 6px;
+  color: var(--text-primary);
+}
+
+.bookmark-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.bookmark-thumb {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.bookmark-new-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--accent-spotlight);
+}
+
+.bookmark-tag {
+  flex-shrink: 0;
+  max-width: 35%;
+}
+
+.bookmarks-new-group {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  min-height: 36px;
+  padding: 0 6px;
+  color: var(--text-muted);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.bookmarks-new-group:hover {
+  color: var(--text-primary);
+}
+
+.bookmark-sheet-item {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  min-height: 44px;
+  padding: 0 var(--mantine-spacing-xs);
+  color: var(--text-primary);
+}
+
+.bookmark-sheet-item[data-danger] {
+  color: var(--state-error);
+}
+
+.bookmark-sheet-item:disabled {
+  opacity: 0.45;
+}
+
+.spotlight-players .spotlight-player {
+  min-height: 44px;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.spotlight-waiting {
+  background: color-mix(in srgb, var(--state-warning) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--state-warning) 45%, transparent);
+  border-radius: var(--mantine-radius-sm);
+  padding: 8px;
+}
+
+/* The phone's row menu (#450, design 05-phone): a short sheet from the
+   bottom, rounded on top with a grab handle, as tall as its entries. */
+.bookmark-sheet {
+  position: relative;
+  height: auto !important;
+  max-height: 85dvh;
+  border-radius: 16px 16px 0 0;
+}
+
+.bookmark-sheet .mantine-Drawer-header {
+  padding-top: 20px;
+}
+
+.bookmark-sheet-grip {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 36px;
+  height: 4px;
+  margin-left: -18px;
+  border-radius: 2px;
+  background: var(--text-muted);
+  opacity: 0.5;
+  /* Above the sheet's own header, which has a background. */
+  z-index: 1001;
+}
+
+/* "In evidenza dal Master" inside the spotlight dialog's sentence. */
+.spotlight-group-name {
+  color: var(--accent-spotlight);
+  font-weight: 600;
 }
