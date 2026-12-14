@@ -15,8 +15,12 @@ frontend_env="$repo/frontend/.env.dev"
 bucket=document-images
 key_name=exlibris-dev
 
-compose() { docker compose -f "$here/compose.yaml" "$@"; }
-garage() { compose exec -T garage /garage "$@" 2>/dev/null; }
+compose_file="$here/compose.yaml"
+command -v cygpath >/dev/null && compose_file="$(cygpath -m "$compose_file")"
+compose() { docker compose -f "$compose_file" "$@"; }
+# MSYS_NO_PATHCONV: Git Bash would turn `/garage` (a path inside the
+# container) into C:/Program Files/Git/garage. No effect elsewhere.
+garage() { (export MSYS_NO_PATHCONV=1; compose exec -T garage /garage "$@" 2>/dev/null); }
 
 # Sets KEY=value in a file, replacing an earlier value.
 set_env() {
