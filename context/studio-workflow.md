@@ -23,6 +23,26 @@ The Developer, Tester and Security reviewer run as subagents, where the
 `disallowedTools` in their files are enforced (the Tester and the
 Security reviewer cannot edit files).
 
+## Skills
+
+Project skills live in `.claude/skills/` and travel with the repository:
+
+| Skill | For | What it holds |
+|---|---|---|
+| `run-dev-stack` | Tester, Designer, Developer | starting backend and frontend against **dev** (never the production `.env`), `--strictPort` on 5173 for CORS, stopping servers by PID |
+| `visibility-audit` | Security reviewer, Developer | tracing each read and write path to the visibility filter and the role checks, Invariants 1-7, the Player test that proves it |
+| `demo-update` | Product Owner, Developer, Tester | whether a feature needs Demo data, a tour step or a landing card, and where those live |
+
+The subagents preload theirs with `skills:` in their frontmatter; the
+Product Owner and the Designer run in the main session and load theirs
+with the Skill tool when they reach the step. Each agent file also names
+a few plugin skills (`zizi-skills:*`, `design:*`, `frontend-design`):
+those are installed on the product owner's machine only, and a missing
+one is skipped. When a skill and a `context/` file disagree, `context/`
+wins. Plugins written for other stacks (`zizi-skills:frontend`,
+`tabler-ui`, both Vue) are deliberately not used: the frontend is React
+and Mantine.
+
 ## Lifecycle
 
 ```
