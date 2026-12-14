@@ -2046,9 +2046,10 @@
     "editProposal": "Apri e modifica",
     "openProposal": "Apri il clock",
     "lists": {
-      "proposed": "Proposti",
       "finished": "Chiusi e non avvenuti",
-      "archived": "Archiviati"
+      "archived": "Archiviati",
+      "finishedHint": "Riaprili da qui o archiviali",
+      "archivedHint": "Fuori dal gioco, conservati"
     },
     "state": {
       "proposed": "Proposto",
@@ -2095,11 +2096,16 @@
       "archive": "Archivia",
       "restore": "Ripristina",
       "progress": "{{filled}}/{{segments}}",
-      "document": "→ {{name}}",
       "minus": "Svuota un segmento di «{{name}}»",
       "plus": "Segna un segmento di «{{name}}»",
       "pickKind": "Segna «{{name}}» con un tipo di segno",
-      "markWith": "Segna con"
+      "markWith": "Segna con",
+      "stage": "Tappa {{number}}:",
+      "next": "Prossima tappa:",
+      "details": "Dettagli",
+      "detailsOf": "Dettagli di «{{name}}»",
+      "unlocksWhen": "Si sblocca quando si chiude «{{name}}»",
+      "decisive": "Decisivo: {{label}}"
     },
     "toast": {
       "marked": "{{delta}} su «{{name}}»",
@@ -2166,9 +2172,7 @@
       "createLabel": "Crea «{{name}}»",
       "closingCondition": "Condizione di chiusura",
       "closingConditionHint": "Visibile a tutti; l'app non la verifica.",
-      "stagesShow": "Aggiungi le tappe (una per segmento)",
-      "stagesHide": "Nascondi le tappe",
-      "stagesHint": "Facoltative, come le tappe di un conto alla rovescia.",
+      "stagesHint": "Una per segmento, facoltative: il tavolo vede a che punto è il clock.",
       "stage": "Tappa {{number}}",
       "stageDefault": "Tappa {{number}}",
       "consequence": "Cosa succede quando si chiude",
@@ -2181,7 +2185,28 @@
       "forwardOnlyHint": "I segni di questo clock non si svuotano.",
       "selectiveLabel": "Chi altro lo vede",
       "saveTemplate": "Salva come modello",
-      "templateName": "Nome del modello"
+      "templateName": "Nome del modello",
+      "sections": {
+        "table": "Cosa legge il tavolo",
+        "look": "Colore ed etichette",
+        "who": "Chi lo vede e chi lo segna"
+      },
+      "summary": {
+        "noDescription": "Nessuna descrizione",
+        "description": "Con descrizione",
+        "noStages": "nessuna tappa",
+        "stages_one": "{{count}} tappa",
+        "stages_other": "{{count}} tappe",
+        "empty": "Vuoto",
+        "written": "Scritta",
+        "noLabels": "nessuna etichetta",
+        "labels_one": "{{count}} etichetta",
+        "labels_other": "{{count}} etichette",
+        "roomRule": "regola della Stanza"
+      },
+      "descriptionHint": "Markdown: si legge nei dettagli del clock, Giocatori compresi.",
+      "stagesTitle": "Tappe",
+      "consequenceHint": "I Giocatori non la vedono mai, nemmeno nei dettagli."
     },
     "templates": {
       "progress": {
@@ -2216,22 +2241,22 @@
     "presets": {
       "simple": {
         "name": "Semplice",
-        "detail": "Il Master apre e segna"
+        "detail": "Il Master apre e segna i clock; i Giocatori li guardano."
       },
       "wholeTable": {
         "name": "Tutto il tavolo",
-        "detail": "Tutti aprono e segnano"
+        "detail": "Chiunque apre un clock e segna quelli che vede."
       },
       "noReturn": {
         "name": "Senza ritorno",
-        "detail": "I giocatori propongono, nessun segno si svuota"
+        "detail": "I Giocatori propongono, tutti segnano, e un segno messo resta."
       }
     },
     "rules": {
       "button": "Regole",
       "title": "Regole dei clock",
-      "presets": "Preimpostazioni",
-      "presetsHint": "Riempiono le tre regole qui sotto; etichette e tipi di segno restano come sono.",
+      "presets": "Parti da una preimpostazione",
+      "presetsHint": "Riempie le tre regole qui sotto; etichette, tipi di segno e modelli restano come sono.",
       "openPolicy": "Chi apre un clock",
       "markPolicy": "Chi segna",
       "undo": "Svuotare i segni",
@@ -2240,9 +2265,9 @@
       "undoNoHint": "I segni non si cancellano mai, nemmeno dal Master; resta solo l'annulla di un clic sbagliato.",
       "save": "Salva le regole",
       "labels": "Etichette",
-      "labelsHint": "Etichette libere della Stanza, con un colore; un clock ne porta fino a 6.",
+      "labelsHint": "Raggruppano i clock a colpo d'occhio: compaiono sulla card. Un clock ne porta fino a 6.",
       "markKinds": "Tipi di segno",
-      "markKindsHint": "Fino a 6, facoltativi: di cosa è fatto un segno in questo gioco e chi può usarlo.",
+      "markKindsHint": "Di cosa è fatto un segno in questo gioco: ogni tipo colora lo spicchio che segna e dice chi può usarlo. Fino a 6, facoltativi.",
       "addLabel": "Nuova etichetta",
       "addMarkKind": "Nuovo tipo di segno",
       "who": "Chi può usarlo",
@@ -2252,7 +2277,27 @@
       "deleteLabelBody_other": "«{{name}}» verrà tolta da {{count}} clock.",
       "templates": "Modelli della Stanza",
       "noTemplates": "Nessun modello: salvane uno dal dialogo di un clock.",
-      "deleteTemplate": "Elimina il modello «{{name}}»"
+      "deleteTemplate": "Elimina il modello «{{name}}»",
+      "tabs": {
+        "rules": "Regole",
+        "items": "Etichette e segni",
+        "templates": "Modelli"
+      },
+      "explain": {
+        "open": {
+          "master": "I Giocatori vedono i clock ma non ne creano.",
+          "everyone": "Ogni membro crea un clock senza chiedere.",
+          "propose": "Il clock di un Giocatore aspetta in «Da approvare» finché il Master non lo apre."
+        },
+        "mark": {
+          "master": "Solo il Master fa avanzare i clock.",
+          "master_and_creator": "Anche chi ha creato un clock può segnarlo.",
+          "everyone": "Chiunque veda un clock può segnarlo."
+        }
+      },
+      "undoYesHint": "Chi segna può anche togliere un segno con −.",
+      "markPolicyNote": "Un singolo clock può avere una regola sua, nel suo dialogo.",
+      "templatesHint": "Un modello riempie il dialogo di un nuovo clock. Si salva da «Salva come modello» nel dialogo del clock."
     },
     "groups": {
       "create": "Nuovo gruppo",
@@ -2300,6 +2345,39 @@
       "groupChip": "Gruppo «{{name}}»",
       "missing": "Non più disponibile",
       "noneLeft": "Nessun altro clock o gruppo."
+    },
+    "legendTitle": "Tipi di segno:",
+    "retry": "Riprova",
+    "waitingMaster": "In attesa del Master",
+    "areas": {
+      "toApprove": "Da approvare",
+      "yourProposals": "Le tue proposte",
+      "proposals": "Proposte",
+      "groups": "Gruppi",
+      "finished": "Conclusi"
+    },
+    "groupModeLine": {
+      "free": "I clock stanno insieme ma vanno ognuno per conto suo.",
+      "race": "Vince il primo clock che si chiude; il Master conferma il risultato.",
+      "turn": "Quando si chiude un clock decisivo, la scena gira e gli altri non avvengono.",
+      "sequence": "Si segna un clock alla volta: il successivo si sblocca quando si chiude quello prima."
+    },
+    "details": {
+      "progress": "{{filled}} su {{segments}}",
+      "wedgeHint": "Clic su uno spicchio: segna fino a lì.",
+      "nothingWritten": "Niente da leggere: aggiungi una descrizione o le tappe da Modifica.",
+      "steps": "Tappe",
+      "stepsCount": "{{filled}} di {{total}}",
+      "current": "A che punto è",
+      "reached": "(raggiunta)",
+      "masterOnly": "Solo Master · i Giocatori non la vedono",
+      "info": "Informazioni",
+      "group": "Gruppo",
+      "outcome": "Esito se si chiude",
+      "closesWhen": "Si chiude quando",
+      "document": "Documento",
+      "whoSees": "Chi lo vede",
+      "actions": "Azioni per il clock «{{name}}»"
     }
   },
   "admin": {

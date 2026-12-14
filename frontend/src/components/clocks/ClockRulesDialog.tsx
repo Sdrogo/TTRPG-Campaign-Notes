@@ -1,19 +1,21 @@
 import { useState } from 'react';
 import {
   Alert,
+  Badge,
   Button,
   Divider,
   Group,
-  Input,
   Modal,
   Radio,
   Select,
+  SimpleGrid,
   Stack,
+  Tabs,
   Text,
   TextInput,
   Title,
-  UnstyledButton,
 } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { FloppyDiskIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { MAX_LABEL_NAME_LENGTH, MAX_MARK_KINDS, RULES_PRESETS, matchingPreset } from '../../lib/clocks';
@@ -38,13 +40,15 @@ import { LabeledActionIcon } from '../LabeledActionIcon';
 const OPEN_POLICIES: OpenPolicy[] = ['master', 'everyone', 'propose'];
 const MARK_POLICIES: MarkPolicy[] = ['master', 'master_and_creator', 'everyone'];
 const KIND_WHO: KindWho[] = ['master', 'players', 'everyone'];
-// The selects below take no deselect (`allowDeselect={false}`), so they never answer null.
+// The kind's "who" select takes no deselect (`allowDeselect={false}`), so it never answers null.
 
 /**
- * The Room's clock rules (spec 61 Decisions 1-3), the Master's: a preset
- * fills the three policies in one click (never labels or kinds), then who
- * opens, who marks and whether marks can be undone; the Room's labels and
- * mark kinds, each saved on its own row; the Room's templates.
+ * The Room's clock rules (spec 61 Decisions 1-3), the Master's, in three
+ * tabs (#452): "Regole", where a preset fills the three policies in one click
+ * (never labels or kinds), then who opens, who marks and whether marks can be
+ * undone, each choice a radio card saying in one sentence what it changes in
+ * play (AC10), saved together; "Etichette e segni", the Room's labels and
+ * mark kinds, each saved on its own row; "Modelli", the Room's templates.
  */
 export function ClockRulesDialog({
   roomId,
@@ -64,127 +68,197 @@ export function ClockRulesDialog({
   const savePolicies = useSaveClockPolicies(roomId);
   const deleteTemplate = useDeleteTemplate(roomId);
   const preset = matchingPreset(policies);
+  const phone = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
   const dirty =
     policies.openPolicy !== rules.openPolicy ||
     policies.markPolicy !== rules.markPolicy ||
     policies.allowUnmark !== rules.allowUnmark;
 
   return (
-    <Modal opened onClose={onClose} closeOnClickOutside={false} title={t('clocks.rules.title')} size="lg" centered>
-      <Stack gap="lg">
-        <Stack gap="sm">
-          <Input.Wrapper label={t('clocks.rules.presets')} description={t('clocks.rules.presetsHint')}>
-            <Group gap="xs" mt={6} role="radiogroup">
-              {RULES_PRESETS.map((option) => (
-                <UnstyledButton
-                  key={option.key}
-                  role="radio"
-                  aria-checked={preset?.key === option.key}
-                  className="clock-template-tile"
-                  data-selected={preset?.key === option.key || undefined}
-                  onClick={() =>
-                    setPolicies({
-                      openPolicy: option.openPolicy,
-                      markPolicy: option.markPolicy,
-                      allowUnmark: option.allowUnmark,
-                    })
-                  }
-                >
-                  <Text size="sm" fw={600}>
-                    {t(`clocks.presets.${option.key}.name`)}
-                  </Text>
-                  <Text size="xs" c="dimmed">
-                    {t(`clocks.presets.${option.key}.detail`)}
-                  </Text>
-                </UnstyledButton>
-              ))}
-            </Group>
-          </Input.Wrapper>
-          <Select
-            label={t('clocks.rules.openPolicy')}
-            data={OPEN_POLICIES.map((value) => ({ value, label: t(`clocks.openPolicy.${value}`) }))}
-            value={policies.openPolicy}
-            onChange={(value) => setPolicies((p) => ({ ...p, openPolicy: value as OpenPolicy }))}
-            allowDeselect={false}
-          />
-          <Select
-            label={t('clocks.rules.markPolicy')}
-            data={MARK_POLICIES.map((value) => ({ value, label: t(`clocks.markPolicy.${value}`) }))}
-            value={policies.markPolicy}
-            onChange={(value) => setPolicies((p) => ({ ...p, markPolicy: value as MarkPolicy }))}
-            allowDeselect={false}
-          />
-          <Radio.Group
-            label={t('clocks.rules.undo')}
-            value={policies.allowUnmark ? 'yes' : 'no'}
-            onChange={(value) => setPolicies((p) => ({ ...p, allowUnmark: value === 'yes' }))}
-          >
-            <Stack gap={6} mt={6}>
-              <Radio value="yes" label={t('clocks.rules.undoYes')} />
-              <Radio value="no" label={t('clocks.rules.undoNo')} description={t('clocks.rules.undoNoHint')} />
-            </Stack>
-          </Radio.Group>
-          {savePolicies.error && <Alert color="danger">{savePolicies.error.message}</Alert>}
-          <Group justify="flex-end">
-            <Button
-              disabled={!dirty}
-              loading={savePolicies.isPending}
-              onClick={() => savePolicies.mutate(policies)}
+    <Modal
+      opened
+      onClose={onClose}
+      closeOnClickOutside={false}
+      title={t('clocks.rules.title')}
+      size="lg"
+      centered
+      fullScreen={phone}
+    >
+      <Tabs defaultValue="rules" keepMounted={false}>
+        <Tabs.List mb="md">
+          <Tabs.Tab value="rules">{t('clocks.rules.tabs.rules')}</Tabs.Tab>
+          <Tabs.Tab value="items" rightSection={<CountBadge count={rules.labels.length + rules.markKinds.length} />}>
+            {t('clocks.rules.tabs.items')}
+          </Tabs.Tab>
+          <Tabs.Tab value="templates" rightSection={<CountBadge count={rules.templates.length} />}>
+            {t('clocks.rules.tabs.templates')}
+          </Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="rules">
+          <Stack gap="lg">
+            <Radio.Group
+              label={t('clocks.rules.presets')}
+              description={t('clocks.rules.presetsHint')}
+              value={preset?.key ?? ''}
+              onChange={(key) => {
+                // The cards are the presets themselves, so each key is found.
+                const option = RULES_PRESETS.find((candidate) => candidate.key === key)!;
+                setPolicies({
+                  openPolicy: option.openPolicy,
+                  markPolicy: option.markPolicy,
+                  allowUnmark: option.allowUnmark,
+                });
+              }}
             >
-              {t('clocks.rules.save')}
-            </Button>
-          </Group>
-        </Stack>
-        <Divider />
-        <RuleItems
-          kind="label"
-          roomId={roomId}
-          title={t('clocks.rules.labels')}
-          hint={t('clocks.rules.labelsHint')}
-          items={rules.labels}
-        />
-        <Divider />
-        <RuleItems
-          kind="markKind"
-          roomId={roomId}
-          title={t('clocks.rules.markKinds')}
-          hint={t('clocks.rules.markKindsHint')}
-          items={rules.markKinds}
-        />
-        <Divider />
-        <Stack gap="xs">
-          <Title order={3} fz="h5">
-            {t('clocks.rules.templates')}
-          </Title>
-          {rules.templates.length === 0 ? (
+              <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xs" mt={6}>
+                {RULES_PRESETS.map((option) => (
+                  <ChoiceCard
+                    key={option.key}
+                    value={option.key}
+                    title={t(`clocks.presets.${option.key}.name`)}
+                    detail={t(`clocks.presets.${option.key}.detail`)}
+                  />
+                ))}
+              </SimpleGrid>
+            </Radio.Group>
+            <Radio.Group
+              label={t('clocks.rules.openPolicy')}
+              value={policies.openPolicy}
+              onChange={(value) => setPolicies((p) => ({ ...p, openPolicy: value as OpenPolicy }))}
+            >
+              <Stack gap={6} mt={6}>
+                {OPEN_POLICIES.map((value) => (
+                  <ChoiceCard
+                    key={value}
+                    value={value}
+                    title={t(`clocks.openPolicy.${value}`)}
+                    detail={t(`clocks.rules.explain.open.${value}`)}
+                  />
+                ))}
+              </Stack>
+            </Radio.Group>
+            <Radio.Group
+              label={t('clocks.rules.markPolicy')}
+              description={t('clocks.rules.markPolicyNote')}
+              inputWrapperOrder={['label', 'input', 'description']}
+              value={policies.markPolicy}
+              onChange={(value) => setPolicies((p) => ({ ...p, markPolicy: value as MarkPolicy }))}
+            >
+              <Stack gap={6} my={6}>
+                {MARK_POLICIES.map((value) => (
+                  <ChoiceCard
+                    key={value}
+                    value={value}
+                    title={t(`clocks.markPolicy.${value}`)}
+                    detail={t(`clocks.rules.explain.mark.${value}`)}
+                  />
+                ))}
+              </Stack>
+            </Radio.Group>
+            <Radio.Group
+              label={t('clocks.rules.undo')}
+              value={policies.allowUnmark ? 'yes' : 'no'}
+              onChange={(value) => setPolicies((p) => ({ ...p, allowUnmark: value === 'yes' }))}
+            >
+              <Stack gap={6} mt={6}>
+                <ChoiceCard value="yes" title={t('clocks.rules.undoYes')} detail={t('clocks.rules.undoYesHint')} />
+                <ChoiceCard value="no" title={t('clocks.rules.undoNo')} detail={t('clocks.rules.undoNoHint')} />
+              </Stack>
+            </Radio.Group>
+            {savePolicies.error && <Alert color="danger">{savePolicies.error.message}</Alert>}
+            <Group justify="flex-end" gap="sm">
+              <Button variant="subtle" color="gray" onClick={onClose}>
+                {t('common.cancel')}
+              </Button>
+              <Button disabled={!dirty} loading={savePolicies.isPending} onClick={() => savePolicies.mutate(policies)}>
+                {t('clocks.rules.save')}
+              </Button>
+            </Group>
+          </Stack>
+        </Tabs.Panel>
+        <Tabs.Panel value="items">
+          <Stack gap="lg">
+            <RuleItems
+              kind="label"
+              roomId={roomId}
+              title={t('clocks.rules.labels')}
+              hint={t('clocks.rules.labelsHint')}
+              items={rules.labels}
+            />
+            <Divider />
+            <RuleItems
+              kind="markKind"
+              roomId={roomId}
+              title={t('clocks.rules.markKinds')}
+              hint={t('clocks.rules.markKindsHint')}
+              items={rules.markKinds}
+            />
+          </Stack>
+        </Tabs.Panel>
+        <Tabs.Panel value="templates">
+          <Stack gap="xs">
             <Text size="sm" c="dimmed">
-              {t('clocks.rules.noTemplates')}
+              {t('clocks.rules.templatesHint')}
             </Text>
-          ) : (
-            rules.templates.map((template) => (
-              <Group key={template.id} justify="space-between" wrap="nowrap">
-                <Text size="sm">
-                  {template.name}{' '}
-                  <Text span size="xs" c="dimmed">
-                    {t('clocks.dialog.roomTemplate', { segments: template.settings.segments })}
+            {rules.templates.length === 0 ? (
+              <Text size="sm" c="dimmed">
+                {t('clocks.rules.noTemplates')}
+              </Text>
+            ) : (
+              rules.templates.map((template) => (
+                <Group key={template.id} justify="space-between" wrap="nowrap" className="clock-rule-row">
+                  <Text size="sm">
+                    {template.name}{' '}
+                    <Text span size="xs" c="dimmed">
+                      {t('clocks.dialog.roomTemplate', { segments: template.settings.segments })}
+                    </Text>
                   </Text>
-                </Text>
-                <LabeledActionIcon
-                  variant="subtle"
-                  color="danger"
-                  size="sm"
-                  aria-label={t('clocks.rules.deleteTemplate', { name: template.name })}
-                  loading={deleteTemplate.isPending && deleteTemplate.variables === template.id}
-                  onClick={() => deleteTemplate.mutate(template.id, { onError: notifyError })}
-                >
-                  <TrashIcon size={16} />
-                </LabeledActionIcon>
-              </Group>
-            ))
-          )}
-        </Stack>
-      </Stack>
+                  <LabeledActionIcon
+                    variant="subtle"
+                    color="danger"
+                    size="sm"
+                    aria-label={t('clocks.rules.deleteTemplate', { name: template.name })}
+                    loading={deleteTemplate.isPending && deleteTemplate.variables === template.id}
+                    onClick={() => deleteTemplate.mutate(template.id, { onError: notifyError })}
+                  >
+                    <TrashIcon size={16} />
+                  </LabeledActionIcon>
+                </Group>
+              ))
+            )}
+          </Stack>
+        </Tabs.Panel>
+      </Tabs>
     </Modal>
+  );
+}
+
+/** A tab's count, when there is something to count. */
+function CountBadge({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <Badge size="xs" variant="light" color="gray" circle>
+      {count}
+    </Badge>
+  );
+}
+
+/** One choice of a rule as a radio card: its name and, in one sentence, what it changes in play (#452 AC10). */
+function ChoiceCard({ value, title, detail }: { value: string; title: string; detail: string }) {
+  return (
+    <Radio.Card value={value} radius="md" p="sm" className="clock-choice">
+      <Group wrap="nowrap" align="flex-start" gap="sm">
+        <Radio.Indicator mt={2} />
+        <Stack gap={0}>
+          <Text size="sm" fw={600}>
+            {title}
+          </Text>
+          <Text size="xs" c="dimmed">
+            {detail}
+          </Text>
+        </Stack>
+      </Group>
+    </Radio.Card>
   );
 }
 

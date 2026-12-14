@@ -21,6 +21,10 @@ vi.mock('@mantine/notifications', async (original) => {
 });
 
 const fetchMock = vi.mocked(apiFetch);
+const TABLE = /^Cosa legge il tavolo/;
+const CONSEQUENCE = /^Cosa succede quando si chiude/;
+const LOOK = /^Colore ed etichette/;
+const WHO = /^Chi lo vede e chi lo segna/;
 const rules = toRules(rawRules());
 const documents = [{ id: 'doc-1', name: 'Villa' } as Document];
 const members = [
@@ -61,7 +65,11 @@ function render({
     />,
   );
   const submit = () => user.click(screen.getByRole('button', { name: 'Crea il clock' }));
-  return { user, onSubmit, onClose, submit };
+  // #452: the fields past the essentials sit in folding sections.
+  const open = async (...sections: RegExp[]) => {
+    for (const section of sections) await user.click(screen.getByRole('button', { name: section }));
+  };
+  return { user, onSubmit, onClose, submit, open };
 }
 
 beforeEach(() => {
@@ -72,17 +80,24 @@ beforeEach(() => {
 // Typing through a whole form is slow under coverage.
 describe('ClockDialog', { timeout: 20_000 }, () => {
   it('starts from a built-in template and sends the form', async () => {
-    const { user, onSubmit, submit } = render();
+    const { user, onSubmit, submit, open } = render();
     expect(screen.getByRole('button', { name: 'Crea il clock' })).toBeDisabled();
     await user.click(screen.getByRole('radio', { name: /Conto alla rovescia/ }));
+    expect(screen.getByRole('button', { name: /^Cosa legge il tavolo/ })).toHaveTextContent('Nessuna descrizione · 6 tappe');
+    await open(TABLE, CONSEQUENCE);
     expect(screen.getByRole('radio', { name: /Conto alla rovescia/ })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByLabelText('Tappa 6')).toHaveValue('Tappa 6');
-    await user.type(screen.getByRole('textbox', { name: 'Nome' }), 'Rituale');
-    await user.type(screen.getByRole('textbox', { name: 'Condizione di chiusura' }), 'Il demone arriva');
-    await user.type(screen.getByRole('textbox', { name: 'Descrizione' }), 'Nella cripta');
-    await user.type(screen.getByRole('textbox', { name: /Cosa succede quando si chiude/ }), 'Boom');
+    // Pasted rather than typed: the whole form is slow under coverage.
+    const paste = async (field: HTMLElement, text: string) => {
+      await user.click(field);
+      await user.paste(text);
+    };
+    await paste(screen.getByRole('textbox', { name: 'Nome' }), 'Rituale');
+    await paste(screen.getByRole('textbox', { name: 'Condizione di chiusura' }), 'Il demone arriva');
+    await paste(screen.getByRole('textbox', { name: 'Descrizione' }), 'Nella cripta');
+    await paste(screen.getByRole('textbox', { name: /Cosa succede quando si chiude/ }), 'Boom');
     await user.clear(screen.getByLabelText('Tappa 1'));
-    await user.type(screen.getByLabelText('Tappa 1'), 'Candele');
+    await paste(screen.getByLabelText('Tappa 1'), 'Candele');
     await submit();
     expect(onSubmit.mock.calls[0][0]).toMatchObject({
       name: 'Rituale',
@@ -114,8 +129,8 @@ describe('ClockDialog', { timeout: 20_000 }, () => {
   });
 
   it('sets the size by shortcut or by number, colour, document, who marks and visibility', async () => {
-    const { user, onSubmit, submit } = render({ isCreate: false, initial: values({ name: 'Allarme' }) });
-    expect(screen.queryByRole('radiogroup', { name: undefined })).toBeInTheDocument();
+    const { user, onSubmit, submit, open } = render({ isCreate: false, initial: values({ name: 'Allarme' }) });
+    await open(TABLE, LOOK, WHO);
     await user.click(screen.getByRole('button', { name: '12' }));
     expect(screen.getByRole('button', { name: '12' })).toHaveAttribute('aria-pressed', 'true');
     const size = screen.getByRole('textbox', { name: 'Calibro (segmenti)' });
@@ -127,7 +142,7 @@ describe('ClockDialog', { timeout: 20_000 }, () => {
     await user.click(screen.getByRole('combobox', { name: 'Chi lo segna' }));
     await user.click(screen.getByRole('option', { name: 'Tutti quelli che lo vedono' }));
     await user.click(screen.getByRole('checkbox', { name: /Solo avanti/ }));
-    await user.click(screen.getByRole('combobox', { name: 'Visibilità' }));
+    await user.click(screen.getByRole('combobox', { name: 'Chi lo vede' }));
     await user.click(screen.getByRole('option', { name: /Selettivo/ }));
     await user.click(screen.getByRole('combobox', { name: 'Chi altro lo vede' }));
     await user.click(screen.getByRole('option', { name: /Giulia/ }));
@@ -154,20 +169,67 @@ describe('ClockDialog', { timeout: 20_000 }, () => {
     expect(onSubmit.mock.calls[0][0].markPolicy).toBeNull();
   });
 
-  it('opens and hides the stages, and shows no "Solo avanti" under "Non si torna indietro"', async () => {
-    const { user } = render({
-      initial: values({ stageLabels: ['Uno'] }),
+  it('opens a new clock on the essentials, every section closed with what it holds (AC8)', () => {
+    render();
+    expect(screen.getByRole('textbox', { name: 'Nome' })).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Calibro (segmenti)' })).toBeVisible();
+    expect(screen.getByRole('button', { name: TABLE })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: TABLE })).toHaveTextContent('Nessuna descrizione · nessuna tappa');
+    expect(screen.getByRole('button', { name: CONSEQUENCE })).toHaveTextContent('Vuoto');
+    expect(screen.getByRole('button', { name: LOOK })).toHaveTextContent('Predefinito · nessuna etichetta');
+    expect(screen.getByRole('button', { name: WHO })).toHaveTextContent('Stanza · regola della Stanza');
+    expect(screen.queryByRole('textbox', { name: 'Descrizione' })).not.toBeInTheDocument();
+  });
+
+  it('opens an edit on the sections that hold a value (AC9), with no "Solo avanti" under "Non si torna indietro"', async () => {
+    const { open } = render({
+      isCreate: false,
+      initial: values({
+        name: 'Allarme',
+        stageLabels: ['Uno'],
+        consequence: 'Boom',
+        labelIds: ['label-1'],
+        visibility: 'master',
+        markPolicy: 'everyone',
+      }),
       roomRules: { ...rules, allowUnmark: false } as ClockRules,
     });
-    expect(screen.queryByRole('checkbox', { name: /Solo avanti/ })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Nascondi le tappe' }));
-    await user.click(screen.getByRole('button', { name: 'Aggiungi le tappe (una per segmento)' }));
+    for (const section of [TABLE, CONSEQUENCE, LOOK, WHO]) {
+      expect(screen.getByRole('button', { name: section })).toHaveAttribute('aria-expanded', 'true');
+    }
     expect(screen.getByLabelText('Tappa 1')).toHaveValue('Uno');
+    expect(screen.getByRole('textbox', { name: /Cosa succede quando si chiude/ })).toHaveValue('Boom');
+    expect(screen.queryByRole('checkbox', { name: /Solo avanti/ })).not.toBeInTheDocument();
+    await open(TABLE);
+    expect(screen.getByRole('button', { name: TABLE })).toHaveTextContent('Nessuna descrizione · 1 tappa');
+  });
+
+  it('keeps closed in an edit the sections left at their defaults, and sums up what they hold', async () => {
+    render({
+      isCreate: false,
+      initial: values({ name: 'Allarme', description: 'Nella cripta', documentId: 'doc-1', color: 'red' }),
+    });
+    expect(screen.getByRole('button', { name: TABLE })).toHaveAttribute('aria-expanded', 'true');
+    for (const section of [CONSEQUENCE, LOOK, WHO]) {
+      expect(screen.getByRole('button', { name: section })).toHaveAttribute('aria-expanded', 'false');
+    }
+    expect(screen.getByRole('button', { name: LOOK })).toHaveTextContent('Rosso · nessuna etichetta');
+  });
+
+  it('sums up a written consequence, the labels and a clock rule of its own', async () => {
+    render({
+      initial: values({ consequence: 'Boom', labelIds: ['label-1', 'label-2'], markPolicy: 'everyone', description: 'X' }),
+    });
+    expect(screen.getByRole('button', { name: TABLE })).toHaveTextContent('Con descrizione · nessuna tappa');
+    expect(screen.getByRole('button', { name: CONSEQUENCE })).toHaveTextContent('Scritta');
+    expect(screen.getByRole('button', { name: LOOK })).toHaveTextContent('2 etichette');
+    expect(screen.getByRole('button', { name: WHO })).toHaveTextContent('Stanza · Tutti quelli che lo vedono');
   });
 
   it('picks a Room label and creates a new one', async () => {
     fetchMock.mockResolvedValue({ id: 'label-2', name: 'Rock', color: 'default', position: 1, clock_count: 0 });
-    const { user, onSubmit, submit } = render({ initial: values({ name: 'Allarme' }) });
+    const { user, onSubmit, submit, open } = render({ initial: values({ name: 'Allarme' }) });
+    await open(LOOK);
     const labels = screen.getByRole('combobox', { name: 'Etichette' });
     await user.click(labels);
     await user.click(screen.getByRole('option', { name: 'Jazz' }));
@@ -183,14 +245,16 @@ describe('ClockDialog', { timeout: 20_000 }, () => {
 
   it('shows a label that cannot be created as an error, and "none" to a Player', async () => {
     fetchMock.mockRejectedValue(new ApiError(409, 'Esiste già'));
-    const { user } = render();
+    const { user, open } = render();
+    await open(LOOK);
     await user.type(screen.getByRole('combobox', { name: 'Etichette' }), 'Pop');
     await user.click(screen.getByRole('button', { name: 'Crea «Pop»' }));
     await waitFor(() => expect(notifications.show).toHaveBeenCalledWith(expect.objectContaining({ message: 'Esiste già' })));
   });
 
   it("offers a Player no new label", async () => {
-    const { user } = render({ isMaster: false });
+    const { user, open } = render({ isMaster: false });
+    await open(LOOK);
     await user.type(screen.getByRole('combobox', { name: 'Etichette' }), 'Pop');
     expect(screen.getByText('Nessuna etichetta')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Crea «/ })).not.toBeInTheDocument();

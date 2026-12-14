@@ -29,9 +29,9 @@ export interface GroupBandActions {
 
 /**
  * A group's band on the Clocks page (spec 61 Decisions 11, 12, 17): its name,
- * its mode, its result once ended, and for the Master the ⋮ menu and the
- * prompt the group waits on (a race's winner, a turn's end, a sequence's
- * next clock to reveal).
+ * its mode and one line on what that mode does (#452), its result once ended,
+ * and for the Master the ⋮ menu and the prompt the group waits on (a race's
+ * winner, a turn's end, a sequence's next clock to reveal).
  */
 export function ClockGroupBand({
   group,
@@ -55,9 +55,9 @@ export function ClockGroupBand({
   const quoted = (list: Clock[]) => list.map((clock) => t('clocks.groups.quoted', { name: clock.name })).join(', ');
 
   return (
-    <Card withBorder radius="md" p="lg" component="section" aria-label={group.name}>
+    <Card withBorder radius="md" p="md" component="section" aria-label={group.name}>
       <Group gap="sm" mb="sm" wrap="wrap">
-        <Title order={2} fz="h3" style={{ fontFamily: 'var(--font-display)' }}>
+        <Title order={3} fz="h4" style={{ fontFamily: 'var(--font-display)' }}>
           {group.name}
         </Title>
         <Badge variant="outline" color="gray" size="sm">
@@ -108,6 +108,9 @@ export function ClockGroupBand({
           </Menu>
         )}
       </Group>
+      <Text size="sm" c="dimmed" mt={-6} mb="sm">
+        {t(`clocks.groupModeLine.${group.mode}`)}
+      </Text>
       {actions && prompt && (
         <Alert color="yellow" variant="light" mb="md" role="status">
           <Stack gap="xs">
@@ -145,9 +148,7 @@ export function ClockGroupBand({
           </Stack>
         </Alert>
       )}
-      <Group gap="xl" align="flex-start">
-        {children}
-      </Group>
+      {children}
     </Card>
   );
 }
