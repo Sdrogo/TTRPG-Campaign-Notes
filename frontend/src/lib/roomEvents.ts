@@ -9,7 +9,8 @@ export type RoomEventTopic =
   | 'landing'
   | 'clock'
   | 'clock_group'
-  | 'clock_rules';
+  | 'clock_rules'
+  | 'bookmarks';
 
 /**
  * One line of the Room stream (spec 52 Decision 3): something changed, never

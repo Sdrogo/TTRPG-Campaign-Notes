@@ -2356,3 +2356,183 @@ html body[data-scroll-locked] {
   box-shadow: var(--mantine-shadow-md);
   border-color: var(--mantine-primary-color-filled);
 }
+
+/* Bookmarks panel (ticket #450, design v1). */
+.bookmarks-header {
+  gap: var(--mantine-spacing-xs);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.bookmarks-heading {
+  margin-top: var(--mantine-spacing-xs);
+  border-radius: var(--mantine-radius-sm);
+}
+
+.bookmarks-heading[data-over] {
+  box-shadow: inset 0 -2px 0 var(--accent-primary);
+}
+
+.bookmarks-heading-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 6px;
+  color: var(--text-muted);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.bookmarks-heading[data-spotlight] .bookmarks-heading-toggle {
+  color: var(--accent-spotlight);
+}
+
+.bookmarks-heading-name {
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+}
+
+.bookmarks-heading-count {
+  font-size: 11px;
+  font-weight: 500;
+  color: inherit;
+  opacity: 0.8;
+}
+
+.bookmark-row {
+  min-height: 36px;
+  padding-right: 2px;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.bookmark-row:hover,
+.bookmark-row:focus-within {
+  background: var(--bg-raised);
+}
+
+.bookmark-row[data-current] {
+  box-shadow: inset 2px 0 0 var(--accent-primary);
+}
+
+.bookmark-row[data-dragging] {
+  background: var(--bg-raised);
+  box-shadow: var(--mantine-shadow-md);
+}
+
+.bookmark-link {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 6px;
+  color: var(--text-primary);
+}
+
+.bookmark-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.bookmark-thumb {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.bookmark-new-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--accent-spotlight);
+}
+
+.bookmark-tag {
+  flex-shrink: 0;
+  max-width: 35%;
+}
+
+.bookmarks-new-group {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  min-height: 36px;
+  padding: 0 6px;
+  color: var(--text-muted);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.bookmarks-new-group:hover {
+  color: var(--text-primary);
+}
+
+.bookmark-sheet-item {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  min-height: 44px;
+  padding: 0 var(--mantine-spacing-xs);
+  color: var(--text-primary);
+}
+
+.bookmark-sheet-item[data-danger] {
+  color: var(--state-error);
+}
+
+.bookmark-sheet-item:disabled {
+  opacity: 0.45;
+}
+
+.spotlight-players .spotlight-player {
+  min-height: 44px;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.spotlight-waiting {
+  background: color-mix(in srgb, var(--state-warning) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--state-warning) 45%, transparent);
+  border-radius: var(--mantine-radius-sm);
+  padding: 8px;
+}
+
+/* The phone's row menu (#450, design 05-phone): a short sheet from the
+   bottom, rounded on top with a grab handle, as tall as its entries. */
+.bookmark-sheet {
+  position: relative;
+  height: auto !important;
+  max-height: 85dvh;
+  border-radius: 16px 16px 0 0;
+}
+
+.bookmark-sheet .mantine-Drawer-header {
+  padding-top: 20px;
+}
+
+.bookmark-sheet-grip {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 36px;
+  height: 4px;
+  margin-left: -18px;
+  border-radius: 2px;
+  background: var(--text-muted);
+  opacity: 0.5;
+  /* Above the sheet's own header, which has a background. */
+  z-index: 1001;
+}
+
+/* "In evidenza dal Master" inside the spotlight dialog's sentence. */
+.spotlight-group-name {
+  color: var(--accent-spotlight);
+  font-weight: 600;
+}

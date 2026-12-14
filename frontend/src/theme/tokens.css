@@ -21,3 +21,10 @@
 :root {
   --accent-glossary: #4fb3a9;
 }
+
+/* The Master's spotlight in the bookmarks panel (ticket #450): the "Spotlighted
+   by the Master" heading, its star and the "new" dot. 9.4:1 on --bg-surface,
+   8.8:1 on --bg-raised. */
+:root {
+  --accent-spotlight: #e0b25a;
+}

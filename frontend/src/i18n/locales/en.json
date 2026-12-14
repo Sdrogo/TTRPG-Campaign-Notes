@@ -211,6 +211,10 @@
         "title": "Search",
         "body": "Search every Document, Note and Comment you can see. Ctrl K opens it from anywhere in the Room."
       },
+      "bookmarks": {
+        "title": "Bookmarks",
+        "body": "The bookmark beside a Document's name adds it to your quick access list, which opens from here (or with Ctrl B) on every page of the Room. Sort it into groups; the Master can spotlight a Document for the Players."
+      },
       "freeMap": {
         "title": "Free boards",
         "body": "Document cards and arrows on a free board, to follow who wants what. Arrows between the same two cards bend apart. The Master can let Players draw on it too."
@@ -1260,7 +1264,7 @@
       },
       "data": {
         "title": "What data we process",
-        "body": "Only what the app needs to work:\n\n- Sign-in data from the provider you choose (Google, Discord or GitHub): an account identifier, your email address, and your name and picture, which are copied once as the default name and avatar of your profile. The app has no passwords.\n- Your sign-in sessions: when each one started and when it expires, and the description your browser sends of itself (browser and operating system).\n- The keys for apps and bots you create on the Account page: name, first characters, and when each was created, last used or revoked. The key itself is not stored.\n- Your profile and settings: display name, pronouns, description, avatar and the palette chosen under \"Map colors\", which you can change at any time on the Account page.\n- What you write and upload in Rooms: Documents, Notes, Comments, reactions, maps, Glossary entries, Clocks, Session 0 post-its, answers and poll votes, images and PDF attachments, with who created them and when.\n- Your Friends, friend requests and friend code, and the Room invitations you send or receive.\n- Usage data: when you last opened each Document, the change history of Documents, and each Room's log of role and visibility changes.\n- Technical data the servers record to deliver and protect the service: for each request the time, the address asked for and your browser, with your IP address shortened (its last part removed) before it is written. Sign-in, invitation and friend codes, cookies and file access keys are masked in these records. The app also counts requests and errors per hour, with no user identifier."
+        "body": "Only what the app needs to work:\n\n- Sign-in data from the provider you choose (Google, Discord or GitHub): an account identifier, your email address, and your name and picture, which are copied once as the default name and avatar of your profile. The app has no passwords.\n- Your sign-in sessions: when each one started and when it expires, and the description your browser sends of itself (browser and operating system).\n- The keys for apps and bots you create on the Account page: name, first characters, and when each was created, last used or revoked. The key itself is not stored.\n- Your profile and settings: display name, pronouns, description, avatar and the palette chosen under \"Map colors\", which you can change at any time on the Account page.\n- What you write and upload in Rooms: Documents, Notes, Comments, reactions, maps, Glossary entries, Clocks, Session 0 post-its, answers and poll votes, images and PDF attachments, with who created them and when.\n- Your bookmarks in each Room and their groups, which only you see (the Master only sees whom they spotlighted a Document for).\n- Your Friends, friend requests and friend code, and the Room invitations you send or receive.\n- Usage data: when you last opened each Document, the change history of Documents, and each Room's log of role and visibility changes.\n- Technical data the servers record to deliver and protect the service: for each request the time, the address asked for and your browser, with your IP address shortened (its last part removed) before it is written. Sign-in, invitation and friend codes, cookies and file access keys are masked in these records. The app also counts requests and errors per hour, with no user identifier."
       },
       "purposes": {
         "title": "Why, and on what legal basis",
@@ -2549,5 +2553,57 @@
     "conflictsTitle": "Fields you both changed",
     "conflictsBody": "The other save's version stayed here: {{list}}. Copy your text if you want to take part of it back.",
     "noteNamed": "Note \"{{title}}\""
+  },
+  "bookmarks": {
+    "title": "Bookmarks",
+    "openWithShortcut": "Bookmarks ({{shortcut}})",
+    "spotlightGroup": "Spotlighted by the Master",
+    "ungrouped": "No group",
+    "count_one": "{{count}} bookmark",
+    "count_other": "{{count}} bookmarks",
+    "isNew": "New",
+    "loading": "Loading bookmarks",
+    "empty": "No bookmarks",
+    "emptyHint": "Use the bookmark on a Document to find it here from every page of the Room.",
+    "loadFailed": "Couldn't load your bookmarks.",
+    "retry": "Try again",
+    "reorder": "Reorder",
+    "done": "Done",
+    "drag": "Drag “{{name}}”",
+    "dragInstructions": "To move a bookmark press Space, then the arrow keys; Space to drop it, Esc to cancel.",
+    "rowActions": "Actions for “{{name}}”",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "moveToGroup": "Move to group",
+    "newGroup": "New group",
+    "newGroupEllipsis": "New group…",
+    "newGroupName": "New group name",
+    "add": "Add to bookmarks",
+    "remove": "Remove from bookmarks",
+    "group": {
+      "actions": "Actions for the group “{{name}}”",
+      "rename": "Rename",
+      "renameLabel": "Group's new name",
+      "delete": "Delete group",
+      "deleteTitle": "Delete the group “{{name}}”?",
+      "deleteBody_one": "Its bookmark stays, with no group.",
+      "deleteBody_other": "Its {{count}} bookmarks stay, with no group.",
+      "deleteEmpty": "The group is empty."
+    },
+    "spotlight": {
+      "action": "Spotlight",
+      "title": "Spotlight",
+      "intro": "“{{name}}” will appear in the chosen Players' bookmarks, in the “<gold>Spotlighted by the Master</gold>” group. Then each of them does what they like with it.",
+      "all": "All Players",
+      "choose": "Choose Players",
+      "notYet": "can't see it yet",
+      "waiting_one": "{{names}} can't see this Document yet: the bookmark will appear once they can, revealing nothing before.",
+      "waiting_other": "{{names}} can't see this Document yet: the bookmark will appear once they can, revealing nothing before.",
+      "noPlayers": "There are no Players in the Room.",
+      "loadFailed": "Couldn't load the Players.",
+      "confirm": "Spotlight",
+      "done_one": "Spotlighted for {{count}} Player",
+      "done_other": "Spotlighted for {{count}} Players"
+    }
   }
 }

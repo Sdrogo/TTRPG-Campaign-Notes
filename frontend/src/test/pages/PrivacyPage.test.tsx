@@ -19,7 +19,9 @@ describe('PrivacyPage', () => {
       'Cookie e memoria locale',
     ]);
     expect(screen.getByText(/^OVHcloud: i server/).closest('li')).not.toBeNull();
-    expect(screen.getByText(/Ultimo aggiornamento: 9 dicembre 2026/)).toBeInTheDocument();
+    // Ticket #450: bookmarks are personal data too.
+    expect(screen.getByText(/^I tuoi segnalibri in ogni Stanza/).closest('li')).not.toBeNull();
+    expect(screen.getByText(/Ultimo aggiornamento: 14 dicembre 2026/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: "Torna all'app" })).toHaveAttribute('href', '/');
   });
 
@@ -39,6 +41,6 @@ describe('PrivacyPage', () => {
     renderWithProviders(<PrivacyPage />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Privacy notice' })).toBeInTheDocument();
-    expect(screen.getByText(/Last updated: December 9, 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Last updated: December 14, 2026/)).toBeInTheDocument();
   });
 });

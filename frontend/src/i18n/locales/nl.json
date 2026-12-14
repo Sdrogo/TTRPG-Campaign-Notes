@@ -211,6 +211,10 @@
         "title": "Zoeken",
         "body": "Zoek in elk Document, elke Notitie en Opmerking die je kunt zien. Ctrl K opent het overal in de Kamer."
       },
+      "bookmarks": {
+        "title": "Bladwijzers",
+        "body": "De bladwijzer naast de naam van een Document zet het in je snelle-toegangslijst, die hier (of met Ctrl B) op elke pagina van de Kamer opent. Orden hem in groepen; de Master kan een Document uitlichten voor de Players."
+      },
       "freeMap": {
         "title": "Vrije borden",
         "body": "Documentkaarten en pijlen op een vrij bord, om te volgen wie wat wil. Pijlen tussen dezelfde twee kaarten buigen uit elkaar. De Master kan ook Players laten tekenen."
@@ -1260,7 +1264,7 @@
       },
       "data": {
         "title": "Welke gegevens we verwerken",
-        "body": "Alleen wat nodig is om de app te laten werken:\n\n- Inloggegevens van de provider die je kiest (Google, Discord of GitHub): een accountidentificatie, je e-mailadres, je naam en je afbeelding, eenmalig gekopieerd als standaardnaam en -avatar van je profiel. De app gebruikt geen wachtwoorden.\n- Je inlogsessies: wanneer elke sessie begon en wanneer ze verloopt, en de beschrijving die je browser van zichzelf stuurt (browser en besturingssysteem).\n- De sleutels voor apps en bots die je op de accountpagina maakt: naam, eerste tekens en wanneer elke sleutel is gemaakt, voor het laatst gebruikt of ingetrokken. De sleutel zelf wordt niet bewaard.\n- Je profiel en instellingen: weergavenaam, voornaamwoorden, beschrijving, avatar en het palet gekozen bij 'Kaartkleuren', die je op elk moment kunt wijzigen via de Account-pagina.\n- Wat je schrijft en uploadt in de Kamers: Documenten, Notities, Opmerkingen, reacties, kaarten, items in de Woordenlijst, klokken, post-its, antwoorden en stemmen in peilingen van Sessie 0, afbeeldingen en pdf-bijlagen, met wie ze heeft gemaakt en wanneer.\n- Je Vrienden, vriendschapsverzoeken en je vriendencode, en de uitnodigingen voor Kamers die je verstuurt of ontvangt.\n- Gebruiksgegevens: wanneer je elk Document het laatst hebt geopend, de wijzigingsgeschiedenis van Documenten en het logboek van elke Kamer met rol- en zichtbaarheidswijzigingen.\n- Technische gegevens die de servers vastleggen om de dienst te leveren en te beveiligen: per verzoek het tijdstip, het opgevraagde adres en je browser, waarbij je IP-adres wordt ingekort (zonder het laatste deel) voordat het wordt opgeslagen. Inlog-, uitnodigings- en vriendencodes, cookies en toegangssleutels voor bestanden worden in deze gegevens afgeschermd. De app telt ook verzoeken en fouten per uur, zonder gebruikersidentificatie."
+        "body": "Alleen wat nodig is om de app te laten werken:\n\n- Inloggegevens van de provider die je kiest (Google, Discord of GitHub): een accountidentificatie, je e-mailadres, je naam en je afbeelding, eenmalig gekopieerd als standaardnaam en -avatar van je profiel. De app gebruikt geen wachtwoorden.\n- Je inlogsessies: wanneer elke sessie begon en wanneer ze verloopt, en de beschrijving die je browser van zichzelf stuurt (browser en besturingssysteem).\n- De sleutels voor apps en bots die je op de accountpagina maakt: naam, eerste tekens en wanneer elke sleutel is gemaakt, voor het laatst gebruikt of ingetrokken. De sleutel zelf wordt niet bewaard.\n- Je profiel en instellingen: weergavenaam, voornaamwoorden, beschrijving, avatar en het palet gekozen bij 'Kaartkleuren', die je op elk moment kunt wijzigen via de Account-pagina.\n- Wat je schrijft en uploadt in de Kamers: Documenten, Notities, Opmerkingen, reacties, kaarten, items in de Woordenlijst, klokken, post-its, antwoorden en stemmen in peilingen van Sessie 0, afbeeldingen en pdf-bijlagen, met wie ze heeft gemaakt en wanneer.\n- Je bladwijzers in elke Kamer en hun groepen, die alleen jij ziet (de Master ziet alleen voor wie hij een Document heeft uitgelicht).\n- Je Vrienden, vriendschapsverzoeken en je vriendencode, en de uitnodigingen voor Kamers die je verstuurt of ontvangt.\n- Gebruiksgegevens: wanneer je elk Document het laatst hebt geopend, de wijzigingsgeschiedenis van Documenten en het logboek van elke Kamer met rol- en zichtbaarheidswijzigingen.\n- Technische gegevens die de servers vastleggen om de dienst te leveren en te beveiligen: per verzoek het tijdstip, het opgevraagde adres en je browser, waarbij je IP-adres wordt ingekort (zonder het laatste deel) voordat het wordt opgeslagen. Inlog-, uitnodigings- en vriendencodes, cookies en toegangssleutels voor bestanden worden in deze gegevens afgeschermd. De app telt ook verzoeken en fouten per uur, zonder gebruikersidentificatie."
       },
       "purposes": {
         "title": "Waarom, en op welke rechtsgrond",
@@ -2549,5 +2553,57 @@
     "conflictsTitle": "Velden die jullie allebei wijzigden",
     "conflictsBody": "Hier bleef de versie van de andere opslag staan: {{list}}. Kopieer je tekst als je er iets van terug wilt.",
     "noteNamed": "Notitie \"{{title}}\""
+  },
+  "bookmarks": {
+    "title": "Bladwijzers",
+    "openWithShortcut": "Bladwijzers ({{shortcut}})",
+    "spotlightGroup": "Uitgelicht door de Master",
+    "ungrouped": "Zonder groep",
+    "count_one": "{{count}} bladwijzer",
+    "count_other": "{{count}} bladwijzers",
+    "isNew": "Nieuw",
+    "loading": "Bladwijzers laden",
+    "empty": "Geen bladwijzers",
+    "emptyHint": "Gebruik de bladwijzer op een Document om het hier vanaf elke pagina van de Kamer terug te vinden.",
+    "loadFailed": "De bladwijzers konden niet worden geladen.",
+    "retry": "Opnieuw proberen",
+    "reorder": "Herschikken",
+    "done": "Klaar",
+    "drag": "„{{name}}” slepen",
+    "dragInstructions": "Om een bladwijzer te verplaatsen druk je op Spatie en daarna op de pijltjestoetsen; Spatie om los te laten, Esc om te annuleren.",
+    "rowActions": "Acties voor „{{name}}”",
+    "moveUp": "Omhoog",
+    "moveDown": "Omlaag",
+    "moveToGroup": "Naar groep verplaatsen",
+    "newGroup": "Nieuwe groep",
+    "newGroupEllipsis": "Nieuwe groep…",
+    "newGroupName": "Naam van de nieuwe groep",
+    "add": "Aan bladwijzers toevoegen",
+    "remove": "Uit bladwijzers halen",
+    "group": {
+      "actions": "Acties voor de groep „{{name}}”",
+      "rename": "Hernoemen",
+      "renameLabel": "Nieuwe naam van de groep",
+      "delete": "Groep verwijderen",
+      "deleteTitle": "De groep „{{name}}” verwijderen?",
+      "deleteBody_one": "De bladwijzer blijft, zonder groep.",
+      "deleteBody_other": "De {{count}} bladwijzers blijven, zonder groep.",
+      "deleteEmpty": "De groep is leeg."
+    },
+    "spotlight": {
+      "action": "Uitlichten",
+      "title": "Uitlichten",
+      "intro": "„{{name}}” verschijnt in de bladwijzers van de gekozen Players, in de groep „<gold>Uitgelicht door de Master</gold>”. Daarna doet ieder ermee wat hij wil.",
+      "all": "Alle Players",
+      "choose": "Players kiezen",
+      "notYet": "ziet het nog niet",
+      "waiting_one": "{{names}} kan dit Document nog niet zien: de bladwijzer verschijnt zodra dat kan, zonder vooraf iets te onthullen.",
+      "waiting_other": "{{names}} kunnen dit Document nog niet zien: de bladwijzer verschijnt zodra dat kan, zonder vooraf iets te onthullen.",
+      "noPlayers": "Er zijn geen Players in de Kamer.",
+      "loadFailed": "De Players konden niet worden geladen.",
+      "confirm": "Uitlichten",
+      "done_one": "Uitgelicht voor {{count}} Player",
+      "done_other": "Uitgelicht voor {{count}} Players"
+    }
   }
 }

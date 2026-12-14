@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Badge, Box, Card, Group, Stack, Title, Text } from '@mantine/core';
 import { Link } from 'react-router-dom';
 import { VisibilityBadge } from './VisibilityBadge';
@@ -40,6 +41,11 @@ interface DocumentCardProps {
    * not in a mention's preview, so a preview never opens another.
    */
   mentionLinks?: boolean;
+  /**
+   * Buttons of the card's own, above its link: on the Documents page, the
+   * bookmark toggle and the Master's spotlight star (ticket #450).
+   */
+  actions?: ReactNode;
 }
 
 /**
@@ -57,6 +63,7 @@ export function DocumentCard({
   headingOrder = 2,
   revealed = false,
   mentionLinks = false,
+  actions,
 }: DocumentCardProps) {
   const { t } = useTranslation();
   const backState = useBackState();
@@ -66,6 +73,11 @@ export function DocumentCard({
 
   const marks = (
     <Group gap={6} wrap="nowrap" style={{ flexShrink: 0 }}>
+      {actions && (
+        <Group gap={2} wrap="nowrap" pos="relative" style={{ zIndex: 2 }}>
+          {actions}
+        </Group>
+      )}
       {revealed && <RevealedBadge />}
       <UnreadCount count={document.unreadCount} />
       {/* A Document never opened shows a dot inside its visibility badge. */}

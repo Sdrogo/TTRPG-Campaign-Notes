@@ -71,3 +71,8 @@ export function searchHitHref(roomId: string, hit: SearchHit): string {
 export function searchShortcutLabel(userAgent: string = navigator.userAgent): string {
   return /Mac|iPhone|iPad/.test(userAgent) ? '⌘ K' : 'Ctrl K';
 }
+
+/** The bookmarks shortcut (ticket #450) as the keyboard shows it: `⌘ B` on Apple devices, `Ctrl B` elsewhere. */
+export function bookmarksShortcutLabel(userAgent: string = navigator.userAgent): string {
+  return /Mac|iPhone|iPad/.test(userAgent) ? '⌘ B' : 'Ctrl B';
+}

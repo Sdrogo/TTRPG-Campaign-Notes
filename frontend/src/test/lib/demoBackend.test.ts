@@ -336,6 +336,54 @@ describe('demoFetch', () => {
     });
   });
 
+  // Ticket #450: the Master's quick access list; a preview as a Player sees none.
+  describe('bookmarks', () => {
+    const PARK = uid(208);
+
+    it("gives the Master their own groups and bookmarks, in display order", async () => {
+      const { status, body } = await get('/rooms/demo/bookmarks');
+      expect(status).toBe(200);
+      expect(body.groups.map((group: Json) => group.name)).toEqual(['Il cast', 'Stasera']);
+      expect(body.bookmarks.map((b: Json) => b.document_id)).toEqual([MIRAI, LOBN, COLLECTOR, REDDOOR, LEDGER, PARK]);
+      expect(body.bookmarks[0]).toEqual({
+        id: uid(911),
+        document_id: MIRAI,
+        group_id: uid(901),
+        in_spotlight: false,
+        is_new: false,
+        name: 'Hoshino Mirai',
+        subtitle: 'Il volto perfetto',
+        tag_ids: [uid(101), uid(106)],
+        image_url: '/demo/mirai.webp',
+      });
+    });
+
+    // Security review of #450: bookmarks are private, so a preview as a Player
+    // shows an empty list, as the API does under X-View-As.
+    it('answers an empty list while previewing as a Player', async () => {
+      for (const player of [MARCO_ID, GIULIA_ID]) {
+        expect(await get('/rooms/demo/bookmarks', player)).toEqual({ status: 200, body: { groups: [], bookmarks: [] } });
+      }
+    });
+
+    it('lets only the Master read whom to spotlight a Document for', async () => {
+      const { body } = await get(`/rooms/demo/documents/${COLLECTOR}/spotlight`);
+      expect(body).toEqual({
+        players: [
+          { user_id: MARCO_ID, sees_document: false },
+          { user_id: GIULIA_ID, sees_document: false },
+        ],
+      });
+      expect((await get(`/rooms/demo/documents/${KISSA}/spotlight`)).body.players).toEqual([
+        { user_id: MARCO_ID, sees_document: true },
+        { user_id: GIULIA_ID, sees_document: false },
+      ]);
+      expect((await get(`/rooms/demo/documents/${MIRAI}/spotlight`, MARCO_ID)).status).toBe(403);
+      expect((await get(`/rooms/demo/documents/${MIRAI}/spotlight/more`)).status).toBe(404);
+      expect((await get('/rooms/demo/bookmarks/more')).status).toBe(404);
+    });
+  });
+
   describe('writes', () => {
     it('answers a Document visit without storing it', async () => {
       const response = demoFetch(`/rooms/demo/documents/${MIRAI}/read`, 'POST', null);
@@ -349,6 +397,13 @@ describe('demoFetch', () => {
         ['/rooms', 'POST'],
         [`/rooms/demo/documents/${MIRAI}`, 'PATCH'],
         [`/rooms/demo/documents/${MIRAI}`, 'DELETE'],
+        // Ticket #450: bookmarks and the spotlight are writes like the others.
+        ['/rooms/demo/bookmarks', 'POST'],
+        [`/rooms/demo/bookmarks/${uid(911)}`, 'PATCH'],
+        [`/rooms/demo/bookmarks/${uid(911)}`, 'DELETE'],
+        ['/rooms/demo/bookmarks/groups', 'POST'],
+        ['/rooms/demo/bookmarks/groups/order', 'PUT'],
+        [`/rooms/demo/documents/${MIRAI}/spotlight`, 'POST'],
       ]) {
         const response = demoFetch(path, method, null);
         expect(response.status).toBe(403);

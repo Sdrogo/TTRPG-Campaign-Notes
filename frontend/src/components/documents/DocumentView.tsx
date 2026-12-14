@@ -78,6 +78,8 @@ import type { Member } from '../../types/member';
 import type { Tag } from '../../types/tag';
 import { useTranslation } from 'react-i18next';
 import { ActionsMenu } from '../ActionsMenu';
+import { BookmarkButton } from '../bookmarks/BookmarkButton';
+import { SpotlightButton } from '../bookmarks/SpotlightButton';
 import { Crumbs, type Crumb } from '../PageHeading';
 
 /**
@@ -407,16 +409,29 @@ function DocumentPanel({
         >
           <Stack gap={0} style={{ minWidth: 0 }} className="document-detail-titles">
             {crumbs && <Crumbs crumbs={crumbs} />}
-            <Title
-              order={1}
-              className="document-detail-title"
-              style={{
-                fontFamily: 'var(--font-display)',
-                overflowWrap: 'anywhere',
-              }}
-            >
-              {document.name}
-            </Title>
+            {/* Ticket #450: the bookmark toggle and, for the Master, the spotlight star right after the name. */}
+            <Group gap={4} wrap="nowrap" align="center">
+              <Title
+                order={1}
+                className="document-detail-title"
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  overflowWrap: 'anywhere',
+                  minWidth: 0,
+                }}
+              >
+                {document.name}
+              </Title>
+              {!readOnly && <BookmarkButton roomId={roomId} documentId={document.id} />}
+              {isMaster && (
+                <SpotlightButton
+                  roomId={roomId}
+                  documentId={document.id}
+                  documentName={document.name}
+                  members={members}
+                />
+              )}
+            </Group>
             {/* Spec 28_0 S3: one typography level below the name, dimmed. */}
             {document.subtitle && (
               <Text

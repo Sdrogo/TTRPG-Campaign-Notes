@@ -80,6 +80,26 @@ export interface DemoComment {
   as_character: string | null;
 }
 
+/** A sample bookmark (ticket #450): its member, its Document and its place. */
+export interface DemoBookmark {
+  id: string;
+  user_id: string;
+  document_id: string;
+  /** Its group, or null for no group (or the spotlight group, see `spotlight`). */
+  group_id: string | null;
+  /** In the member's "Spotlighted by the Master" group. */
+  spotlight: boolean;
+  /** Spotlighted and not opened yet: the panel's dot. */
+  is_new: boolean;
+}
+
+/** One of a member's bookmark groups (ticket #450). */
+export interface DemoBookmarkGroup {
+  id: string;
+  user_id: string;
+  name: string;
+}
+
 /** The whole sample Room, in the API's wire shapes where the pages read it directly. */
 export interface DemoData {
   room: { id: string; name: string; game_system: string; status: 'active'; players_can_create_documents: boolean; default_visibility: 'room'; image_url: string };
@@ -101,6 +121,10 @@ export interface DemoData {
   sessionZero: DemoSessionZero;
   /** Two revisions of one Document, newest first (spec 24b), by Document id. */
   versions: Record<string, DemoVersion[]>;
+  /** Every member's bookmarks in display order, hidden ones included (ticket #450). */
+  bookmarks: DemoBookmark[];
+  /** Every member's bookmark groups, in order. */
+  bookmarkGroups: DemoBookmarkGroup[];
 }
 
 /** A revision of a Document, as `GET .../versions/{id}` sends it in full. */
@@ -869,6 +893,31 @@ function build(lang: Lang): DemoData {
     ],
   };
 
+  // Ticket #450: the Master's quick access list (the visitor is the Master).
+  // Bookmarks are private: a preview as a Player shows an empty list, as on
+  // the API, so no Player's list is part of the sample. The Collector is
+  // Master only: the spotlight dialog shows both Players can't see her yet.
+  const bookmarkGroups: DemoBookmarkGroup[] = [
+    { id: uid(901), user_id: MASTER_ID, name: t('The cast', 'Il cast') },
+    { id: uid(902), user_id: MASTER_ID, name: t('Tonight', 'Stasera') },
+  ];
+  const bookmark = (n: number, key: keyof typeof DOC, group: number | null = null): DemoBookmark => ({
+    id: uid(910 + n),
+    user_id: MASTER_ID,
+    document_id: DOC[key],
+    group_id: group ? uid(group) : null,
+    spotlight: false,
+    is_new: false,
+  });
+  const bookmarks: DemoBookmark[] = [
+    bookmark(1, 'mirai', 901),
+    bookmark(2, 'lobn', 901),
+    bookmark(3, 'collector', 901),
+    bookmark(4, 'reddoor', 902),
+    bookmark(5, 'ledger', 902),
+    bookmark(6, 'park'),
+  ];
+
   return {
     room: {
       id: DEMO_ROOM_ID,
@@ -892,6 +941,8 @@ function build(lang: Lang): DemoData {
     sections,
     sessionZero: session,
     versions,
+    bookmarks,
+    bookmarkGroups,
   };
 }
 
