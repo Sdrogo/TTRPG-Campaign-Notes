@@ -451,10 +451,11 @@ function sessionZeroOverview(viewer: Viewer) {
  * `GET .../bookmarks` (ticket #450): the viewer's own groups and the
  * bookmarks whose Document they see, in display order (spotlight group,
  * groups, no group); the hidden ones are left out and never counted (AC12).
- * The Demo's Player preview shows that Player's own list, so a visitor sees
- * what a Player's spotlight looks like.
+ * The visitor is the Master, so a Player viewer is a preview as that Player:
+ * empty, as the API answers under `X-View-As` (bookmarks are private).
  */
 function bookmarkList(viewer: Viewer) {
+  if (!viewer.isMaster) return { groups: [], bookmarks: [] };
   const groups = viewer.data.bookmarkGroups.filter((group) => group.user_id === viewer.id);
   const mine = viewer.data.bookmarks.filter((bookmark) => bookmark.user_id === viewer.id && viewer.document(bookmark.document_id));
   const ordered = [

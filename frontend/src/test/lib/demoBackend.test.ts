@@ -336,11 +336,9 @@ describe('demoFetch', () => {
     });
   });
 
-  // Ticket #450: each member's quick access list, as that member sees it.
+  // Ticket #450: the Master's quick access list; a preview as a Player sees none.
   describe('bookmarks', () => {
-    const KAITO = uid(212);
     const PARK = uid(208);
-    const NEON = uid(209);
 
     it("gives the Master their own groups and bookmarks, in display order", async () => {
       const { status, body } = await get('/rooms/demo/bookmarks');
@@ -360,21 +358,12 @@ describe('demoFetch', () => {
       });
     });
 
-    // AC12, AC15: the Collector spotlighted for a Player who can't see her stays hidden, uncounted.
-    it("gives a Player only their own list, without the Documents they can't see", async () => {
-      const marco = (await get('/rooms/demo/bookmarks', MARCO_ID)).body;
-      expect(marco.groups.map((group: Json) => group.name)).toEqual(['Debiti']);
-      expect(marco.bookmarks.map((b: Json) => [b.document_id, b.in_spotlight, b.is_new])).toEqual([
-        [KAITO, true, true],
-        [LOBN, false, false],
-        [LEDGER, false, false],
-        [JUN, false, false],
-        [KISSA, false, false],
-      ]);
-      const giulia = (await get('/rooms/demo/bookmarks', GIULIA_ID)).body;
-      expect(giulia.bookmarks.map((b: Json) => b.document_id)).toEqual([KAITO, NEON, YUI]);
-      expect(JSON.stringify(giulia)).not.toContain(COLLECTOR);
-      expect(JSON.stringify(giulia)).not.toContain(KISSA);
+    // Security review of #450: bookmarks are private, so a preview as a Player
+    // shows an empty list, as the API does under X-View-As.
+    it('answers an empty list while previewing as a Player', async () => {
+      for (const player of [MARCO_ID, GIULIA_ID]) {
+        expect(await get('/rooms/demo/bookmarks', player)).toEqual({ status: 200, body: { groups: [], bookmarks: [] } });
+      }
     });
 
     it('lets only the Master read whom to spotlight a Document for', async () => {

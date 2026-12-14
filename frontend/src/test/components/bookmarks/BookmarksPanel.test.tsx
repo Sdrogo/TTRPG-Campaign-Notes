@@ -13,7 +13,11 @@ import { BookmarksPanel } from '../../../components/bookmarks/BookmarksPanel';
 import { matchMediaQueries } from '../../media';
 import { renderWithProviders } from '../../utils';
 
-vi.mock('../../../lib/apiClient', () => ({ apiFetch: vi.fn() }));
+// Partial: the Room stream (useRoomEvents) checks `instanceof ApiError`.
+vi.mock('../../../lib/apiClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/apiClient')>()),
+  apiFetch: vi.fn(),
+}));
 vi.mock('../../../lib/notify', () => ({ notifyError: vi.fn(), notifySuccess: vi.fn() }));
 vi.mock('../../../hooks/useRoomEvents', () => ({ useRoomEvents: vi.fn(() => 'open') }));
 

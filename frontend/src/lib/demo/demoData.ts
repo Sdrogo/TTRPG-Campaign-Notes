@@ -880,43 +880,29 @@ function build(lang: Lang): DemoData {
     ],
   };
 
-  // Ticket #450: each member's quick access list. The Master spotlighted Kaito
-  // for both Players (new to them), and also the Collector, who is Master
-  // only: that bookmark waits, hidden, until a Player sees her (AC15). Giulia
-  // keeps a bookmark of Jun's net café, which is Private to Marco: hidden
-  // from her too, never counted (AC12).
+  // Ticket #450: the Master's quick access list (the visitor is the Master).
+  // Bookmarks are private: a preview as a Player shows an empty list, as on
+  // the API, so no Player's list is part of the sample. The Collector is
+  // Master only: the spotlight dialog shows both Players can't see her yet.
   const bookmarkGroups: DemoBookmarkGroup[] = [
     { id: uid(901), user_id: MASTER_ID, name: t('The cast', 'Il cast') },
     { id: uid(902), user_id: MASTER_ID, name: t('Tonight', 'Stasera') },
-    { id: uid(903), user_id: MARCO_ID, name: t('Debts', 'Debiti') },
-    { id: uid(904), user_id: GIULIA_ID, name: t('Leads', 'Piste') },
   ];
-  const bookmark = (n: number, userId: string, key: keyof typeof DOC, place: { group?: number; spotlight?: boolean } = {}): DemoBookmark => ({
+  const bookmark = (n: number, key: keyof typeof DOC, group: number | null = null): DemoBookmark => ({
     id: uid(910 + n),
-    user_id: userId,
+    user_id: MASTER_ID,
     document_id: DOC[key],
-    group_id: place.group ? uid(place.group) : null,
-    spotlight: Boolean(place.spotlight),
-    is_new: Boolean(place.spotlight),
+    group_id: group ? uid(group) : null,
+    spotlight: false,
+    is_new: false,
   });
   const bookmarks: DemoBookmark[] = [
-    bookmark(1, MASTER_ID, 'mirai', { group: 901 }),
-    bookmark(2, MASTER_ID, 'lobn', { group: 901 }),
-    bookmark(3, MASTER_ID, 'collector', { group: 901 }),
-    bookmark(4, MASTER_ID, 'reddoor', { group: 902 }),
-    bookmark(5, MASTER_ID, 'ledger', { group: 902 }),
-    bookmark(6, MASTER_ID, 'park'),
-    bookmark(7, MARCO_ID, 'kaito', { spotlight: true }),
-    bookmark(8, MARCO_ID, 'collector', { spotlight: true }),
-    bookmark(9, MARCO_ID, 'lobn', { group: 903 }),
-    bookmark(10, MARCO_ID, 'ledger', { group: 903 }),
-    bookmark(11, MARCO_ID, 'jun'),
-    bookmark(12, MARCO_ID, 'kissa'),
-    bookmark(13, GIULIA_ID, 'kaito', { spotlight: true }),
-    bookmark(14, GIULIA_ID, 'collector', { spotlight: true }),
-    bookmark(15, GIULIA_ID, 'neon', { group: 904 }),
-    bookmark(16, GIULIA_ID, 'kissa', { group: 904 }),
-    bookmark(17, GIULIA_ID, 'yui'),
+    bookmark(1, 'mirai', 901),
+    bookmark(2, 'lobn', 901),
+    bookmark(3, 'collector', 901),
+    bookmark(4, 'reddoor', 902),
+    bookmark(5, 'ledger', 902),
+    bookmark(6, 'park'),
   ];
 
   return {

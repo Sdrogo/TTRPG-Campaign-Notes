@@ -12,7 +12,11 @@ import { matchMediaQueries } from '../media';
 import { RoomDocumentsPage } from '../../pages/RoomDocumentsPage';
 import { ViewAsProvider } from '../../components/ViewAsProvider';
 
-vi.mock('../../lib/apiClient', () => ({ apiFetch: vi.fn() }));
+// Partial: the Room stream (useRoomEvents) checks `instanceof ApiError`.
+vi.mock('../../lib/apiClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/apiClient')>()),
+  apiFetch: vi.fn(),
+}));
 vi.mock('../../hooks/useSession', () => ({ useSession: vi.fn() }));
 
 let dragEnd: ((event: DragEndEvent) => void) | undefined;

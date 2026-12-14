@@ -19,7 +19,11 @@ import {
 } from '../../hooks/useBookmarks';
 import type { Bookmarks } from '../../types/bookmark';
 
-vi.mock('../../lib/apiClient', () => ({ apiFetch: vi.fn() }));
+// Partial: the Room stream (useRoomEvents) checks `instanceof ApiError`.
+vi.mock('../../lib/apiClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/apiClient')>()),
+  apiFetch: vi.fn(),
+}));
 vi.mock('../../hooks/useRoomEvents', () => ({ useRoomEvents: vi.fn(() => 'open') }));
 
 const fetchMock = vi.mocked(apiFetch);
