@@ -2637,7 +2637,7 @@
     "spotlight": {
       "action": "Wyróżnij",
       "title": "Wyróżnij",
-      "intro": "„{{name}}” pojawi się w zakładkach wybranych Playerów, w grupie „Wyróżnione przez Mastera”. Potem każdy robi z tym, co chce.",
+      "intro": "„{{name}}” pojawi się w zakładkach wybranych Playerów, w grupie „<gold>Wyróżnione przez Mastera</gold>”. Potem każdy robi z tym, co chce.",
       "all": "Wszyscy Playerzy",
       "choose": "Wybierz Playerów",
       "notYet": "jeszcze tego nie widzi",

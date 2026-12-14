@@ -2515,7 +2515,7 @@
     "spotlight": {
       "action": "Metti in evidenza",
       "title": "Metti in evidenza",
-      "intro": "«{{name}}» comparirà tra i segnalibri dei Player scelti, nel gruppo «In evidenza dal Master». Poi ognuno lo gestisce come vuole.",
+      "intro": "«{{name}}» comparirà tra i segnalibri dei Player scelti, nel gruppo «<gold>In evidenza dal Master</gold>». Poi ognuno lo gestisce come vuole.",
       "all": "Tutti i Player",
       "choose": "Scegli i Player",
       "notYet": "non lo vede ancora",

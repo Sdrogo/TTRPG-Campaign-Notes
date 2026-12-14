@@ -2515,7 +2515,7 @@
     "spotlight": {
       "action": "Hervorheben",
       "title": "Hervorheben",
-      "intro": "„{{name}}“ erscheint in den Lesezeichen der gewählten Player, in der Gruppe „Vom Master hervorgehoben“. Danach geht jeder damit um, wie er will.",
+      "intro": "„{{name}}“ erscheint in den Lesezeichen der gewählten Player, in der Gruppe „<gold>Vom Master hervorgehoben</gold>“. Danach geht jeder damit um, wie er will.",
       "all": "Alle Player",
       "choose": "Player wählen",
       "notYet": "sieht es noch nicht",

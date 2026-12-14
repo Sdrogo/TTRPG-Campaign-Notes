@@ -9,7 +9,7 @@ import { BookmarksPanel } from './BookmarksPanel';
 /**
  * The top bar's bookmarks button (ticket #450, the design's placement A),
  * next to Search on every Room page: it opens the member's quick access list
- * from the right (AC2), and shows the accent while the list is open.
+ * from the right (AC2); its icon is filled and in the accent while the list is open.
  * `Ctrl B` (`⌘ B` on macOS) opens or closes it too, but not while a text
  * field or an editor has focus, where it is the Markdown editor's bold.
  */
@@ -25,15 +25,19 @@ export function BookmarksButton({ roomId }: { roomId: string }) {
     <>
       <LabeledActionIcon
         data-tour="bookmarks"
-        variant={opened ? 'light' : 'subtle'}
-        color={opened ? 'accent' : 'gray'}
+        variant="subtle"
+        color="gray"
         size="lg"
         onClick={() => setOpened((open) => !open)}
         aria-label={label}
         aria-expanded={opened}
         aria-keyshortcuts="Control+B Meta+B"
       >
-        <BookmarksSimpleIcon size={24} weight={opened ? 'fill' : 'regular'} />
+        <BookmarksSimpleIcon
+          size={24}
+          weight={opened ? 'fill' : 'regular'}
+          color={opened ? 'var(--accent-primary)' : undefined}
+        />
       </LabeledActionIcon>
       <BookmarksPanel roomId={roomId} opened={opened} onClose={() => setOpened(false)} />
     </>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, Checkbox, Group, Loader, Modal, SegmentedControl, Stack, Text } from '@mantine/core';
 import { EyeSlashIcon, InfoIcon, StarIcon } from '@phosphor-icons/react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { useDocuments } from '../../hooks/useDocuments';
 import { useSpotlightDocument, useSpotlightPlayers } from '../../hooks/useBookmarks';
 import { displayNameFor, findMember } from '../../lib/members';
@@ -59,7 +59,14 @@ export function SpotlightModal({ roomId, documentId, documentName, members, onCl
   return (
     <Modal opened onClose={onClose} title={t('bookmarks.spotlight.title')} centered>
       <Stack gap="md">
-        <Text size="sm">{t('bookmarks.spotlight.intro', { name: documentName })}</Text>
+        <Text size="sm">
+          {/* The group's name in the spotlight gold, as in the design (04-spotlight-master). */}
+          <Trans
+            i18nKey="bookmarks.spotlight.intro"
+            values={{ name: documentName }}
+            components={{ gold: <span className="spotlight-group-name" /> }}
+          />
+        </Text>
         {players.isPending ? (
           <Loader color="accent" size="sm" aria-label={t('bookmarks.loading')} />
         ) : players.isError ? (

@@ -2454,7 +2454,7 @@
     "spotlight": {
       "action": "추천하기",
       "title": "추천하기",
-      "intro": "“{{name}}”이(가) 선택한 Player의 북마크 중 “Master 추천” 그룹에 나타납니다. 그다음은 각자 원하는 대로 관리합니다.",
+      "intro": "“{{name}}”이(가) 선택한 Player의 북마크 중 “<gold>Master 추천</gold>” 그룹에 나타납니다. 그다음은 각자 원하는 대로 관리합니다.",
       "all": "모든 Player",
       "choose": "Player 선택",
       "notYet": "아직 볼 수 없음",

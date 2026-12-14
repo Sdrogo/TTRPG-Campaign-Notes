@@ -2454,7 +2454,7 @@
     "spotlight": {
       "action": "推荐",
       "title": "推荐",
-      "intro": "“{{name}}”将出现在所选 Player 的书签中，位于“Master 推荐”分组。之后每个人可以随意处理。",
+      "intro": "“{{name}}”将出现在所选 Player 的书签中，位于“<gold>Master 推荐</gold>”分组。之后每个人可以随意处理。",
       "all": "所有 Player",
       "choose": "选择 Player",
       "notYet": "尚不可见",

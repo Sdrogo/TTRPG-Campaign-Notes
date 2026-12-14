@@ -2517,7 +2517,7 @@
     "spotlight": {
       "action": "Mettre en avant",
       "title": "Mettre en avant",
-      "intro": "« {{name}} » apparaîtra dans les signets des Player choisis, dans le groupe « Mis en avant par le Master ». Ensuite chacun en fait ce qu'il veut.",
+      "intro": "« {{name}} » apparaîtra dans les signets des Player choisis, dans le groupe « <gold>Mis en avant par le Master</gold> ». Ensuite chacun en fait ce qu'il veut.",
       "all": "Tous les Player",
       "choose": "Choisir les Player",
       "notYet": "ne le voit pas encore",

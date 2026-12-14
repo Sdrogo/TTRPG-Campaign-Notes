@@ -2515,7 +2515,7 @@
     "spotlight": {
       "action": "Uitlichten",
       "title": "Uitlichten",
-      "intro": "„{{name}}” verschijnt in de bladwijzers van de gekozen Players, in de groep „Uitgelicht door de Master”. Daarna doet ieder ermee wat hij wil.",
+      "intro": "„{{name}}” verschijnt in de bladwijzers van de gekozen Players, in de groep „<gold>Uitgelicht door de Master</gold>”. Daarna doet ieder ermee wat hij wil.",
       "all": "Alle Players",
       "choose": "Players kiezen",
       "notYet": "ziet het nog niet",

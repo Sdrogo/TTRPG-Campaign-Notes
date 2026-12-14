@@ -124,8 +124,11 @@ describe('the top bar button', () => {
     expect(button).toHaveAttribute('data-tour', 'bookmarks');
     expect(fetchMock).not.toHaveBeenCalled();
 
+    expect(button.querySelector('svg')).not.toHaveAttribute('fill', 'var(--accent-primary)');
     await user.click(button);
     expect(button).toHaveAttribute('aria-expanded', 'true');
+    // QA of #450: the icon itself in the accent red, as in the design.
+    expect(button.querySelector('svg')).toHaveAttribute('fill', 'var(--accent-primary)');
     expect(await screen.findByRole('link', { name: /Doc u1/ })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/bookmarks');
 
@@ -220,14 +223,18 @@ describe('the list', () => {
     fetchMock.mockReturnValue(new Promise(() => {}));
     renderPanel();
     expect(screen.getByLabelText('Caricamento dei segnalibri')).toHaveAttribute('aria-busy', 'true');
+    // Nothing to reorder yet (QA of #450).
+    expect(screen.queryByRole('button', { name: 'Riordina' })).toBeNull();
   });
 
   it('offers to try again after an error', async () => {
     fetchMock.mockRejectedValueOnce(new Error('offline'));
     const { user } = renderPanel();
     expect(await screen.findByText('Non è stato possibile caricare i segnalibri.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Riordina' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Riprova' }));
     expect(await screen.findByRole('link', { name: /Doc u1/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Riordina' })).toBeInTheDocument();
   });
 
   // AC12: the same text whether or not hidden bookmarks exist.
@@ -236,6 +243,7 @@ describe('the list', () => {
     renderPanel();
     expect(await screen.findByText('Nessun segnalibro')).toBeInTheDocument();
     expect(screen.queryByRole('region')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Riordina' })).toBeNull();
   });
 
   it('shows the groups even with no bookmark in them, and no spotlight group', async () => {
@@ -332,6 +340,9 @@ describe("a row's menu", () => {
     const { user } = renderPanel();
     await openMenu(user, 'Doc a1');
     const sheet = screen.getByRole('dialog', { name: 'Doc a1' });
+    // QA of #450: a short sheet with a grab handle, not the whole screen.
+    expect(sheet).toHaveClass('bookmark-sheet');
+    expect(sheet.querySelector('.bookmark-sheet-grip')).not.toBeNull();
     expect(within(sheet).getByRole('button', { name: 'Sposta su' })).toBeDisabled();
     await user.click(within(sheet).getByRole('button', { name: 'Indagini' }));
     expect(fetchMock).toHaveBeenLastCalledWith('/rooms/room-1/bookmarks/a1', {
@@ -392,6 +403,8 @@ describe('the groups', () => {
     await openGroupMenu(user, 'Barovia');
     await user.click(screen.getByRole('menuitem', { name: 'Elimina gruppo' }));
     const dialog = screen.getByRole('dialog', { name: 'Eliminare il gruppo «Barovia»?' });
+    // QA of #450: the group's menu doesn't stay drawn behind the confirm.
+    expect(screen.queryByRole('menu')).toBeNull();
     expect(dialog).toHaveTextContent('I 2 segnalibri restano, senza gruppo.');
     await user.click(within(dialog).getByRole('button', { name: 'Annulla' }));
     await openGroupMenu(user, 'Barovia');

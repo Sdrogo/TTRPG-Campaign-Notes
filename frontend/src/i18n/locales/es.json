@@ -2515,7 +2515,7 @@
     "spotlight": {
       "action": "Destacar",
       "title": "Destacar",
-      "intro": "«{{name}}» aparecerá en los marcadores de los Player elegidos, en el grupo «Destacados por el Master». Luego cada uno lo gestiona como quiera.",
+      "intro": "«{{name}}» aparecerá en los marcadores de los Player elegidos, en el grupo «<gold>Destacados por el Master</gold>». Luego cada uno lo gestiona como quiera.",
       "all": "Todos los Player",
       "choose": "Elegir Player",
       "notYet": "aún no lo ve",

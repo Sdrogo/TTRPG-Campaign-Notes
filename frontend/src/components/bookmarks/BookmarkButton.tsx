@@ -30,7 +30,7 @@ export function BookmarkButton({ roomId, documentId, size = 'lg' }: BookmarkButt
   return (
     <LabeledActionIcon
       variant="subtle"
-      color={on ? 'accent' : 'gray'}
+      color="gray"
       size={size}
       aria-label={t(on ? 'bookmarks.remove' : 'bookmarks.add')}
       disabled={!bookmarks.isSuccess}
@@ -41,7 +41,12 @@ export function BookmarkButton({ roomId, documentId, size = 'lg' }: BookmarkButt
           : add.mutate(documentId, { onError: notifyError })
       }
     >
-      <BookmarkSimpleIcon size={size === 'xs' ? 16 : 22} weight={on ? 'fill' : 'regular'} />
+      <BookmarkSimpleIcon
+        size={size === 'xs' ? 16 : 22}
+        weight={on ? 'fill' : 'regular'}
+        // The accent itself, as in the design (not Mantine's pale accent text).
+        color={on ? 'var(--accent-primary)' : undefined}
+      />
     </LabeledActionIcon>
   );
 }

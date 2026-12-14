@@ -50,10 +50,15 @@ describe('BookmarkButton', () => {
     const user = userEvent.setup();
     renderWithProviders(<BookmarkButton roomId="room-1" documentId="doc-1" />);
 
-    await user.click(await screen.findByRole('button', { name: 'Aggiungi ai segnalibri' }));
+    const off = await screen.findByRole('button', { name: 'Aggiungi ai segnalibri' });
+    expect(off.querySelector('svg')).not.toHaveAttribute('fill', 'var(--accent-primary)');
+    await user.click(off);
     expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/bookmarks', { method: 'POST', json: { document_id: 'doc-1' } });
 
-    await user.click(await screen.findByRole('button', { name: 'Togli dai segnalibri' }));
+    const on = await screen.findByRole('button', { name: 'Togli dai segnalibri' });
+    // QA of #450: a filled icon in the accent red itself, as in the design.
+    expect(on.querySelector('svg')).toHaveAttribute('fill', 'var(--accent-primary)');
+    await user.click(on);
     expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/bookmarks/b1', { method: 'DELETE' });
     expect(await screen.findByRole('button', { name: 'Aggiungi ai segnalibri' })).toBeInTheDocument();
   });

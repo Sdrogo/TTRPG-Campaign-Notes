@@ -103,7 +103,16 @@ export function BookmarkActions({ roomId, bookmark, section, data, onMove, onNew
     return (
       <>
         {trigger(() => setSheet(true))}
-        <Drawer opened={sheet} onClose={() => setSheet(false)} position="bottom" size="auto" title={bookmark.name} radius="md">
+        {/* A short sheet as tall as its entries, over the panel (design 05-phone). */}
+        <Drawer
+          opened={sheet}
+          onClose={() => setSheet(false)}
+          position="bottom"
+          size="auto"
+          title={bookmark.name}
+          classNames={{ content: 'bookmark-sheet' }}
+        >
+          <div className="bookmark-sheet-grip" aria-hidden="true" />
           <Stack gap={2}>
             {steps.map(item)}
             <Text size="xs" c="dimmed" tt="uppercase" mt="xs">

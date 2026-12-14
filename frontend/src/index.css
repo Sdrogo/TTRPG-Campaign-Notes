@@ -2311,3 +2311,36 @@ html body[data-scroll-locked] {
   border-radius: var(--mantine-radius-sm);
   padding: 8px;
 }
+
+/* The phone's row menu (#450, design 05-phone): a short sheet from the
+   bottom, rounded on top with a grab handle, as tall as its entries. */
+.bookmark-sheet {
+  position: relative;
+  height: auto !important;
+  max-height: 85dvh;
+  border-radius: 16px 16px 0 0;
+}
+
+.bookmark-sheet .mantine-Drawer-header {
+  padding-top: 20px;
+}
+
+.bookmark-sheet-grip {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 36px;
+  height: 4px;
+  margin-left: -18px;
+  border-radius: 2px;
+  background: var(--text-muted);
+  opacity: 0.5;
+  /* Above the sheet's own header, which has a background. */
+  z-index: 1001;
+}
+
+/* "In evidenza dal Master" inside the spotlight dialog's sentence. */
+.spotlight-group-name {
+  color: var(--accent-spotlight);
+  font-weight: 600;
+}

@@ -2515,7 +2515,7 @@
     "spotlight": {
       "action": "Spotlight",
       "title": "Spotlight",
-      "intro": "“{{name}}” will appear in the chosen Players' bookmarks, in the “Spotlighted by the Master” group. Then each of them does what they like with it.",
+      "intro": "“{{name}}” will appear in the chosen Players' bookmarks, in the “<gold>Spotlighted by the Master</gold>” group. Then each of them does what they like with it.",
       "all": "All Players",
       "choose": "Choose Players",
       "notYet": "can't see it yet",

@@ -123,7 +123,14 @@ export function BookmarkSectionView({
             </Text>
           </UnstyledButton>
           {group && !readOnly && (
-            <Menu position="bottom-end" shadow="md" width={220}>
+            <Menu
+              position="bottom-end"
+              shadow="md"
+              width={220}
+              // No exit animation: it stayed drawn behind the delete confirm,
+              // which opens in the same click (QA of #450).
+              transitionProps={{ duration: 150, exitDuration: 0 }}
+            >
               <Menu.Target>
                 <LabeledActionIcon
                   variant="subtle"

@@ -62,7 +62,11 @@ async function open() {
 describe('the spotlight dialog', () => {
   it('lists each Player with their Character, and marks who cannot see it yet (AC15)', async () => {
     const { dialog } = await open();
-    expect(dialog).toHaveTextContent('«Ireena Kolyana» comparirà tra i segnalibri dei Player scelti');
+    expect(dialog).toHaveTextContent(
+      '«Ireena Kolyana» comparirà tra i segnalibri dei Player scelti, nel gruppo «In evidenza dal Master».',
+    );
+    // QA of #450: the group's name in the spotlight gold, as in the design.
+    expect(dialog.querySelector('.spotlight-group-name')).toHaveTextContent(/^In evidenza dal Master$/);
     expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/documents/doc-1/spotlight');
 
     const lucia = (await within(dialog).findByRole('checkbox', { name: 'Lucia V.' })).closest('.spotlight-player')!;

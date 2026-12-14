@@ -19,7 +19,8 @@ interface BookmarksPanelProps {
 /**
  * The member's quick access list (ticket #450, design v1): a drawer from the
  * right, 340px wide, the whole screen on a phone. It closes with ×, Esc, a
- * click outside or by opening a Document from it. "Riordina" (↕) turns the
+ * click outside or by opening a Document from it. "Riordina" (↕), shown once
+ * there are bookmarks, turns the
  * rows into large drag handles, the way to reorder on a touch screen, until
  * "Fatto". While the Master previews the Room as a member it shows nothing to
  * change (spec 22b), and the backend sends an empty list anyway.
@@ -29,6 +30,10 @@ export function BookmarksPanel({ roomId, opened, onClose }: BookmarksPanelProps)
   const phone = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
   const readOnly = useReadOnly();
   const [reordering, setReordering] = useState(false);
+  // The same cached list the content reads: "Riordina" only once there is
+  // something to reorder (not while loading, on an error or when empty).
+  const bookmarks = useBookmarks(roomId, opened);
+  const canReorder = !readOnly && (bookmarks.data?.bookmarks.length ?? 0) > 0;
   const close = () => {
     setReordering(false);
     onClose();
@@ -45,7 +50,7 @@ export function BookmarksPanel({ roomId, opened, onClose }: BookmarksPanelProps)
               {t('bookmarks.title')}
             </Title>
           </Group>
-          {!readOnly &&
+          {(reordering || canReorder) &&
             (reordering ? (
               <Button size="compact-sm" onClick={() => setReordering(false)}>
                 {t('bookmarks.done')}

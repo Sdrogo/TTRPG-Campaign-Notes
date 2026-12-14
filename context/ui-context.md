@@ -740,11 +740,13 @@ color per icon.
   dot. Contrast 9.4:1 on `--bg-surface`, 8.8:1 on `--bg-raised`, 10.0:1 on
   `--bg-base`. Never on buttons or links, which stay `--accent-primary`.
 - **Top bar** (design v1, placement A): `BookmarksButton` right of Search on
-  every Room page (`data-tour="bookmarks"`), `light` accent while open; Ctrl B
+  every Room page (`data-tour="bookmarks"`), its icon filled and in
+  `--accent-primary` while open (no tinted background); Ctrl B
   / ⌘ B toggles it, except in a text field or the editor (Ctrl B is bold there).
 - **Panel** (`BookmarksPanel`): a Drawer from the right, 340 px, full screen
   below 48em. Header: icon, "Bookmarks", "Reorder" (a "Done" button while on),
-  close. Sections: the spotlight group first (only when not empty, gold, a
+  close ("Reorder" only once there are bookmarks: not while loading, on an
+  error or when empty). Sections: the spotlight group first (only when not empty, gold, a
   star, no menu), the member's groups in their order (shown even when empty),
   then "No group" (always). A heading folds its section and has the count;
   a real group's ⋯ menu renames (inline field, Enter/Esc/×), moves up/down and
@@ -757,7 +759,10 @@ color per icon.
   gold "new" dot, the first Tag in muted text, then ⋯. The row is a link that
   closes the panel. ⋯ has Move up / Move down, one entry per other group, "No
   group", "New group…" (names a group, then moves the bookmark into it) and
-  "Remove" in `danger`; on a phone the same entries open in a bottom Drawer.
+  "Remove" in `danger`; on a phone the same entries open in a short bottom
+  sheet (`.bookmark-sheet`: as tall as its entries, at most 85dvh, rounded
+  top, a grab handle) over the dimmed panel. The group ⋯ menu has no exit
+  animation, so it is gone when the delete confirm opens.
 - **Drag** (`@dnd-kit/sortable`, same `SortableItem`/`DragHandle` as the
   landing): on a mouse, rows drag at once by their handle (5 px); on a touch
   screen only in "Reorder" mode, where the rows stop being links, the ⋯ menus
@@ -765,9 +770,10 @@ color per icon.
   that section; a bookmark the Master didn't spotlight can't go into the
   spotlight group. Moves show at once and go back if the request fails.
 - **Document page and cards**: `BookmarkButton` (a bookmark icon, filled and
-  accent when on) right of the Document's name and on each Documents card;
+  `--accent-primary` when on, no tinted background) right of the Document's name and on each Documents card;
   hidden under View as. The Master also gets `SpotlightButton` (a star) that
-  opens `SpotlightModal`: "All Players" / "Choose Players" (SegmentedControl),
+  opens `SpotlightModal` (its sentence names the group in bold
+  `--accent-spotlight`): "All Players" / "Choose Players" (SegmentedControl),
   one row per Player with avatar, name and their Character, or an eye-slash
   "doesn't see it yet"; a `--state-warning` note names who can't see it yet
   (it appears once they can). The toast says for how many Players.

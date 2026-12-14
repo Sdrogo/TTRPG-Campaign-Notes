@@ -2454,7 +2454,7 @@
     "spotlight": {
       "action": "注目に設定",
       "title": "注目に設定",
-      "intro": "「{{name}}」は選んだPlayerのブックマークの「Masterの注目」グループに表示されます。その後は各自が自由に扱えます。",
+      "intro": "「{{name}}」は選んだPlayerのブックマークの「<gold>Masterの注目</gold>」グループに表示されます。その後は各自が自由に扱えます。",
       "all": "すべてのPlayer",
       "choose": "Playerを選ぶ",
       "notYet": "まだ見えません",
