@@ -85,8 +85,8 @@
     "signInFailed": "The sign-in didn't go through. Please try again."
   },
   "landing": {
-    "tagline": "The shared notebook of your campaign",
-    "intro": "Ex Libris is where a tabletop RPG group writes its campaign together: places, characters, events and secrets, each one seen only by the players who should know it.",
+    "tagline": "Write the campaign together. Everyone reads only what their character knows.",
+    "intro": "Places, NPCs, events and secrets in a single Room. The Master decides who sees what, and reveals the rest when the story calls for it.",
     "signIn": "Sign in",
     "tryDemo": "Try the demo",
     "seeInDemo": "See it in the demo",
@@ -114,7 +114,7 @@
       },
       "export": {
         "title": "Export",
-        "short": "PDF in three styles, JSON and Markdown."
+        "short": "PDF in four styles, JSON and Markdown."
       },
       "sections": {
         "title": "Sections and the Room home",
@@ -129,13 +129,113 @@
         "short": "Segment Clocks, racing or taking turns."
       }
     },
-    "stepsTitle": "How it works",
-    "steps": {
-      "create": "Create a Room for your campaign.",
-      "invite": "Invite your players with a link.",
-      "write": "Write the campaign together, each of you seeing what you should."
+    "demoNote": "No account needed. Nothing is saved.",
+    "preview": {
+      "label": "Demo preview",
+      "restart": "Start over",
+      "hint": "A piece of the Demo, right here on the page: change who is looking and try revealing.",
+      "status": {
+        "master": "{{master}}, the Master, sees everything, the Note “{{note}}” included. Try looking as {{player}}.",
+        "masterRevealed": "{{master}} revealed “{{note}}”: now the whole Room sees it.",
+        "player": "{{player}} sees the Document and “{{shared}}”, and doesn’t know “{{note}}” exists.",
+        "playerSame": "{{player}} sees what {{other}} sees: “{{note}}” is for the Master only.",
+        "playerRevealed": "{{player}} now sees “{{note}}”, marked {{revealed}}."
+      }
     },
-    "readyToStart": "Ready to start your campaign?"
+    "roles": {
+      "title": "Who it is for",
+      "master": {
+        "title": "For the Master",
+        "lead": "Who creates the Room and holds the threads of the story.",
+        "secrets": {
+          "title": "Prepare secrets",
+          "text": "and reveal them when the story calls for it: to the whole Room or to whoever you choose."
+        },
+        "viewAs": {
+          "title": "View as a Player",
+          "text": "before revealing: the Room exactly as they see it."
+        },
+        "onePlace": {
+          "title": "The whole campaign in one place",
+          "text": "NPCs, places, maps, Clocks and Session 0."
+        },
+        "print": {
+          "title": "Print it like a rulebook",
+          "text": "a PDF of the Room in four styles."
+        }
+      },
+      "player": {
+        "title": "For the Players",
+        "lead": "Who joins with an invite and discovers the story one piece at a time.",
+        "notes": {
+          "title": "Your notes, your theories",
+          "text": "private, shared with the Master or with whoever you choose."
+        },
+        "discuss": {
+          "title": "Discuss every Document",
+          "text": "in character too, with replies and reactions."
+        },
+        "find": {
+          "title": "Find everything again",
+          "text": "search, the Room Index, maps and mentions."
+        },
+        "invite": {
+          "title": "An invite is all you need",
+          "text": "a link from your Master, and you sign in with an account you already have."
+        }
+      }
+    },
+    "compare": {
+      "title": "Instead of…",
+      "need": "What you need",
+      "insteadOf": "Instead of",
+      "tools": {
+        "doc": "A shared document",
+        "chat": "A group chat",
+        "wiki": "A wiki"
+      },
+      "marks": {
+        "yes": "Yes",
+        "no": "No",
+        "byHand": "By hand",
+        "perPage": "Per page",
+        "partly": "Partly",
+        "linksByHand": "Links by hand",
+        "inMargin": "In the margin"
+      },
+      "rows": {
+        "see": "Everyone sees only what their character knows",
+        "reveal": "The Master reveals at the right moment",
+        "linked": "Places, NPCs and events linked together",
+        "discuss": "A discussion on every entry",
+        "print": "A rulebook to print"
+      },
+      "notes": {
+        "everyoneReadsAll": "everyone reads everything",
+        "channelPerSecret": "one channel per secret",
+        "notPerParagraph": "not per paragraph",
+        "perItem": "per Document, Note and Comment",
+        "copyPaste": "copy and paste",
+        "rewrite": "rewritten elsewhere",
+        "markedRevealed": "marked Revealed for whoever gets it",
+        "lostScrolling": "lost as you scroll",
+        "mentionsMaps": "mentions and maps",
+        "farFromNotes": "away from the notes",
+        "inCharacter": "in character too",
+        "fourStyles": "PDF in four styles"
+      },
+      "cards": {
+        "doc": "Everyone reads everything: a secret means a separate file, and revealing it means copying it.",
+        "chat": "One channel per secret, and information gets lost as you scroll.",
+        "wiki": "Permissions per page, not per paragraph, and no way to reveal at the right moment.",
+        "us": "Visibility per Document, Note and Comment; the Master reveals; everything linked by mentions and maps; a PDF to print."
+      }
+    },
+    "cta": {
+      "title": "Start your campaign",
+      "text": "Create a Room and invite your group with a link.",
+      "button": "Sign in and create a Room"
+    }
   },
   "nav": {
     "menu": "Quick navigation",

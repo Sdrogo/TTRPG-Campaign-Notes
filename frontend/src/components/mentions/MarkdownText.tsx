@@ -22,6 +22,11 @@ interface MarkdownTextProps extends BoxProps {
    * Note split over the two columns of a Document (ticket 86).
    */
   blocks?: [number, number?];
+  /**
+   * False where the text is only shown, not a way into the Room (the landing
+   * page's live preview, ticket #459): mentions are colored, not links.
+   */
+  linked?: boolean;
 }
 
 // Decision 3: raw HTML is shown as the text it is, never run.
@@ -47,7 +52,7 @@ const HEADING_TAGS = { h1: 'h3', h2: 'h4', h3: 'h5', h4: 'h6', h5: 'h6', h6: 'h6
  * `mailto` addresses are links and an image is only a link to it (Decision
  * 3). `#` mentions work anywhere in it, as in `MentionText`.
  */
-export function MarkdownText({ text, blocks, className, ...boxProps }: MarkdownTextProps) {
+export function MarkdownText({ text, blocks, linked = true, className, ...boxProps }: MarkdownTextProps) {
   const segments = useMentionSegments(text);
   const { source, mentions, written } = useMemo(() => {
     const found: Exclude<(typeof segments)[number], { kind: 'text' }>[] = [];
@@ -91,7 +96,7 @@ export function MarkdownText({ text, blocks, className, ...boxProps }: MarkdownT
         // Every span is a mention: raw HTML never makes one (Decision 3).
         const { dataMention, dataInLink } = node!.properties;
         return (
-          <MentionSegmentView segment={mentions[Number(dataMention)]} linked={dataInLink === undefined} />
+          <MentionSegmentView segment={mentions[Number(dataMention)]} linked={linked && dataInLink === undefined} />
         );
       },
       a: ({ href, children }) => {
@@ -121,7 +126,7 @@ export function MarkdownText({ text, blocks, className, ...boxProps }: MarkdownT
         </div>
       ),
     };
-  }, [mentions]);
+  }, [mentions, linked]);
 
   // A div, like `MentionText`: a mention's hover preview renders a whole card.
   return (

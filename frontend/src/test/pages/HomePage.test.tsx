@@ -76,20 +76,98 @@ describe('HomePage for a visitor (ticket 85_2)', () => {
     expect(container.querySelector('.mantine-Loader-root')).toBeInTheDocument();
   });
 
-  it('shows a short landing with no provider buttons, every Accedi going to the sign-in page', () => {
+  it('shows the landing with one sign-in call besides the top bar, and no provider buttons (ticket #459)', async () => {
     renderWithProviders(<HomePage />);
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Il taccuino condiviso della tua campagna' }),
+      screen.getByRole('heading', {
+        level: 1,
+        name: 'Scrivete la campagna insieme. Ognuno legge solo ciò che il suo personaggio sa.',
+      }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Accedi con / })).not.toBeInTheDocument();
-    const signIns = screen.getAllByRole('link', { name: 'Accedi' });
-    expect(signIns).toHaveLength(3);
+    // AC10: the top bar's "Accedi", then the page's single call to sign in.
+    const signIns = screen.getAllByRole('link', { name: /^Accedi/ });
+    expect(signIns.map((link) => link.textContent)).toEqual(['Accedi', 'Accedi e crea una Stanza']);
     signIns.forEach((link) => expect(link).toHaveAttribute('href', '/login'));
-    // Spec 45_2: the Demo starts with a full page load, so a plain link.
+    // Spec 45_2: the Demo starts with a full page load, so a plain link, the hero's main button.
     expect(screen.getByRole('link', { name: 'Prova la demo' })).toHaveAttribute('href', '/demo');
+    expect(screen.getByText('Senza account. Niente viene salvato.')).toBeInTheDocument();
     // Spec 31_3: the privacy notice can be read before signing in.
     expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy');
+    // The live preview comes in its own chunk.
+    expect(await screen.findByRole('group', { name: 'Anteprima della Demo' })).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps the page short: the hero, four sections and the footer', async () => {
+    const { container } = renderWithProviders(<HomePage />);
+    await screen.findByRole('group', { name: 'Anteprima della Demo' });
+
+    const main = container.querySelector('main')!;
+    const sections = [...main.querySelectorAll(':scope > div > section')];
+    expect(sections.map((section) => section.getAttribute('aria-labelledby'))).toEqual([
+      'landing-title',
+      'landing-roles',
+      'landing-compare',
+      'landing-features',
+      'landing-start',
+    ]);
+    expect(main.querySelector('footer')).toBeInTheDocument();
+    expect(screen.queryByText('Come funziona')).not.toBeInTheDocument();
+  });
+
+  it('gives the Master and the Players a column each, of four reasons', () => {
+    renderWithProviders(<HomePage />);
+
+    for (const [title, first] of [
+      ['Per il Master', 'Prepara i segreti'],
+      ['Per i Player', 'Le tue note, le tue teorie'],
+    ]) {
+      const column = screen.getByRole('heading', { level: 3, name: title }).closest('.landing-role') as HTMLElement;
+      const reasons = within(column).getAllByRole('listitem');
+      expect(reasons).toHaveLength(4);
+      expect(reasons[0]).toHaveTextContent(first);
+    }
+    expect(screen.getByText('un PDF della Stanza in quattro stili.')).toBeInTheDocument();
+  });
+
+  it('compares Ex Libris with a shared document, a group chat and a wiki, naming no product', async () => {
+    const { container } = renderWithProviders(<HomePage />);
+    await screen.findByRole('group', { name: 'Anteprima della Demo' });
+
+    const table = screen.getByRole('table');
+    expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      'Cosa serve',
+      'Un documento condiviso',
+      'Una chat di gruppo',
+      'Una wiki',
+      'Ex Libris',
+    ]);
+    expect(within(table).getAllByRole('rowheader').map((cell) => cell.textContent)).toEqual([
+      'Ognuno vede solo ciò che il suo personaggio sa',
+      'Il Master rivela al momento giusto',
+      'Luoghi, PNG ed eventi collegati',
+      'Discussione su ogni voce',
+      'Un manuale da stampare',
+    ]);
+    const firstRow = within(table).getAllByRole('row')[1];
+    expect(within(firstRow).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
+      'Notutti leggono tutto',
+      'A manoun canale per segreto',
+      'Per paginanon per paragrafo',
+      'Sìper Documento, Nota e Commento',
+    ]);
+    // On a phone, one card per tool and one for Ex Libris instead of the table.
+    const cards = screen.getByTestId('landing-compare-cards');
+    expect(within(cards).getAllByRole('heading', { level: 3, hidden: true }).map((h) => h.textContent)).toEqual([
+      'Un documento condiviso',
+      'Una chat di gruppo',
+      'Una wiki',
+      'Ex Libris',
+    ]);
+    // AC8: no product or brand besides the app's own name.
+    expect(container.textContent).not.toMatch(/Google|Discord|GitHub|Notion|Slack|WhatsApp|Telegram|Obsidian|Fandom/);
   });
 
   it('lists the features as a compact grid, each opening its Demo tour step', () => {
@@ -108,7 +186,8 @@ describe('HomePage for a visitor (ticket 85_2)', () => {
       '/demo?step=alsoThere',
     ]);
     expect(screen.getByText('Ognuno vede solo ciò che deve sapere.')).toBeInTheDocument();
-    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    // AC11: the Room PDF has four styles.
+    expect(screen.getByText('PDF in quattro stili, JSON e Markdown.')).toBeInTheDocument();
   });
 
   // The backend sends a failed or cancelled sign-in back with this flag.

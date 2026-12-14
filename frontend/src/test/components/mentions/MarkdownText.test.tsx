@@ -193,4 +193,17 @@ describe('MarkdownText', () => {
     expect(mention.tagName).not.toBe('A');
     expect(mention.closest('a')).toHaveAttribute('href', 'https://example.com');
   });
+
+  it('colors mentions without making them links when not linked (the landing preview, ticket #459)', () => {
+    renderWithProviders(
+      withMentions(<MarkdownText text={`Vai a #[Il Cancello](doc:${DOC}).`} linked={false} />, {
+        documents: [document(DOC, 'Il Cancello')],
+      }),
+    );
+
+    const mention = screen.getByTestId('document-mention');
+    expect(mention).toHaveTextContent('#Il Cancello');
+    expect(mention.closest('a')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
 });

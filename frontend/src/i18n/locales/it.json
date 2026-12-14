@@ -85,8 +85,8 @@
     "signInFailed": "L'accesso non è andato a buon fine. Riprova."
   },
   "landing": {
-    "tagline": "Il taccuino condiviso della tua campagna",
-    "intro": "Ex Libris è dove un gruppo di gioco di ruolo scrive insieme la propria campagna: luoghi, personaggi, eventi e segreti, ognuno visibile solo a chi deve conoscerlo.",
+    "tagline": "Scrivete la campagna insieme. Ognuno legge solo ciò che il suo personaggio sa.",
+    "intro": "Luoghi, PNG, eventi e segreti in un'unica Stanza. Il Master decide chi vede cosa, e rivela il resto quando la storia lo chiede.",
     "signIn": "Accedi",
     "tryDemo": "Prova la demo",
     "seeInDemo": "Guardalo nella demo",
@@ -114,7 +114,7 @@
       },
       "export": {
         "title": "Esportazione",
-        "short": "PDF in tre stili, JSON e Markdown."
+        "short": "PDF in quattro stili, JSON e Markdown."
       },
       "sections": {
         "title": "Sezioni e home della Stanza",
@@ -129,13 +129,113 @@
         "short": "Clock a segmenti, in gara o a turni."
       }
     },
-    "stepsTitle": "Come funziona",
-    "steps": {
-      "create": "Crea una Stanza per la tua campagna.",
-      "invite": "Invita i tuoi Player con un link.",
-      "write": "Scrivete la campagna insieme, ognuno vede ciò che deve vedere."
+    "demoNote": "Senza account. Niente viene salvato.",
+    "preview": {
+      "label": "Anteprima della Demo",
+      "restart": "Ricomincia",
+      "hint": "Un pezzo della Demo, qui nella pagina: cambia chi guarda e prova a rivelare.",
+      "status": {
+        "master": "{{master}}, il Master, vede tutto, anche la Nota \"{{note}}\". Prova a guardare come {{player}}.",
+        "masterRevealed": "{{master}} ha rivelato \"{{note}}\": ora la vede tutta la Stanza.",
+        "player": "{{player}} vede il Documento e \"{{shared}}\". Non sa che \"{{note}}\" esiste.",
+        "playerSame": "{{player}} vede quello che vede {{other}}: \"{{note}}\" è solo del Master.",
+        "playerRevealed": "{{player}} ora vede \"{{note}}\", segnata {{revealed}}."
+      }
     },
-    "readyToStart": "Vuoi iniziare la tua campagna?"
+    "roles": {
+      "title": "Per chi gioca",
+      "master": {
+        "title": "Per il Master",
+        "lead": "Chi crea la Stanza e tiene i fili della storia.",
+        "secrets": {
+          "title": "Prepara i segreti",
+          "text": "e rivelali quando la storia lo chiede: a tutta la Stanza o a chi scegli."
+        },
+        "viewAs": {
+          "title": "Vedi come un Player",
+          "text": "prima di rivelare: la Stanza esattamente come la vede lui."
+        },
+        "onePlace": {
+          "title": "Tutta la campagna in un posto",
+          "text": "PNG, luoghi, mappe, Clock e Sessione 0."
+        },
+        "print": {
+          "title": "Stampala come un manuale",
+          "text": "un PDF della Stanza in quattro stili."
+        }
+      },
+      "player": {
+        "title": "Per i Player",
+        "lead": "Chi entra con un invito e scopre la storia un pezzo alla volta.",
+        "notes": {
+          "title": "Le tue note, le tue teorie",
+          "text": "private, condivise con il Master o con chi scegli."
+        },
+        "discuss": {
+          "title": "Discuti su ogni Documento",
+          "text": "anche in personaggio, con risposte e reazioni."
+        },
+        "find": {
+          "title": "Ritrova tutto",
+          "text": "ricerca, Indice della Stanza, mappe e menzioni."
+        },
+        "invite": {
+          "title": "Ti basta un invito",
+          "text": "un link dal tuo Master, e accedi con un account che hai già."
+        }
+      }
+    },
+    "compare": {
+      "title": "Invece di…",
+      "need": "Cosa serve",
+      "insteadOf": "Invece di",
+      "tools": {
+        "doc": "Un documento condiviso",
+        "chat": "Una chat di gruppo",
+        "wiki": "Una wiki"
+      },
+      "marks": {
+        "yes": "Sì",
+        "no": "No",
+        "byHand": "A mano",
+        "perPage": "Per pagina",
+        "partly": "In parte",
+        "linksByHand": "Link a mano",
+        "inMargin": "A margine"
+      },
+      "rows": {
+        "see": "Ognuno vede solo ciò che il suo personaggio sa",
+        "reveal": "Il Master rivela al momento giusto",
+        "linked": "Luoghi, PNG ed eventi collegati",
+        "discuss": "Discussione su ogni voce",
+        "print": "Un manuale da stampare"
+      },
+      "notes": {
+        "everyoneReadsAll": "tutti leggono tutto",
+        "channelPerSecret": "un canale per segreto",
+        "notPerParagraph": "non per paragrafo",
+        "perItem": "per Documento, Nota e Commento",
+        "copyPaste": "si copia e incolla",
+        "rewrite": "si riscrive altrove",
+        "markedRevealed": "segnato Rivelato a chi lo riceve",
+        "lostScrolling": "si perde scorrendo",
+        "mentionsMaps": "menzioni e mappe",
+        "farFromNotes": "lontana dalle note",
+        "inCharacter": "anche in personaggio",
+        "fourStyles": "PDF in quattro stili"
+      },
+      "cards": {
+        "doc": "Tutti leggono tutto: un segreto vuol dire un file a parte, e rivelarlo vuol dire copiarlo.",
+        "chat": "Un canale per ogni segreto, e le informazioni si perdono scorrendo.",
+        "wiki": "Permessi per pagina, non per paragrafo, e nessun modo di rivelare al momento giusto.",
+        "us": "Visibilità per Documento, Nota e Commento; il Master rivela; tutto collegato da menzioni e mappe; un PDF da stampare."
+      }
+    },
+    "cta": {
+      "title": "Inizia la tua campagna",
+      "text": "Crea una Stanza e invita il tuo gruppo con un link.",
+      "button": "Accedi e crea una Stanza"
+    }
   },
   "nav": {
     "menu": "Navigazione rapida",

@@ -1111,17 +1111,42 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
 - **Visitor top bar** (`PublicTopBar`): 32px logo from `/favicon.svg` and the
   app name (a link to `/`), `LanguageSelector`, a default "Accedi" button to
   `/login` (left out on `/login`). Signed in, the `AppHeader`.
-- **Landing** (ticket 85_2): one `Container size="lg"` column. Hero with no
-  logo: `h1` at 2.125rem (1.75rem below `sm`), the intro dimmed at most 620px,
-  "Prova la demo" (filled, a plain `<a href="/demo">`, since entering the Demo
-  is a full page load) and "Accedi" (default, to `/login`). Section titles in
-  the display font at `h4` size with a fine rule to the right. "Cosa puoi
-  fare": nine entries in a container grid (3 columns from 640px, else 2),
-  each a link to its Demo tour step with a 22px muted icon, the title in the
-  display font and one dimmed line (hidden below `sm`). "Come funziona": an
-  `ol` of three short steps in one row, numbered in the mono accent. A slim
-  bordered line "Vuoi iniziare la tua campagna?" with a small filled "Accedi",
-  then the footer with the privacy link. No provider buttons on the landing.
+- **Landing** (ticket #459, direction A "Archivio", replacing ticket 85_2's):
+  one `Container size="lg"` column. **Hero** on two columns
+  (`.landing-hero-split`, one column below 62em): `h1` at 2.125rem (1.75rem
+  below `sm`), the intro dimmed at most 520px, "Prova la demo" (filled,
+  `size="md"`, a plain `<a href="/demo">`, the hero's only button) with
+  "Senza account. Niente viene salvato."; on the right the **live preview**
+  and a dimmed hint under it. Then three sections with a display-font `h4`
+  title and a fine rule: **"Per chi gioca"**, two equal columns
+  (`.landing-role`, crown and user icons) of four reasons numbered in the
+  mono accent (`.landing-step-number`, `ol.landing-role-list`); **"Invece
+  di…"**, a Mantine `Table` (`.landing-cmp`) of five needs against a shared
+  document, a group chat, a wiki and Ex Libris (column tinted 6% accent,
+  `.landing-us`), each cell an icon and a word (`.landing-mark-y` success,
+  `-n` muted, `-p` warning) with an optional dimmed line; below `sm` one
+  `.landing-slim` card per tool and one for Ex Libris instead (no product or
+  brand is named); **"Cosa puoi fare"**, the nine features as before, each a
+  link to its Demo tour step. One bordered strip "Inizia la tua campagna"
+  with "Accedi e crea una Stanza" (the page's only sign-in call besides the
+  top bar; its label wraps on a phone, `.landing-cta-button`), then the
+  footer with the privacy link. No provider buttons or provider names.
+- **Live preview** (`components/landing/LandingPreview`, lazy chunk; data from
+  `lib/demo/landingPreview.ts` over `demoData(language)`, Italian for `it`,
+  English otherwise): a bordered `.landing-preview` box. A bar
+  (`.landing-preview-bar`) with "Vedi come" and the Demo banner's
+  `SegmentedControl` (Master / Marco / Giulia, a radio group: arrows choose)
+  and a subtle "Ricomincia". The Document as the app lays it out: kicker,
+  name, subtitle, `VisibilityBadge`, Tags, the first two blocks of the
+  description and the Notes as `MarkdownText linked={false}` (mentions
+  colored, never links), the portrait (150px, hidden below `sm`). The Master
+  sees "Cosa nasconde" (Solo Master) with an orange light **Rivela**; a Player
+  doesn't see it at all and sees no Note badges. After Rivela the focus moves
+  to the Note's title; a Player then sees it with `RevealedBadge` and a 2px
+  accent rule (`.landing-preview-revealed`). A caption
+  (`.landing-preview-caption`, `role="status"`) says what changed. Nothing is
+  sent and Demo mode stays off; a reload starts over. With reduced motion the
+  preview has no transitions.
 - **Home** (ticket 85_1): `PageHeading` "Ciao, {name}" (no name: "La tua
   home"), description "Il taccuino condiviso delle tue campagne", actions
   "Prova la demo" (subtle gray, from `sm`) and "Crea Stanza" (filled, the

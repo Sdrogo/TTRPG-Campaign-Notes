@@ -85,8 +85,8 @@
     "signInFailed": "Die Anmeldung hat nicht geklappt. Bitte versuche es noch einmal."
   },
   "landing": {
-    "tagline": "Das gemeinsame Notizbuch deiner Kampagne",
-    "intro": "In Ex Libris schreibt eine Rollenspielgruppe ihre Kampagne gemeinsam: Orte, Charaktere, Ereignisse und Geheimnisse, jedes nur für die sichtbar, die davon wissen sollen.",
+    "tagline": "Schreibt die Kampagne gemeinsam. Jeder liest nur, was sein Charakter weiß.",
+    "intro": "Orte, NSC, Ereignisse und Geheimnisse in einem einzigen Raum. Der Master entscheidet, wer was sieht, und enthüllt den Rest, wenn die Geschichte es verlangt.",
     "signIn": "Anmelden",
     "tryDemo": "Demo ausprobieren",
     "seeInDemo": "In der Demo ansehen",
@@ -114,7 +114,7 @@
       },
       "export": {
         "title": "Export",
-        "short": "PDF in drei Stilen, JSON und Markdown."
+        "short": "PDF in vier Stilen, JSON und Markdown."
       },
       "sections": {
         "title": "Abschnitte und Startseite des Raums",
@@ -129,13 +129,113 @@
         "short": "Segment-Clocks, im Wettlauf oder abwechselnd."
       }
     },
-    "stepsTitle": "So funktioniert es",
-    "steps": {
-      "create": "Erstelle einen Raum für deine Kampagne.",
-      "invite": "Lade deine Player mit einem Link ein.",
-      "write": "Schreibt die Kampagne gemeinsam, jeder sieht, was er sehen soll."
+    "demoNote": "Ohne Konto. Nichts wird gespeichert.",
+    "preview": {
+      "label": "Vorschau der Demo",
+      "restart": "Von vorn",
+      "hint": "Ein Stück der Demo, direkt auf der Seite: Wechsle, wer zuschaut, und probiere das Enthüllen aus.",
+      "status": {
+        "master": "{{master}}, der Master, sieht alles, auch die Notiz „{{note}}“. Schau es dir als {{player}} an.",
+        "masterRevealed": "{{master}} hat „{{note}}“ enthüllt: Jetzt sieht sie der ganze Raum.",
+        "player": "{{player}} sieht das Dokument und „{{shared}}“ und weiß nicht, dass es „{{note}}“ gibt.",
+        "playerSame": "{{player}} sieht, was {{other}} sieht: „{{note}}“ ist nur für den Master.",
+        "playerRevealed": "{{player}} sieht jetzt „{{note}}“, markiert als {{revealed}}."
+      }
     },
-    "readyToStart": "Bereit, deine Kampagne zu beginnen?"
+    "roles": {
+      "title": "Für wen",
+      "master": {
+        "title": "Für den Master",
+        "lead": "Wer den Raum erstellt und die Fäden der Geschichte in der Hand hält.",
+        "secrets": {
+          "title": "Bereite Geheimnisse vor",
+          "text": "und enthülle sie, wenn die Geschichte es verlangt: dem ganzen Raum oder wem du willst."
+        },
+        "viewAs": {
+          "title": "Ansehen als Player",
+          "text": "vor dem Enthüllen: der Raum genau so, wie er ihn sieht."
+        },
+        "onePlace": {
+          "title": "Die ganze Kampagne an einem Ort",
+          "text": "NSC, Orte, Karten, Uhren und Session 0."
+        },
+        "print": {
+          "title": "Drucke sie wie ein Regelbuch",
+          "text": "ein PDF des Raums in vier Stilen."
+        }
+      },
+      "player": {
+        "title": "Für die Player",
+        "lead": "Wer mit einer Einladung beitritt und die Geschichte Stück für Stück entdeckt.",
+        "notes": {
+          "title": "Deine Notizen, deine Theorien",
+          "text": "privat, mit dem Master geteilt oder mit wem du willst."
+        },
+        "discuss": {
+          "title": "Diskutiere jedes Dokument",
+          "text": "auch in der Rolle, mit Antworten und Reaktionen."
+        },
+        "find": {
+          "title": "Finde alles wieder",
+          "text": "Suche, Raumindex, Karten und Erwähnungen."
+        },
+        "invite": {
+          "title": "Eine Einladung genügt",
+          "text": "ein Link von deinem Master, und du meldest dich mit einem Konto an, das du schon hast."
+        }
+      }
+    },
+    "compare": {
+      "title": "Statt…",
+      "need": "Was du brauchst",
+      "insteadOf": "Statt",
+      "tools": {
+        "doc": "Ein geteiltes Dokument",
+        "chat": "Ein Gruppenchat",
+        "wiki": "Ein Wiki"
+      },
+      "marks": {
+        "yes": "Ja",
+        "no": "Nein",
+        "byHand": "Von Hand",
+        "perPage": "Pro Seite",
+        "partly": "Teilweise",
+        "linksByHand": "Links von Hand",
+        "inMargin": "Am Rand"
+      },
+      "rows": {
+        "see": "Jeder sieht nur, was sein Charakter weiß",
+        "reveal": "Der Master enthüllt im richtigen Moment",
+        "linked": "Orte, NSC und Ereignisse verknüpft",
+        "discuss": "Eine Diskussion zu jedem Eintrag",
+        "print": "Ein Regelbuch zum Drucken"
+      },
+      "notes": {
+        "everyoneReadsAll": "alle lesen alles",
+        "channelPerSecret": "ein Kanal pro Geheimnis",
+        "notPerParagraph": "nicht pro Absatz",
+        "perItem": "pro Dokument, Notiz und Kommentar",
+        "copyPaste": "kopieren und einfügen",
+        "rewrite": "woanders neu geschrieben",
+        "markedRevealed": "für den Empfänger als Enthüllt markiert",
+        "lostScrolling": "geht beim Scrollen verloren",
+        "mentionsMaps": "Erwähnungen und Karten",
+        "farFromNotes": "getrennt von den Notizen",
+        "inCharacter": "auch in der Rolle",
+        "fourStyles": "PDF in vier Stilen"
+      },
+      "cards": {
+        "doc": "Alle lesen alles: Ein Geheimnis heißt eine eigene Datei, und es zu enthüllen heißt, es zu kopieren.",
+        "chat": "Ein Kanal pro Geheimnis, und Informationen gehen beim Scrollen verloren.",
+        "wiki": "Rechte pro Seite, nicht pro Absatz, und keine Möglichkeit, im richtigen Moment zu enthüllen.",
+        "us": "Sichtbarkeit pro Dokument, Notiz und Kommentar; der Master enthüllt; alles verknüpft durch Erwähnungen und Karten; ein PDF zum Drucken."
+      }
+    },
+    "cta": {
+      "title": "Starte deine Kampagne",
+      "text": "Erstelle einen Raum und lade deine Gruppe mit einem Link ein.",
+      "button": "Anmelden und Raum erstellen"
+    }
   },
   "nav": {
     "menu": "Schnellnavigation",

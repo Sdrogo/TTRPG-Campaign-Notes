@@ -85,8 +85,8 @@
     "signInFailed": "La connexion n'a pas abouti. Réessaie."
   },
   "landing": {
-    "tagline": "Le carnet partagé de ta campagne",
-    "intro": "Ex Libris, c'est l'endroit où un groupe de jeu de rôle écrit sa campagne ensemble : lieux, personnages, événements et secrets, chacun visible seulement par ceux qui doivent le connaître.",
+    "tagline": "Écrivez la campagne ensemble. Chacun ne lit que ce que son personnage sait.",
+    "intro": "Lieux, PNJ, événements et secrets dans une seule Salle. Le Master décide qui voit quoi, et révèle le reste quand l’histoire le demande.",
     "signIn": "Se connecter",
     "tryDemo": "Essayer la démo",
     "seeInDemo": "Voir dans la démo",
@@ -114,7 +114,7 @@
       },
       "export": {
         "title": "Export",
-        "short": "PDF en trois styles, JSON et Markdown."
+        "short": "PDF en quatre styles, JSON et Markdown."
       },
       "sections": {
         "title": "Sections et accueil de la Salle",
@@ -129,13 +129,113 @@
         "short": "Clocks à segments, en course ou à tour de rôle."
       }
     },
-    "stepsTitle": "Comment ça marche",
-    "steps": {
-      "create": "Crée une Salle pour ta campagne.",
-      "invite": "Invite tes Player avec un lien.",
-      "write": "Écrivez la campagne ensemble, chacun voit ce qu'il doit voir."
+    "demoNote": "Sans compte. Rien n’est enregistré.",
+    "preview": {
+      "label": "Aperçu de la Démo",
+      "restart": "Recommencer",
+      "hint": "Un morceau de la Démo, ici sur la page : change qui regarde et essaie de révéler.",
+      "status": {
+        "master": "{{master}}, le Master, voit tout, y compris la Note « {{note}} ». Essaie de regarder en tant que {{player}}.",
+        "masterRevealed": "{{master}} a révélé « {{note}} » : toute la Salle la voit maintenant.",
+        "player": "{{player}} voit le Document et « {{shared}} », et ne sait pas que « {{note}} » existe.",
+        "playerSame": "{{player}} voit ce que voit {{other}} : « {{note}} » est réservée au Master.",
+        "playerRevealed": "{{player}} voit maintenant « {{note}} », marquée {{revealed}}."
+      }
     },
-    "readyToStart": "Envie de commencer votre campagne ?"
+    "roles": {
+      "title": "Pour qui",
+      "master": {
+        "title": "Pour le Master",
+        "lead": "Celui qui crée la Salle et tient les fils de l’histoire.",
+        "secrets": {
+          "title": "Prépare les secrets",
+          "text": "et révèle-les quand l’histoire le demande : à toute la Salle ou à qui tu veux."
+        },
+        "viewAs": {
+          "title": "Voir en tant que Player",
+          "text": "avant de révéler : la Salle exactement comme il la voit."
+        },
+        "onePlace": {
+          "title": "Toute la campagne au même endroit",
+          "text": "PNJ, lieux, cartes, Horloges et Session 0."
+        },
+        "print": {
+          "title": "Imprime-la comme un manuel",
+          "text": "un PDF de la Salle en quatre styles."
+        }
+      },
+      "player": {
+        "title": "Pour les Players",
+        "lead": "Ceux qui entrent avec une invitation et découvrent l’histoire petit à petit.",
+        "notes": {
+          "title": "Tes notes, tes théories",
+          "text": "privées, partagées avec le Master ou avec qui tu veux."
+        },
+        "discuss": {
+          "title": "Discute de chaque Document",
+          "text": "même en personnage, avec réponses et réactions."
+        },
+        "find": {
+          "title": "Retrouve tout",
+          "text": "recherche, Index de la Salle, cartes et mentions."
+        },
+        "invite": {
+          "title": "Une invitation suffit",
+          "text": "un lien de ton Master, et tu te connectes avec un compte que tu as déjà."
+        }
+      }
+    },
+    "compare": {
+      "title": "Au lieu de…",
+      "need": "Ce qu’il faut",
+      "insteadOf": "Au lieu de",
+      "tools": {
+        "doc": "Un document partagé",
+        "chat": "Un chat de groupe",
+        "wiki": "Un wiki"
+      },
+      "marks": {
+        "yes": "Oui",
+        "no": "Non",
+        "byHand": "À la main",
+        "perPage": "Par page",
+        "partly": "En partie",
+        "linksByHand": "Liens à la main",
+        "inMargin": "En marge"
+      },
+      "rows": {
+        "see": "Chacun ne voit que ce que son personnage sait",
+        "reveal": "Le Master révèle au bon moment",
+        "linked": "Lieux, PNJ et événements liés",
+        "discuss": "Une discussion sur chaque entrée",
+        "print": "Un manuel à imprimer"
+      },
+      "notes": {
+        "everyoneReadsAll": "tout le monde lit tout",
+        "channelPerSecret": "un canal par secret",
+        "notPerParagraph": "pas par paragraphe",
+        "perItem": "par Document, Note et Commentaire",
+        "copyPaste": "copier-coller",
+        "rewrite": "réécrit ailleurs",
+        "markedRevealed": "marqué Révélé pour qui le reçoit",
+        "lostScrolling": "perdu en faisant défiler",
+        "mentionsMaps": "mentions et cartes",
+        "farFromNotes": "loin des notes",
+        "inCharacter": "même en personnage",
+        "fourStyles": "PDF en quatre styles"
+      },
+      "cards": {
+        "doc": "Tout le monde lit tout : un secret, c’est un fichier à part, et le révéler, c’est le copier.",
+        "chat": "Un canal par secret, et les informations se perdent en faisant défiler.",
+        "wiki": "Des droits par page, pas par paragraphe, et aucun moyen de révéler au bon moment.",
+        "us": "Visibilité par Document, Note et Commentaire ; le Master révèle ; tout lié par mentions et cartes ; un PDF à imprimer."
+      }
+    },
+    "cta": {
+      "title": "Lance ta campagne",
+      "text": "Crée une Salle et invite ton groupe avec un lien.",
+      "button": "Se connecter et créer une Salle"
+    }
   },
   "nav": {
     "menu": "Navigation rapide",
