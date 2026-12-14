@@ -40,6 +40,7 @@ Mantine theme is built from these).
 | Error                | `--state-error`      | `#dc2626` |
 | Success              | `--state-success`    | `#4f9c6c` |
 | Warning (Reveal / destructive‑adjacent actions) | `--state-warning` | `#c2820a` |
+| Master's spotlight (ticket #450) | `--accent-spotlight` | `#e0b25a` |
 
 Notes:
 - `--accent-primary` is reserved for interactive elements (links,
@@ -731,6 +732,45 @@ onboarding at 32px+. Since spec 49 no UI icon is under 16px; the only
 exception is a Badge's left/right section, at 14px. Icon color always follows `--text-muted` at
 rest and `--accent-primary` on hover/active — never a hardcoded
 color per icon.
+
+## Bookmarks (#450)
+
+- **Colour**: `--accent-spotlight` (`#e0b25a`, gold) is only for the Master's
+  spotlight: the "Spotlighted by the Master" group heading and star, the "new"
+  dot. Contrast 9.4:1 on `--bg-surface`, 8.8:1 on `--bg-raised`, 10.0:1 on
+  `--bg-base`. Never on buttons or links, which stay `--accent-primary`.
+- **Top bar** (design v1, placement A): `BookmarksButton` right of Search on
+  every Room page (`data-tour="bookmarks"`), `light` accent while open; Ctrl B
+  / ⌘ B toggles it, except in a text field or the editor (Ctrl B is bold there).
+- **Panel** (`BookmarksPanel`): a Drawer from the right, 340 px, full screen
+  below 48em. Header: icon, "Bookmarks", "Reorder" (a "Done" button while on),
+  close. Sections: the spotlight group first (only when not empty, gold, a
+  star, no menu), the member's groups in their order (shown even when empty),
+  then "No group" (always). A heading folds its section and has the count;
+  a real group's ⋯ menu renames (inline field, Enter/Esc/×), moves up/down and
+  deletes after a confirm Modal saying its bookmarks stay, with no group.
+  "New group" at the end. Loading: skeleton rows; error: a `danger` Alert with
+  "Try again"; empty: `EmptyState`.
+- **Row** (`BookmarkRow`): drag handle, the favourite image as a 26 px
+  thumbnail only when there is one, the name (one line, ellipsis; bold with an
+  inset accent bar when it is the open Document, `aria-current="page"`), the
+  gold "new" dot, the first Tag in muted text, then ⋯. The row is a link that
+  closes the panel. ⋯ has Move up / Move down, one entry per other group, "No
+  group", "New group…" (names a group, then moves the bookmark into it) and
+  "Remove" in `danger`; on a phone the same entries open in a bottom Drawer.
+- **Drag** (`@dnd-kit/sortable`, same `SortableItem`/`DragHandle` as the
+  landing): on a mouse, rows drag at once by their handle (5 px); on a touch
+  screen only in "Reorder" mode, where the rows stop being links, the ⋯ menus
+  hide and the handles grow to 40 px. Dropping on a heading puts it last in
+  that section; a bookmark the Master didn't spotlight can't go into the
+  spotlight group. Moves show at once and go back if the request fails.
+- **Document page and cards**: `BookmarkButton` (a bookmark icon, filled and
+  accent when on) right of the Document's name and on each Documents card;
+  hidden under View as. The Master also gets `SpotlightButton` (a star) that
+  opens `SpotlightModal`: "All Players" / "Choose Players" (SegmentedControl),
+  one row per Player with avatar, name and their Character, or an eye-slash
+  "doesn't see it yet"; a `--state-warning` note names who can't see it yet
+  (it appears once they can). The toast says for how many Players.
 
 ## Glossary (spec 79)
 

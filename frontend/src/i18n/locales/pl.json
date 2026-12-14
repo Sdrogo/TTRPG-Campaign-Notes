@@ -211,6 +211,10 @@
         "title": "Szukaj",
         "body": "Przeszukuj każdy Dokument, Notatkę i Komentarz, które widzisz. Ctrl K otwiera wyszukiwarkę w dowolnym miejscu Pokoju."
       },
+      "bookmarks": {
+        "title": "Zakładki",
+        "body": "Zakładka obok nazwy Dokumentu dodaje go do listy szybkiego dostępu, którą otwierasz stąd (lub skrótem Ctrl B) na każdej stronie Pokoju. Układaj ją w grupy; Master może wyróżnić Dokument dla Playerów."
+      },
       "freeMap": {
         "title": "Wolne tablice",
         "body": "Karty Dokumentów i strzałki na wolnej tablicy, by śledzić, kto czego chce. Strzałki między tymi samymi dwiema kartami rozchodzą się łukiem. Master może pozwolić rysować także Playerom."
@@ -1324,7 +1328,7 @@
       },
       "data": {
         "title": "Jakie dane przetwarzamy",
-        "body": "Tylko te, które są potrzebne do działania aplikacji:\n\n- Dane logowania od wybranego dostawcy (Google, Discord lub GitHub): identyfikator konta, twój adres e-mail, twoje imię i obraz, skopiowane tylko raz jako domyślna nazwa i awatar profilu. Aplikacja nie używa haseł.\n- Twoje sesje logowania: kiedy każda się zaczęła i kiedy wygasa, oraz opis, który twoja przeglądarka wysyła o sobie (przeglądarka i system operacyjny).\n- Klucze dla aplikacji i botów, które tworzysz na stronie Konto: nazwa, pierwsze znaki oraz kiedy każdy został utworzony, ostatnio użyty lub unieważniony. Sam klucz nie jest przechowywany.\n- Twój profil i ustawienia: wyświetlana nazwa, zaimki, opis, awatar i paleta wybrana w „Kolory map”, które możesz w każdej chwili zmienić na stronie Konto.\n- To, co piszesz i wgrywasz w pokojach: dokumenty, notatki, komentarze, reakcje, mapy, hasła słownika, zegary, karteczki, odpowiedzi i głosy w ankietach Sesji 0, obrazy i załączniki PDF, wraz z informacją, kto je utworzył i kiedy.\n- Twoi znajomi, zaproszenia do znajomych i twój kod znajomego oraz zaproszenia do pokoi, które wysyłasz lub otrzymujesz.\n- Dane użytkowe: kiedy ostatnio otwarto każdy dokument, historia zmian dokumentów i rejestr każdego pokoju zmian ról i widoczności.\n- Dane techniczne, które serwery zapisują, aby świadczyć i chronić usługę: dla każdego żądania godzina, żądany adres i twoja przeglądarka, a twój adres IP jest skracany (bez ostatniej części) przed zapisaniem. Kody logowania, zaproszeń i znajomych, pliki cookie i klucze dostępu do plików są w tych zapisach zamaskowane. Aplikacja liczy też żądania i błędy na godzinę, bez żadnego identyfikatora użytkownika."
+        "body": "Tylko te, które są potrzebne do działania aplikacji:\n\n- Dane logowania od wybranego dostawcy (Google, Discord lub GitHub): identyfikator konta, twój adres e-mail, twoje imię i obraz, skopiowane tylko raz jako domyślna nazwa i awatar profilu. Aplikacja nie używa haseł.\n- Twoje sesje logowania: kiedy każda się zaczęła i kiedy wygasa, oraz opis, który twoja przeglądarka wysyła o sobie (przeglądarka i system operacyjny).\n- Klucze dla aplikacji i botów, które tworzysz na stronie Konto: nazwa, pierwsze znaki oraz kiedy każdy został utworzony, ostatnio użyty lub unieważniony. Sam klucz nie jest przechowywany.\n- Twój profil i ustawienia: wyświetlana nazwa, zaimki, opis, awatar i paleta wybrana w „Kolory map”, które możesz w każdej chwili zmienić na stronie Konto.\n- To, co piszesz i wgrywasz w pokojach: dokumenty, notatki, komentarze, reakcje, mapy, hasła słownika, zegary, karteczki, odpowiedzi i głosy w ankietach Sesji 0, obrazy i załączniki PDF, wraz z informacją, kto je utworzył i kiedy.\n- Twoje zakładki w każdym Pokoju i ich grupy, które widzisz tylko ty (Master widzi jedynie, dla kogo wyróżnił Dokument).\n- Twoi znajomi, zaproszenia do znajomych i twój kod znajomego oraz zaproszenia do pokoi, które wysyłasz lub otrzymujesz.\n- Dane użytkowe: kiedy ostatnio otwarto każdy dokument, historia zmian dokumentów i rejestr każdego pokoju zmian ról i widoczności.\n- Dane techniczne, które serwery zapisują, aby świadczyć i chronić usługę: dla każdego żądania godzina, żądany adres i twoja przeglądarka, a twój adres IP jest skracany (bez ostatniej części) przed zapisaniem. Kody logowania, zaproszeń i znajomych, pliki cookie i klucze dostępu do plików są w tych zapisach zamaskowane. Aplikacja liczy też żądania i błędy na godzinę, bez żadnego identyfikatora użytkownika."
       },
       "purposes": {
         "title": "Po co i na jakiej podstawie prawnej",
@@ -2589,5 +2593,65 @@
     "conflictsTitle": "Pola zmienione przez was oboje",
     "conflictsBody": "Tu została wersja drugiego zapisu: {{list}}. Skopiuj swój tekst, jeśli chcesz odzyskać jego część.",
     "noteNamed": "Notatka „{{title}}”"
+  },
+  "bookmarks": {
+    "title": "Zakładki",
+    "openWithShortcut": "Zakładki ({{shortcut}})",
+    "spotlightGroup": "Wyróżnione przez Mastera",
+    "ungrouped": "Bez grupy",
+    "count_one": "{{count}} zakładka",
+    "count_few": "{{count}} zakładki",
+    "count_many": "{{count}} zakładek",
+    "count_other": "{{count}} zakładki",
+    "isNew": "Nowe",
+    "loading": "Wczytywanie zakładek",
+    "empty": "Brak zakładek",
+    "emptyHint": "Użyj zakładki na Dokumencie, aby znaleźć go tutaj z każdej strony Pokoju.",
+    "loadFailed": "Nie udało się wczytać zakładek.",
+    "retry": "Spróbuj ponownie",
+    "reorder": "Zmień kolejność",
+    "done": "Gotowe",
+    "drag": "Przeciągnij „{{name}}”",
+    "dragInstructions": "Aby przenieść zakładkę, naciśnij Spację, potem strzałki; Spacja, aby upuścić, Esc, aby anulować.",
+    "rowActions": "Działania dla „{{name}}”",
+    "moveUp": "Przesuń w górę",
+    "moveDown": "Przesuń w dół",
+    "moveToGroup": "Przenieś do grupy",
+    "newGroup": "Nowa grupa",
+    "newGroupEllipsis": "Nowa grupa…",
+    "newGroupName": "Nazwa nowej grupy",
+    "add": "Dodaj do zakładek",
+    "remove": "Usuń z zakładek",
+    "group": {
+      "actions": "Działania dla grupy „{{name}}”",
+      "rename": "Zmień nazwę",
+      "renameLabel": "Nowa nazwa grupy",
+      "delete": "Usuń grupę",
+      "deleteTitle": "Usunąć grupę „{{name}}”?",
+      "deleteBody_one": "Zakładka zostaje, bez grupy.",
+      "deleteBody_few": "{{count}} zakładki zostają, bez grupy.",
+      "deleteBody_many": "{{count}} zakładek zostaje, bez grupy.",
+      "deleteBody_other": "Zakładki ({{count}}) zostają, bez grupy.",
+      "deleteEmpty": "Grupa jest pusta."
+    },
+    "spotlight": {
+      "action": "Wyróżnij",
+      "title": "Wyróżnij",
+      "intro": "„{{name}}” pojawi się w zakładkach wybranych Playerów, w grupie „Wyróżnione przez Mastera”. Potem każdy robi z tym, co chce.",
+      "all": "Wszyscy Playerzy",
+      "choose": "Wybierz Playerów",
+      "notYet": "jeszcze tego nie widzi",
+      "waiting_one": "{{names}} nie widzi jeszcze tego Dokumentu: zakładka pojawi się, gdy będzie to możliwe, nic wcześniej nie ujawniając.",
+      "waiting_few": "{{names}} nie widzą jeszcze tego Dokumentu: zakładka pojawi się, gdy będzie to możliwe, nic wcześniej nie ujawniając.",
+      "waiting_many": "{{names}} nie widzą jeszcze tego Dokumentu: zakładka pojawi się, gdy będzie to możliwe, nic wcześniej nie ujawniając.",
+      "waiting_other": "{{names}} nie widzą jeszcze tego Dokumentu: zakładka pojawi się, gdy będzie to możliwe, nic wcześniej nie ujawniając.",
+      "noPlayers": "W Pokoju nie ma Playerów.",
+      "loadFailed": "Nie udało się wczytać Playerów.",
+      "confirm": "Wyróżnij",
+      "done_one": "Wyróżniono dla {{count}} Playera",
+      "done_few": "Wyróżniono dla {{count}} Playerów",
+      "done_many": "Wyróżniono dla {{count}} Playerów",
+      "done_other": "Wyróżniono dla {{count}} Playera"
+    }
   }
 }

@@ -1,0 +1,247 @@
+import { waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiFetch } from '../../lib/apiClient';
+import type { RoomEvent } from '../../lib/roomEvents';
+import { useRoomEvents } from '../../hooks/useRoomEvents';
+import { renderHookWithProviders } from '../utils';
+import {
+  useAddBookmark,
+  useBookmarkEvents,
+  useBookmarks,
+  useCreateBookmarkGroup,
+  useDeleteBookmarkGroup,
+  useMoveBookmark,
+  useOrderBookmarkGroups,
+  useRemoveBookmark,
+  useRenameBookmarkGroup,
+  useSpotlightDocument,
+  useSpotlightPlayers,
+} from '../../hooks/useBookmarks';
+import type { Bookmarks } from '../../types/bookmark';
+
+vi.mock('../../lib/apiClient', () => ({ apiFetch: vi.fn() }));
+vi.mock('../../hooks/useRoomEvents', () => ({ useRoomEvents: vi.fn(() => 'open') }));
+
+const fetchMock = vi.mocked(apiFetch);
+const eventsMock = vi.mocked(useRoomEvents);
+const KEY = ['rooms', 'room-1', 'bookmarks'];
+
+/** The backend's wire shape (`BookmarksResponse`). */
+function raw(bookmarks: { id: string; group_id?: string | null; in_spotlight?: boolean }[], groups = [{ id: 'g1', name: 'Cast' }]) {
+  return {
+    groups,
+    bookmarks: bookmarks.map((b) => ({
+      id: b.id,
+      document_id: `doc-${b.id}`,
+      group_id: b.group_id ?? null,
+      in_spotlight: b.in_spotlight ?? false,
+      is_new: b.in_spotlight ?? false,
+      name: `Name ${b.id}`,
+      subtitle: null,
+      tag_ids: ['t1'],
+      image_url: b.id === 'b1' ? 'https://img.test/b1.webp' : null,
+    })),
+  };
+}
+
+const LIST: Bookmarks = {
+  groups: [{ id: 'g1', name: 'Cast' }],
+  bookmarks: ['b1', 'b2', 'b3'].map((id) => ({
+    id,
+    documentId: `doc-${id}`,
+    groupId: null,
+    inSpotlight: false,
+    isNew: false,
+    name: `Name ${id}`,
+    subtitle: null,
+    tagIds: ['t1'],
+    imageUrl: id === 'b1' ? 'https://img.test/b1.webp' : null,
+  })),
+};
+
+/** A write hook beside a disabled reader of the list, which keeps the cached list alive as the panel does. */
+function renderWithList<T>(hook: () => T) {
+  return renderHookWithProviders(() => ({ hook: hook(), list: useBookmarks('room-1', false) }));
+}
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  eventsMock.mockClear();
+});
+
+describe('useBookmarks', () => {
+  it("reads the caller's list and maps it from the wire shape", async () => {
+    fetchMock.mockResolvedValue(raw([{ id: 'b1', in_spotlight: true }, { id: 'b2', group_id: 'g1' }]));
+    const { result } = renderHookWithProviders(() => useBookmarks('room-1', true));
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/bookmarks');
+    expect(result.current.data).toEqual({
+      groups: [{ id: 'g1', name: 'Cast' }],
+      bookmarks: [
+        { id: 'b1', documentId: 'doc-b1', groupId: null, inSpotlight: true, isNew: true, name: 'Name b1', subtitle: null, tagIds: ['t1'], imageUrl: 'https://img.test/b1.webp' },
+        { id: 'b2', documentId: 'doc-b2', groupId: 'g1', inSpotlight: false, isNew: false, name: 'Name b2', subtitle: null, tagIds: ['t1'], imageUrl: null },
+      ],
+    });
+  });
+
+  it('does not read while disabled', () => {
+    renderHookWithProviders(() => useBookmarks('room-1', false));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+// AC13: a Reveal or a visibility change arrives as a `document` event, and is
+// how a hidden bookmark comes back in an open tab.
+describe('useBookmarkEvents', () => {
+  it('reads the list again on `bookmarks` and `document` events and after a reopen, not on others', () => {
+    const { queryClient } = renderHookWithProviders(() => useBookmarkEvents('room-1'));
+    const [roomId, onEvent, onReopen] = eventsMock.mock.calls[0];
+    expect(roomId).toBe('room-1');
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    const event = (topic: RoomEvent['topic']) => onEvent({ topic, kind: 'changed', id: null, revision: null });
+
+    event('clock');
+    event('comments');
+    expect(invalidate).not.toHaveBeenCalled();
+    event('bookmarks');
+    event('document');
+    onReopen();
+    expect(invalidate).toHaveBeenCalledTimes(3);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: KEY });
+  });
+});
+
+describe('the writes that answer with the list', () => {
+  it('adds a bookmark and stores the answer', async () => {
+    fetchMock.mockResolvedValue(raw([{ id: 'b1' }]));
+    const { result, queryClient } = renderWithList(() => useAddBookmark('room-1'));
+    await result.current.hook.mutateAsync('doc-b1');
+
+    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/bookmarks', { method: 'POST', json: { document_id: 'doc-b1' } });
+    expect(queryClient.getQueryData<Bookmarks>(KEY)?.bookmarks.map((b) => b.id)).toEqual(['b1']);
+  });
+
+  it('creates and renames a group', async () => {
+    fetchMock.mockResolvedValue(raw([], [{ id: 'g2', name: 'Piste' }]));
+    const create = renderWithList(() => useCreateBookmarkGroup('room-1'));
+    await create.result.current.hook.mutateAsync('Piste');
+    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/bookmarks/groups', { method: 'POST', json: { name: 'Piste' } });
+    expect(create.queryClient.getQueryData<Bookmarks>(KEY)?.groups).toEqual([{ id: 'g2', name: 'Piste' }]);
+
+    const rename = renderWithList(() => useRenameBookmarkGroup('room-1'));
+    await rename.result.current.hook.mutateAsync({ groupId: 'g2', name: 'Indizi' });
+    expect(fetchMock).toHaveBeenLastCalledWith('/rooms/room-1/bookmarks/groups/g2', { method: 'PATCH', json: { name: 'Indizi' } });
+  });
+});
+
+describe('useMoveBookmark', () => {
+  it('sends the place and the bookmark to go before, then stores the answer', async () => {
+    fetchMock.mockResolvedValue(raw([{ id: 'b2', in_spotlight: true }]));
+    const { result, queryClient } = renderWithList(() => useMoveBookmark('room-1'));
+    await result.current.hook.mutateAsync({ bookmarkId: 'b2', place: { groupId: null, spotlight: true }, beforeId: 'b1' });
+
+    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/bookmarks/b2', {
+      method: 'PATCH',
+      json: { group_id: null, in_spotlight: true, before_id: 'b1' },
+    });
+    expect(queryClient.getQueryData<Bookmarks>(KEY)?.bookmarks[0].inSpotlight).toBe(true);
+  });
+
+  // A drop must not jump back while the request runs.
+  it('shows the move at once, and puts the list back if it fails', async () => {
+    let fail: (error: Error) => void = () => {};
+    fetchMock.mockReturnValueOnce(new Promise((_resolve, reject) => (fail = reject)));
+    const { result, queryClient } = renderWithList(() => useMoveBookmark('room-1'));
+    queryClient.setQueryData(KEY, LIST);
+
+    result.current.hook.mutate({ bookmarkId: 'b3', place: { groupId: 'g1', spotlight: false }, beforeId: null });
+    await waitFor(() =>
+      expect(queryClient.getQueryData<Bookmarks>(KEY)?.bookmarks.map((b) => `${b.groupId}/${b.id}`)).toEqual(['g1/b3', 'null/b1', 'null/b2']),
+    );
+    fetchMock.mockResolvedValue(raw([{ id: 'b1' }, { id: 'b2' }, { id: 'b3' }]));
+    fail(new Error('boom'));
+    await waitFor(() => expect(result.current.hook.isError).toBe(true));
+    expect(queryClient.getQueryData<Bookmarks>(KEY)?.bookmarks.map((b) => b.id)).toEqual(['b1', 'b2', 'b3']);
+  });
+
+  it('sends the move even with nothing cached yet', async () => {
+    fetchMock.mockRejectedValue(new Error('boom'));
+    const { result, queryClient } = renderWithList(() => useMoveBookmark('room-1'));
+    await expect(result.current.hook.mutateAsync({ bookmarkId: 'b1', place: { groupId: null, spotlight: false }, beforeId: null })).rejects.toThrow('boom');
+    expect(queryClient.getQueryData(KEY)).toBeUndefined();
+  });
+});
+
+describe('useRemoveBookmark', () => {
+  it('takes the bookmark out at once and reads the list again', async () => {
+    fetchMock.mockResolvedValueOnce(undefined).mockResolvedValue(raw([{ id: 'b2' }]));
+    const { result, queryClient } = renderWithList(() => useRemoveBookmark('room-1'));
+    queryClient.setQueryData(KEY, LIST);
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+
+    await result.current.hook.mutateAsync('b1');
+    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/bookmarks/b1', { method: 'DELETE' });
+    expect(queryClient.getQueryData<Bookmarks>(KEY)?.bookmarks.map((b) => b.id)).toEqual(['b2', 'b3']);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: KEY });
+  });
+
+  it('puts it back when the removal fails', async () => {
+    fetchMock.mockRejectedValue(new Error('boom'));
+    const { result, queryClient } = renderWithList(() => useRemoveBookmark('room-1'));
+    queryClient.setQueryData(KEY, LIST);
+
+    await expect(result.current.hook.mutateAsync('b1')).rejects.toThrow('boom');
+    expect(queryClient.getQueryData<Bookmarks>(KEY)?.bookmarks.map((b) => b.id)).toEqual(['b1', 'b2', 'b3']);
+  });
+});
+
+describe('the groups', () => {
+  it('orders the groups at once, then stores the answer; puts the order back on failure', async () => {
+    const two = { ...LIST, groups: [{ id: 'g1', name: 'Cast' }, { id: 'g2', name: 'Piste' }] };
+    fetchMock.mockResolvedValue(raw([], [{ id: 'g2', name: 'Piste' }, { id: 'g1', name: 'Cast' }]));
+    const { result, queryClient } = renderWithList(() => useOrderBookmarkGroups('room-1'));
+    queryClient.setQueryData(KEY, two);
+
+    await result.current.hook.mutateAsync(['g2', 'g1']);
+    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/bookmarks/groups/order', { method: 'PUT', json: { ids: ['g2', 'g1'] } });
+    expect(queryClient.getQueryData<Bookmarks>(KEY)?.groups.map((g) => g.id)).toEqual(['g2', 'g1']);
+
+    queryClient.setQueryData(KEY, two);
+    fetchMock.mockRejectedValueOnce(new Error('boom'));
+    await expect(result.current.hook.mutateAsync(['g2', 'g1'])).rejects.toThrow('boom');
+    expect(queryClient.getQueryData<Bookmarks>(KEY)?.groups.map((g) => g.id)).toEqual(['g1', 'g2']);
+  });
+
+  it('deletes a group and reads the list again', async () => {
+    fetchMock.mockResolvedValue(undefined);
+    const { result, queryClient } = renderWithList(() => useDeleteBookmarkGroup('room-1'));
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    await result.current.hook.mutateAsync('g1');
+
+    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/bookmarks/groups/g1', { method: 'DELETE' });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: KEY });
+  });
+});
+
+// UC-38, AC6: the Master's spotlight dialog.
+describe('the spotlight', () => {
+  it('reads the Players and whether they see the Document', async () => {
+    fetchMock.mockResolvedValue({ players: [{ user_id: 'p1', sees_document: false }] });
+    const { result } = renderHookWithProviders(() => useSpotlightPlayers('room-1', 'doc-1', true));
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/documents/doc-1/spotlight');
+    expect(result.current.data).toEqual([{ userId: 'p1', seesDocument: false }]);
+  });
+
+  it('spotlights for every Player (null) or the chosen ones, and resolves to whom', async () => {
+    fetchMock.mockResolvedValue({ user_ids: ['p1', 'p2'] });
+    const { result } = renderHookWithProviders(() => useSpotlightDocument('room-1', 'doc-1'));
+
+    await expect(result.current.mutateAsync(null)).resolves.toEqual(['p1', 'p2']);
+    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/documents/doc-1/spotlight', { method: 'POST', json: { user_ids: null } });
+    await result.current.mutateAsync(['p2']);
+    expect(fetchMock).toHaveBeenLastCalledWith('/rooms/room-1/documents/doc-1/spotlight', { method: 'POST', json: { user_ids: ['p2'] } });
+  });
+});
