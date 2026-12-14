@@ -12,7 +12,8 @@ import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from PIL import Image
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import bookmarks_repo
@@ -303,8 +304,11 @@ async def test_a_player_never_gets_a_bookmark_of_a_document_they_cant_see(
 ) -> None:
     names = ["Pubblico", "Master", "Privato", "Selettivo", "Concesso"]
     ids = {name: await _document(client, room, name) for name in names}
+    bookmark_ids = {}
     for name in names:
-        assert (await _add(client, room, room.player, ids[name])).status_code == 201
+        added = await _add(client, room, room.player, ids[name])
+        assert added.status_code == 201
+        bookmark_ids[name] = _id_of(added.json(), name)
 
     await _set_visibility(client, room, ids["Master"], "master")
     await _set_visibility(client, room, ids["Privato"], "private")
@@ -320,16 +324,39 @@ async def test_a_player_never_gets_a_bookmark_of_a_document_they_cant_see(
     assert [b["name"] for b in response.json()["bookmarks"]] == ["Pubblico", "Concesso"]
     for hidden in ("Master", "Privato", "Selettivo"):
         assert ids[hidden] not in response.text
-    # A hidden bookmark can't be moved, removed or used as a reference.
-    listing = response.json()
+    for hidden in ("Master", "Privato", "Selettivo"):
+        assert bookmark_ids[hidden] not in response.text
+    # The Master's own list holds none of the Player's bookmarks.
     stored = await client.get(f"{room.url}/bookmarks", headers=room.master.headers)
     assert stored.json()["bookmarks"] == []
-    shown_id = _id_of(listing, "Pubblico")
-    assert (
-        await _move(client, room, room.player, shown_id, before_id=str(uuid.uuid4()))
-    ).status_code == 422
+
+    # A hidden bookmark, by its real id, answers exactly like an id that
+    # doesn't exist (VR-07): same status, same body, whatever the call.
+    unknown = str(uuid.uuid4())
+    shown_id = bookmark_ids["Pubblico"]
+    missing_move = await _move(client, room, room.player, unknown)
+    missing_delete = await client.delete(
+        f"{room.url}/bookmarks/{unknown}", headers=room.player.headers
+    )
+    missing_before = await _move(client, room, room.player, shown_id, before_id=unknown)
+    assert (missing_move.status_code, missing_delete.status_code) == (404, 404)
+    assert missing_before.status_code == 422
+    for hidden in ("Master", "Privato", "Selettivo"):
+        hidden_id = bookmark_ids[hidden]
+        moved = await _move(client, room, room.player, hidden_id)
+        assert (moved.status_code, moved.json()) == (404, missing_move.json())
+        removed = await client.delete(
+            f"{room.url}/bookmarks/{hidden_id}", headers=room.player.headers
+        )
+        assert (removed.status_code, removed.json()) == (404, missing_delete.json())
+        before = await _move(client, room, room.player, shown_id, before_id=hidden_id)
+        assert (before.status_code, before.json()) == (422, missing_before.json())
     # Nor bookmarked anew.
     assert (await _add(client, room, room.player, ids["Master"])).status_code == 404
+    # None of those calls touched anything: once visible again, all are back.
+    for hidden in ("Master", "Privato", "Selettivo"):
+        await _set_visibility(client, room, ids[hidden], "room")
+    assert await _names(client, room, room.player) == names
 
 
 async def test_a_hidden_bookmark_comes_back_in_its_place(client: AsyncClient, room: _Room) -> None:
@@ -852,3 +879,57 @@ async def test_a_member_who_left_meanwhile_is_refused(
         assert (await _add(client, room, room.player, strahd)).status_code == 403
         assert (await _spotlight(client, room, strahd)).status_code == 422
     assert await _names(client, room, room.player) == []
+
+
+# --- Database guard (security review of PR #451) ------------------------------
+
+
+async def test_the_database_keeps_a_bookmarks_group_its_own(
+    client: AsyncClient, room: _Room, db_session: AsyncSession, make_token: Callable[..., str]
+) -> None:
+    strahd = await _document(client, room, "Strahd")
+    own = await _group(client, room, room.player, "Miei")
+    others = await _group(client, room, room.other, "Altrui")
+    elsewhere = await _new_room(client, make_token)
+    invite = (
+        await client.post(
+            f"{elsewhere.url}/invitations",
+            json={"role": "player"},
+            headers=elsewhere.master.headers,
+        )
+    ).json()
+    await client.post(f"/invitations/{invite['code']}/accept", headers=room.player.headers)
+    foreign = await _group(client, elsewhere, room.player, "Altrove")
+
+    def row(group_id: str) -> BookmarkRow:
+        return BookmarkRow(
+            id=uuid.uuid4(),
+            room_id=uuid.UUID(room.id),
+            user_id=uuid.UUID(room.player.id),
+            document_id=uuid.UUID(strahd),
+            group_id=uuid.UUID(group_id),
+            spotlight=False,
+            position=0,
+        )
+
+    # Another member's group, or the member's own group in another Room:
+    # refused by the composite foreign key, whatever the API checks.
+    for group_id in (others, foreign):
+        with pytest.raises(IntegrityError, match="fk_bookmarks_group_same_member"):
+            async with db_session.begin_nested():
+                db_session.add(row(group_id))
+                await db_session.flush()
+
+    # The member's own group is fine, and deleting it clears only the group.
+    bookmark = row(own)
+    db_session.add(bookmark)
+    await db_session.flush()
+    await db_session.execute(delete(BookmarkGroupRow).where(BookmarkGroupRow.id == uuid.UUID(own)))
+    stored = (
+        await db_session.execute(
+            select(BookmarkRow.group_id, BookmarkRow.user_id, BookmarkRow.room_id).where(
+                BookmarkRow.id == bookmark.id
+            )
+        )
+    ).one()
+    assert tuple(stored) == (None, uuid.UUID(room.player.id), uuid.UUID(room.id))

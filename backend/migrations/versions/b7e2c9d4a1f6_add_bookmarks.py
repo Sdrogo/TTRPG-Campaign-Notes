@@ -4,7 +4,8 @@ Ticket #450 (D-54, FR-D17): each member's bookmarks of a Room's Documents
 (`bookmarks`) and their own groups (`bookmark_groups`). A bookmark sits in
 the fixed "Spotlighted by the Master" group (`spotlight`), in one group, or
 in none, ordered by `position`; `spotlighted_at` is when a Master's spotlight
-added it. Both go with the Room; a bookmark goes with its Document, and a
+added it. A composite foreign key keeps a bookmark's group the same member's
+and Room's (security review of PR #451). Both go with the Room; a bookmark goes with its Document, and a
 group's deletion only ungroups its bookmarks. `user_id` has no foreign key,
 like every user reference: the API deletes the rows when the member leaves
 the Room, and `erase_personal_rows` when the account goes. Backend-only like
@@ -48,6 +49,7 @@ def upgrade() -> None:
         ),
         sa.ForeignKeyConstraint(["room_id"], ["rooms.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
+        sa.UniqueConstraint("id", "user_id", "room_id", name="uq_bookmark_groups_id_user_room"),
     )
     op.create_index("ix_bookmark_groups_room_id_user_id", "bookmark_groups", ["room_id", "user_id"])
     op.create_index(op.f("ix_bookmark_groups_user_id"), "bookmark_groups", ["user_id"])
@@ -72,7 +74,14 @@ def upgrade() -> None:
         ),
         sa.ForeignKeyConstraint(["room_id"], ["rooms.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["document_id"], ["documents.id"], ondelete="CASCADE"),
-        sa.ForeignKeyConstraint(["group_id"], ["bookmark_groups.id"], ondelete="SET NULL"),
+        # A bookmark's group is its own member's, in its Room; deleting the
+        # group clears only `group_id` (column list: Postgres 15+).
+        sa.ForeignKeyConstraint(
+            ["group_id", "user_id", "room_id"],
+            ["bookmark_groups.id", "bookmark_groups.user_id", "bookmark_groups.room_id"],
+            name="fk_bookmarks_group_same_member",
+            ondelete="SET NULL (group_id)",
+        ),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("user_id", "document_id", name="uq_bookmarks_user_document"),
     )
