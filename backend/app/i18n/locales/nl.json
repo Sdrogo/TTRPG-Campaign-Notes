@@ -446,6 +446,21 @@
       "tooMany": "Je kunt hoogstens {max} sleutels hebben: trek er eerst een in",
       "notFound": "Sleutel niet gevonden",
       "invalid": "Ongeldige of ingetrokken sleutel"
+    },
+    "bookmarks": {
+      "notFound": "Bladwijzer niet gevonden",
+      "groupNotFound": "Bladwijzergroep niet gevonden",
+      "groupNameRequired": "De groepsnaam is verplicht",
+      "groupNameTooLong": "Een groepsnaam mag hoogstens {max} tekens hebben",
+      "duplicateGroupName": "Je hebt al een groep met deze naam",
+      "tooManyGroups": "Je hebt de limiet van {max} groepen in deze Kamer bereikt",
+      "tooManyBookmarks": "Je hebt de limiet van {max} bladwijzers in deze Kamer bereikt",
+      "alreadyBookmarked": "Dit Document staat al in je bladwijzers",
+      "unknownGroup": "group_id moet een van je groepen in deze Kamer zijn",
+      "masterGroupFixed": "De groep ‘Uitgelicht door de Master’ kan niet worden hernoemd, gekleurd of verwijderd",
+      "invalidLayout": "De indeling moet elke groep en elke bladwijzer precies één keer bevatten",
+      "notHighlighter": "Alleen de Master kan een Document uitlichten",
+      "invalidHighlightTarget": "user_ids mag alleen Spelers van de Kamer bevatten die dit Document zien"
     }
   },
   "pdf": {

@@ -10,13 +10,14 @@ import { AccountButton } from './account/AccountButton';
 import { LanguageSelector } from './LanguageSelector';
 import { QuickNavMenu } from './QuickNavMenu';
 import { SearchButton } from './search/SearchButton';
+import { BookmarksButton } from './bookmarks/BookmarksButton';
 import { useTranslation } from 'react-i18next';
 import { LabeledActionIcon } from './LabeledActionIcon';
 import { useHierarchicalBack } from '../hooks/useHierarchicalBack';
 
 interface AppHeaderProps {
   /** Given on a Room-scoped page, this shows the Room's search (spec 21).
-   *  Omitted elsewhere (the Rooms list, the Account page), where there is no
+   *  and the bookmarks (ticket 90). Omitted elsewhere (the Rooms list, the Account page), where there is no
    *  Room to search. The Room's Index is a tab on the page's left edge
    *  (`RoomIndex`, rendered by `PageLayout`, spec 44), not in this bar. */
   roomId?: string;
@@ -36,7 +37,7 @@ const HEADER_FIXED_AT = 80;
  * The top navigation bar shown on every signed-in page: the quick navigation
  * burger (spec 45) and the back arrow on the left; the app name (also a link
  * to the landing page) always at the exact center; on the right, on a Room
- * page, the search (spec 21), then the language flag and the account avatar
+ * page, the search (spec 21) and the bookmarks (ticket 90), then the language flag and the account avatar
  * (spec 09, spec 10). It is pinned to
  * the top of the page (`.app-header` in `index.css`), but slides away while
  * scrolling down and comes back as soon as the scroll turns up, so a phone
@@ -91,6 +92,7 @@ export function AppHeader({ roomId, backTo, backLabel }: AppHeaderProps) {
         </UnstyledButton>
         <Group gap="xs" wrap="nowrap" justify="flex-end">
           {roomId && <SearchButton roomId={roomId} />}
+          {roomId && <BookmarksButton roomId={roomId} />}
           <LanguageSelector />
           <AccountButton />
         </Group>

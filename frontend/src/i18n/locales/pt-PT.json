@@ -262,6 +262,10 @@
       "end": {
         "title": "Isto é o Ex Libris",
         "body": "Inicia sessão para criares a tua Sala, ou continua a explorar a demo."
+      },
+      "bookmarks": {
+        "title": "Marcadores",
+        "body": "Tem à mão os Documentos de que precisas: os marcadores juntam-nos aqui, também em grupos, a partir de qualquer página da Sala. Alt+B abre o painel."
       }
     },
     "chapterLabel": "Capítulos da visita",
@@ -1262,7 +1266,7 @@
       },
       "data": {
         "title": "Que dados tratamos",
-        "body": "Apenas os necessários para o funcionamento da app:\n\n- Dados de acesso do fornecedor que escolhes (Google, Discord ou GitHub): um identificador da conta, o teu endereço de email, o teu nome e a tua imagem, copiados uma única vez como nome e avatar predefinidos do perfil. A app não usa palavras-passe.\n- As tuas sessões de acesso: quando começou e quando expira cada uma, e a descrição que o teu navegador envia de si próprio (navegador e sistema operativo).\n- As chaves para apps e bots que cria na página Conta: nome, primeiros caracteres e quando cada uma foi criada, usada pela última vez ou revogada. A chave em si não é guardada.\n- O teu perfil e as tuas definições: nome a apresentar, pronomes, descrição, avatar e a paleta escolhida em «Cores dos mapas», que podes alterar em qualquer momento na página Conta.\n- O que escreves e carregas nas Salas: Documentos, Notas, Comentários, reações, mapas, entradas do Glossário, relógios, post-its, respostas e votos em sondagens da Sessão 0, imagens e anexos PDF, com quem os criou e quando.\n- Os teus Amigos, os pedidos de amizade e o teu código de amigo, e os convites para Salas que envias ou recebes.\n- Dados de utilização: quando abriste cada Documento pela última vez, o histórico de alterações dos Documentos e o registo de cada Sala das mudanças de papel e de visibilidade.\n- Dados técnicos que os servidores registam para prestar e proteger o serviço: em cada pedido, a hora, o endereço pedido e o teu navegador, com o teu endereço IP encurtado (sem a última parte) antes de ser escrito. Os códigos de acesso, de convite e de amigo, os cookies e as chaves de acesso aos ficheiros são ocultados nestes registos. A app também conta os pedidos e os erros por hora, sem qualquer identificador de utilizador."
+        "body": "Apenas os necessários para o funcionamento da app:\n\n- Dados de acesso do fornecedor que escolhes (Google, Discord ou GitHub): um identificador da conta, o teu endereço de email, o teu nome e a tua imagem, copiados uma única vez como nome e avatar predefinidos do perfil. A app não usa palavras-passe.\n- As tuas sessões de acesso: quando começou e quando expira cada uma, e a descrição que o teu navegador envia de si próprio (navegador e sistema operativo).\n- As chaves para apps e bots que cria na página Conta: nome, primeiros caracteres e quando cada uma foi criada, usada pela última vez ou revogada. A chave em si não é guardada.\n- O teu perfil e as tuas definições: nome a apresentar, pronomes, descrição, avatar e a paleta escolhida em «Cores dos mapas», que podes alterar em qualquer momento na página Conta.\n- Os teus marcadores em cada Sala: que Documentos marcaste, os grupos que criaste (nome, cor, ordem) e os que o Master destacou para ti. Só tu os vês e são apagados quando sais da Sala.\n- O que escreves e carregas nas Salas: Documentos, Notas, Comentários, reações, mapas, entradas do Glossário, relógios, post-its, respostas e votos em sondagens da Sessão 0, imagens e anexos PDF, com quem os criou e quando.\n- Os teus Amigos, os pedidos de amizade e o teu código de amigo, e os convites para Salas que envias ou recebes.\n- Dados de utilização: quando abriste cada Documento pela última vez, o histórico de alterações dos Documentos e o registo de cada Sala das mudanças de papel e de visibilidade.\n- Dados técnicos que os servidores registam para prestar e proteger o serviço: em cada pedido, a hora, o endereço pedido e o teu navegador, com o teu endereço IP encurtado (sem a última parte) antes de ser escrito. Os códigos de acesso, de convite e de amigo, os cookies e as chaves de acesso aos ficheiros são ocultados nestes registos. A app também conta os pedidos e os erros por hora, sem qualquer identificador de utilizador."
       },
       "purposes": {
         "title": "Porquê, e com que base legal",
@@ -2473,5 +2477,59 @@
     "conflictsTitle": "Campos alterados por ambos",
     "conflictsBody": "Aqui ficou a versão do outro guardar: {{list}}. Copia o teu texto se quiseres recuperar uma parte.",
     "noteNamed": "Nota \"{{title}}\""
+  },
+  "bookmarks": {
+    "open": "Marcadores",
+    "openWithNew": "Marcadores: novidades do Master",
+    "countLabel": "Marcadores: {{count}}",
+    "title": "Marcadores",
+    "newGroup": "Novo grupo",
+    "newGroupEllipsis": "+ Novo grupo…",
+    "addCurrent": "Adicionar este Documento",
+    "empty": "Marca um Documento para o encontrares aqui a partir de qualquer página da Sala.",
+    "readOnly": "Pré-visualização: os teus marcadores como este Player os veria, só de leitura.",
+    "masterGroup": "Em destaque pelo Master",
+    "noGroup": "Sem grupo",
+    "groupActions": "Ações do grupo {{name}}",
+    "rename": "Mudar o nome",
+    "renameTitle": "Mudar o nome do grupo",
+    "deleteGroup": "Eliminar grupo",
+    "deleteGroupTitle": "Eliminar o grupo «{{name}}»",
+    "deleteGroupKeep": "Mover os marcadores para «Sem grupo»",
+    "deleteGroupRemove": "Remover também os marcadores",
+    "groupName": "Nome do grupo",
+    "create": "Criar",
+    "itemActions": "Ações para {{name}}",
+    "openBeside": "Abrir ao lado",
+    "moveTo": "Mover para…",
+    "moveUp": "Subir",
+    "moveDown": "Descer",
+    "remove": "Remover marcador",
+    "unfollow": "Deixar de seguir",
+    "new": "Novo",
+    "drag": "Arrastar {{name}}",
+    "dragGroup": "Arrastar o grupo {{name}}",
+    "add": "Adicionar aos marcadores",
+    "removeToggle": "Remover dos marcadores",
+    "added": "Adicionado aos marcadores",
+    "groupLabel": "Grupo:",
+    "bookmarked": "Nos teus marcadores",
+    "cardActions": "Ações para {{name}}",
+    "highlight": {
+      "action": "Destacar…",
+      "describe": "Nos marcadores dos Players, num grupo próprio",
+      "title": "Destacar «{{name}}»",
+      "intro": "O Documento entra nos marcadores dos Players escolhidos, no grupo «Em destaque pelo Master». A partir daí é deles: podem movê-lo ou deixar de o seguir.",
+      "all": "Todos os Players",
+      "choose": "Escolher Players",
+      "cannotSee": "Não vê este Documento",
+      "submit": "Destacar",
+      "currentFor": "Em destaque para: {{names}}",
+      "none": "Não está em destaque para ninguém.",
+      "removeFor": "Retirar destaque a {{name}}",
+      "removeAll": "Retirar a todos",
+      "done": "Destacado",
+      "noPlayers": "Nenhum Player vê este Documento."
+    }
   }
 }

@@ -446,6 +446,21 @@
       "tooMany": "Vous pouvez avoir au plus {max} clés : révoquez-en une d'abord",
       "notFound": "Clé introuvable",
       "invalid": "Clé invalide ou révoquée"
+    },
+    "bookmarks": {
+      "notFound": "Signet introuvable",
+      "groupNotFound": "Groupe de signets introuvable",
+      "groupNameRequired": "Le nom du groupe est obligatoire",
+      "groupNameTooLong": "Le nom d'un groupe peut comporter au plus {max} caractères",
+      "duplicateGroupName": "Vous avez déjà un groupe portant ce nom",
+      "tooManyGroups": "Vous avez atteint la limite de {max} groupes dans cette Salle",
+      "tooManyBookmarks": "Vous avez atteint la limite de {max} signets dans cette Salle",
+      "alreadyBookmarked": "Ce Document est déjà dans vos signets",
+      "unknownGroup": "group_id doit être l'un de vos groupes dans cette Salle",
+      "masterGroupFixed": "Le groupe « Mis en avant par le Master » ne peut être ni renommé, ni coloré, ni supprimé",
+      "invalidLayout": "La disposition doit citer chaque groupe et chaque signet une seule fois",
+      "notHighlighter": "Seul le Master peut mettre un Document en avant",
+      "invalidHighlightTarget": "user_ids ne doit contenir que des Joueurs de la Salle qui voient ce Document"
     }
   },
   "pdf": {

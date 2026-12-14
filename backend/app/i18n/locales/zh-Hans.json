@@ -446,6 +446,21 @@
       "tooMany": "最多只能有 {max} 个密钥：请先撤销一个",
       "notFound": "未找到密钥",
       "invalid": "密钥无效或已撤销"
+    },
+    "bookmarks": {
+      "notFound": "未找到书签",
+      "groupNotFound": "未找到书签分组",
+      "groupNameRequired": "分组名称为必填项",
+      "groupNameTooLong": "分组名称最多 {max} 个字符",
+      "duplicateGroupName": "你已有同名分组",
+      "tooManyGroups": "你在此房间的分组已达上限 {max} 个",
+      "tooManyBookmarks": "你在此房间的书签已达上限 {max} 个",
+      "alreadyBookmarked": "此文档已在你的书签中",
+      "unknownGroup": "group_id 必须是你在此房间中的分组",
+      "masterGroupFixed": "“Master 推荐”分组不能重命名、设置颜色或删除",
+      "invalidLayout": "排列必须恰好包含每个分组和每个书签各一次",
+      "notHighlighter": "只有 Master 可以推荐文档",
+      "invalidHighlightTarget": "user_ids 只能包含此房间中能看到此文档的玩家"
     }
   },
   "pdf": {

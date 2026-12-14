@@ -262,6 +262,10 @@
       "end": {
         "title": "To jest Ex Libris",
         "body": "Zaloguj się, aby utworzyć własny Pokój, albo zwiedzaj demo dalej."
+      },
+      "bookmarks": {
+        "title": "Zakładki",
+        "body": "Miej pod ręką potrzebne Dokumenty: zakładki zbierają je tutaj, także w grupach, z każdej strony Pokoju. Alt+B otwiera panel."
       }
     },
     "chapterLabel": "Rozdziały przewodnika",
@@ -1324,7 +1328,7 @@
       },
       "data": {
         "title": "Jakie dane przetwarzamy",
-        "body": "Tylko te, które są potrzebne do działania aplikacji:\n\n- Dane logowania od wybranego dostawcy (Google, Discord lub GitHub): identyfikator konta, twój adres e-mail, twoje imię i obraz, skopiowane tylko raz jako domyślna nazwa i awatar profilu. Aplikacja nie używa haseł.\n- Twoje sesje logowania: kiedy każda się zaczęła i kiedy wygasa, oraz opis, który twoja przeglądarka wysyła o sobie (przeglądarka i system operacyjny).\n- Klucze dla aplikacji i botów, które tworzysz na stronie Konto: nazwa, pierwsze znaki oraz kiedy każdy został utworzony, ostatnio użyty lub unieważniony. Sam klucz nie jest przechowywany.\n- Twój profil i ustawienia: wyświetlana nazwa, zaimki, opis, awatar i paleta wybrana w „Kolory map”, które możesz w każdej chwili zmienić na stronie Konto.\n- To, co piszesz i wgrywasz w pokojach: dokumenty, notatki, komentarze, reakcje, mapy, hasła słownika, zegary, karteczki, odpowiedzi i głosy w ankietach Sesji 0, obrazy i załączniki PDF, wraz z informacją, kto je utworzył i kiedy.\n- Twoi znajomi, zaproszenia do znajomych i twój kod znajomego oraz zaproszenia do pokoi, które wysyłasz lub otrzymujesz.\n- Dane użytkowe: kiedy ostatnio otwarto każdy dokument, historia zmian dokumentów i rejestr każdego pokoju zmian ról i widoczności.\n- Dane techniczne, które serwery zapisują, aby świadczyć i chronić usługę: dla każdego żądania godzina, żądany adres i twoja przeglądarka, a twój adres IP jest skracany (bez ostatniej części) przed zapisaniem. Kody logowania, zaproszeń i znajomych, pliki cookie i klucze dostępu do plików są w tych zapisach zamaskowane. Aplikacja liczy też żądania i błędy na godzinę, bez żadnego identyfikatora użytkownika."
+        "body": "Tylko te, które są potrzebne do działania aplikacji:\n\n- Dane logowania od wybranego dostawcy (Google, Discord lub GitHub): identyfikator konta, twój adres e-mail, twoje imię i obraz, skopiowane tylko raz jako domyślna nazwa i awatar profilu. Aplikacja nie używa haseł.\n- Twoje sesje logowania: kiedy każda się zaczęła i kiedy wygasa, oraz opis, który twoja przeglądarka wysyła o sobie (przeglądarka i system operacyjny).\n- Klucze dla aplikacji i botów, które tworzysz na stronie Konto: nazwa, pierwsze znaki oraz kiedy każdy został utworzony, ostatnio użyty lub unieważniony. Sam klucz nie jest przechowywany.\n- Twój profil i ustawienia: wyświetlana nazwa, zaimki, opis, awatar i paleta wybrana w „Kolory map”, które możesz w każdej chwili zmienić na stronie Konto.\n- Twoje zakładki w każdym Pokoju: które Dokumenty oznaczyłeś, utworzone grupy (nazwa, kolor, kolejność) i te, które Master dla ciebie wyróżnił. Widzisz je tylko ty i znikają, gdy opuścisz Pokój.\n- To, co piszesz i wgrywasz w pokojach: dokumenty, notatki, komentarze, reakcje, mapy, hasła słownika, zegary, karteczki, odpowiedzi i głosy w ankietach Sesji 0, obrazy i załączniki PDF, wraz z informacją, kto je utworzył i kiedy.\n- Twoi znajomi, zaproszenia do znajomych i twój kod znajomego oraz zaproszenia do pokoi, które wysyłasz lub otrzymujesz.\n- Dane użytkowe: kiedy ostatnio otwarto każdy dokument, historia zmian dokumentów i rejestr każdego pokoju zmian ról i widoczności.\n- Dane techniczne, które serwery zapisują, aby świadczyć i chronić usługę: dla każdego żądania godzina, żądany adres i twoja przeglądarka, a twój adres IP jest skracany (bez ostatniej części) przed zapisaniem. Kody logowania, zaproszeń i znajomych, pliki cookie i klucze dostępu do plików są w tych zapisach zamaskowane. Aplikacja liczy też żądania i błędy na godzinę, bez żadnego identyfikatora użytkownika."
       },
       "purposes": {
         "title": "Po co i na jakiej podstawie prawnej",
@@ -2589,5 +2593,59 @@
     "conflictsTitle": "Pola zmienione przez was oboje",
     "conflictsBody": "Tu została wersja drugiego zapisu: {{list}}. Skopiuj swój tekst, jeśli chcesz odzyskać jego część.",
     "noteNamed": "Notatka „{{title}}”"
+  },
+  "bookmarks": {
+    "open": "Zakładki",
+    "openWithNew": "Zakładki: nowości od Mastera",
+    "countLabel": "Zakładki: {{count}}",
+    "title": "Zakładki",
+    "newGroup": "Nowa grupa",
+    "newGroupEllipsis": "+ Nowa grupa…",
+    "addCurrent": "Dodaj ten Dokument",
+    "empty": "Dodaj Dokument do zakładek, aby znaleźć go tutaj z każdej strony Pokoju.",
+    "readOnly": "Podgląd: twoje zakładki tak, jak widziałby je ten Player, tylko do odczytu.",
+    "masterGroup": "Wyróżnione przez Mastera",
+    "noGroup": "Bez grupy",
+    "groupActions": "Działania grupy {{name}}",
+    "rename": "Zmień nazwę",
+    "renameTitle": "Zmień nazwę grupy",
+    "deleteGroup": "Usuń grupę",
+    "deleteGroupTitle": "Usuń grupę „{{name}}”",
+    "deleteGroupKeep": "Przenieś zakładki do „Bez grupy”",
+    "deleteGroupRemove": "Usuń też zakładki",
+    "groupName": "Nazwa grupy",
+    "create": "Utwórz",
+    "itemActions": "Działania dla {{name}}",
+    "openBeside": "Otwórz obok",
+    "moveTo": "Przenieś do…",
+    "moveUp": "W górę",
+    "moveDown": "W dół",
+    "remove": "Usuń zakładkę",
+    "unfollow": "Przestań obserwować",
+    "new": "Nowe",
+    "drag": "Przeciągnij {{name}}",
+    "dragGroup": "Przeciągnij grupę {{name}}",
+    "add": "Dodaj do zakładek",
+    "removeToggle": "Usuń z zakładek",
+    "added": "Dodano do zakładek",
+    "groupLabel": "Grupa:",
+    "bookmarked": "W twoich zakładkach",
+    "cardActions": "Działania dla {{name}}",
+    "highlight": {
+      "action": "Wyróżnij…",
+      "describe": "W zakładkach Playerów, w osobnej grupie",
+      "title": "Wyróżnij „{{name}}”",
+      "intro": "Dokument trafia do zakładek wybranych Playerów, do grupy „Wyróżnione przez Mastera”. Od tej chwili należy do nich: mogą go przenieść albo przestać obserwować.",
+      "all": "Wszyscy Playerzy",
+      "choose": "Wybierz Playerów",
+      "cannotSee": "Nie widzi tego Dokumentu",
+      "submit": "Wyróżnij",
+      "currentFor": "Wyróżnione dla: {{names}}",
+      "none": "Nie jest wyróżnione dla nikogo.",
+      "removeFor": "Cofnij wyróżnienie dla {{name}}",
+      "removeAll": "Cofnij dla wszystkich",
+      "done": "Wyróżniono",
+      "noPlayers": "Żaden Player nie widzi tego Dokumentu."
+    }
   }
 }

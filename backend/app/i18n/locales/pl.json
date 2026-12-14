@@ -446,6 +446,21 @@
       "tooMany": "Możesz mieć najwyżej {max} kluczy: najpierw unieważnij jeden",
       "notFound": "Nie znaleziono klucza",
       "invalid": "Nieprawidłowy lub unieważniony klucz"
+    },
+    "bookmarks": {
+      "notFound": "Nie znaleziono zakładki",
+      "groupNotFound": "Nie znaleziono grupy zakładek",
+      "groupNameRequired": "Nazwa grupy jest wymagana",
+      "groupNameTooLong": "Nazwa grupy może mieć najwyżej {max} znaków",
+      "duplicateGroupName": "Masz już grupę o tej nazwie",
+      "tooManyGroups": "Osiągnięto limit {max} grup w tym Pokoju",
+      "tooManyBookmarks": "Osiągnięto limit {max} zakładek w tym Pokoju",
+      "alreadyBookmarked": "Ten Dokument jest już w twoich zakładkach",
+      "unknownGroup": "group_id musi być jedną z twoich grup w tym Pokoju",
+      "masterGroupFixed": "Grupy „Wyróżnione przez Mastera” nie można zmienić nazwy, koloru ani usunąć",
+      "invalidLayout": "Układ musi zawierać każdą grupę i każdą zakładkę dokładnie raz",
+      "notHighlighter": "Tylko Master może wyróżnić Dokument",
+      "invalidHighlightTarget": "user_ids może zawierać tylko Graczy Pokoju, którzy widzą ten Dokument"
     }
   },
   "pdf": {

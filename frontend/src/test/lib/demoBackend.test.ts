@@ -357,3 +357,28 @@ describe('demoFetch', () => {
     });
   });
 });
+
+describe('demoFetch bookmarks (ticket 90)', () => {
+  it("serves the Master's sample bookmarks, and a Player's preview read only with what they see", async () => {
+    const master = await get('/rooms/demo/bookmarks');
+    expect(master.status).toBe(200);
+    expect(master.body.read_only).toBe(false);
+    expect(master.body.groups.map((g: Json) => g.kind)).toEqual(['custom', 'custom']);
+    expect(master.body.bookmarks.map((b: Json) => b.document.id)).toContain(COLLECTOR);
+
+    const player = await get('/rooms/demo/bookmarks', MARCO_ID);
+    expect(player.body.read_only).toBe(true);
+    expect(player.body.bookmarks.map((b: Json) => b.document.id)).not.toContain(COLLECTOR);
+    expect((await get('/rooms/demo/bookmarks/x')).status).toBe(404);
+  });
+
+  it('lists the Players who can be given a highlight, for the Master only', async () => {
+    const master = await get(`/rooms/demo/documents/${MIRAI}/highlight`);
+    expect(master.body.highlighted_user_ids).toEqual([]);
+    expect(master.body.eligible_user_ids).toEqual(expect.arrayContaining([MARCO_ID, GIULIA_ID]));
+    const secret = await get(`/rooms/demo/documents/${COLLECTOR}/highlight`);
+    expect(secret.body.eligible_user_ids).not.toContain(MARCO_ID);
+    expect((await get(`/rooms/demo/documents/${MIRAI}/highlight`, MARCO_ID)).status).toBe(404);
+    expect((await get(`/rooms/demo/documents/${MIRAI}/highlight/x`)).status).toBe(404);
+  });
+});

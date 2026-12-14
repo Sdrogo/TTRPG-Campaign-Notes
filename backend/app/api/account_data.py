@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, status
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import visible_documents
 from app.api.errors import translated_error
@@ -18,6 +19,7 @@ from app.db import (
     account_repo,
     api_keys_repo,
     auth_repo,
+    bookmarks_repo,
     clocks_repo,
     documents_repo,
     friends_repo,
@@ -38,6 +40,7 @@ from app.domain.account import (
     ensure_confirmed,
     plan_account_erasure,
 )
+from app.domain.bookmarks import GroupKind
 from app.domain.friends import view_for
 from app.domain.models import Document, Friendship, Membership
 from app.i18n.dependencies import LocaleDep
@@ -180,6 +183,26 @@ class ExportedClockMark(BaseModel):
     created_at: datetime
 
 
+class ExportedBookmark(BaseModel):
+    """A bookmarked Document the user sees now, and its group's name (empty
+    for "Nessun gruppo"; the "In evidenza dal Master" group is `master`)."""
+
+    document_id: uuid.UUID
+    document_name: str
+    group: str
+
+
+class ExportedBookmarks(BaseModel):
+    """The user's bookmarks in one Room (ticket 90 Decision 10): their group
+    names in order, and the bookmarked Documents they still see. A bookmark
+    on a Document hidden from them is left out, so the export never names it
+    (Decision 2)."""
+
+    room_id: uuid.UUID
+    groups: list[str]
+    bookmarks: list[ExportedBookmark]
+
+
 class ExportedFriend(BaseModel):
     """A Friend or a pending request, as the user sees it in the app."""
 
@@ -236,6 +259,7 @@ class PersonalDataExport(BaseModel):
     votes: list[ExportedVote]
     clocks: list[ExportedClock]
     clock_marks: list[ExportedClockMark]
+    bookmarks: list[ExportedBookmarks]
     friends: list[ExportedFriend]
     friend_code: str | None
     sign_ins: list[ExportedSignIn]
@@ -254,13 +278,59 @@ def _other(friendship: Friendship, user_id: uuid.UUID) -> uuid.UUID:
     return friendship.user_high if friendship.user_low == user_id else friendship.user_low
 
 
+async def _exported_bookmarks(
+    session: AsyncSession, user_id: uuid.UUID, by_room: dict[uuid.UUID, Membership]
+) -> list[ExportedBookmarks]:
+    """The user's bookmarks per Room they belong to, filtered by what they
+    see now (ticket 90 Decisions 2 and 10)."""
+    groups, bookmarks = await bookmarks_repo.list_all_for_user(session, user_id)
+    groups_by_room = bookmarks_repo.by_room(groups)
+    bookmarks_by_room = bookmarks_repo.by_room(bookmarks)
+    documents = await documents_repo.get_documents_by_ids(
+        session, list({b.document_id for b in bookmarks})
+    )
+    exported: list[ExportedBookmarks] = []
+    # Only Rooms the user is still in: their rows go with the Membership anyway.
+    for room_id in sorted((set(groups_by_room) | set(bookmarks_by_room)) & set(by_room)):
+        in_room = [d for d in documents if d.room_id == room_id]
+        seen = {d.id: d for d in await visible_documents(session, in_room, by_room[room_id])}
+        names = {
+            g.id: (g.name if g.kind == GroupKind.CUSTOM else GroupKind.MASTER.value)
+            for g in groups_by_room.get(room_id, [])
+        }
+        order = {group_id: index for index, group_id in enumerate(names)}
+        exported.append(
+            ExportedBookmarks(
+                room_id=room_id,
+                groups=list(names.values()),
+                bookmarks=[
+                    ExportedBookmark(
+                        document_id=b.document_id,
+                        document_name=seen[b.document_id].name,
+                        group=names.get(b.group_id, "") if b.group_id else "",
+                    )
+                    for b in sorted(
+                        bookmarks_by_room.get(room_id, []),
+                        key=lambda b: (
+                            -1 if b.group_id is None else order.get(b.group_id, -1),
+                            b.position,
+                        ),
+                    )
+                    if b.document_id in seen
+                ],
+            )
+        )
+    return exported
+
+
 @router.get("/export")
 async def export_personal_data(
     current_user: CurrentUserDep, session: SessionDep
 ) -> PersonalDataExport:
     """Spec 31_2 (GDPR art. 15 and 20): the caller's personal data as JSON -
     profile, Rooms and roles, the Documents they created, own or play, every
-    Comment they wrote, their reactions, uploads, Session 0 post-its, Friends
+    Comment they wrote, their reactions, uploads, Session 0 post-its, their
+    bookmarks (ticket 90), Friends
     and friend code, and the provider accounts and browsers they sign in with.
     Document names are given only for Documents they still see
     (Invariant 1); their own Comments are always theirs to read (VR-02)."""
@@ -303,6 +373,8 @@ async def export_personal_data(
     }
     created_by = {row.id: row.created_by for row in created_or_played}
     played_by = {row.id: row.played_by for row in created_or_played}
+
+    bookmark_lists = await _exported_bookmarks(session, user_id, by_room)
 
     friendships = await friends_repo.list_for_user(session, user_id)
     friend_rows = [(f, view) for f in friendships if (view := view_for(f, user_id)) is not None]
@@ -443,6 +515,7 @@ async def export_personal_data(
             )
             for room_id, name, mark in marks
         ],
+        bookmarks=bookmark_lists,
         friends=[
             ExportedFriend(
                 user_id=_other(friendship, user_id),

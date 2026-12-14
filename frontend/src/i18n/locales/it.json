@@ -262,6 +262,10 @@
       "end": {
         "title": "Questo è Ex Libris",
         "body": "Accedi per creare la tua Stanza, o continua a esplorare la demo."
+      },
+      "bookmarks": {
+        "title": "Segnalibri",
+        "body": "Tieni a portata di mano i Documenti che ti servono: il segnalibro li raccoglie qui, anche in gruppi, da ogni pagina della Stanza. Alt+B apre il pannello."
       }
     },
     "chapterLabel": "Capitoli del tour",
@@ -1260,7 +1264,7 @@
       },
       "data": {
         "title": "Quali dati trattiamo",
-        "body": "Solo quelli necessari al funzionamento dell'app:\n\n- Dati di accesso dal provider che scegli (Google, Discord o GitHub): un identificativo dell'account, il tuo indirizzo email, il tuo nome e la tua immagine, copiati una sola volta come nome e avatar predefiniti del profilo. L'app non usa password.\n- Le tue sessioni di accesso: quando è iniziata e quando scade ciascuna, e la descrizione che il tuo browser invia di sé (browser e sistema operativo).\n- Le chiavi per app e bot che crei nella pagina Account: nome, primi caratteri e quando è stata creata, usata l'ultima volta o revocata. La chiave stessa non viene conservata.\n- Il tuo profilo e le tue impostazioni: nome visualizzato, pronomi, descrizione, avatar e la tavolozza scelta in \"Colori delle mappe\", che puoi modificare in qualsiasi momento dalla pagina Account.\n- Ciò che scrivi e carichi nelle Stanze: Documenti, Note, Commenti, reazioni, mappe, voci del Glossario, Clock, post-it, risposte e voti nei sondaggi della Sessione 0, immagini e allegati PDF, con chi li ha creati e quando.\n- I tuoi Amici, le richieste di amicizia e il tuo codice amico, e gli inviti alle Stanze che invii o ricevi.\n- Dati di utilizzo: quando hai aperto per l'ultima volta ogni Documento, la cronologia delle modifiche ai Documenti e il registro di ogni Stanza dei cambi di ruolo e di visibilità.\n- Dati tecnici che i server registrano per erogare e proteggere il servizio: per ogni richiesta l'orario, l'indirizzo richiesto e il tuo browser, con il tuo indirizzo IP accorciato (senza l'ultima parte) prima di essere scritto. In queste registrazioni i codici di accesso, di invito e amico, i cookie e le chiavi di accesso ai file sono mascherati. L'app conta anche richieste ed errori per ora, senza alcun identificativo dell'utente."
+        "body": "Solo quelli necessari al funzionamento dell'app:\n\n- Dati di accesso dal provider che scegli (Google, Discord o GitHub): un identificativo dell'account, il tuo indirizzo email, il tuo nome e la tua immagine, copiati una sola volta come nome e avatar predefiniti del profilo. L'app non usa password.\n- Le tue sessioni di accesso: quando è iniziata e quando scade ciascuna, e la descrizione che il tuo browser invia di sé (browser e sistema operativo).\n- Le chiavi per app e bot che crei nella pagina Account: nome, primi caratteri e quando è stata creata, usata l'ultima volta o revocata. La chiave stessa non viene conservata.\n- Il tuo profilo e le tue impostazioni: nome visualizzato, pronomi, descrizione, avatar e la tavolozza scelta in \"Colori delle mappe\", che puoi modificare in qualsiasi momento dalla pagina Account.\n- I tuoi segnalibri in ogni Stanza: quali Documenti hai segnato, i gruppi che hai creato (nome, colore, ordine) e quelli che il Master ha messo in evidenza per te. Li vedi solo tu e vanno via quando lasci la Stanza.\n- Ciò che scrivi e carichi nelle Stanze: Documenti, Note, Commenti, reazioni, mappe, voci del Glossario, Clock, post-it, risposte e voti nei sondaggi della Sessione 0, immagini e allegati PDF, con chi li ha creati e quando.\n- I tuoi Amici, le richieste di amicizia e il tuo codice amico, e gli inviti alle Stanze che invii o ricevi.\n- Dati di utilizzo: quando hai aperto per l'ultima volta ogni Documento, la cronologia delle modifiche ai Documenti e il registro di ogni Stanza dei cambi di ruolo e di visibilità.\n- Dati tecnici che i server registrano per erogare e proteggere il servizio: per ogni richiesta l'orario, l'indirizzo richiesto e il tuo browser, con il tuo indirizzo IP accorciato (senza l'ultima parte) prima di essere scritto. In queste registrazioni i codici di accesso, di invito e amico, i cookie e le chiavi di accesso ai file sono mascherati. L'app conta anche richieste ed errori per ora, senza alcun identificativo dell'utente."
       },
       "purposes": {
         "title": "Perché, e su quale base giuridica",
@@ -2471,5 +2475,59 @@
     "conflictsTitle": "Campi cambiati da entrambi",
     "conflictsBody": "Qui è rimasta la versione dell'altro salvataggio: {{list}}. Copia il tuo testo se vuoi riprenderne una parte.",
     "noteNamed": "Nota \"{{title}}\""
+  },
+  "bookmarks": {
+    "open": "Segnalibri",
+    "openWithNew": "Segnalibri: novità dal Master",
+    "countLabel": "Segnalibri: {{count}}",
+    "title": "Segnalibri",
+    "newGroup": "Nuovo gruppo",
+    "newGroupEllipsis": "+ Nuovo gruppo…",
+    "addCurrent": "Aggiungi questo Documento",
+    "empty": "Segna un Documento con il segnalibro per ritrovarlo qui da ogni pagina della Stanza.",
+    "readOnly": "Anteprima: i tuoi segnalibri come li vedrebbe questo Player, in sola lettura.",
+    "masterGroup": "In evidenza dal Master",
+    "noGroup": "Nessun gruppo",
+    "groupActions": "Azioni del gruppo {{name}}",
+    "rename": "Rinomina",
+    "renameTitle": "Rinomina gruppo",
+    "deleteGroup": "Elimina gruppo",
+    "deleteGroupTitle": "Elimina il gruppo «{{name}}»",
+    "deleteGroupKeep": "Sposta i segnalibri in «Nessun gruppo»",
+    "deleteGroupRemove": "Rimuovi anche i segnalibri",
+    "groupName": "Nome del gruppo",
+    "create": "Crea",
+    "itemActions": "Azioni per {{name}}",
+    "openBeside": "Apri accanto",
+    "moveTo": "Sposta in…",
+    "moveUp": "Sposta su",
+    "moveDown": "Sposta giù",
+    "remove": "Rimuovi segnalibro",
+    "unfollow": "Smetti di seguire",
+    "new": "Nuovo",
+    "drag": "Trascina {{name}}",
+    "dragGroup": "Trascina il gruppo {{name}}",
+    "add": "Aggiungi ai segnalibri",
+    "removeToggle": "Rimuovi dai segnalibri",
+    "added": "Aggiunto ai segnalibri",
+    "groupLabel": "Gruppo:",
+    "bookmarked": "Nei tuoi segnalibri",
+    "cardActions": "Azioni per {{name}}",
+    "highlight": {
+      "action": "Metti in evidenza…",
+      "describe": "Tra i segnalibri dei Player, in un gruppo apposito",
+      "title": "Metti in evidenza «{{name}}»",
+      "intro": "Il Documento entra nei segnalibri dei Player scelti, nel gruppo «In evidenza dal Master». Da lì è loro: possono spostarlo o smettere di seguirlo.",
+      "all": "Tutti i giocatori",
+      "choose": "Scegli i giocatori",
+      "cannotSee": "Non vede questo Documento",
+      "submit": "Metti in evidenza",
+      "currentFor": "In evidenza per: {{names}}",
+      "none": "Non è in evidenza per nessuno.",
+      "removeFor": "Togli evidenza a {{name}}",
+      "removeAll": "Togli a tutti",
+      "done": "Messo in evidenza",
+      "noPlayers": "Nessun Player vede questo Documento."
+    }
   }
 }

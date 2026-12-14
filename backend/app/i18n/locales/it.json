@@ -446,6 +446,21 @@
       "tooMany": "Puoi avere al massimo {max} chiavi: revocane prima una",
       "notFound": "Chiave non trovata",
       "invalid": "Chiave non valida o revocata"
+    },
+    "bookmarks": {
+      "notFound": "Segnalibro non trovato",
+      "groupNotFound": "Gruppo di segnalibri non trovato",
+      "groupNameRequired": "Il nome del gruppo è obbligatorio",
+      "groupNameTooLong": "Il nome di un gruppo può avere al massimo {max} caratteri",
+      "duplicateGroupName": "Hai già un gruppo con questo nome",
+      "tooManyGroups": "Hai raggiunto il limite di {max} gruppi in questa Stanza",
+      "tooManyBookmarks": "Hai raggiunto il limite di {max} segnalibri in questa Stanza",
+      "alreadyBookmarked": "Questo Documento è già tra i tuoi segnalibri",
+      "unknownGroup": "group_id deve essere uno dei tuoi gruppi in questa Stanza",
+      "masterGroupFixed": "Il gruppo «In evidenza dal Master» non si può rinominare, colorare né eliminare",
+      "invalidLayout": "L'ordine deve elencare una volta ogni gruppo e ogni segnalibro",
+      "notHighlighter": "Solo il Master può mettere in evidenza un Documento",
+      "invalidHighlightTarget": "user_ids deve contenere solo Giocatori della Stanza che vedono questo Documento"
     }
   },
   "pdf": {

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { RoomEvent } from '../lib/roomEvents';
 import type { Comment } from '../types/comment';
+import { bookmarksQueryKey } from './useBookmarks';
 import { documentQueryKey } from './useDocuments';
 import { useRoomEvents } from './useRoomEvents';
 
@@ -49,6 +50,10 @@ export function useDocumentEvents(
     if (event.id !== documentId) return;
     if (event.topic === 'comments') before.current ??= stamps(comments);
     if (event.topic === 'comments' || event.topic === 'document') reread();
+    // Ticket 90 Decision 11: a change to the Document may hide it from the viewer or rename it.
+    if (event.topic === 'document') {
+      void queryClient.invalidateQueries({ queryKey: bookmarksQueryKey(roomId), exact: true });
+    }
   };
   const status = useRoomEvents(roomId, onEvent, reread);
 

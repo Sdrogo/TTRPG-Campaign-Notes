@@ -71,7 +71,7 @@ label migrates production, and Actions → *Migrate database* runs them on
 demand (`architecture.md` → Environments). Before any release, list what is
 pending here and remind the product owner to label the release PR.
 
-- **Head in the repository**: `a1b4d7e2c9f6` (Glossary tables, ticket 79);
+- **Head in the repository**: `b6e3d9f2a7c4` (Document bookmarks, ticket 90, PR #445, labelled `db-migration`) after `c4f8a1d6e2b9` (API keys, ticket 89); earlier `a1b4d7e2c9f6` (Glossary tables, ticket 79);
   `b8e2d5f1a3c7` (ticket 82, Retro link and longer titles) on PR #415, labelled
   `db-migration`, not merged yet.
 - **Staging database**: `a1b4d7e2c9f6 (head)` (migrated by the
@@ -83,7 +83,8 @@ pending here and remind the product owner to label the release PR.
   deploy, so they ran; **not read from the database itself in this check**:
   confirm with `alembic current` or the *Migrate database* button if in
   doubt. Before: `c6f1a9d3e7b2` on 2026-11-18 (release PR #349).
-- **Pending**: `b8e2d5f1a3c7` (ticket 82) once PR #415 merges: staging by
+- **Pending**: `b6e3d9f2a7c4` (ticket 90, three bookmark tables) on PR #445: staging by the label on merge, production with the next release PR (label it).
+  `b8e2d5f1a3c7` (ticket 82) once PR #415 merges: staging by
   the label, production with the next release PR (label it).
   `a6d3f8c2e5b1` (ticket 86, `users.document_layout`, after `b8e2d5f1a3c7`)
   on PR #430, labelled `db-migration`: staging on merge, production with the
@@ -97,6 +98,8 @@ top of the chain below. Per-migration apply history up to 2026-11-04 is in
 the 2026-11-04 archive.
 
 Chain, newest first (where each came from):
+`b6e3d9f2a7c4` Document bookmarks (90, PR #445) ←
+`c4f8a1d6e2b9` API keys (89, PR #437) ←
 `b8e2d5f1a3c7` Retro link + longer titles (82, PR #415) ←
 `a1b4d7e2c9f6` Glossary (79) ←
 `f3a7c1e9b5d2` several areas + area legends (77/77b, PR #377) ←
@@ -257,7 +260,7 @@ image search, read aloud, GDPR (10-01 → 10-10). See the older archives.
 
 ## Next Up
 
-- **90, Document bookmarks** (ticket written 2026-12-14, Q1/Q2/Q4-Q6 answered the same day, Q1 added the Master's "In evidenza" for Players; Q3 placement: variant A, top bar button + right panel (variants in `bookmarks-90/posizione/`); awaiting go-ahead, nothing built): personal per-Room bookmarks on Documents, a "Segnalibri" button in the Room top bar opening a right-hand panel on every Room page (`Alt+B`), groups (one level, optional color), drag and drop reordering with a phone fallback, only Documents the user currently sees; the Master's "In evidenza dal Master" for one or all Players (a special group the Player then owns); one migration (three tables: bookmarks, groups, highlights). Mockup in the project files `bookmarks-90/`. See `context/feature/90 - Document bookmarks.md`.
+- **90, Document bookmarks** (BUILT 2026-12-14 on PR #445, migration `b6e3d9f2a7c4` with the `db-migration` label: staging on merge, production with the next release): personal per-Room bookmarks, "Segnalibri" button in the top bar (`Alt+B`) opening a right panel (full screen on phones), groups with color, drag and drop plus "Sposta in…/su/giù", toggle in the Document heading, mark and ⋮ on cards, the Master's "Metti in evidenza…" (one or all Players, group "In evidenza dal Master" with "Nuovo"); Demo + tour step. Deviations (highlight POST/DELETE, no `bookmarked` field) in the ticket's "As built".
 - **89, Ex Libris key for Elder Bot** (ticket 2026-12-09, Q1-Q5 answered the same day; **89_1 built 2026-12-09**, migration `c4f8a1d6e2b9` with the `db-migration` label: staging on merge, production with the next release): personal read-only API keys on the Account page ("Chiavi per app e bot", max 5, shown once, sha256 stored), own narrow `GET /bot/v1/...` API that reads as the key's owner (me, rooms, tags, documents as cards); privacy notice updated. 89_2/89_3 are built in Elder Bot by its own session. See `context/feature/89 - Ex Libris key for Elder Bot.md`.
 - **88, Document comments and "Post as" picker** (confirmed and BUILT 2026-12-08 on PR #431, no migration): searchable "Post as" picker with Main Tag chips, sections (recent, mentioned here, A-Z), thumbnails and a preview pane; one-line composer; Comments without boxes and a labelled Actions menu. See `context/feature/88 - Document comments and Post as picker.md`.
 - **87, Edit the whole Document** (mockup approved 2026-12-09, **built 2026-12-09**, no migration): "Modifica" edits the Document and every Note it shows in one form (each Note a card with the Markdown editor, a ⠿ grip to drag, a trash that marks it, "+ Aggiungi Nota"), sticky save bar, one all-or-nothing `PUT .../documents/{id}/full` with one revision, retried by itself on a network error; a save from an older state (`edit_token`) gets a 409 and a dialog (who and when, Copia il mio testo, Ricarica e riapplica, Torna al modulo). The Note "⋮" lost Edit and Move up/down. See `context/feature/87 - Edit the whole Document.md`.

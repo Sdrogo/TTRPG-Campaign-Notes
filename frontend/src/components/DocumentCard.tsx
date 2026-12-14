@@ -13,6 +13,7 @@ import type { Document } from '../types/document';
 import type { Member } from '../types/member';
 import type { Tag } from '../types/tag';
 import { useTranslation } from 'react-i18next';
+import { CardBookmarkMark, CardBookmarkMenu } from './bookmarks/CardBookmarkMenu';
 
 // Tall enough that the image panel on the right reads as a picture, not a strip.
 const CARD_WITH_IMAGES_MIN_HEIGHT = { base: 220, sm: 260 };
@@ -40,6 +41,12 @@ interface DocumentCardProps {
    * not in a mention's preview, so a preview never opens another.
    */
   mentionLinks?: boolean;
+  /**
+   * The card's ⋮ with "Aggiungi ai segnalibri" (ticket 90 Decision 7), on the Documents page
+   * and in Section blocks, not in a mention's preview; `canHighlight` adds the Master's
+   * "Metti in evidenza…" (Decision 12).
+   */
+  bookmarkMenu?: { canHighlight: boolean };
 }
 
 /**
@@ -47,7 +54,9 @@ interface DocumentCardProps {
  * its images filling the card's right half, its player (for a Character) and
  * Owners, and what is new in its Thread since the viewer last opened it (spec
  * 19b): a count, or a "not yet read" dot for a Document never opened, and a
- * "Revealed" mark (spec 22). The whole card links to the Document.
+ * "Revealed" mark (spec 22), a filled bookmark when the viewer bookmarked it (ticket 90),
+ * and on the Documents page and in Section blocks a ⋮ with the bookmark actions. The whole
+ * card links to the Document.
  */
 export function DocumentCard({
   document,
@@ -57,6 +66,7 @@ export function DocumentCard({
   headingOrder = 2,
   revealed = false,
   mentionLinks = false,
+  bookmarkMenu,
 }: DocumentCardProps) {
   const { t } = useTranslation();
   const backState = useBackState();
@@ -68,11 +78,20 @@ export function DocumentCard({
     <Group gap={6} wrap="nowrap" style={{ flexShrink: 0 }}>
       {revealed && <RevealedBadge />}
       <UnreadCount count={document.unreadCount} />
+      <CardBookmarkMark roomId={roomId} documentId={document.id} />
       {/* A Document never opened shows a dot inside its visibility badge. */}
       <VisibilityBadge
         visibility={document.visibility}
         leftSection={document.unreadCount === null ? <NotYetReadDot /> : undefined}
       />
+      {bookmarkMenu && (
+        <CardBookmarkMenu
+          roomId={roomId}
+          documentId={document.id}
+          documentName={document.name}
+          canHighlight={bookmarkMenu.canHighlight}
+        />
+      )}
     </Group>
   );
 

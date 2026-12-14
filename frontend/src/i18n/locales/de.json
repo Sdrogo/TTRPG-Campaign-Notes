@@ -262,6 +262,10 @@
       "end": {
         "title": "Das ist Ex Libris",
         "body": "Melde dich an, um deinen eigenen Raum zu erstellen, oder erkunde die Demo weiter."
+      },
+      "bookmarks": {
+        "title": "Lesezeichen",
+        "body": "Halte die Dokumente griffbereit, die du brauchst: Lesezeichen sammeln sie hier, auch in Gruppen, von jeder Seite des Raums. Alt+B öffnet das Panel."
       }
     },
     "chapterLabel": "Kapitel der Tour",
@@ -1260,7 +1264,7 @@
       },
       "data": {
         "title": "Welche Daten wir verarbeiten",
-        "body": "Nur die, die die App zum Funktionieren braucht:\n\n- Anmeldedaten des Anbieters, den du wählst (Google, Discord oder GitHub): eine Konto-Kennung, deine E-Mail-Adresse sowie dein Name und dein Bild, die einmalig als Standardname und Standard-Avatar deines Profils kopiert werden. Die App verwendet keine Passwörter.\n- Deine Anmeldesitzungen: wann jede begonnen hat und wann sie abläuft, und die Beschreibung, die dein Browser von sich sendet (Browser und Betriebssystem).\n- Die Schlüssel für Apps und Bots, die du auf der Kontoseite erstellst: Name, erste Zeichen und wann jeder erstellt, zuletzt benutzt oder widerrufen wurde. Der Schlüssel selbst wird nicht gespeichert.\n- Dein Profil und deine Einstellungen: Anzeigename, Pronomen, Beschreibung, Avatar und die unter „Kartenfarben“ gewählte Palette, die du jederzeit auf der Konto-Seite ändern kannst.\n- Was du in Räumen schreibst und hochlädst: Dokumente, Notizen, Kommentare, Reaktionen, Karten, Glossareinträge, Uhren, Post-its, Antworten und Umfragestimmen der Session 0, Bilder und PDF-Anhänge, mit Angabe, wer sie erstellt hat und wann.\n- Deine Freunde, Freundschaftsanfragen und dein Freundescode sowie die Raumeinladungen, die du sendest oder erhältst.\n- Nutzungsdaten: wann du jedes Dokument zuletzt geöffnet hast, der Änderungsverlauf der Dokumente und das Protokoll jedes Raums über Rollen- und Sichtbarkeitsänderungen.\n- Technische Daten, die die Server zur Bereitstellung und zum Schutz des Dienstes aufzeichnen: für jede Anfrage die Uhrzeit, die angefragte Adresse und dein Browser, wobei deine IP-Adresse vor dem Speichern gekürzt wird (ohne ihren letzten Teil). Anmelde-, Einladungs- und Freundescodes, Cookies und Zugriffsschlüssel für Dateien werden in diesen Aufzeichnungen unkenntlich gemacht. Die App zählt außerdem Anfragen und Fehler pro Stunde, ohne Nutzerkennung."
+        "body": "Nur die, die die App zum Funktionieren braucht:\n\n- Anmeldedaten des Anbieters, den du wählst (Google, Discord oder GitHub): eine Konto-Kennung, deine E-Mail-Adresse sowie dein Name und dein Bild, die einmalig als Standardname und Standard-Avatar deines Profils kopiert werden. Die App verwendet keine Passwörter.\n- Deine Anmeldesitzungen: wann jede begonnen hat und wann sie abläuft, und die Beschreibung, die dein Browser von sich sendet (Browser und Betriebssystem).\n- Die Schlüssel für Apps und Bots, die du auf der Kontoseite erstellst: Name, erste Zeichen und wann jeder erstellt, zuletzt benutzt oder widerrufen wurde. Der Schlüssel selbst wird nicht gespeichert.\n- Dein Profil und deine Einstellungen: Anzeigename, Pronomen, Beschreibung, Avatar und die unter „Kartenfarben“ gewählte Palette, die du jederzeit auf der Konto-Seite ändern kannst.\n- Deine Lesezeichen in jedem Raum: welche Dokumente du markiert hast, deine Gruppen (Name, Farbe, Reihenfolge) und die Dokumente, die der Master für dich hervorgehoben hat. Nur du siehst sie, und sie werden gelöscht, wenn du den Raum verlässt.\n- Was du in Räumen schreibst und hochlädst: Dokumente, Notizen, Kommentare, Reaktionen, Karten, Glossareinträge, Uhren, Post-its, Antworten und Umfragestimmen der Session 0, Bilder und PDF-Anhänge, mit Angabe, wer sie erstellt hat und wann.\n- Deine Freunde, Freundschaftsanfragen und dein Freundescode sowie die Raumeinladungen, die du sendest oder erhältst.\n- Nutzungsdaten: wann du jedes Dokument zuletzt geöffnet hast, der Änderungsverlauf der Dokumente und das Protokoll jedes Raums über Rollen- und Sichtbarkeitsänderungen.\n- Technische Daten, die die Server zur Bereitstellung und zum Schutz des Dienstes aufzeichnen: für jede Anfrage die Uhrzeit, die angefragte Adresse und dein Browser, wobei deine IP-Adresse vor dem Speichern gekürzt wird (ohne ihren letzten Teil). Anmelde-, Einladungs- und Freundescodes, Cookies und Zugriffsschlüssel für Dateien werden in diesen Aufzeichnungen unkenntlich gemacht. Die App zählt außerdem Anfragen und Fehler pro Stunde, ohne Nutzerkennung."
       },
       "purposes": {
         "title": "Warum, und auf welcher Rechtsgrundlage",
@@ -2471,5 +2475,59 @@
     "conflictsTitle": "Von beiden geänderte Felder",
     "conflictsBody": "Hier ist die Version des anderen Speicherns geblieben: {{list}}. Kopiere deinen Text, wenn du einen Teil davon übernehmen willst.",
     "noteNamed": "Notiz „{{title}}“"
+  },
+  "bookmarks": {
+    "open": "Lesezeichen",
+    "openWithNew": "Lesezeichen: Neues vom Master",
+    "countLabel": "Lesezeichen: {{count}}",
+    "title": "Lesezeichen",
+    "newGroup": "Neue Gruppe",
+    "newGroupEllipsis": "+ Neue Gruppe…",
+    "addCurrent": "Dieses Dokument hinzufügen",
+    "empty": "Setze ein Lesezeichen auf ein Dokument, um es hier von jeder Seite des Raums aus wiederzufinden.",
+    "readOnly": "Vorschau: deine Lesezeichen, wie dieser Player sie sähe, nur lesend.",
+    "masterGroup": "Vom Master hervorgehoben",
+    "noGroup": "Keine Gruppe",
+    "groupActions": "Aktionen für die Gruppe {{name}}",
+    "rename": "Umbenennen",
+    "renameTitle": "Gruppe umbenennen",
+    "deleteGroup": "Gruppe löschen",
+    "deleteGroupTitle": "Gruppe „{{name}}“ löschen",
+    "deleteGroupKeep": "Lesezeichen nach „Keine Gruppe“ verschieben",
+    "deleteGroupRemove": "Auch die Lesezeichen entfernen",
+    "groupName": "Gruppenname",
+    "create": "Erstellen",
+    "itemActions": "Aktionen für {{name}}",
+    "openBeside": "Daneben öffnen",
+    "moveTo": "Verschieben nach…",
+    "moveUp": "Nach oben",
+    "moveDown": "Nach unten",
+    "remove": "Lesezeichen entfernen",
+    "unfollow": "Nicht mehr folgen",
+    "new": "Neu",
+    "drag": "{{name}} ziehen",
+    "dragGroup": "Gruppe {{name}} ziehen",
+    "add": "Zu Lesezeichen hinzufügen",
+    "removeToggle": "Aus Lesezeichen entfernen",
+    "added": "Zu Lesezeichen hinzugefügt",
+    "groupLabel": "Gruppe:",
+    "bookmarked": "In deinen Lesezeichen",
+    "cardActions": "Aktionen für {{name}}",
+    "highlight": {
+      "action": "Hervorheben…",
+      "describe": "In den Lesezeichen der Player, in einer eigenen Gruppe",
+      "title": "„{{name}}“ hervorheben",
+      "intro": "Das Dokument landet in den Lesezeichen der gewählten Player, in der Gruppe „Vom Master hervorgehoben“. Danach gehört es ihnen: Sie können es verschieben oder ihm nicht mehr folgen.",
+      "all": "Alle Player",
+      "choose": "Player auswählen",
+      "cannotSee": "Sieht dieses Dokument nicht",
+      "submit": "Hervorheben",
+      "currentFor": "Hervorgehoben für: {{names}}",
+      "none": "Für niemanden hervorgehoben.",
+      "removeFor": "Hervorhebung für {{name}} aufheben",
+      "removeAll": "Für alle aufheben",
+      "done": "Hervorgehoben",
+      "noPlayers": "Kein Player sieht dieses Dokument."
+    }
   }
 }

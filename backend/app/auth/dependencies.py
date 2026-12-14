@@ -145,3 +145,17 @@ async def get_current_user(
 
 
 CurrentUserDep = Annotated[CurrentUser, Depends(get_current_user)]
+
+
+def signed_in_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)],
+    locale: LocaleDep,
+) -> CurrentUser:
+    """The signed-in caller themselves, even while they view the Room as a
+    member (spec 22b): for what stays the caller's own in that preview, like
+    their bookmarks (ticket 90 Decision 9). Use it beside `CurrentUserDep`,
+    which still checks that the preview is allowed."""
+    return authenticated_user(credentials, locale)
+
+
+SignedInUserDep = Annotated[CurrentUser, Depends(signed_in_user)]

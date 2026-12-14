@@ -7,7 +7,7 @@ from sqlalchemy import delete, func, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from app.db import room_sections_repo
+from app.db import bookmarks_repo, room_sections_repo
 from app.db import session as session_module
 from app.db.models import AuditLogRow, MembershipRow, RoomRow, TagRow, UserRow
 from app.db.users_repo import profile_from_row
@@ -183,13 +183,15 @@ async def update_membership(session: AsyncSession, membership: Membership) -> No
 
 
 async def delete_membership(session: AsyncSession, room_id: uuid.UUID, user_id: uuid.UUID) -> None:
-    """Removes the user from the Room. Their content stays (D-15). Once
-    committed, their open Session 0 streams close (spec 46_2)."""
+    """Removes the user from the Room. Their content stays (D-15); their
+    personal bookmarks in it go (ticket 90 Decision 2). Once committed, their
+    open Session 0 streams close (spec 46_2)."""
     await session.execute(
         delete(MembershipRow).where(
             MembershipRow.room_id == room_id, MembershipRow.user_id == user_id
         )
     )
+    await bookmarks_repo.delete_for_member(session, room_id, user_id)
     await session.flush()
 
     async def close_streams(_: AsyncSession) -> None:

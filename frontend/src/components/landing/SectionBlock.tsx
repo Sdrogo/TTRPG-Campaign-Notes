@@ -151,6 +151,7 @@ export function SectionBlock({ roomId, block, heading, content, isMaster, bar, p
                 headingOrder={3}
                 revealed={hasUnseenReveal(reveals.data, document.id)}
                 mentionLinks
+                bookmarkMenu={{ canHighlight: isMaster }}
               />
             )),
           }))

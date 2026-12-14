@@ -446,6 +446,21 @@
       "tooMany": "Pode ter no máximo {max} chaves: revogue uma primeiro",
       "notFound": "Chave não encontrada",
       "invalid": "Chave inválida ou revogada"
+    },
+    "bookmarks": {
+      "notFound": "Marcador não encontrado",
+      "groupNotFound": "Grupo de marcadores não encontrado",
+      "groupNameRequired": "O nome do grupo é obrigatório",
+      "groupNameTooLong": "O nome de um grupo pode ter no máximo {max} caracteres",
+      "duplicateGroupName": "Já tens um grupo com este nome",
+      "tooManyGroups": "Atingiste o limite de {max} grupos nesta Sala",
+      "tooManyBookmarks": "Atingiste o limite de {max} marcadores nesta Sala",
+      "alreadyBookmarked": "Este Documento já está nos teus marcadores",
+      "unknownGroup": "group_id tem de ser um dos teus grupos nesta Sala",
+      "masterGroupFixed": "O grupo «Em destaque pelo Master» não pode ser renomeado, colorido nem eliminado",
+      "invalidLayout": "A disposição tem de incluir cada grupo e cada marcador uma única vez",
+      "notHighlighter": "Só o Master pode destacar um Documento",
+      "invalidHighlightTarget": "user_ids só pode conter Jogadores da Sala que vejam este Documento"
     }
   },
   "pdf": {

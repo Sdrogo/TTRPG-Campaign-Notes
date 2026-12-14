@@ -85,6 +85,9 @@ function mockApi(onWrite: (path: string) => Promise<unknown> = () => Promise.res
       return Promise.resolve({ documents: 1, relations: 1, documents_left_out: 0 });
     }
     if (path === `${DOC}/mention-suggestions`) return Promise.resolve({ sources: [] });
+    // Ticket 90: no bookmarks, nothing in evidence.
+    if (path === '/rooms/room-1/bookmarks') return Promise.resolve({ groups: [], bookmarks: [], read_only: false });
+    if (path === `${DOC}/highlight`) return Promise.resolve({ highlighted_user_ids: [], eligible_user_ids: [] });
     if (path === '/rooms/room-1') return Promise.resolve(rawRoom());
     if (path === '/rooms/room-1/documents') return Promise.resolve([routes.document]);
     if (path === '/rooms/room-1/tags') return Promise.resolve(tags);
@@ -1417,6 +1420,17 @@ describe('revealing the Document', () => {
 
     await waitFor(() => expect(notifyError).toHaveBeenCalled());
     await user.click(screen.getByRole('button', { name: 'Annulla' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('lets the Master put the Document in evidence from the actions (ticket 90)', async () => {
+    mockApi();
+    const { user } = render();
+    await openActions(user);
+
+    await user.click(await screen.findByRole('menuitem', { name: /Metti in evidenza/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Metti in evidenza «Il Cancello»' });
+    await user.click(await within(dialog).findByRole('button', { name: 'Annulla' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 

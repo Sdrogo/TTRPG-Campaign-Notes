@@ -24,6 +24,7 @@ export type TourStepId =
   | 'visibility'
   | 'viewAs'
   | 'search'
+  | 'bookmarks'
   | 'freeMap'
   | 'splitView'
   | 'linkNote'
@@ -81,6 +82,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   { id: 'visibility', chapter: 'basics', path: doc(203), target: 'document-visibility' },
   { id: 'viewAs', chapter: 'basics', path: DEMO_DOCUMENTS_PATH, target: 'view-as' },
   { id: 'search', chapter: 'basics', path: DEMO_DOCUMENTS_PATH, target: 'search' },
+  { id: 'bookmarks', chapter: 'basics', path: DEMO_DOCUMENTS_PATH, target: 'bookmarks' },
   { id: 'freeMap', chapter: 'more', path: map(501), target: 'map' },
   { id: 'splitView', chapter: 'more', path: map(501), target: 'split-view' },
   { id: 'linkNote', chapter: 'more', path: doc(201), target: 'link-note' },

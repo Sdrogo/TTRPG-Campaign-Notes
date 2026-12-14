@@ -446,6 +446,21 @@
       "tooMany": "Du kannst höchstens {max} Schlüssel haben: widerrufe zuerst einen",
       "notFound": "Schlüssel nicht gefunden",
       "invalid": "Ungültiger oder widerrufener Schlüssel"
+    },
+    "bookmarks": {
+      "notFound": "Lesezeichen nicht gefunden",
+      "groupNotFound": "Lesezeichengruppe nicht gefunden",
+      "groupNameRequired": "Der Gruppenname ist erforderlich",
+      "groupNameTooLong": "Ein Gruppenname darf höchstens {max} Zeichen haben",
+      "duplicateGroupName": "Du hast bereits eine Gruppe mit diesem Namen",
+      "tooManyGroups": "Du hast das Limit von {max} Gruppen in diesem Raum erreicht",
+      "tooManyBookmarks": "Du hast das Limit von {max} Lesezeichen in diesem Raum erreicht",
+      "alreadyBookmarked": "Dieses Dokument ist bereits in deinen Lesezeichen",
+      "unknownGroup": "group_id muss eine deiner Gruppen in diesem Raum sein",
+      "masterGroupFixed": "Die Gruppe „Vom Master hervorgehoben“ kann nicht umbenannt, eingefärbt oder gelöscht werden",
+      "invalidLayout": "Die Anordnung muss jede Gruppe und jedes Lesezeichen genau einmal enthalten",
+      "notHighlighter": "Nur der Master kann ein Dokument hervorheben",
+      "invalidHighlightTarget": "user_ids darf nur Spieler des Raums enthalten, die dieses Dokument sehen"
     }
   },
   "pdf": {

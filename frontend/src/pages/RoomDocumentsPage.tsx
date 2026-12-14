@@ -256,6 +256,7 @@ function RoomDocumentsContent({ roomId, currentUserId }: { roomId: string; curre
             memberList={members.data ?? []}
             groupBy={groupBy}
             canEditGroups={canEditGroups}
+            isMaster={isMaster}
           />
         )}
         {/* A Tag has no page, so where it is mentioned shows on the list
@@ -326,6 +327,7 @@ function DocumentsGrid({
   memberList,
   groupBy,
   canEditGroups,
+  isMaster,
 }: {
   documents: Document[];
   roomId: string;
@@ -335,6 +337,8 @@ function DocumentsGrid({
   groupBy: DocumentGroupBy;
   /** The Administrator drags the groups by their heading (spec 60 Decision 14b). */
   canEditGroups: boolean;
+  /** The Master (not previewing) puts a Document in evidence from its card (ticket 90). */
+  isMaster: boolean;
 }) {
   const { t } = useTranslation();
   const setItems = useSetMainItems(roomId);
@@ -367,6 +371,7 @@ function DocumentsGrid({
           headingOrder={headingOrder}
           revealed={hasUnseenReveal(reveals.data, document.id)}
           mentionLinks
+          bookmarkMenu={{ canHighlight: isMaster }}
         />
       ))}
     </CardGrid>

@@ -12,8 +12,11 @@ from app.db import auth_repo
 from app.db.comments_repo import comment_from_row
 from app.db.models import (
     ApiKeyRow,
+    BookmarkGroupRow,
     CommentReactionRow,
+    DocumentBookmarkRow,
     DocumentFileRow,
+    DocumentHighlightRow,
     DocumentImageRow,
     DocumentOwnerRow,
     DocumentReadRow,
@@ -51,7 +54,9 @@ async def erase_personal_rows(session: AsyncSession, user_id: uuid.UUID) -> None
     else they wrote stays, with no profile behind it. Ids left in audit
     entries, versions and `created_by` columns no longer lead to anyone
     once their sign-in identities and sessions are deleted too (here), and
-    so do their API keys (ticket 89)."""
+    so do their API keys (ticket 89). Bookmarks, bookmark groups and
+    highlights addressed to them (ticket 90) already went with each
+    Membership; deleted here too, in case one was left behind."""
     await session.execute(
         delete(FriendshipRow).where(
             or_(FriendshipRow.user_low == user_id, FriendshipRow.user_high == user_id)
@@ -59,6 +64,9 @@ async def erase_personal_rows(session: AsyncSession, user_id: uuid.UUID) -> None
     )
     for model in (
         ApiKeyRow,
+        BookmarkGroupRow,
+        DocumentBookmarkRow,
+        DocumentHighlightRow,
         FriendCodeRow,
         CommentReactionRow,
         DocumentReadRow,

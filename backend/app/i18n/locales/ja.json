@@ -446,6 +446,21 @@
       "tooMany": "キーは最大 {max} 個までです。先に 1 つ取り消してください",
       "notFound": "キーが見つかりません",
       "invalid": "無効または取り消されたキーです"
+    },
+    "bookmarks": {
+      "notFound": "ブックマークが見つかりません",
+      "groupNotFound": "ブックマークグループが見つかりません",
+      "groupNameRequired": "グループ名は必須です",
+      "groupNameTooLong": "グループ名は{max}文字以内にしてください",
+      "duplicateGroupName": "同じ名前のグループがすでにあります",
+      "tooManyGroups": "このルームのグループ数の上限（{max}）に達しました",
+      "tooManyBookmarks": "このルームのブックマーク数の上限（{max}）に達しました",
+      "alreadyBookmarked": "このドキュメントはすでにブックマークされています",
+      "unknownGroup": "group_id はこのルームでのあなたのグループである必要があります",
+      "masterGroupFixed": "「Masterの注目」グループは名前の変更、色付け、削除ができません",
+      "invalidLayout": "並び順には各グループと各ブックマークをちょうど1回ずつ含める必要があります",
+      "notHighlighter": "ドキュメントを注目にできるのはMasterだけです",
+      "invalidHighlightTarget": "user_ids にはこのドキュメントが見えるルームのプレイヤーだけを指定してください"
     }
   },
   "pdf": {

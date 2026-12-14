@@ -262,6 +262,10 @@
       "end": {
         "title": "Dit is Ex Libris",
         "body": "Log in om je eigen Kamer te maken, of verken de demo verder."
+      },
+      "bookmarks": {
+        "title": "Bladwijzers",
+        "body": "Houd de Documenten die je nodig hebt bij de hand: bladwijzers verzamelen ze hier, ook in groepen, vanaf elke pagina van de Kamer. Alt+B opent het paneel."
       }
     },
     "chapterLabel": "Hoofdstukken van de rondleiding",
@@ -1260,7 +1264,7 @@
       },
       "data": {
         "title": "Welke gegevens we verwerken",
-        "body": "Alleen wat nodig is om de app te laten werken:\n\n- Inloggegevens van de provider die je kiest (Google, Discord of GitHub): een accountidentificatie, je e-mailadres, je naam en je afbeelding, eenmalig gekopieerd als standaardnaam en -avatar van je profiel. De app gebruikt geen wachtwoorden.\n- Je inlogsessies: wanneer elke sessie begon en wanneer ze verloopt, en de beschrijving die je browser van zichzelf stuurt (browser en besturingssysteem).\n- De sleutels voor apps en bots die je op de accountpagina maakt: naam, eerste tekens en wanneer elke sleutel is gemaakt, voor het laatst gebruikt of ingetrokken. De sleutel zelf wordt niet bewaard.\n- Je profiel en instellingen: weergavenaam, voornaamwoorden, beschrijving, avatar en het palet gekozen bij 'Kaartkleuren', die je op elk moment kunt wijzigen via de Account-pagina.\n- Wat je schrijft en uploadt in de Kamers: Documenten, Notities, Opmerkingen, reacties, kaarten, items in de Woordenlijst, klokken, post-its, antwoorden en stemmen in peilingen van Sessie 0, afbeeldingen en pdf-bijlagen, met wie ze heeft gemaakt en wanneer.\n- Je Vrienden, vriendschapsverzoeken en je vriendencode, en de uitnodigingen voor Kamers die je verstuurt of ontvangt.\n- Gebruiksgegevens: wanneer je elk Document het laatst hebt geopend, de wijzigingsgeschiedenis van Documenten en het logboek van elke Kamer met rol- en zichtbaarheidswijzigingen.\n- Technische gegevens die de servers vastleggen om de dienst te leveren en te beveiligen: per verzoek het tijdstip, het opgevraagde adres en je browser, waarbij je IP-adres wordt ingekort (zonder het laatste deel) voordat het wordt opgeslagen. Inlog-, uitnodigings- en vriendencodes, cookies en toegangssleutels voor bestanden worden in deze gegevens afgeschermd. De app telt ook verzoeken en fouten per uur, zonder gebruikersidentificatie."
+        "body": "Alleen wat nodig is om de app te laten werken:\n\n- Inloggegevens van de provider die je kiest (Google, Discord of GitHub): een accountidentificatie, je e-mailadres, je naam en je afbeelding, eenmalig gekopieerd als standaardnaam en -avatar van je profiel. De app gebruikt geen wachtwoorden.\n- Je inlogsessies: wanneer elke sessie begon en wanneer ze verloopt, en de beschrijving die je browser van zichzelf stuurt (browser en besturingssysteem).\n- De sleutels voor apps en bots die je op de accountpagina maakt: naam, eerste tekens en wanneer elke sleutel is gemaakt, voor het laatst gebruikt of ingetrokken. De sleutel zelf wordt niet bewaard.\n- Je profiel en instellingen: weergavenaam, voornaamwoorden, beschrijving, avatar en het palet gekozen bij 'Kaartkleuren', die je op elk moment kunt wijzigen via de Account-pagina.\n- Je bladwijzers in elke Kamer: welke Documenten je hebt gemarkeerd, de groepen die je maakte (naam, kleur, volgorde) en wat de Master voor jou heeft uitgelicht. Alleen jij ziet ze, en ze verdwijnen als je de Kamer verlaat.\n- Wat je schrijft en uploadt in de Kamers: Documenten, Notities, Opmerkingen, reacties, kaarten, items in de Woordenlijst, klokken, post-its, antwoorden en stemmen in peilingen van Sessie 0, afbeeldingen en pdf-bijlagen, met wie ze heeft gemaakt en wanneer.\n- Je Vrienden, vriendschapsverzoeken en je vriendencode, en de uitnodigingen voor Kamers die je verstuurt of ontvangt.\n- Gebruiksgegevens: wanneer je elk Document het laatst hebt geopend, de wijzigingsgeschiedenis van Documenten en het logboek van elke Kamer met rol- en zichtbaarheidswijzigingen.\n- Technische gegevens die de servers vastleggen om de dienst te leveren en te beveiligen: per verzoek het tijdstip, het opgevraagde adres en je browser, waarbij je IP-adres wordt ingekort (zonder het laatste deel) voordat het wordt opgeslagen. Inlog-, uitnodigings- en vriendencodes, cookies en toegangssleutels voor bestanden worden in deze gegevens afgeschermd. De app telt ook verzoeken en fouten per uur, zonder gebruikersidentificatie."
       },
       "purposes": {
         "title": "Waarom, en op welke rechtsgrond",
@@ -2471,5 +2475,59 @@
     "conflictsTitle": "Velden die jullie allebei wijzigden",
     "conflictsBody": "Hier bleef de versie van de andere opslag staan: {{list}}. Kopieer je tekst als je er iets van terug wilt.",
     "noteNamed": "Notitie \"{{title}}\""
+  },
+  "bookmarks": {
+    "open": "Bladwijzers",
+    "openWithNew": "Bladwijzers: nieuw van de Master",
+    "countLabel": "Bladwijzers: {{count}}",
+    "title": "Bladwijzers",
+    "newGroup": "Nieuwe groep",
+    "newGroupEllipsis": "+ Nieuwe groep…",
+    "addCurrent": "Dit Document toevoegen",
+    "empty": "Zet een bladwijzer op een Document om het hier vanaf elke pagina van de Kamer terug te vinden.",
+    "readOnly": "Voorbeeld: je bladwijzers zoals deze Player ze zou zien, alleen lezen.",
+    "masterGroup": "Uitgelicht door de Master",
+    "noGroup": "Geen groep",
+    "groupActions": "Acties voor de groep {{name}}",
+    "rename": "Hernoemen",
+    "renameTitle": "Groep hernoemen",
+    "deleteGroup": "Groep verwijderen",
+    "deleteGroupTitle": "De groep ‘{{name}}’ verwijderen",
+    "deleteGroupKeep": "Bladwijzers naar ‘Geen groep’ verplaatsen",
+    "deleteGroupRemove": "Ook de bladwijzers verwijderen",
+    "groupName": "Groepsnaam",
+    "create": "Maken",
+    "itemActions": "Acties voor {{name}}",
+    "openBeside": "Ernaast openen",
+    "moveTo": "Verplaatsen naar…",
+    "moveUp": "Omhoog",
+    "moveDown": "Omlaag",
+    "remove": "Bladwijzer verwijderen",
+    "unfollow": "Niet meer volgen",
+    "new": "Nieuw",
+    "drag": "{{name}} slepen",
+    "dragGroup": "De groep {{name}} slepen",
+    "add": "Aan bladwijzers toevoegen",
+    "removeToggle": "Uit bladwijzers verwijderen",
+    "added": "Aan bladwijzers toegevoegd",
+    "groupLabel": "Groep:",
+    "bookmarked": "In je bladwijzers",
+    "cardActions": "Acties voor {{name}}",
+    "highlight": {
+      "action": "Uitlichten…",
+      "describe": "In de bladwijzers van de Players, in een eigen groep",
+      "title": "‘{{name}}’ uitlichten",
+      "intro": "Het Document komt in de bladwijzers van de gekozen Players, in de groep ‘Uitgelicht door de Master’. Daarna is het van hen: ze kunnen het verplaatsen of niet meer volgen.",
+      "all": "Alle Players",
+      "choose": "Players kiezen",
+      "cannotSee": "Ziet dit Document niet",
+      "submit": "Uitlichten",
+      "currentFor": "Uitgelicht voor: {{names}}",
+      "none": "Voor niemand uitgelicht.",
+      "removeFor": "Uitlichten opheffen voor {{name}}",
+      "removeAll": "Voor iedereen opheffen",
+      "done": "Uitgelicht",
+      "noPlayers": "Geen Player ziet dit Document."
+    }
   }
 }

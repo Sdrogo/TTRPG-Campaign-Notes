@@ -447,6 +447,34 @@ function sessionZeroOverview(viewer: Viewer) {
   };
 }
 
+/**
+ * `GET .../bookmarks` (ticket 90 Decision 13): the visitor's sample bookmarks, as the viewer
+ * sees them. Previewing a Player shows them read only, filtered by what that Player sees.
+ */
+function bookmarks(viewer: Viewer) {
+  const sample = viewer.data.bookmarks;
+  const item = (documentId: string, groupId: string | null) => {
+    const doc = viewer.document(documentId);
+    if (!doc) return [];
+    return [
+      {
+        id: `${documentId.slice(0, -4)}9${documentId.slice(-3)}`,
+        group_id: groupId,
+        is_new: false,
+        document: { id: doc.id, name: doc.name, subtitle: doc.subtitle, tag_ids: doc.tag_ids, image_url: doc.image },
+      },
+    ];
+  };
+  return {
+    groups: sample.groups.map((group) => ({ id: group.id, name: group.name, color: group.color, collapsed: false, kind: 'custom' })),
+    bookmarks: [
+      ...sample.ungrouped.flatMap((id) => item(id, null)),
+      ...sample.groups.flatMap((group) => group.documentIds.flatMap((id) => item(id, group.id))),
+    ],
+    read_only: !viewer.isMaster,
+  };
+}
+
 type Answer = { status: number; body: unknown };
 
 const NOT_FOUND: Answer = { status: 404, body: { detail: 'Not found' } };
@@ -510,6 +538,8 @@ function answer(path: string, viewer: Viewer): Answer {
       );
     case 'search':
       return ok(search(viewer, url.searchParams));
+    case 'bookmarks':
+      return rest.length === 1 ? ok(bookmarks(viewer)) : NOT_FOUND;
     case 'audit-log':
       return ok({ entries: [], next_before: null });
     case 'exports':
@@ -584,6 +614,15 @@ function answer(path: string, viewer: Viewer): Answer {
         case 'linked-map':
           // No linked map is part of the sample Room.
           return rest.length === 3 ? ok(null) : NOT_FOUND;
+        case 'highlight': {
+          // Ticket 90 Decision 12: nothing is in evidence in the sample Room; the Players who see it can be picked.
+          if (!viewer.isMaster || rest.length !== 3) return NOT_FOUND;
+          const players = data.members.filter((m) => m.role === 'player').map((m) => new Viewer(m.user_id, data));
+          return ok({
+            highlighted_user_ids: [],
+            eligible_user_ids: players.filter((p) => p.seesDocument(doc)).map((p) => p.id),
+          });
+        }
         default:
           // No file is part of the sample Room.
           return NOT_FOUND;

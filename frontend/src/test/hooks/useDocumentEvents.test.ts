@@ -70,8 +70,10 @@ describe('useDocumentEvents (spec 52_3)', () => {
 
     streams[0].send(commentsEvent);
     streams[0].send({ topic: 'document', revision: null, kind: 'changed', id: 'doc-1' });
-    expect(invalidate).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenCalledTimes(3);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: DOCUMENT_KEY });
+    // Ticket 90: a changed Document may now be hidden from the viewer's bookmarks, or renamed.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['rooms', 'room-1', 'documents', 'bookmarks'], exact: true });
   });
 
   it("makes another member's new or edited Comment glow for a moment, never the viewer's own", () => {

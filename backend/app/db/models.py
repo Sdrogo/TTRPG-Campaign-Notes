@@ -2164,3 +2164,98 @@ class RoomSectionBlockClockRow(Base):
     group_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("room_clock_groups.id", ondelete="CASCADE"), index=True
     )
+
+
+class BookmarkGroupRow(Base):
+    """A group of one member's Document bookmarks in a Room (ticket 90
+    Decision 6), or their one "In evidenza dal Master" group (`kind`
+    'master', Decision 12). Personal: never Room content, so not exported,
+    copied or audited (Decision 10). Gone with the Room; removed with the
+    member's Membership (`rooms_repo.delete_membership`)."""
+
+    __tablename__ = "bookmark_groups"
+    __table_args__ = (
+        CheckConstraint("kind IN ('custom', 'master')", name="ck_bookmark_groups_kind"),
+        Index(
+            "uq_bookmark_groups_name",
+            "room_id",
+            "user_id",
+            text("lower(name)"),
+            unique=True,
+            postgresql_where=text("kind = 'custom'"),
+        ),
+        Index(
+            "uq_bookmark_groups_master",
+            "room_id",
+            "user_id",
+            unique=True,
+            postgresql_where=text("kind = 'master'"),
+        ),
+        Index("ix_bookmark_groups_room_user", "room_id", "user_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    room_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("rooms.id", ondelete="CASCADE")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    # Empty for the master group, whose name the client shows translated.
+    name: Mapped[str] = mapped_column(String(60))
+    # A map color name (spec 28 palette, drawn per spec 78), or none.
+    color: Mapped[str | None] = mapped_column(String(20))
+    position: Mapped[int] = mapped_column(Integer)
+    collapsed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    kind: Mapped[str] = mapped_column(String(10), default="custom", server_default="custom")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class DocumentBookmarkRow(Base):
+    """One member's bookmark on a Document (ticket 90): its group (none for
+    "Nessun gruppo") and place in it. Kept while the Document is hidden from
+    the member, left out of every answer then (Decision 2); gone with the
+    Document. `from_master` + no `seen_at` is a "Nuovo" one (Decision 12)."""
+
+    __tablename__ = "document_bookmarks"
+    __table_args__ = (
+        UniqueConstraint("user_id", "document_id", name="uq_document_bookmarks_user_document"),
+        Index("ix_document_bookmarks_room_user", "room_id", "user_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    room_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("rooms.id", ondelete="CASCADE")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    group_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("bookmark_groups.id", ondelete="SET NULL"), index=True
+    )
+    position: Mapped[int] = mapped_column(Integer)
+    from_master: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class DocumentHighlightRow(Base):
+    """The Master's record that a Document is "in evidenza" for a Player
+    (ticket 90 Decision 12), what the dialog lists. What the Player then does
+    with the bookmark is not reflected here."""
+
+    __tablename__ = "document_highlights"
+    __table_args__ = (
+        UniqueConstraint("document_id", "user_id", name="uq_document_highlights_document_user"),
+        Index("ix_document_highlights_room_user", "room_id", "user_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    room_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("rooms.id", ondelete="CASCADE")
+    )
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("documents.id", ondelete="CASCADE")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

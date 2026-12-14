@@ -17,6 +17,7 @@ from app.api.account_data import router as account_data_router
 from app.api.admin import router as admin_router
 from app.api.api_keys import router as api_keys_router
 from app.api.auth import router as auth_router
+from app.api.bookmarks import router as bookmarks_router
 from app.api.bot import router as bot_router
 from app.api.characters import router as characters_router
 from app.api.clock_groups import router as clock_groups_router
@@ -142,6 +143,7 @@ app.include_router(documents_router)
 app.include_router(comments_router)
 app.include_router(notes_router)
 app.include_router(glossary_router)
+app.include_router(bookmarks_router)
 app.include_router(reveals_router)
 app.include_router(history_router)
 app.include_router(document_files_router)

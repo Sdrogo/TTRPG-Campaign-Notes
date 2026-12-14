@@ -20,6 +20,7 @@ import {
   GraphIcon,
   MagicWandIcon,
   PencilSimpleIcon,
+  StarIcon,
   XIcon,
 } from '@phosphor-icons/react';
 import {
@@ -79,6 +80,8 @@ import type { Tag } from '../../types/tag';
 import { useTranslation } from 'react-i18next';
 import { ActionsMenu } from '../ActionsMenu';
 import { Crumbs, type Crumb } from '../PageHeading';
+import { BookmarkToggle } from '../bookmarks/BookmarkToggle';
+import { HighlightModal } from '../bookmarks/HighlightModal';
 
 /**
  * One Document as its page shows it: its panel (name, Tags, description,
@@ -268,6 +271,7 @@ function DocumentPanel({
   const revealDocument = useRevealDocument(roomId, document.id);
   const revealed = useRevealedInVisit(roomId, document.id);
   const [revealing, setRevealing] = useState(false);
+  const [highlighting, setHighlighting] = useState(false);
   const [historyOpened, setHistoryOpened] = useState(false);
   const [imageSearchOpened, setImageSearchOpened] = useState(false);
   const [exportOpened, setExportOpened] = useState(false);
@@ -372,6 +376,15 @@ function DocumentPanel({
               onClick: () => setRevealing(true),
               hidden: !isMaster || document.visibility === 'room',
             },
+            // Ticket 90 Decision 12: the Master puts it in evidence for Players.
+            {
+              key: 'highlight',
+              label: t('bookmarks.highlight.action'),
+              description: t('bookmarks.highlight.describe'),
+              icon: <StarIcon size={18} />,
+              onClick: () => setHighlighting(true),
+              hidden: !isMaster,
+            },
           ],
         },
       ]}
@@ -442,6 +455,7 @@ function DocumentPanel({
           >
             {badges}
             {readAloud}
+            <BookmarkToggle roomId={roomId} documentId={document.id} />
             {editButton}
             {actions}
           </Group>
@@ -647,6 +661,15 @@ function DocumentPanel({
         documentId={document.id}
         documentName={document.name}
       />
+      {highlighting && (
+        <HighlightModal
+          roomId={roomId}
+          documentId={document.id}
+          documentName={document.name}
+          members={members}
+          onClose={() => setHighlighting(false)}
+        />
+      )}
       {revealing && (
         <RevealModal
           name={document.name}

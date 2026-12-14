@@ -101,6 +101,14 @@ export interface DemoData {
   sessionZero: DemoSessionZero;
   /** Two revisions of one Document, newest first (spec 24b), by Document id. */
   versions: Record<string, DemoVersion[]>;
+  /** The visitor's bookmarks (ticket 90 Decision 13): two sample groups and a few loose ones. */
+  bookmarks: DemoBookmarks;
+}
+
+/** The visitor's sample bookmarks, in order: groups and their Documents, then the ungrouped. */
+export interface DemoBookmarks {
+  groups: { id: string; name: string; color: string | null; documentIds: string[] }[];
+  ungrouped: string[];
 }
 
 /** A revision of a Document, as `GET .../versions/{id}` sends it in full. */
@@ -879,6 +887,13 @@ function build(lang: Lang): DemoData {
     sections,
     sessionZero: session,
     versions,
+    bookmarks: {
+      groups: [
+        { id: uid(901), name: t('Session 12', 'Sessione 12'), color: 'gold', documentIds: [DOC.mirai, DOC.kissa, DOC.collector] },
+        { id: uid(902), name: t('Recurring NPCs', 'PNG ricorrenti'), color: 'blue', documentIds: [DOC.lobn, DOC.kaito] },
+      ],
+      ungrouped: [DOC.odaiba],
+    },
   };
 }
 

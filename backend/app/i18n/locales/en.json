@@ -446,6 +446,21 @@
       "tooMany": "You can have at most {max} keys: revoke one first",
       "notFound": "Key not found",
       "invalid": "Invalid or revoked key"
+    },
+    "bookmarks": {
+      "notFound": "Bookmark not found",
+      "groupNotFound": "Bookmark group not found",
+      "groupNameRequired": "The group name is required",
+      "groupNameTooLong": "A group name can be at most {max} characters",
+      "duplicateGroupName": "You already have a group with this name",
+      "tooManyGroups": "You have reached the limit of {max} groups in this Room",
+      "tooManyBookmarks": "You have reached the limit of {max} bookmarks in this Room",
+      "alreadyBookmarked": "This Document is already in your bookmarks",
+      "unknownGroup": "group_id must be one of your groups in this Room",
+      "masterGroupFixed": "The “Highlighted by the Master” group can't be renamed, colored or deleted",
+      "invalidLayout": "The layout must list every group and every bookmark once",
+      "notHighlighter": "Only the Master can highlight a Document",
+      "invalidHighlightTarget": "user_ids must only contain Players of the Room who see this Document"
     }
   },
   "pdf": {

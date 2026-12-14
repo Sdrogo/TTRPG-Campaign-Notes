@@ -262,6 +262,10 @@
       "end": {
         "title": "That's Ex Libris",
         "body": "Sign in to create your own Room, or keep exploring the demo."
+      },
+      "bookmarks": {
+        "title": "Bookmarks",
+        "body": "Keep the Documents you need at hand: bookmarks gather them here, in groups too, from every page of the Room. Alt+B opens the panel."
       }
     },
     "chapterLabel": "Tour chapters",
@@ -1260,7 +1264,7 @@
       },
       "data": {
         "title": "What data we process",
-        "body": "Only what the app needs to work:\n\n- Sign-in data from the provider you choose (Google, Discord or GitHub): an account identifier, your email address, and your name and picture, which are copied once as the default name and avatar of your profile. The app has no passwords.\n- Your sign-in sessions: when each one started and when it expires, and the description your browser sends of itself (browser and operating system).\n- The keys for apps and bots you create on the Account page: name, first characters, and when each was created, last used or revoked. The key itself is not stored.\n- Your profile and settings: display name, pronouns, description, avatar and the palette chosen under \"Map colors\", which you can change at any time on the Account page.\n- What you write and upload in Rooms: Documents, Notes, Comments, reactions, maps, Glossary entries, Clocks, Session 0 post-its, answers and poll votes, images and PDF attachments, with who created them and when.\n- Your Friends, friend requests and friend code, and the Room invitations you send or receive.\n- Usage data: when you last opened each Document, the change history of Documents, and each Room's log of role and visibility changes.\n- Technical data the servers record to deliver and protect the service: for each request the time, the address asked for and your browser, with your IP address shortened (its last part removed) before it is written. Sign-in, invitation and friend codes, cookies and file access keys are masked in these records. The app also counts requests and errors per hour, with no user identifier."
+        "body": "Only what the app needs to work:\n\n- Sign-in data from the provider you choose (Google, Discord or GitHub): an account identifier, your email address, and your name and picture, which are copied once as the default name and avatar of your profile. The app has no passwords.\n- Your sign-in sessions: when each one started and when it expires, and the description your browser sends of itself (browser and operating system).\n- The keys for apps and bots you create on the Account page: name, first characters, and when each was created, last used or revoked. The key itself is not stored.\n- Your profile and settings: display name, pronouns, description, avatar and the palette chosen under \"Map colors\", which you can change at any time on the Account page.\n- Your bookmarks in each Room: which Documents you marked, the groups you made (name, color, order) and the ones the Master put in evidence for you. Only you see them, and they go when you leave the Room.\n- What you write and upload in Rooms: Documents, Notes, Comments, reactions, maps, Glossary entries, Clocks, Session 0 post-its, answers and poll votes, images and PDF attachments, with who created them and when.\n- Your Friends, friend requests and friend code, and the Room invitations you send or receive.\n- Usage data: when you last opened each Document, the change history of Documents, and each Room's log of role and visibility changes.\n- Technical data the servers record to deliver and protect the service: for each request the time, the address asked for and your browser, with your IP address shortened (its last part removed) before it is written. Sign-in, invitation and friend codes, cookies and file access keys are masked in these records. The app also counts requests and errors per hour, with no user identifier."
       },
       "purposes": {
         "title": "Why, and on what legal basis",
@@ -2471,5 +2475,59 @@
     "conflictsTitle": "Fields you both changed",
     "conflictsBody": "The other save's version stayed here: {{list}}. Copy your text if you want to take part of it back.",
     "noteNamed": "Note \"{{title}}\""
+  },
+  "bookmarks": {
+    "open": "Bookmarks",
+    "openWithNew": "Bookmarks: new from the Master",
+    "countLabel": "Bookmarks: {{count}}",
+    "title": "Bookmarks",
+    "newGroup": "New group",
+    "newGroupEllipsis": "+ New group…",
+    "addCurrent": "Add this Document",
+    "empty": "Bookmark a Document to find it here from every page of the Room.",
+    "readOnly": "Preview: your bookmarks as this Player would see them, read only.",
+    "masterGroup": "Highlighted by the Master",
+    "noGroup": "No group",
+    "groupActions": "Actions for the group {{name}}",
+    "rename": "Rename",
+    "renameTitle": "Rename group",
+    "deleteGroup": "Delete group",
+    "deleteGroupTitle": "Delete the group “{{name}}”",
+    "deleteGroupKeep": "Move its bookmarks to “No group”",
+    "deleteGroupRemove": "Remove its bookmarks too",
+    "groupName": "Group name",
+    "create": "Create",
+    "itemActions": "Actions for {{name}}",
+    "openBeside": "Open beside",
+    "moveTo": "Move to…",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "remove": "Remove bookmark",
+    "unfollow": "Stop following",
+    "new": "New",
+    "drag": "Drag {{name}}",
+    "dragGroup": "Drag the group {{name}}",
+    "add": "Add to bookmarks",
+    "removeToggle": "Remove from bookmarks",
+    "added": "Added to bookmarks",
+    "groupLabel": "Group:",
+    "bookmarked": "In your bookmarks",
+    "cardActions": "Actions for {{name}}",
+    "highlight": {
+      "action": "Highlight…",
+      "describe": "In the Players' bookmarks, in a group of its own",
+      "title": "Highlight “{{name}}”",
+      "intro": "The Document goes into the chosen Players' bookmarks, in the group “Highlighted by the Master”. From there it is theirs: they can move it or stop following it.",
+      "all": "All Players",
+      "choose": "Choose Players",
+      "cannotSee": "Doesn't see this Document",
+      "submit": "Highlight",
+      "currentFor": "Highlighted for: {{names}}",
+      "none": "Not highlighted for anyone.",
+      "removeFor": "Remove highlight for {{name}}",
+      "removeAll": "Remove for everyone",
+      "done": "Highlighted",
+      "noPlayers": "No Player sees this Document."
+    }
   }
 }

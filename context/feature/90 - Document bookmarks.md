@@ -18,12 +18,12 @@
   phone screenshots: the panel, adding a bookmark, groups, reordering).
 - Placement variants for the list (Q3): `/mnt/project-files/bookmarks-90/posizione/`
   (A-F, desktop and phone each, `index.html` shows them side by side).
-- **Status: Q1, Q2, Q4, Q5, Q6 answered by the product owner on
-  2026-12-14 (see Answers); Q1 added "In evidenza dal Master" (Decision
-  12). Q3 answered the same day: variant A (top bar button + right
-  panel). Awaiting the go-ahead to build.**
+- **Status: all questions answered by the product owner on 2026-12-14
+  (see Answers; Q1 added "In evidenza dal Master", Decision 12; Q3:
+  variant A, top bar button + right panel). BUILT 2026-12-14 on PR #445,
+  migration `b6e3d9f2a7c4` (see "As built").**
 
-## Decisions (proposed)
+## Decisions
 
 1. **Personal, per Room.** Every member (Master, Players, Administrator)
    keeps their own bookmarks in each Room; nobody else sees them, the
@@ -325,3 +325,27 @@ Mockups in `/mnt/project-files/bookmarks-90/posizione/` (`A-desktop.png`,
   popover files a new bookmark in a group; the Drawer from every Room page
   and `Alt+B`; drag and drop and the "Sposta in…" fallback save the
   layout and revert on error; View as is read only; empty state; Demo.
+
+## As built (2026-12-14, PR #445)
+
+- Backend: `app/domain/bookmarks.py` (rules, 100% covered), `app/db/bookmarks_repo.py`,
+  `app/api/bookmarks.py`; migration `b6e3d9f2a7c4` (three tables, RLS + deny policy).
+  A member's bookmarks, groups and highlights go with their Membership
+  (`rooms_repo.delete_membership`) and with their account (`erase_personal_rows`).
+- Frontend: `components/bookmarks/` (`BookmarksButton`, `BookmarksDrawer`,
+  `BookmarkToggle`, `BookmarkGroupModals`, `HighlightModal`, `CardBookmarkMenu`),
+  `hooks/useBookmarks.ts`, `lib/bookmarks.ts`; Demo serves sample bookmarks (read only)
+  and a tour step after the search.
+- Differences from the Design above:
+  - Highlight routes: `POST .../documents/{doc}/highlight` (`{user_ids}` or
+    `{all_players: true}`) adds, re-adding for a Player who unfollowed it; `DELETE
+    .../highlight` with repeated `?user_id=` removes for those Players, with none for
+    everyone. A single `PUT` with the full list would have re-added bookmarks Players had
+    unfollowed whenever the Master changed someone else.
+  - `DocumentResponse` has **no `bookmarked` field**: the card mark and the toggle read
+    the bookmarks list the button already loads (its query key sits under the Documents
+    key, so every Documents reload refreshes it). One query instead of one per list.
+  - While the Master views the Room as a Player, `GET /bookmarks` answers with the
+    Player's visible bookmarks plus that Player's "In evidenza" group, `read_only: true`;
+    every write is refused (403) as for any preview.
+  - The privacy notice lists bookmarks (12 languages).
