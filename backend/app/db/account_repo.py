@@ -12,6 +12,8 @@ from app.db import auth_repo
 from app.db.comments_repo import comment_from_row
 from app.db.models import (
     ApiKeyRow,
+    BookmarkGroupRow,
+    BookmarkRow,
     CommentReactionRow,
     DocumentFileRow,
     DocumentImageRow,
@@ -46,7 +48,8 @@ async def erase_personal_rows(session: AsyncSession, user_id: uuid.UUID) -> None
     post-its (anonymous ones and copies too) and reactions on post-its
     (spec 46 Decision 14), their Session 0 answers and the record of which
     Documents those made, their DDI acceptances (spec 47 Decision 14;
-    the Documents stay) and their poll votes (spec 53). Their
+    the Documents stay), their poll votes (spec 53) and their bookmarks
+    and bookmark groups (ticket #450, AC17). Their
     Memberships are gone already (left or deleted with their Room); what
     else they wrote stays, with no profile behind it. Ids left in audit
     entries, versions and `created_by` columns no longer lead to anyone
@@ -59,6 +62,8 @@ async def erase_personal_rows(session: AsyncSession, user_id: uuid.UUID) -> None
     )
     for model in (
         ApiKeyRow,
+        BookmarkRow,
+        BookmarkGroupRow,
         FriendCodeRow,
         CommentReactionRow,
         DocumentReadRow,
