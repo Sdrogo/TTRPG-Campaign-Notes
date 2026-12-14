@@ -213,6 +213,8 @@ describe('ClockDetails (#452)', () => {
       const root = panel.closest('.mantine-Drawer-root')!.getAttribute('style');
       expect(root).toContain('--drawer-size: 92dvh');
       expect(root).toContain('--drawer-align: flex-end');
+      // QA #455: a smaller face, so it sits beside its controls on a phone.
+      expect(panel.querySelector('.clock-face')).toHaveAttribute('data-size', 'md');
     } finally {
       restore();
     }
@@ -222,6 +224,7 @@ describe('ClockDetails (#452)', () => {
     render();
     const panel = await screen.findByRole('dialog', { name: 'Allarme' });
     expect(panel.closest('.mantine-Drawer-root')!.getAttribute('style')).not.toContain('92dvh');
+    expect(panel.querySelector('.clock-face')).toHaveAttribute('data-size', 'lg');
   });
 
   it('closes from its close button', async () => {

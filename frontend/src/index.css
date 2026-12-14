@@ -2231,6 +2231,25 @@ html body[data-scroll-locked] {
   border-top: 1px solid var(--border-default);
 }
 
+/* The Rules dialog's tabs stay on one row (QA #455): tighter on a phone,
+   scrolling sideways inside the strip if a language's labels still don't fit. */
+.clock-rules-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.clock-rules-tabs .mantine-Tabs-tab {
+  flex: none;
+  white-space: nowrap;
+}
+
+@media (max-width: 48em) {
+  .clock-rules-tabs .mantine-Tabs-tab {
+    padding-inline: var(--mantine-spacing-xs);
+  }
+}
+
 /* A rule's choice as a radio card (#452 AC10). */
 .clock-choice {
   border: 1px solid var(--border-default);

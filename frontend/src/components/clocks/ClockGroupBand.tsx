@@ -56,23 +56,26 @@ export function ClockGroupBand({
 
   return (
     <Card withBorder radius="md" p="md" component="section" aria-label={group.name}>
-      <Group gap="sm" mb="sm" wrap="wrap">
-        <Title order={3} fz="h4" style={{ fontFamily: 'var(--font-display)' }}>
-          {group.name}
-        </Title>
-        <Badge variant="outline" color="gray" size="sm">
-          {t(`clocks.groupMode.${group.mode}`)}
-        </Badge>
-        {group.ended && (
-          <Badge variant="light" color="gray" size="sm">
-            {t('clocks.groupEnded')}
+      {/* QA #455: the ⋮ stays on the name's line; the name and badges wrap beside it. */}
+      <Group gap="sm" mb="sm" wrap="nowrap" align="flex-start" justify="space-between">
+        <Group gap="sm" wrap="wrap" style={{ minWidth: 0 }}>
+          <Title order={3} fz="h4" style={{ fontFamily: 'var(--font-display)' }}>
+            {group.name}
+          </Title>
+          <Badge variant="outline" color="gray" size="sm">
+            {t(`clocks.groupMode.${group.mode}`)}
           </Badge>
-        )}
-        {result && (
-          <Text size="sm" fw={600}>
-            {result}
-          </Text>
-        )}
+          {group.ended && (
+            <Badge variant="light" color="gray" size="sm">
+              {t('clocks.groupEnded')}
+            </Badge>
+          )}
+          {result && (
+            <Text size="sm" fw={600}>
+              {result}
+            </Text>
+          )}
+        </Group>
         {actions && (
           <Menu position="bottom-end" withinPortal>
             <Menu.Target>
@@ -80,7 +83,7 @@ export function ClockGroupBand({
                 variant="subtle"
                 color="gray"
                 size="sm"
-                ml="auto"
+                style={{ flex: 'none' }}
                 aria-label={t('clocks.groups.menu', { name: group.name })}
               >
                 <DotsThreeVerticalIcon size={18} />

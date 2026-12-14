@@ -85,7 +85,7 @@ export function ClockRulesDialog({
       fullScreen={phone}
     >
       <Tabs defaultValue="rules" keepMounted={false}>
-        <Tabs.List mb="md">
+        <Tabs.List mb="md" className="clock-rules-tabs">
           <Tabs.Tab value="rules">{t('clocks.rules.tabs.rules')}</Tabs.Tab>
           <Tabs.Tab value="items" rightSection={<CountBadge count={rules.labels.length + rules.markKinds.length} />}>
             {t('clocks.rules.tabs.items')}

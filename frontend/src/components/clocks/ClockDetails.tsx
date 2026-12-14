@@ -88,6 +88,7 @@ export function ClockDetails({
                 roomMarkPolicy={roomMarkPolicy}
                 waitingFor={waitingFor}
                 glowing={glowing}
+                phone={phone}
                 actions={actions}
               />
             </Drawer.Body>
@@ -133,6 +134,7 @@ function DetailsBody({
   roomMarkPolicy,
   waitingFor,
   glowing,
+  phone,
   actions,
 }: {
   roomId: string;
@@ -144,6 +146,8 @@ function DetailsBody({
   roomMarkPolicy: MarkPolicy;
   waitingFor: Clock | null;
   glowing: boolean;
+  /** A smaller face on a phone, so it fits beside its controls (QA #455). */
+  phone: boolean;
   actions: ClockCardActions;
 }) {
   const { t } = useTranslation();
@@ -159,15 +163,16 @@ function DetailsBody({
 
   return (
     <Stack gap="lg">
-      <Group gap="md" wrap="wrap" align="center">
+      {/* QA #455: the face beside its controls, on a phone too (a smaller face). */}
+      <Group gap="md" wrap="nowrap" align="center">
         <ClockFace
           clock={clock}
           kinds={kinds}
-          size="lg"
+          size={phone ? 'md' : 'lg'}
           glowing={glowing}
           onMark={markable || unmarkable ? (delta) => actions.onMark(clock, delta) : undefined}
         />
-        <Stack gap="xs" style={{ minWidth: 0 }}>
+        <Stack gap="xs" style={{ flex: 1, minWidth: 0 }}>
           <Text fz="xl" ff="monospace">
             {t('clocks.details.progress', { filled: clock.filled, segments: clock.segments })}
           </Text>
