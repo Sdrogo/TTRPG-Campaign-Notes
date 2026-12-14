@@ -446,6 +446,20 @@
       "tooMany": "最多只能有 {max} 个密钥：请先撤销一个",
       "notFound": "未找到密钥",
       "invalid": "密钥无效或已撤销"
+    },
+    "bookmark": {
+      "notFound": "未找到书签",
+      "groupNotFound": "未找到书签分组",
+      "groupNameRequired": "名称为必填项",
+      "groupNameTooLong": "名称最多 {max} 个字符",
+      "groupOrder": "请按新顺序把每个分组各列一次",
+      "tooMany": "一个房间里最多 {max} 个书签",
+      "tooManyGroups": "一个房间里最多 {max} 个书签分组",
+      "notSpotlighted": "只有Master设为焦点的书签才能放进该分组",
+      "onlyMaster": "只有Master可以将文档设为焦点",
+      "spotlightTargets": "请选择本房间的一名或多名Player",
+      "onePlace": "一个书签只能在一个分组里",
+      "unknownBefore": "该书签不在你选择的位置"
     }
   },
   "pdf": {

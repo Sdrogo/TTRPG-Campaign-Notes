@@ -446,6 +446,20 @@
       "tooMany": "You can have at most {max} keys: revoke one first",
       "notFound": "Key not found",
       "invalid": "Invalid or revoked key"
+    },
+    "bookmark": {
+      "notFound": "Bookmark not found",
+      "groupNotFound": "Bookmark group not found",
+      "groupNameRequired": "A name is required",
+      "groupNameTooLong": "The name can be at most {max} characters",
+      "groupOrder": "List every group once, in the new order",
+      "tooMany": "You can have at most {max} bookmarks in a room",
+      "tooManyGroups": "You can have at most {max} bookmark groups in a room",
+      "notSpotlighted": "Only a bookmark spotlighted by the Master can go in that group",
+      "onlyMaster": "Only the Master can spotlight a Document",
+      "spotlightTargets": "Choose one or more Players of this room",
+      "onePlace": "A bookmark can be in one group only",
+      "unknownBefore": "That bookmark isn't in the place you chose"
     }
   },
   "pdf": {

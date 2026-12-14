@@ -446,6 +446,20 @@
       "tooMany": "キーは最大 {max} 個までです。先に 1 つ取り消してください",
       "notFound": "キーが見つかりません",
       "invalid": "無効または取り消されたキーです"
+    },
+    "bookmark": {
+      "notFound": "ブックマークが見つかりません",
+      "groupNotFound": "ブックマークのグループが見つかりません",
+      "groupNameRequired": "名前は必須です",
+      "groupNameTooLong": "名前は{max}文字までです",
+      "groupOrder": "すべてのグループを一度ずつ、新しい順番で指定してください",
+      "tooMany": "ルームのブックマークは{max}個までです",
+      "tooManyGroups": "ルームのブックマークグループは{max}個までです",
+      "notSpotlighted": "そのグループに入れられるのはMasterが注目にしたブックマークだけです",
+      "onlyMaster": "ドキュメントを注目にできるのはMasterだけです",
+      "spotlightTargets": "このルームのPlayerを1人以上選んでください",
+      "onePlace": "ブックマークは1つのグループにしか入れられません",
+      "unknownBefore": "そのブックマークは選んだ場所にありません"
     }
   },
   "pdf": {

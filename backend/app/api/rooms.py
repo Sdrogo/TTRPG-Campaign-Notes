@@ -15,6 +15,7 @@ from app.api.image_uploads import remove_images
 from app.api.profiles import ProfileFields, profile_fields, sign_avatars
 from app.auth.dependencies import CurrentUserDep
 from app.db import (
+    bookmarks_repo,
     documents_repo,
     export_jobs_repo,
     files_repo,
@@ -317,7 +318,8 @@ async def remove_member(
     themselves (leaves). The last Master or Administrator can't go without a
     successor (D-16, 409). Audited in the same transaction (Invariant 7).
     The Characters they played stay in the Room, unlinked (D-23); their
-    Document reads (spec 19b) and unopened Reveals (spec 22) are dropped."""
+    Document reads (spec 19b), unopened Reveals (spec 22) and their bookmarks
+    and bookmark groups (ticket #450) are dropped."""
     requester_id = uuid.UUID(current_user.id)
     is_self = requester_id == user_id
 
@@ -346,6 +348,8 @@ async def remove_member(
     await reads_repo.delete_reads_in_room(session, room_id, user_id)
     # So are the Reveals they hadn't opened (spec 22).
     await reveals_repo.delete_recipients_in_room(session, room_id, user_id)
+    # And their bookmarks and groups (ticket #450, AC16).
+    await bookmarks_repo.delete_for_member(session, room_id, user_id)
     await rooms_repo.insert_audit_log(session, audit_entry)
 
 

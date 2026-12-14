@@ -446,6 +446,20 @@
       "tooMany": "Du kannst höchstens {max} Schlüssel haben: widerrufe zuerst einen",
       "notFound": "Schlüssel nicht gefunden",
       "invalid": "Ungültiger oder widerrufener Schlüssel"
+    },
+    "bookmark": {
+      "notFound": "Lesezeichen nicht gefunden",
+      "groupNotFound": "Lesezeichengruppe nicht gefunden",
+      "groupNameRequired": "Ein Name ist erforderlich",
+      "groupNameTooLong": "Der Name darf höchstens {max} Zeichen lang sein",
+      "groupOrder": "Gib jede Gruppe einmal an, in der neuen Reihenfolge",
+      "tooMany": "Du kannst in einem Raum höchstens {max} Lesezeichen haben",
+      "tooManyGroups": "Du kannst in einem Raum höchstens {max} Lesezeichengruppen haben",
+      "notSpotlighted": "In diese Gruppe kommt nur ein Lesezeichen, das der Master hervorgehoben hat",
+      "onlyMaster": "Nur der Master kann ein Dokument hervorheben",
+      "spotlightTargets": "Wähle einen oder mehrere Player dieses Raums",
+      "onePlace": "Ein Lesezeichen kann nur in einer Gruppe sein",
+      "unknownBefore": "Dieses Lesezeichen ist nicht an der gewählten Stelle"
     }
   },
   "pdf": {

@@ -446,6 +446,20 @@
       "tooMany": "Je kunt hoogstens {max} sleutels hebben: trek er eerst een in",
       "notFound": "Sleutel niet gevonden",
       "invalid": "Ongeldige of ingetrokken sleutel"
+    },
+    "bookmark": {
+      "notFound": "Bladwijzer niet gevonden",
+      "groupNotFound": "Bladwijzergroep niet gevonden",
+      "groupNameRequired": "Een naam is verplicht",
+      "groupNameTooLong": "De naam mag hoogstens {max} tekens lang zijn",
+      "groupOrder": "Noem elke groep één keer, in de nieuwe volgorde",
+      "tooMany": "Je kunt hoogstens {max} bladwijzers in een Kamer hebben",
+      "tooManyGroups": "Je kunt hoogstens {max} bladwijzergroepen in een Kamer hebben",
+      "notSpotlighted": "Alleen een bladwijzer die de Master heeft uitgelicht, kan in die groep",
+      "onlyMaster": "Alleen de Master kan een Document uitlichten",
+      "spotlightTargets": "Kies een of meer Players van deze Kamer",
+      "onePlace": "Een bladwijzer kan maar in één groep zitten",
+      "unknownBefore": "Die bladwijzer staat niet op de gekozen plek"
     }
   },
   "pdf": {

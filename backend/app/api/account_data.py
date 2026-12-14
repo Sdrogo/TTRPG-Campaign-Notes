@@ -18,6 +18,7 @@ from app.db import (
     account_repo,
     api_keys_repo,
     auth_repo,
+    bookmarks_repo,
     clocks_repo,
     documents_repo,
     friends_repo,
@@ -38,6 +39,7 @@ from app.domain.account import (
     ensure_confirmed,
     plan_account_erasure,
 )
+from app.domain.bookmarks import in_display_order, in_group_order
 from app.domain.friends import view_for
 from app.domain.models import Document, Friendship, Membership
 from app.i18n.dependencies import LocaleDep
@@ -180,6 +182,28 @@ class ExportedClockMark(BaseModel):
     created_at: datetime
 
 
+class ExportedBookmarkGroup(BaseModel):
+    """One of the user's bookmark groups in a Room (ticket #450)."""
+
+    room_id: uuid.UUID
+    group_id: uuid.UUID
+    name: str
+
+
+class ExportedBookmark(BaseModel):
+    """A bookmark of the user's (ticket #450), only of a Document they see
+    now (Invariant 1): a hidden one, a Master's spotlight included, would
+    reveal that the Document exists (AC12, AC15)."""
+
+    room_id: uuid.UUID
+    document_id: uuid.UUID
+    document_name: str
+    group_id: uuid.UUID | None
+    in_spotlight: bool
+    spotlighted_at: datetime | None
+    created_at: datetime
+
+
 class ExportedFriend(BaseModel):
     """A Friend or a pending request, as the user sees it in the app."""
 
@@ -236,6 +260,8 @@ class PersonalDataExport(BaseModel):
     votes: list[ExportedVote]
     clocks: list[ExportedClock]
     clock_marks: list[ExportedClockMark]
+    bookmark_groups: list[ExportedBookmarkGroup]
+    bookmarks: list[ExportedBookmark]
     friends: list[ExportedFriend]
     friend_code: str | None
     sign_ins: list[ExportedSignIn]
@@ -260,7 +286,8 @@ async def export_personal_data(
 ) -> PersonalDataExport:
     """Spec 31_2 (GDPR art. 15 and 20): the caller's personal data as JSON -
     profile, Rooms and roles, the Documents they created, own or play, every
-    Comment they wrote, their reactions, uploads, Session 0 post-its, Friends
+    Comment they wrote, their reactions, uploads, Session 0 post-its, their
+    bookmarks and bookmark groups (only of Documents they see), Friends
     and friend code, and the provider accounts and browsers they sign in with.
     Document names are given only for Documents they still see
     (Invariant 1); their own Comments are always theirs to read (VR-02)."""
@@ -284,11 +311,13 @@ async def export_personal_data(
     votes = await session_zero_polls_repo.list_votes_by_user(session, user_id)
     clocks = await clocks_repo.list_clocks_by_creator(session, user_id)
     marks = await clocks_repo.list_marks_by_user(session, user_id)
+    bookmarks, bookmark_groups = await bookmarks_repo.list_all_for_user(session, user_id)
 
     referenced = (
         {row.id for row in created_or_played}
         | owned_ids
         | {comment.document_id for comment in comments}
+        | {bookmark.document_id for bookmark in bookmarks}
     )
     documents = await documents_repo.get_documents_by_ids(session, list(referenced))
     room_of = {document.id: document.room_id for document in documents}
@@ -442,6 +471,23 @@ async def export_personal_data(
                 created_at=mark.created_at,
             )
             for room_id, name, mark in marks
+        ],
+        bookmark_groups=[
+            ExportedBookmarkGroup(room_id=group.room_id, group_id=group.id, name=group.name)
+            for group in in_group_order(bookmark_groups)
+        ],
+        bookmarks=[
+            ExportedBookmark(
+                room_id=bookmark.room_id,
+                document_id=bookmark.document_id,
+                document_name=visible[bookmark.document_id].name,
+                group_id=bookmark.group_id,
+                in_spotlight=bookmark.spotlight,
+                spotlighted_at=bookmark.spotlighted_at,
+                created_at=bookmark.created_at,
+            )
+            for bookmark in in_display_order(bookmarks, bookmark_groups)
+            if bookmark.document_id in visible
         ],
         friends=[
             ExportedFriend(

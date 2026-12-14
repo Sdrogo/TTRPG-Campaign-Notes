@@ -446,6 +446,20 @@
       "tooMany": "Puedes tener como máximo {max} claves: revoca una primero",
       "notFound": "Clave no encontrada",
       "invalid": "Clave no válida o revocada"
+    },
+    "bookmark": {
+      "notFound": "Marcador no encontrado",
+      "groupNotFound": "Grupo de marcadores no encontrado",
+      "groupNameRequired": "El nombre es obligatorio",
+      "groupNameTooLong": "El nombre puede tener como máximo {max} caracteres",
+      "groupOrder": "Indica cada grupo una vez, en el nuevo orden",
+      "tooMany": "Puedes tener como máximo {max} marcadores en una Sala",
+      "tooManyGroups": "Puedes tener como máximo {max} grupos de marcadores en una Sala",
+      "notSpotlighted": "En ese grupo solo va un marcador destacado por el Master",
+      "onlyMaster": "Solo el Master puede destacar un Documento",
+      "spotlightTargets": "Elige uno o más Players de esta Sala",
+      "onePlace": "Un marcador solo puede estar en un grupo",
+      "unknownBefore": "Ese marcador no está en el lugar que elegiste"
     }
   },
   "pdf": {

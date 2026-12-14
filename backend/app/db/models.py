@@ -655,6 +655,57 @@ class DocumentReadRow(Base):
     last_read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class BookmarkGroupRow(Base):
+    """A member's own group of bookmarks in one Room (ticket #450, D-54): one
+    level, a name and a position. `user_id` has no foreign key, like every
+    user reference; the rows go with the Room, with the member when they
+    leave (the API), and with the account (`erase_personal_rows`)."""
+
+    __tablename__ = "bookmark_groups"
+    __table_args__ = (Index("ix_bookmark_groups_room_id_user_id", "room_id", "user_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    room_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("rooms.id", ondelete="CASCADE")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    name: Mapped[str] = mapped_column(String(60))
+    position: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class BookmarkRow(Base):
+    """A member's bookmark of a Document (ticket #450, D-54), one per member
+    and Document. It sits in the fixed spotlight group (`spotlight`), in one
+    of the member's groups (`group_id`) or in none, ordered by `position`
+    there. `spotlighted_at` is when a Master's spotlight added it. Kept
+    while the member can't see the Document (hidden on every read); deleted
+    with the Document, the group's deletion only ungroups it."""
+
+    __tablename__ = "bookmarks"
+    __table_args__ = (
+        UniqueConstraint("user_id", "document_id", name="uq_bookmarks_user_document"),
+        CheckConstraint("NOT (spotlight AND group_id IS NOT NULL)", name="ck_bookmarks_one_place"),
+        Index("ix_bookmarks_room_id_user_id", "room_id", "user_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    room_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("rooms.id", ondelete="CASCADE")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    group_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("bookmark_groups.id", ondelete="SET NULL"), index=True
+    )
+    spotlight: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    position: Mapped[int] = mapped_column(Integer)
+    spotlighted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class DocumentVersionRow(Base):
     """A revision of a Document: its name, subtitle (spec 28_0), description
     and Notes (spec 24b). `notes` is a list of `{id, title, description, visibility,

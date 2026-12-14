@@ -446,6 +446,20 @@
       "tooMany": "Puoi avere al massimo {max} chiavi: revocane prima una",
       "notFound": "Chiave non trovata",
       "invalid": "Chiave non valida o revocata"
+    },
+    "bookmark": {
+      "notFound": "Segnalibro non trovato",
+      "groupNotFound": "Gruppo di segnalibri non trovato",
+      "groupNameRequired": "Il nome è obbligatorio",
+      "groupNameTooLong": "Il nome può avere al massimo {max} caratteri",
+      "groupOrder": "Indica ogni gruppo una volta, nel nuovo ordine",
+      "tooMany": "Puoi avere al massimo {max} segnalibri in una stanza",
+      "tooManyGroups": "Puoi avere al massimo {max} gruppi di segnalibri in una stanza",
+      "notSpotlighted": "In quel gruppo va solo un segnalibro messo in evidenza dal Master",
+      "onlyMaster": "Solo il Master può mettere in evidenza un Documento",
+      "spotlightTargets": "Scegli uno o più Player di questa stanza",
+      "onePlace": "Un segnalibro può stare in un solo gruppo",
+      "unknownBefore": "Quel segnalibro non è nel punto che hai scelto"
     }
   },
   "pdf": {

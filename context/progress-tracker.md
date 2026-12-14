@@ -22,6 +22,8 @@ Full history is archived; read it only when you need that detail:
 
 ## Current Status (2026-12-14)
 
+- **2026-12-14 Bookmarks backend** (#450 unit 450_1, migration `b7e2c9d4a1f6`): per-member bookmarks and one-level groups per Room, the Master's spotlight for one, some or all Players (audited), the list filtered by Document visibility (hidden ones kept, never shown or counted), a `bookmarks` topic on the Room stream, cascades, export and erasure. See architecture.md → Bookmarks. Frontend, i18n of the UI, the `/privacy` text and the Demo are unit 450_2. Demo: not in this unit (backend only; 450_2 adds data, `demoFetch` routes and a tour step).
+
 - **2026-12-14 CI runs only what changed** (#448): a `Changes` job turns on the Frontend jobs for `frontend/`, the Backend jobs and image for `backend/`, Security checks for either or `deploy/`; docs-only PRs run no tests. PRs into `main`, pushes to `main`, "Run workflow" and CI changes run everything. See architecture.md → Continuous Integration.
 - **2026-12-14 virtual studio** (PR #446): work now flows through role agents (`.claude/agents/`, commands `/ticket`, `/design`, `/implement`, `/qa`, `/security`, project skills in `.claude/skills/`) and GitHub issues with `status:`/`qa:`/`security:` labels; see `studio-workflow.md`. New tickets are issues; `context/feature/` is the archive up to 89. The agents' dashboard is a separate repository, reached through `.claude/studio-status.sh` (no-op without it).
 - **2026-12-14 local dev environment** (PR #446): dev is Postgres 17.12 + Garage in Docker on the product owner's machine (`deploy/dev/`), replacing the `.env.dev` that pointed at the deleted Supabase project. `bash deploy/dev/setup.sh` sets it up; backend commands against dev go only through `deploy/dev/with-dev-env.sh`, which never reads `backend/.env` and clears settings inherited from the shell. Verified end to end (migrations to head, upload served by Garage, GitHub sign-in with a dev OAuth app).
@@ -86,7 +88,9 @@ pending here and remind the product owner to label the release PR.
   deploy, so they ran; **not read from the database itself in this check**:
   confirm with `alembic current` or the *Migrate database* button if in
   doubt. Before: `c6f1a9d3e7b2` on 2026-11-18 (release PR #349).
-- **Pending**: `b8e2d5f1a3c7` (ticket 82) once PR #415 merges: staging by
+- **Pending**: `b7e2c9d4a1f6` (#450_1 bookmarks, after `c4f8a1d6e2b9`) on
+  its PR, labelled `db-migration`: staging on merge, production with the
+  next release PR. `b8e2d5f1a3c7` (ticket 82) once PR #415 merges: staging by
   the label, production with the next release PR (label it).
   `a6d3f8c2e5b1` (ticket 86, `users.document_layout`, after `b8e2d5f1a3c7`)
   on PR #430, labelled `db-migration`: staging on merge, production with the
@@ -100,6 +104,7 @@ top of the chain below. Per-migration apply history up to 2026-11-04 is in
 the 2026-11-04 archive.
 
 Chain, newest first (where each came from):
+`b7e2c9d4a1f6` bookmarks (#450_1, after `c4f8a1d6e2b9` API keys) ←
 `b8e2d5f1a3c7` Retro link + longer titles (82, PR #415) ←
 `a1b4d7e2c9f6` Glossary (79) ←
 `f3a7c1e9b5d2` several areas + area legends (77/77b, PR #377) ←
