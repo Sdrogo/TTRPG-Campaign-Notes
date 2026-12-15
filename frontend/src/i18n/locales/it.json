@@ -181,7 +181,7 @@
         },
         "invite": {
           "title": "Ti basta un invito",
-          "text": "un link dal tuo Master, e accedi con un account che hai già."
+          "text": "un link dal tuo Master, e accedi con Google, Discord o GitHub."
         }
       }
     },
@@ -233,7 +233,7 @@
     },
     "cta": {
       "title": "Inizia la tua campagna",
-      "text": "Crea una Stanza e invita il tuo gruppo con un link.",
+      "text": "Crea una Stanza e invita il tuo gruppo. Accedi con Google, Discord o GitHub.",
       "button": "Accedi e crea una Stanza"
     }
   },

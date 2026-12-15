@@ -1130,7 +1130,9 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   link to its Demo tour step. One bordered strip "Inizia la tua campagna"
   with "Accedi e crea una Stanza" (the page's only sign-in call besides the
   top bar; its label wraps on a phone, `.landing-cta-button`), then the
-  footer with the privacy link. No provider buttons or provider names.
+  footer with the privacy link. No provider buttons; the provider names
+  (Google, Discord, GitHub) appear only in the texts that say how to sign in
+  (the Players' invite line and the closing strip), never in "Invece di…".
 - **Live preview** (`components/landing/LandingPreview`, lazy chunk; data from
   `lib/demo/landingPreview.ts` over `demoData(language)`, Italian for `it`,
   English otherwise): a bordered `.landing-preview` box. A bar

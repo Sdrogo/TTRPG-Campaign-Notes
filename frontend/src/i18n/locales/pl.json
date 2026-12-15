@@ -181,7 +181,7 @@
         },
         "invite": {
           "title": "Wystarczy zaproszenie",
-          "text": "link od twojego Mastera, a logujesz się kontem, które już masz."
+          "text": "link od twojego Mastera, a logujesz się przez Google, Discord lub GitHub."
         }
       }
     },
@@ -233,7 +233,7 @@
     },
     "cta": {
       "title": "Zacznij swoją kampanię",
-      "text": "Utwórz Pokój i zaproś swoją drużynę linkiem.",
+      "text": "Utwórz Pokój i zaproś swoją drużynę. Zaloguj się przez Google, Discord lub GitHub.",
       "button": "Zaloguj się i utwórz Pokój"
     }
   },

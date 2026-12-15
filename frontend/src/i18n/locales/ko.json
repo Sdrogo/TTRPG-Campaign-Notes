@@ -181,7 +181,7 @@
         },
         "invite": {
           "title": "초대 하나면 충분합니다",
-          "text": "Master가 보낸 링크 하나, 그리고 이미 있는 계정으로 로그인."
+          "text": "Master가 보낸 링크 하나, 그리고 Google, Discord 또는 GitHub로 로그인."
         }
       }
     },
@@ -233,7 +233,7 @@
     },
     "cta": {
       "title": "캠페인을 시작하세요",
-      "text": "룸을 만들고 링크로 그룹을 초대하세요.",
+      "text": "룸을 만들고 그룹을 초대하세요. Google, Discord 또는 GitHub로 로그인하세요.",
       "button": "로그인하고 룸 만들기"
     }
   },

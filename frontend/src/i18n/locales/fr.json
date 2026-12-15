@@ -181,7 +181,7 @@
         },
         "invite": {
           "title": "Une invitation suffit",
-          "text": "un lien de ton Master, et tu te connectes avec un compte que tu as déjà."
+          "text": "un lien de ton Master, et tu te connectes avec Google, Discord ou GitHub."
         }
       }
     },
@@ -233,7 +233,7 @@
     },
     "cta": {
       "title": "Lance ta campagne",
-      "text": "Crée une Salle et invite ton groupe avec un lien.",
+      "text": "Crée une Salle et invite ton groupe. Connecte-toi avec Google, Discord ou GitHub.",
       "button": "Se connecter et créer une Salle"
     }
   },

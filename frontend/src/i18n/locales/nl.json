@@ -181,7 +181,7 @@
         },
         "invite": {
           "title": "Een uitnodiging is genoeg",
-          "text": "een link van je Master, en je logt in met een account dat je al hebt."
+          "text": "een link van je Master, en je logt in met Google, Discord of GitHub."
         }
       }
     },
@@ -233,7 +233,7 @@
     },
     "cta": {
       "title": "Begin je campagne",
-      "text": "Maak een Kamer en nodig je groep uit met een link.",
+      "text": "Maak een Kamer en nodig je groep uit. Log in met Google, Discord of GitHub.",
       "button": "Inloggen en een Kamer maken"
     }
   },

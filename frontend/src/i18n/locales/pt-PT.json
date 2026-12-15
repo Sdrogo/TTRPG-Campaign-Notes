@@ -181,7 +181,7 @@
         },
         "invite": {
           "title": "Basta um convite",
-          "text": "um link do teu Master, e entras com uma conta que já tens."
+          "text": "um link do teu Master, e inicias sessão com Google, Discord ou GitHub."
         }
       }
     },
@@ -233,7 +233,7 @@
     },
     "cta": {
       "title": "Começa a tua campanha",
-      "text": "Cria uma Sala e convida o teu grupo com um link.",
+      "text": "Cria uma Sala e convida o teu grupo. Inicia sessão com Google, Discord ou GitHub.",
       "button": "Entrar e criar uma Sala"
     }
   },

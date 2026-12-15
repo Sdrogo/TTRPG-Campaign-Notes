@@ -133,7 +133,7 @@ describe('HomePage for a visitor (ticket 85_2)', () => {
   });
 
   it('compares Ex Libris with a shared document, a group chat and a wiki, naming no product', async () => {
-    const { container } = renderWithProviders(<HomePage />);
+    renderWithProviders(<HomePage />);
     await screen.findByRole('group', { name: 'Anteprima della Demo' });
 
     const table = screen.getByRole('table');
@@ -166,8 +166,19 @@ describe('HomePage for a visitor (ticket 85_2)', () => {
       'Una wiki',
       'Ex Libris',
     ]);
-    // AC8: no product or brand besides the app's own name.
-    expect(container.textContent).not.toMatch(/Google|Discord|GitHub|Notion|Slack|WhatsApp|Telegram|Obsidian|Fandom/);
+    // AC8: the comparison (desktop table and phone cards) names no product or brand besides the app's own name.
+    const comparison = screen.getByRole('region', { name: 'Invece di…' });
+    expect(comparison).toContainElement(table);
+    expect(comparison).toContainElement(cards);
+    expect(comparison.textContent).not.toMatch(/Google|Discord|GitHub|Notion|Slack|WhatsApp|Telegram|Obsidian|Fandom/);
+  });
+
+  it('names the sign-in providers where the page says how to sign in (AC8)', () => {
+    renderWithProviders(<HomePage />);
+
+    expect(screen.getByText('un link dal tuo Master, e accedi con Google, Discord o GitHub.')).toBeInTheDocument();
+    const start = screen.getByRole('region', { name: 'Inizia la tua campagna' });
+    expect(start).toHaveTextContent('Crea una Stanza e invita il tuo gruppo. Accedi con Google, Discord o GitHub.');
   });
 
   it('lists the features as a compact grid, each opening its Demo tour step', () => {

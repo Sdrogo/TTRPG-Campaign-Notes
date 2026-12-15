@@ -181,7 +181,7 @@
         },
         "invite": {
           "title": "An invite is all you need",
-          "text": "a link from your Master, and you sign in with an account you already have."
+          "text": "a link from your Master, and you sign in with Google, Discord or GitHub."
         }
       }
     },
@@ -233,7 +233,7 @@
     },
     "cta": {
       "title": "Start your campaign",
-      "text": "Create a Room and invite your group with a link.",
+      "text": "Create a Room and invite your group. Sign in with Google, Discord or GitHub.",
       "button": "Sign in and create a Room"
     }
   },

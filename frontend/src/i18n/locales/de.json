@@ -181,7 +181,7 @@
         },
         "invite": {
           "title": "Eine Einladung genügt",
-          "text": "ein Link von deinem Master, und du meldest dich mit einem Konto an, das du schon hast."
+          "text": "ein Link von deinem Master, und du meldest dich mit Google, Discord oder GitHub an."
         }
       }
     },
@@ -233,7 +233,7 @@
     },
     "cta": {
       "title": "Starte deine Kampagne",
-      "text": "Erstelle einen Raum und lade deine Gruppe mit einem Link ein.",
+      "text": "Erstelle einen Raum und lade deine Gruppe ein. Melde dich mit Google, Discord oder GitHub an.",
       "button": "Anmelden und Raum erstellen"
     }
   },

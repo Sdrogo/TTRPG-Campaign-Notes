@@ -181,7 +181,7 @@
         },
         "invite": {
           "title": "一个邀请就够了",
-          "text": "Master 发来的一个链接，用你已有的账号登录。"
+          "text": "Master 发来的一个链接，使用 Google、Discord 或 GitHub 登录。"
         }
       }
     },
@@ -233,7 +233,7 @@
     },
     "cta": {
       "title": "开始你的战役",
-      "text": "创建一个房间，用链接邀请你的小组。",
+      "text": "创建一个房间，邀请你的小组。使用 Google、Discord 或 GitHub 登录。",
       "button": "登录并创建房间"
     }
   },
