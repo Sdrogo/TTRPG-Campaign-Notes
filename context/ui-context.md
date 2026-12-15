@@ -1130,7 +1130,7 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   link to its Demo tour step. One bordered strip "Inizia la tua campagna"
   with "Accedi e crea una Stanza" (the page's only sign-in call besides the
   top bar; `size="lg"`, 20px bold; its label wraps on a phone,
-  `.landing-cta-button`), then the footer with the privacy link. **Why
+  `.landing-cta-button`, which centres it on one line or two), then the footer with the privacy link. **Why
   large:** the theme's primary button is `#e8e3ea` on `#ea3333`, 3.31:1
   (even white is about 4.2:1), under AA's 4.5:1 for normal text; at 20px
   bold the label is large text (WCAG 1.4.3: at least 18.66px bold), where
@@ -1149,7 +1149,7 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   box is a `section` named "Anteprima della Demo: Hoshino Mirai"; the
   Document's name and the Notes' titles are styled text, not headings, so
   the page outline is the page's own. While its chunk loads, a placeholder
-  of about its height (660px, 580px below 62em, 800px below 48em),
+  of about its height (660px, 580px below 62em, 813px below 48em),
   `aria-busy` and named "Caricamento dell'anteprima della Demo". The
   Document as the app lays it out: kicker, name, subtitle, `VisibilityBadge`, Tags, the first two blocks of the
   description and the Notes as `MarkdownText linked={false}` (mentions

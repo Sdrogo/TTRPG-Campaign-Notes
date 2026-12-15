@@ -132,9 +132,9 @@ body {
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
 }
 
-/* About the loaded preview's height (measured 651-676px at 1280px, 795-850px
-   at 360px in it, en, fr, ja), so the page doesn't jump when it arrives;
-   narrower screens below. */
+/* About the loaded preview's height as it opens (as the Master, nothing
+   revealed), so the page doesn't jump when it arrives: measured 651-676px at
+   1280px in all 12 languages; narrower screens below. */
 .landing-preview-loading {
   height: 660px;
 }
@@ -234,8 +234,13 @@ body {
   min-width: 220px;
 }
 
-/* A long label (French, Polish) wraps instead of running out of the strip on a phone. */
+/* A long label (French, Polish) wraps instead of running out of the strip on a phone.
+   With `height: auto` the label no longer fills the button's height, so the
+   button centres it itself: one line or two, the gaps above and below match. */
 .landing-cta-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   max-width: 100%;
   height: auto;
   min-height: var(--button-height);
@@ -251,7 +256,8 @@ body {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* One column, the preview full width: shorter (578px measured at 900px). */
+  /* One column, the preview full width: shorter (578px measured at 900px,
+     601px in French). */
   .landing-preview-loading {
     height: 580px;
   }
@@ -305,8 +311,11 @@ body {
     padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
   }
 
+  /* 776-851px measured at 360px across the 12 languages (ko, zh-Hans 776;
+     it, pt-PT, ja 795; es, de, nl, pl 827; en, fr, ru 851): the middle keeps
+     the worst jump to 38px. */
   .landing-preview-loading {
-    height: 800px;
+    height: 813px;
   }
 
   /* The quiet lines keep their text and button, the icon goes. */
