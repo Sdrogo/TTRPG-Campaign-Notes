@@ -47,7 +47,7 @@ const FEATURES: readonly {
   { key: 'export', icon: ExportIcon, tour: 'alsoThere' },
 ];
 
-/** A reason of a role's column, with its two keys: the bold start and the rest of the line. */
+/** A reason of a role's column, with its two keys: its bold title and the muted line under it. */
 function reason<R extends 'master' | 'player', N extends string>(role: R, name: N) {
   return { name, title: `landing.roles.${role}.${name}.title`, text: `landing.roles.${role}.${name}.text` } as const;
 }
@@ -144,12 +144,15 @@ function Roles() {
                 <Text className="landing-step-number" aria-hidden="true">
                   {String(index + 1).padStart(2, '0')}
                 </Text>
-                <Text size="sm">
-                  <b>{t(title)}</b>{' '}
-                  <Text span c="dimmed" inherit>
+                {/* The title on its own line: in no language does it run into the text. */}
+                <Stack gap={2} style={{ minWidth: 0 }}>
+                  <Text size="sm" fw={700}>
+                    {t(title)}
+                  </Text>
+                  <Text size="sm" c="dimmed">
                     {t(text)}
                   </Text>
-                </Text>
+                </Stack>
               </Group>
             ))}
           </Stack>
@@ -279,6 +282,23 @@ function Features() {
 }
 
 /**
+ * The live preview's place while its chunk loads: about as tall as the
+ * preview (`.landing-preview-loading`), so the page doesn't jump, and named
+ * and busy for assistive technology.
+ */
+export function LandingPreviewLoading() {
+  const { t } = useTranslation();
+  return (
+    <Box
+      component="section"
+      className="landing-preview landing-preview-loading"
+      aria-busy="true"
+      aria-label={t('landing.preview.loading')}
+    />
+  );
+}
+
+/**
  * `/` for a visitor (ticket #459, direction A "Archivio"): a hero with the
  * message and "Prova la demo" next to a live preview of the Demo, then who it
  * is for, how it compares with a shared document, a chat and a wiki, what it
@@ -303,7 +323,8 @@ export function LandingPage() {
               </Text>
               <Group gap="sm">
                 {/* A plain link: entering the Demo is a full page load (spec 45_2). */}
-                <Button component="a" href="/demo" size="md" leftSection={<PlayIcon size={16} />}>
+                {/* Large text (20px bold): the accent's 3:1 is enough for it (WCAG 1.4.3). */}
+                <Button component="a" href="/demo" size="lg" fw={700} leftSection={<PlayIcon size={18} />}>
                   {t('landing.tryDemo')}
                 </Button>
                 <Text size="sm" c="dimmed">
@@ -312,7 +333,7 @@ export function LandingPage() {
               </Group>
             </Stack>
             <Stack gap={6} style={{ minWidth: 0 }}>
-              <Suspense fallback={<Box className="landing-preview landing-preview-loading" />}>
+              <Suspense fallback={<LandingPreviewLoading />}>
                 <LandingPreview />
               </Suspense>
               <Text size="xs" c="dimmed">
@@ -341,7 +362,14 @@ export function LandingPage() {
                 {t('landing.cta.text')}
               </Text>
             </Stack>
-            <Button component={Link} to="/login" leftSection={<SignInIcon size={16} />} className="landing-cta-button">
+            <Button
+              component={Link}
+              to="/login"
+              size="lg"
+              fw={700}
+              leftSection={<SignInIcon size={18} />}
+              className="landing-cta-button"
+            >
               {t('landing.cta.button')}
             </Button>
           </Group>

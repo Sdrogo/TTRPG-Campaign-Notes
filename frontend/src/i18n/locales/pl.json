@@ -131,7 +131,8 @@
     },
     "demoNote": "Bez konta. Nic nie jest zapisywane.",
     "preview": {
-      "label": "Podgląd Demo",
+      "label": "Podgląd Demo: {{name}}",
+      "loading": "Wczytywanie podglądu Demo",
       "restart": "Od nowa",
       "hint": "Kawałek Demo, tutaj na stronie: zmień, kto patrzy, i spróbuj ujawnić.",
       "status": {
@@ -149,11 +150,11 @@
         "lead": "Kto tworzy Pokój i trzyma nici historii.",
         "secrets": {
           "title": "Przygotuj sekrety",
-          "text": "i ujawniaj je, gdy wymaga tego historia: całemu Pokojowi albo wybranym osobom."
+          "text": "I ujawniaj je, gdy wymaga tego historia: całemu Pokojowi albo wybranym osobom."
         },
         "viewAs": {
           "title": "Wyświetl jako Player",
-          "text": "przed ujawnieniem: Pokój dokładnie taki, jakim go widzi."
+          "text": "Przed ujawnieniem: Pokój dokładnie taki, jakim go widzi."
         },
         "onePlace": {
           "title": "Cała kampania w jednym miejscu",
@@ -169,19 +170,19 @@
         "lead": "Kto dołącza z zaproszeniem i odkrywa historię kawałek po kawałku.",
         "notes": {
           "title": "Twoje notatki, twoje teorie",
-          "text": "prywatne, udostępnione Masterowi albo wybranym osobom."
+          "text": "Prywatne, udostępnione Masterowi albo wybranym osobom."
         },
         "discuss": {
           "title": "Dyskutuj przy każdym Dokumencie",
-          "text": "także w roli postaci, z odpowiedziami i reakcjami."
+          "text": "Także w roli postaci, z odpowiedziami i reakcjami."
         },
         "find": {
           "title": "Znajdź wszystko",
-          "text": "wyszukiwanie, Indeks Pokoju, mapy i wzmianki."
+          "text": "Wyszukiwanie, Indeks Pokoju, mapy i wzmianki."
         },
         "invite": {
           "title": "Wystarczy zaproszenie",
-          "text": "link od twojego Mastera, a logujesz się przez Google, Discord lub GitHub."
+          "text": "Link od twojego Mastera, a logujesz się przez Google, Discord lub GitHub."
         }
       }
     },

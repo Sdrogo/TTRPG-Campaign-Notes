@@ -24,7 +24,10 @@ interface MarkdownTextProps extends BoxProps {
   blocks?: [number, number?];
   /**
    * False where the text is only shown, not a way into the Room (the landing
-   * page's live preview, ticket #459): mentions are colored, not links.
+   * page's live preview, ticket #459): `#` mentions are colored, not links.
+   * It turns off mentions only: the text's Markdown links (`[text](url)`,
+   * autolinks) and images, which are links to the image, still render as
+   * links. Give it text whose links may be followed, or strip them first.
    */
   linked?: boolean;
 }

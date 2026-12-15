@@ -131,7 +131,8 @@
     },
     "demoNote": "Sans compte. Rien n’est enregistré.",
     "preview": {
-      "label": "Aperçu de la Démo",
+      "label": "Aperçu de la Démo : {{name}}",
+      "loading": "Chargement de l'aperçu de la Démo",
       "restart": "Recommencer",
       "hint": "Un morceau de la Démo, ici sur la page : change qui regarde et essaie de révéler.",
       "status": {
@@ -149,11 +150,11 @@
         "lead": "Celui qui crée la Salle et tient les fils de l’histoire.",
         "secrets": {
           "title": "Prépare les secrets",
-          "text": "et révèle-les quand l’histoire le demande : à toute la Salle ou à qui tu veux."
+          "text": "Et révèle-les quand l’histoire le demande : à toute la Salle ou à qui tu veux."
         },
         "viewAs": {
           "title": "Voir en tant que Player",
-          "text": "avant de révéler : la Salle exactement comme il la voit."
+          "text": "Avant de révéler : la Salle exactement comme il la voit."
         },
         "onePlace": {
           "title": "Toute la campagne au même endroit",
@@ -161,7 +162,7 @@
         },
         "print": {
           "title": "Imprime-la comme un manuel",
-          "text": "un PDF de la Salle en quatre styles."
+          "text": "Un PDF de la Salle en quatre styles."
         }
       },
       "player": {
@@ -169,19 +170,19 @@
         "lead": "Ceux qui entrent avec une invitation et découvrent l’histoire petit à petit.",
         "notes": {
           "title": "Tes notes, tes théories",
-          "text": "privées, partagées avec le Master ou avec qui tu veux."
+          "text": "Privées, partagées avec le Master ou avec qui tu veux."
         },
         "discuss": {
           "title": "Discute de chaque Document",
-          "text": "même en personnage, avec réponses et réactions."
+          "text": "Même en personnage, avec réponses et réactions."
         },
         "find": {
           "title": "Retrouve tout",
-          "text": "recherche, Index de la Salle, cartes et mentions."
+          "text": "Recherche, Index de la Salle, cartes et mentions."
         },
         "invite": {
           "title": "Une invitation suffit",
-          "text": "un lien de ton Master, et tu te connectes avec Google, Discord ou GitHub."
+          "text": "Un lien de ton Master, et tu te connectes avec Google, Discord ou GitHub."
         }
       }
     },

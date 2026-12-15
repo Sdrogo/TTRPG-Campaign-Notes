@@ -131,7 +131,8 @@
     },
     "demoNote": "Senza account. Niente viene salvato.",
     "preview": {
-      "label": "Anteprima della Demo",
+      "label": "Anteprima della Demo: {{name}}",
+      "loading": "Caricamento dell'anteprima della Demo",
       "restart": "Ricomincia",
       "hint": "Un pezzo della Demo, qui nella pagina: cambia chi guarda e prova a rivelare.",
       "status": {
@@ -149,11 +150,11 @@
         "lead": "Chi crea la Stanza e tiene i fili della storia.",
         "secrets": {
           "title": "Prepara i segreti",
-          "text": "e rivelali quando la storia lo chiede: a tutta la Stanza o a chi scegli."
+          "text": "E rivelali quando la storia lo chiede: a tutta la Stanza o a chi scegli."
         },
         "viewAs": {
           "title": "Vedi come un Player",
-          "text": "prima di rivelare: la Stanza esattamente come la vede lui."
+          "text": "Prima di rivelare: la Stanza esattamente come la vede lui."
         },
         "onePlace": {
           "title": "Tutta la campagna in un posto",
@@ -161,7 +162,7 @@
         },
         "print": {
           "title": "Stampala come un manuale",
-          "text": "un PDF della Stanza in quattro stili."
+          "text": "Un PDF della Stanza in quattro stili."
         }
       },
       "player": {
@@ -169,19 +170,19 @@
         "lead": "Chi entra con un invito e scopre la storia un pezzo alla volta.",
         "notes": {
           "title": "Le tue note, le tue teorie",
-          "text": "private, condivise con il Master o con chi scegli."
+          "text": "Private, condivise con il Master o con chi scegli."
         },
         "discuss": {
           "title": "Discuti su ogni Documento",
-          "text": "anche in personaggio, con risposte e reazioni."
+          "text": "Anche in personaggio, con risposte e reazioni."
         },
         "find": {
           "title": "Ritrova tutto",
-          "text": "ricerca, Indice della Stanza, mappe e menzioni."
+          "text": "Ricerca, Indice della Stanza, mappe e menzioni."
         },
         "invite": {
           "title": "Ti basta un invito",
-          "text": "un link dal tuo Master, e accedi con Google, Discord o GitHub."
+          "text": "Un link dal tuo Master, e accedi con Google, Discord o GitHub."
         }
       }
     },

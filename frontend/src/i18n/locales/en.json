@@ -131,7 +131,8 @@
     },
     "demoNote": "No account needed. Nothing is saved.",
     "preview": {
-      "label": "Demo preview",
+      "label": "Demo preview: {{name}}",
+      "loading": "Loading the Demo preview",
       "restart": "Start over",
       "hint": "A piece of the Demo, right here on the page: change who is looking and try revealing.",
       "status": {
@@ -149,11 +150,11 @@
         "lead": "Who creates the Room and holds the threads of the story.",
         "secrets": {
           "title": "Prepare secrets",
-          "text": "and reveal them when the story calls for it: to the whole Room or to whoever you choose."
+          "text": "And reveal them when the story calls for it: to the whole Room or to whoever you choose."
         },
         "viewAs": {
           "title": "View as a Player",
-          "text": "before revealing: the Room exactly as they see it."
+          "text": "Before revealing: the Room exactly as they see it."
         },
         "onePlace": {
           "title": "The whole campaign in one place",
@@ -161,7 +162,7 @@
         },
         "print": {
           "title": "Print it like a rulebook",
-          "text": "a PDF of the Room in four styles."
+          "text": "A PDF of the Room in four styles."
         }
       },
       "player": {
@@ -169,19 +170,19 @@
         "lead": "Who joins with an invite and discovers the story one piece at a time.",
         "notes": {
           "title": "Your notes, your theories",
-          "text": "private, shared with the Master or with whoever you choose."
+          "text": "Private, shared with the Master or with whoever you choose."
         },
         "discuss": {
           "title": "Discuss every Document",
-          "text": "in character too, with replies and reactions."
+          "text": "In character too, with replies and reactions."
         },
         "find": {
           "title": "Find everything again",
-          "text": "search, the Room Index, maps and mentions."
+          "text": "Search, the Room Index, maps and mentions."
         },
         "invite": {
           "title": "An invite is all you need",
-          "text": "a link from your Master, and you sign in with Google, Discord or GitHub."
+          "text": "A link from your Master, and you sign in with Google, Discord or GitHub."
         }
       }
     },

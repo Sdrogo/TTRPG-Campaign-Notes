@@ -132,8 +132,11 @@ body {
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
 }
 
+/* About the loaded preview's height (measured 651-676px at 1280px, 795-850px
+   at 360px in it, en, fr, ja), so the page doesn't jump when it arrives;
+   narrower screens below. */
 .landing-preview-loading {
-  min-height: 420px;
+  height: 660px;
 }
 
 .landing-preview-bar,
@@ -247,6 +250,11 @@ body {
   .landing-hero-split {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  /* One column, the preview full width: shorter (578px measured at 900px). */
+  .landing-preview-loading {
+    height: 580px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -295,6 +303,10 @@ body {
 
   .landing-preview-doc {
     padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  }
+
+  .landing-preview-loading {
+    height: 800px;
   }
 
   /* The quiet lines keep their text and button, the icon goes. */

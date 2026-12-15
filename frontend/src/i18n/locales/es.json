@@ -131,7 +131,8 @@
     },
     "demoNote": "Sin cuenta. No se guarda nada.",
     "preview": {
-      "label": "Vista previa de la Demo",
+      "label": "Vista previa de la Demo: {{name}}",
+      "loading": "Cargando la vista previa de la Demo",
       "restart": "Empezar de nuevo",
       "hint": "Un trozo de la Demo, aquí en la página: cambia quién mira y prueba a revelar.",
       "status": {
@@ -149,11 +150,11 @@
         "lead": "Quien crea la Sala y mueve los hilos de la historia.",
         "secrets": {
           "title": "Prepara los secretos",
-          "text": "y revélalos cuando la historia lo pida: a toda la Sala o a quien elijas."
+          "text": "Y revélalos cuando la historia lo pida: a toda la Sala o a quien elijas."
         },
         "viewAs": {
           "title": "Ver como un Player",
-          "text": "antes de revelar: la Sala tal y como la ve él."
+          "text": "Antes de revelar: la Sala tal y como la ve él."
         },
         "onePlace": {
           "title": "Toda la campaña en un sitio",
@@ -161,7 +162,7 @@
         },
         "print": {
           "title": "Imprímela como un manual",
-          "text": "un PDF de la Sala en cuatro estilos."
+          "text": "Un PDF de la Sala en cuatro estilos."
         }
       },
       "player": {
@@ -169,19 +170,19 @@
         "lead": "Quien entra con una invitación y descubre la historia poco a poco.",
         "notes": {
           "title": "Tus notas, tus teorías",
-          "text": "privadas, compartidas con el Master o con quien elijas."
+          "text": "Privadas, compartidas con el Master o con quien elijas."
         },
         "discuss": {
           "title": "Comenta cada Documento",
-          "text": "también en personaje, con respuestas y reacciones."
+          "text": "También en personaje, con respuestas y reacciones."
         },
         "find": {
           "title": "Encuéntralo todo",
-          "text": "búsqueda, Índice de la Sala, mapas y menciones."
+          "text": "Búsqueda, Índice de la Sala, mapas y menciones."
         },
         "invite": {
           "title": "Te basta una invitación",
-          "text": "un enlace de tu Master, e inicias sesión con Google, Discord o GitHub."
+          "text": "Un enlace de tu Master, e inicias sesión con Google, Discord o GitHub."
         }
       }
     },

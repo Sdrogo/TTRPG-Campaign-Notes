@@ -131,7 +131,8 @@
     },
     "demoNote": "Geen account nodig. Er wordt niets opgeslagen.",
     "preview": {
-      "label": "Voorbeeld van de Demo",
+      "label": "Voorbeeld van de Demo: {{name}}",
+      "loading": "Voorbeeld van de Demo wordt geladen",
       "restart": "Opnieuw",
       "hint": "Een stukje van de Demo, hier op de pagina: wissel wie er kijkt en probeer te onthullen.",
       "status": {
@@ -149,11 +150,11 @@
         "lead": "Wie de Kamer maakt en de draden van het verhaal in handen heeft.",
         "secrets": {
           "title": "Bereid geheimen voor",
-          "text": "en onthul ze wanneer het verhaal erom vraagt: aan de hele Kamer of aan wie je kiest."
+          "text": "En onthul ze wanneer het verhaal erom vraagt: aan de hele Kamer of aan wie je kiest."
         },
         "viewAs": {
           "title": "Bekijken als Player",
-          "text": "voordat je onthult: de Kamer precies zoals hij die ziet."
+          "text": "Voordat je onthult: de Kamer precies zoals hij die ziet."
         },
         "onePlace": {
           "title": "De hele campagne op één plek",
@@ -161,7 +162,7 @@
         },
         "print": {
           "title": "Druk hem af als een regelboek",
-          "text": "een PDF van de Kamer in vier stijlen."
+          "text": "Een PDF van de Kamer in vier stijlen."
         }
       },
       "player": {
@@ -169,19 +170,19 @@
         "lead": "Wie met een uitnodiging binnenkomt en het verhaal stukje voor stukje ontdekt.",
         "notes": {
           "title": "Jouw notities, jouw theorieën",
-          "text": "privé, gedeeld met de Master of met wie je kiest."
+          "text": "Privé, gedeeld met de Master of met wie je kiest."
         },
         "discuss": {
           "title": "Bespreek elk Document",
-          "text": "ook in je rol, met antwoorden en reacties."
+          "text": "Ook in je rol, met antwoorden en reacties."
         },
         "find": {
           "title": "Vind alles terug",
-          "text": "zoeken, Kamerindex, kaarten en vermeldingen."
+          "text": "Zoeken, Kamerindex, kaarten en vermeldingen."
         },
         "invite": {
           "title": "Een uitnodiging is genoeg",
-          "text": "een link van je Master, en je logt in met Google, Discord of GitHub."
+          "text": "Een link van je Master, en je logt in met Google, Discord of GitHub."
         }
       }
     },

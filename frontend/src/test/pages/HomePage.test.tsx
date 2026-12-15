@@ -14,6 +14,7 @@ import { useSession } from '../../hooks/useSession';
 import { fakeSession, rawAccount, rawMyRoom, rawRoom } from '../fixtures';
 import { renderWithProviders } from '../utils';
 import { HomePage } from '../../pages/HomePage';
+import { LandingPreviewLoading } from '../../pages/LandingPage';
 
 vi.mock('../../lib/apiClient', () => ({ apiFetch: vi.fn() }));
 vi.mock('../../hooks/useSession', () => ({ useSession: vi.fn() }));
@@ -96,13 +97,13 @@ describe('HomePage for a visitor (ticket 85_2)', () => {
     // Spec 31_3: the privacy notice can be read before signing in.
     expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy');
     // The live preview comes in its own chunk.
-    expect(await screen.findByRole('group', { name: 'Anteprima della Demo' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Anteprima della Demo: Hoshino Mirai' })).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('keeps the page short: the hero, four sections and the footer', async () => {
     const { container } = renderWithProviders(<HomePage />);
-    await screen.findByRole('group', { name: 'Anteprima della Demo' });
+    await screen.findByRole('region', { name: 'Anteprima della Demo: Hoshino Mirai' });
 
     const main = container.querySelector('main')!;
     const sections = [...main.querySelectorAll(':scope > div > section')];
@@ -129,12 +130,47 @@ describe('HomePage for a visitor (ticket 85_2)', () => {
       expect(reasons).toHaveLength(4);
       expect(reasons[0]).toHaveTextContent(first);
     }
-    expect(screen.getByText('un PDF della Stanza in quattro stili.')).toBeInTheDocument();
+    expect(screen.getByText('Un PDF della Stanza in quattro stili.')).toBeInTheDocument();
+  });
+
+  it('puts each reason\'s title on its own line, the muted text under it, so they never run together', () => {
+    renderWithProviders(<HomePage />);
+
+    const column = screen.getByRole('heading', { level: 3, name: 'Per il Master' }).closest('.landing-role') as HTMLElement;
+    const third = within(column).getAllByRole('listitem')[2];
+    const title = within(third).getByText('Tutta la campagna in un posto');
+    // The title alone, not the start of a run-on line.
+    expect(title.textContent).toBe('Tutta la campagna in un posto');
+    expect(title.tagName).toBe('P');
+    const text = title.nextElementSibling as HTMLElement;
+    expect(text.tagName).toBe('P');
+    expect(text.textContent).toMatch(/^PNG, luoghi/);
+    expect(text.getAttribute('style')).toContain('var(--mantine-color-dimmed)');
+    // The folio number stays in front of it.
+    expect(third).toHaveTextContent(/^03/);
+  });
+
+  it('makes both primary buttons large text, so the accent\'s 3:1 meets AA (ticket #459 review)', () => {
+    renderWithProviders(<HomePage />);
+
+    for (const name of ['Prova la demo', 'Accedi e crea una Stanza']) {
+      const button = screen.getByRole('link', { name });
+      expect(button).toHaveAttribute('data-size', 'lg');
+      expect(button).toHaveStyle({ fontWeight: '700' });
+    }
+  });
+
+  it('holds the preview\'s place while it loads: busy and named', () => {
+    renderWithProviders(<LandingPreviewLoading />);
+
+    const placeholder = screen.getByRole('region', { name: 'Caricamento dell\'anteprima della Demo' });
+    expect(placeholder).toHaveAttribute('aria-busy', 'true');
+    expect(placeholder).toHaveClass('landing-preview-loading');
   });
 
   it('compares Ex Libris with a shared document, a group chat and a wiki, naming no product', async () => {
     renderWithProviders(<HomePage />);
-    await screen.findByRole('group', { name: 'Anteprima della Demo' });
+    await screen.findByRole('region', { name: 'Anteprima della Demo: Hoshino Mirai' });
 
     const table = screen.getByRole('table');
     expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
@@ -176,7 +212,7 @@ describe('HomePage for a visitor (ticket 85_2)', () => {
   it('names the sign-in providers where the page says how to sign in (AC8)', () => {
     renderWithProviders(<HomePage />);
 
-    expect(screen.getByText('un link dal tuo Master, e accedi con Google, Discord o GitHub.')).toBeInTheDocument();
+    expect(screen.getByText('Un link dal tuo Master, e accedi con Google, Discord o GitHub.')).toBeInTheDocument();
     const start = screen.getByRole('region', { name: 'Inizia la tua campagna' });
     expect(start).toHaveTextContent('Crea una Stanza e invita il tuo gruppo. Accedi con Google, Discord o GitHub.');
   });

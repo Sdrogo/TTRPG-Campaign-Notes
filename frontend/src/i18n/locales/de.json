@@ -131,7 +131,8 @@
     },
     "demoNote": "Ohne Konto. Nichts wird gespeichert.",
     "preview": {
-      "label": "Vorschau der Demo",
+      "label": "Vorschau der Demo: {{name}}",
+      "loading": "Vorschau der Demo wird geladen",
       "restart": "Von vorn",
       "hint": "Ein Stück der Demo, direkt auf der Seite: Wechsle, wer zuschaut, und probiere das Enthüllen aus.",
       "status": {
@@ -149,11 +150,11 @@
         "lead": "Wer den Raum erstellt und die Fäden der Geschichte in der Hand hält.",
         "secrets": {
           "title": "Bereite Geheimnisse vor",
-          "text": "und enthülle sie, wenn die Geschichte es verlangt: dem ganzen Raum oder wem du willst."
+          "text": "Und enthülle sie, wenn die Geschichte es verlangt: dem ganzen Raum oder wem du willst."
         },
         "viewAs": {
           "title": "Ansehen als Player",
-          "text": "vor dem Enthüllen: der Raum genau so, wie er ihn sieht."
+          "text": "Vor dem Enthüllen: der Raum genau so, wie er ihn sieht."
         },
         "onePlace": {
           "title": "Die ganze Kampagne an einem Ort",
@@ -161,7 +162,7 @@
         },
         "print": {
           "title": "Drucke sie wie ein Regelbuch",
-          "text": "ein PDF des Raums in vier Stilen."
+          "text": "Ein PDF des Raums in vier Stilen."
         }
       },
       "player": {
@@ -169,11 +170,11 @@
         "lead": "Wer mit einer Einladung beitritt und die Geschichte Stück für Stück entdeckt.",
         "notes": {
           "title": "Deine Notizen, deine Theorien",
-          "text": "privat, mit dem Master geteilt oder mit wem du willst."
+          "text": "Privat, mit dem Master geteilt oder mit wem du willst."
         },
         "discuss": {
           "title": "Diskutiere jedes Dokument",
-          "text": "auch in der Rolle, mit Antworten und Reaktionen."
+          "text": "Auch in der Rolle, mit Antworten und Reaktionen."
         },
         "find": {
           "title": "Finde alles wieder",
@@ -181,7 +182,7 @@
         },
         "invite": {
           "title": "Eine Einladung genügt",
-          "text": "ein Link von deinem Master, und du meldest dich mit Google, Discord oder GitHub an."
+          "text": "Ein Link von deinem Master, und du meldest dich mit Google, Discord oder GitHub an."
         }
       }
     },

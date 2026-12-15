@@ -1115,7 +1115,7 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   one `Container size="lg"` column. **Hero** on two columns
   (`.landing-hero-split`, one column below 62em): `h1` at 2.125rem (1.75rem
   below `sm`), the intro dimmed at most 520px, "Prova la demo" (filled,
-  `size="md"`, a plain `<a href="/demo">`, the hero's only button) with
+  `size="lg"` with a 20px bold label, a plain `<a href="/demo">`, the hero's only button) with
   "Senza account. Niente viene salvato."; on the right the **live preview**
   and a dimmed hint under it. Then three sections with a display-font `h4`
   title and a fine rule: **"Per chi gioca"**, two equal columns
@@ -1129,8 +1129,14 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   brand is named); **"Cosa puoi fare"**, the nine features as before, each a
   link to its Demo tour step. One bordered strip "Inizia la tua campagna"
   with "Accedi e crea una Stanza" (the page's only sign-in call besides the
-  top bar; its label wraps on a phone, `.landing-cta-button`), then the
-  footer with the privacy link. No provider buttons; the provider names
+  top bar; `size="lg"`, 20px bold; its label wraps on a phone,
+  `.landing-cta-button`), then the footer with the privacy link. **Why
+  large:** the theme's primary button is `#e8e3ea` on `#ea3333`, 3.31:1
+  (even white is about 4.2:1), under AA's 4.5:1 for normal text; at 20px
+  bold the label is large text (WCAG 1.4.3: at least 18.66px bold), where
+  3:1 is AA. The accent is app-wide and stays as it is (ticket #459 review).
+  Each role reason is its bold title on one line and the dimmed text under
+  it (both sentence-cased), never one run-on line. No provider buttons; the provider names
   (Google, Discord, GitHub) appear only in the texts that say how to sign in
   (the Players' invite line and the closing strip), never in "Invece di…".
 - **Live preview** (`components/landing/LandingPreview`, lazy chunk; data from
@@ -1138,11 +1144,20 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   English otherwise): a bordered `.landing-preview` box. A bar
   (`.landing-preview-bar`) with "Vedi come" and the Demo banner's
   `SegmentedControl` (Master / Marco / Giulia, a radio group: arrows choose)
-  and a subtle "Ricomincia". The Document as the app lays it out: kicker,
-  name, subtitle, `VisibilityBadge`, Tags, the first two blocks of the
+  and a subtle "Ricomincia" (below 48em an icon-only `ActionIcon size="lg"`
+  with the same name and a tooltip, so it stays on the switch's row). The
+  box is a `section` named "Anteprima della Demo: Hoshino Mirai"; the
+  Document's name and the Notes' titles are styled text, not headings, so
+  the page outline is the page's own. While its chunk loads, a placeholder
+  of about its height (660px, 580px below 62em, 800px below 48em),
+  `aria-busy` and named "Caricamento dell'anteprima della Demo". The
+  Document as the app lays it out: kicker, name, subtitle, `VisibilityBadge`, Tags, the first two blocks of the
   description and the Notes as `MarkdownText linked={false}` (mentions
-  colored, never links), the portrait (150px, hidden below `sm`). The Master
-  sees "Cosa nasconde" (Solo Master) with an orange light **Rivela**; a Player
+  colored, never links; Markdown links and images would still be links, the
+  sample text has none), the portrait (150px, hidden below `sm`). The Master
+  sees "Cosa nasconde" (Solo Master) with an orange light **Rivela** (its
+  text without the sample data's opening "Solo Master." / "Master only.",
+  which would contradict Rivelato; the Demo keeps it); a Player
   doesn't see it at all and sees no Note badges. After Rivela the focus moves
   to the Note's title; a Player then sees it with `RevealedBadge` and a 2px
   accent rule (`.landing-preview-revealed`). A caption

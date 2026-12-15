@@ -1,6 +1,8 @@
 import type { DocumentMentionsValue } from '../../hooks/useDocumentMentions';
 import type { Document } from '../../types/document';
 import type { Tag } from '../../types/tag';
+import en from '../../i18n/locales/en.json';
+import it from '../../i18n/locales/it.json';
 import { DEMO_ROOM_ID } from './demoMode';
 import { LANDING_PREVIEW_DOCUMENT_ID, type DemoData, type DemoDocument, type DemoNote } from './demoData';
 
@@ -53,6 +55,18 @@ function asDocument(document: DemoDocument): Document {
   };
 }
 
+// The Demo's Master-only Notes open with their badge's words ("Master only.",
+// "Solo Master."), in the two languages `demoData` builds. Shown after a
+// Reveal under the Rivelato badge they would contradict it, so the preview's
+// copy leaves that opening out; the Demo keeps it.
+const MASTER_ONLY_OPENING = new RegExp(
+  `^(?:${[en.visibility.level.master, it.visibility.level.master].join('|')})\\.\\s+`,
+);
+
+function withoutMasterOnlyOpening(note: DemoNote): DemoNote {
+  return { ...note, description: note.description.replace(MASTER_ONLY_OPENING, '') };
+}
+
 /** Refuses: the preview creates nothing (the popup that would ask is never shown). */
 export function refuseCreate(): Promise<never> {
   return Promise.reject(new Error('The landing preview is read-only.'));
@@ -77,7 +91,7 @@ export function landingPreview(data: DemoData): LandingPreviewData {
     document,
     tagNames: document.tag_ids.map((id) => tags.find((tag) => tag.id === id)!.name),
     sharedNotes: notes.filter((note) => note.visibility === 'room'),
-    secretNote: notes.find((note) => note.visibility === 'master')!,
+    secretNote: withoutMasterOnlyOpening(notes.find((note) => note.visibility === 'master')!),
     master: member(data.members.find((m) => m.role === 'master')!),
     players: data.members.filter((m) => m.role === 'player').map(member),
     mentions: {

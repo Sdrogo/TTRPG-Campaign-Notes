@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
-import { Badge, Box, Button, Group, Image, SegmentedControl, Stack, Text, Title } from '@mantine/core';
+import { ActionIcon, Badge, Box, Button, Group, Image, SegmentedControl, Stack, Text, Tooltip } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { ArrowCounterClockwiseIcon, EyeIcon, GraphIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { VisibilityBadge } from '../VisibilityBadge';
@@ -14,6 +15,9 @@ import { landingPreview } from '../../lib/demo/landingPreview';
 // ties): enough to read as the real Document without making the hero tall.
 const DESCRIPTION_BLOCKS: [number, number] = [0, 2];
 
+/** Below this width "Ricomincia" is an icon, so it stays on the switch's row. */
+const PHONE = '(max-width: 48em)';
+
 /**
  * A live piece of the Demo on the landing page (ticket #459): the Document
  * layout of the sample Room's "Hoshino Mirai", seen as the Master or as one
@@ -27,7 +31,8 @@ export function LandingPreview() {
   const { document, master, players, sharedNotes, secretNote } = preview;
   const [viewer, setViewer] = useState(master.id);
   const [revealed, setRevealed] = useState(false);
-  const secretTitle = useRef<HTMLHeadingElement>(null);
+  const secretTitle = useRef<HTMLParagraphElement>(null);
+  const phone = useMediaQuery(PHONE, false, { getInitialValueInEffect: false });
 
   const asMaster = viewer === master.id;
   const reveal = () => {
@@ -57,17 +62,25 @@ export function LandingPreview() {
     }
   }
 
-  const noteHeading = (note: DemoNote, extra: ReactNode, ref?: Ref<HTMLHeadingElement>) => (
+  // The preview's titles are styled text, not headings: the page's outline
+  // is its own sections, not the sample Document's (ticket #459 review).
+  const noteHeading = (note: DemoNote, extra: ReactNode, ref?: Ref<HTMLParagraphElement>) => (
     <Group gap="xs" wrap="wrap">
-      <Title order={3} fz="h4" ref={ref} tabIndex={ref ? -1 : undefined} className="landing-preview-heading">
+      <Text ref={ref} tabIndex={ref ? -1 : undefined} fz="h4" fw={700} lh={1.3} className="landing-preview-heading">
         {note.title}
-      </Title>
+      </Text>
       {extra}
     </Group>
   );
 
+  const restart = t('landing.preview.restart');
+
   return (
-    <Box className="landing-preview" role="group" aria-label={t('landing.preview.label')}>
+    <Box
+      component="section"
+      className="landing-preview"
+      aria-label={t('landing.preview.label', { name: document.name })}
+    >
       <Group className="landing-preview-bar" gap="xs" wrap="wrap">
         <Text size="sm" c="dimmed" id="landing-preview-as" visibleFrom="xs">
           {t('demo.viewAs')}
@@ -82,16 +95,24 @@ export function LandingPreview() {
             ...players.map((player) => ({ value: player.id, label: player.name })),
           ]}
         />
-        <Button
-          size="xs"
-          variant="subtle"
-          color="gray"
-          leftSection={<ArrowCounterClockwiseIcon size={14} aria-hidden="true" />}
-          onClick={reset}
-          ml="auto"
-        >
-          {t('landing.preview.restart')}
-        </Button>
+        {phone ? (
+          <Tooltip label={restart}>
+            <ActionIcon size="lg" variant="subtle" color="gray" onClick={reset} aria-label={restart} ml="auto">
+              <ArrowCounterClockwiseIcon size={18} aria-hidden="true" />
+            </ActionIcon>
+          </Tooltip>
+        ) : (
+          <Button
+            size="xs"
+            variant="subtle"
+            color="gray"
+            leftSection={<ArrowCounterClockwiseIcon size={14} aria-hidden="true" />}
+            onClick={reset}
+            ml="auto"
+          >
+            {restart}
+          </Button>
+        )}
       </Group>
 
       <DocumentMentionsContext value={preview.mentions}>
@@ -101,9 +122,9 @@ export function LandingPreview() {
               <Text className="landing-preview-kicker" size="xs" c="dimmed" tt="uppercase" fw={600}>
                 {preview.roomName} › {t('documents.title')}
               </Text>
-              <Title order={2} fz="h2" className="landing-preview-heading">
+              <Text fz="h2" fw={700} lh={1.2} className="landing-preview-heading">
                 {document.name}
-              </Title>
+              </Text>
               <Text c="dimmed" ff="var(--font-display)" fz="lg">
                 {document.subtitle}
               </Text>
