@@ -36,6 +36,9 @@ const DOC = {
   kaito: uid(212),
 };
 
+/** The Document the landing page's live preview shows (ticket #459): Hoshino Mirai, with a Master-only Note. */
+export const LANDING_PREVIEW_DOCUMENT_ID = DOC.mirai;
+
 /** The four visibilities of the API (section 8). */
 export type Visibility = 'room' | 'master' | 'private' | 'selective';
 

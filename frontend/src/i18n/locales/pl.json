@@ -85,8 +85,8 @@
     "signInFailed": "Logowanie się nie powiodło. Spróbuj ponownie."
   },
   "landing": {
-    "tagline": "Wspólny notatnik twojej kampanii",
-    "intro": "Ex Libris to miejsce, w którym drużyna RPG wspólnie pisze swoją kampanię: miejsca, postacie, wydarzenia i sekrety, każde widoczne tylko dla tych, którzy powinni o nim wiedzieć.",
+    "tagline": "Piszcie kampanię razem. Każdy czyta tylko to, co wie jego postać.",
+    "intro": "Miejsca, BN-y, wydarzenia i sekrety w jednym Pokoju. Master decyduje, kto co widzi, i ujawnia resztę, gdy wymaga tego historia.",
     "signIn": "Zaloguj się",
     "tryDemo": "Wypróbuj demo",
     "seeInDemo": "Zobacz w demo",
@@ -114,7 +114,7 @@
       },
       "export": {
         "title": "Eksport",
-        "short": "PDF w trzech stylach, JSON i Markdown."
+        "short": "PDF w czterech stylach, JSON i Markdown."
       },
       "sections": {
         "title": "Sekcje i strona główna Pokoju",
@@ -129,13 +129,114 @@
         "short": "Clocki z segmentami, w wyścigu lub na zmianę."
       }
     },
-    "stepsTitle": "Jak to działa",
-    "steps": {
-      "create": "Utwórz pokój dla swojej kampanii.",
-      "invite": "Zaproś swoich Playerów linkiem.",
-      "write": "Piszcie kampanię razem, każdy widzi to, co powinien."
+    "demoNote": "Bez konta. Nic nie jest zapisywane.",
+    "preview": {
+      "label": "Podgląd Demo: {{name}}",
+      "loading": "Wczytywanie podglądu Demo",
+      "restart": "Od nowa",
+      "hint": "Kawałek Demo, tutaj na stronie: zmień, kto patrzy, i spróbuj ujawnić.",
+      "status": {
+        "master": "{{master}}, Master, widzi wszystko, także Notatkę „{{note}}”. Spójrz oczami: {{player}}.",
+        "masterRevealed": "{{master}} ujawnia „{{note}}”: teraz widzi ją cały Pokój.",
+        "player": "{{player}} widzi Dokument i „{{shared}}”, i nie wie, że istnieje „{{note}}”.",
+        "playerSame": "{{player}} widzi to samo co {{other}}: „{{note}}” jest tylko dla Mastera.",
+        "playerRevealed": "{{player}} widzi teraz „{{note}}”, oznaczoną jako {{revealed}}."
+      }
     },
-    "readyToStart": "Gotowi, by zacząć kampanię?"
+    "roles": {
+      "title": "Dla kogo",
+      "master": {
+        "title": "Dla Mastera",
+        "lead": "Kto tworzy Pokój i trzyma nici historii.",
+        "secrets": {
+          "title": "Przygotuj sekrety",
+          "text": "I ujawniaj je, gdy wymaga tego historia: całemu Pokojowi albo wybranym osobom."
+        },
+        "viewAs": {
+          "title": "Wyświetl jako Player",
+          "text": "Przed ujawnieniem: Pokój dokładnie taki, jakim go widzi."
+        },
+        "onePlace": {
+          "title": "Cała kampania w jednym miejscu",
+          "text": "BN-y, miejsca, mapy, Zegary i Sesja 0."
+        },
+        "print": {
+          "title": "Wydrukuj ją jak podręcznik",
+          "text": "PDF Pokoju w czterech stylach."
+        }
+      },
+      "player": {
+        "title": "Dla Playerów",
+        "lead": "Kto dołącza z zaproszeniem i odkrywa historię kawałek po kawałku.",
+        "notes": {
+          "title": "Twoje notatki, twoje teorie",
+          "text": "Prywatne, udostępnione Masterowi albo wybranym osobom."
+        },
+        "discuss": {
+          "title": "Dyskutuj przy każdym Dokumencie",
+          "text": "Także w roli postaci, z odpowiedziami i reakcjami."
+        },
+        "find": {
+          "title": "Znajdź wszystko",
+          "text": "Wyszukiwanie, Indeks Pokoju, mapy i wzmianki."
+        },
+        "invite": {
+          "title": "Wystarczy zaproszenie",
+          "text": "Link od twojego Mastera, a logujesz się przez Google, Discord lub GitHub."
+        }
+      }
+    },
+    "compare": {
+      "title": "Zamiast…",
+      "need": "Czego potrzebujesz",
+      "insteadOf": "Zamiast",
+      "tools": {
+        "doc": "Wspólny dokument",
+        "chat": "Czat grupowy",
+        "wiki": "Wiki"
+      },
+      "marks": {
+        "yes": "Tak",
+        "no": "Nie",
+        "byHand": "Ręcznie",
+        "perPage": "Na stronę",
+        "partly": "Częściowo",
+        "linksByHand": "Linki ręcznie",
+        "inMargin": "Na marginesie"
+      },
+      "rows": {
+        "see": "Każdy widzi tylko to, co wie jego postać",
+        "reveal": "Master ujawnia we właściwej chwili",
+        "linked": "Połączone miejsca, BN-y i wydarzenia",
+        "discuss": "Dyskusja przy każdym wpisie",
+        "print": "Podręcznik do wydruku"
+      },
+      "notes": {
+        "everyoneReadsAll": "wszyscy czytają wszystko",
+        "channelPerSecret": "jeden kanał na sekret",
+        "notPerParagraph": "nie na akapit",
+        "perItem": "na Dokument, Notatkę i Komentarz",
+        "copyPaste": "kopiuj i wklej",
+        "rewrite": "przepisywane gdzie indziej",
+        "markedRevealed": "oznaczone jako Ujawniono dla odbiorcy",
+        "lostScrolling": "ginie przy przewijaniu",
+        "mentionsMaps": "wzmianki i mapy",
+        "farFromNotes": "z dala od notatek",
+        "inCharacter": "także w roli postaci",
+        "fourStyles": "PDF w czterech stylach"
+      },
+      "cards": {
+        "doc": "Wszyscy czytają wszystko: sekret to osobny plik, a ujawnienie go to kopiowanie.",
+        "chat": "Jeden kanał na każdy sekret, a informacje giną przy przewijaniu.",
+        "wiki": "Uprawnienia na stronę, nie na akapit, i brak sposobu, by ujawnić we właściwej chwili.",
+        "us": "Widoczność na Dokument, Notatkę i Komentarz; Master ujawnia; wszystko połączone wzmiankami i mapami; PDF do wydruku."
+      }
+    },
+    "cta": {
+      "title": "Zacznij swoją kampanię",
+      "text": "Utwórz Pokój i zaproś swoją drużynę. Zaloguj się przez Google, Discord lub GitHub.",
+      "button": "Zaloguj się i utwórz Pokój"
+    }
   },
   "nav": {
     "menu": "Szybka nawigacja",

@@ -85,8 +85,8 @@
     "signInFailed": "Inloggen is niet gelukt. Probeer het opnieuw."
   },
   "landing": {
-    "tagline": "Het gedeelde notitieboek van je campagne",
-    "intro": "In Ex Libris schrijft een rollenspelgroep samen zijn campagne: plaatsen, personages, gebeurtenissen en geheimen, elk alleen zichtbaar voor wie het mag weten.",
+    "tagline": "Schrijf samen de campagne. Iedereen leest alleen wat zijn personage weet.",
+    "intro": "Plaatsen, NPC’s, gebeurtenissen en geheimen in één Kamer. De Master bepaalt wie wat ziet, en onthult de rest wanneer het verhaal erom vraagt.",
     "signIn": "Inloggen",
     "tryDemo": "Probeer de demo",
     "seeInDemo": "Bekijk het in de demo",
@@ -114,7 +114,7 @@
       },
       "export": {
         "title": "Exporteren",
-        "short": "PDF in drie stijlen, JSON en Markdown."
+        "short": "PDF in vier stijlen, JSON en Markdown."
       },
       "sections": {
         "title": "Secties en de startpagina van de Kamer",
@@ -129,13 +129,114 @@
         "short": "Clocks met segmenten, als race of om de beurt."
       }
     },
-    "stepsTitle": "Hoe het werkt",
-    "steps": {
-      "create": "Maak een Kamer voor je campagne.",
-      "invite": "Nodig je Players uit met een link.",
-      "write": "Schrijf samen de campagne, ieder ziet wat hij hoort te zien."
+    "demoNote": "Geen account nodig. Er wordt niets opgeslagen.",
+    "preview": {
+      "label": "Voorbeeld van de Demo: {{name}}",
+      "loading": "Voorbeeld van de Demo wordt geladen",
+      "restart": "Opnieuw",
+      "hint": "Een stukje van de Demo, hier op de pagina: wissel wie er kijkt en probeer te onthullen.",
+      "status": {
+        "master": "{{master}}, de Master, ziet alles, ook de Notitie ‘{{note}}’. Kijk eens als {{player}}.",
+        "masterRevealed": "{{master}} heeft ‘{{note}}’ onthuld: nu ziet de hele Kamer haar.",
+        "player": "{{player}} ziet het Document en ‘{{shared}}’, en weet niet dat ‘{{note}}’ bestaat.",
+        "playerSame": "{{player}} ziet wat {{other}} ziet: ‘{{note}}’ is alleen voor de Master.",
+        "playerRevealed": "{{player}} ziet nu ‘{{note}}’, gemarkeerd als {{revealed}}."
+      }
     },
-    "readyToStart": "Klaar om je campagne te beginnen?"
+    "roles": {
+      "title": "Voor wie",
+      "master": {
+        "title": "Voor de Master",
+        "lead": "Wie de Kamer maakt en de draden van het verhaal in handen heeft.",
+        "secrets": {
+          "title": "Bereid geheimen voor",
+          "text": "En onthul ze wanneer het verhaal erom vraagt: aan de hele Kamer of aan wie je kiest."
+        },
+        "viewAs": {
+          "title": "Bekijken als Player",
+          "text": "Voordat je onthult: de Kamer precies zoals hij die ziet."
+        },
+        "onePlace": {
+          "title": "De hele campagne op één plek",
+          "text": "NPC’s, plaatsen, kaarten, Klokken en Sessie 0."
+        },
+        "print": {
+          "title": "Druk hem af als een regelboek",
+          "text": "Een PDF van de Kamer in vier stijlen."
+        }
+      },
+      "player": {
+        "title": "Voor de Players",
+        "lead": "Wie met een uitnodiging binnenkomt en het verhaal stukje voor stukje ontdekt.",
+        "notes": {
+          "title": "Jouw notities, jouw theorieën",
+          "text": "Privé, gedeeld met de Master of met wie je kiest."
+        },
+        "discuss": {
+          "title": "Bespreek elk Document",
+          "text": "Ook in je rol, met antwoorden en reacties."
+        },
+        "find": {
+          "title": "Vind alles terug",
+          "text": "Zoeken, Kamerindex, kaarten en vermeldingen."
+        },
+        "invite": {
+          "title": "Een uitnodiging is genoeg",
+          "text": "Een link van je Master, en je logt in met Google, Discord of GitHub."
+        }
+      }
+    },
+    "compare": {
+      "title": "In plaats van…",
+      "need": "Wat je nodig hebt",
+      "insteadOf": "In plaats van",
+      "tools": {
+        "doc": "Een gedeeld document",
+        "chat": "Een groepschat",
+        "wiki": "Een wiki"
+      },
+      "marks": {
+        "yes": "Ja",
+        "no": "Nee",
+        "byHand": "Met de hand",
+        "perPage": "Per pagina",
+        "partly": "Deels",
+        "linksByHand": "Links met de hand",
+        "inMargin": "In de marge"
+      },
+      "rows": {
+        "see": "Iedereen ziet alleen wat zijn personage weet",
+        "reveal": "De Master onthult op het juiste moment",
+        "linked": "Plaatsen, NPC’s en gebeurtenissen verbonden",
+        "discuss": "Een discussie bij elk item",
+        "print": "Een regelboek om af te drukken"
+      },
+      "notes": {
+        "everyoneReadsAll": "iedereen leest alles",
+        "channelPerSecret": "één kanaal per geheim",
+        "notPerParagraph": "niet per alinea",
+        "perItem": "per Document, Notitie en Opmerking",
+        "copyPaste": "kopiëren en plakken",
+        "rewrite": "ergens anders herschreven",
+        "markedRevealed": "gemarkeerd als Onthuld voor wie het krijgt",
+        "lostScrolling": "raakt kwijt tijdens het scrollen",
+        "mentionsMaps": "vermeldingen en kaarten",
+        "farFromNotes": "los van de notities",
+        "inCharacter": "ook in je rol",
+        "fourStyles": "PDF in vier stijlen"
+      },
+      "cards": {
+        "doc": "Iedereen leest alles: een geheim betekent een apart bestand, en het onthullen betekent het kopiëren.",
+        "chat": "Eén kanaal per geheim, en informatie raakt kwijt tijdens het scrollen.",
+        "wiki": "Rechten per pagina, niet per alinea, en geen manier om op het juiste moment te onthullen.",
+        "us": "Zichtbaarheid per Document, Notitie en Opmerking; de Master onthult; alles verbonden door vermeldingen en kaarten; een PDF om af te drukken."
+      }
+    },
+    "cta": {
+      "title": "Begin je campagne",
+      "text": "Maak een Kamer en nodig je groep uit. Log in met Google, Discord of GitHub.",
+      "button": "Inloggen en een Kamer maken"
+    }
   },
   "nav": {
     "menu": "Snelle navigatie",
