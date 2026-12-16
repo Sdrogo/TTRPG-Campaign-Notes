@@ -772,8 +772,10 @@ color per icon.
   that section; a bookmark the Master didn't spotlight can't go into the
   spotlight group. Moves show at once and go back if the request fails.
 - **Document page and cards**: `BookmarkButton` (a bookmark icon, filled and
-  `--accent-primary` when on, no tinted background) right of the Document's name and on each Documents card;
-  hidden under View as. The Master also gets `SpotlightButton` (a star) that
+  `--accent-primary` when on, no tinted background) right of the Document's name and on each Document card
+  of the Documents page and of a custom Section's Documents blocks while the Section is read, never in its
+  edit mode (#462; both use `useDocumentCardActions`, one rule); not on the #mention hover preview or map
+  cards; hidden under View as. The Master also gets `SpotlightButton` (a star) that
   opens `SpotlightModal` (its sentence names the group in bold
   `--accent-spotlight`): "All Players" / "Choose Players" (SegmentedControl),
   one row per Player with avatar, name and their Character, or an eye-slash
