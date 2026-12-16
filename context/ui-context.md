@@ -780,7 +780,10 @@ color per icon.
   `--accent-spotlight`): "All Players" / "Choose Players" (SegmentedControl),
   one row per Player with avatar, name and their Character, or an eye-slash
   "doesn't see it yet"; a `--state-warning` note names who can't see it yet
-  (it appears once they can). The toast says for how many Players.
+  (it appears once they can). The toast says for how many Players. However the
+  dialog closes (Esc, close button, Cancel, click outside, after confirming),
+  focus goes back to the star it was opened from, without scrolling (#464:
+  the dialog is mounted only while open, so Mantine's own focus return can't).
 
 ## Glossary (spec 79)
 
