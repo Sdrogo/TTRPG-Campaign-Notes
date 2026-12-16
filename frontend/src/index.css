@@ -110,8 +110,166 @@ body {
   background: var(--bg-raised);
 }
 
-.landing-step-list {
+.landing-role-list {
   list-style: none;
+}
+
+/* Ticket #459, direction A: the hero's message on the left, the live preview
+   on the right; one column below 62em. */
+.landing-hero-split {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: var(--mantine-spacing-xl);
+  align-items: center;
+}
+
+/* The live preview: a Document of the Demo in the app's own layout. */
+.landing-preview {
+  border: 1px solid var(--border-default);
+  border-radius: var(--mantine-radius-lg);
+  background: var(--bg-base);
+  overflow: hidden;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+}
+
+/* About the loaded preview's height as it opens (as the Master, nothing
+   revealed), so the page doesn't jump when it arrives: measured 651-676px at
+   1280px in all 12 languages; narrower screens below. */
+.landing-preview-loading {
+  height: 660px;
+}
+
+.landing-preview-bar,
+.landing-preview-caption {
+  padding: 8px 12px;
+  background: var(--bg-surface);
+}
+
+.landing-preview-bar {
+  border-bottom: 1px solid var(--border-default);
+}
+
+.landing-preview-caption {
+  padding: 10px 14px;
+  border-top: 1px solid var(--border-default);
+}
+
+.landing-preview-doc {
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-lg);
+}
+
+.landing-preview-kicker {
+  letter-spacing: 0.1em;
+}
+
+.landing-preview-heading {
+  font-family: var(--font-display);
+}
+
+.landing-preview-heading:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.landing-preview-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px;
+  gap: var(--mantine-spacing-lg);
+  margin-top: var(--mantine-spacing-md);
+  padding-top: var(--mantine-spacing-md);
+  border-top: 1px solid var(--border-default);
+}
+
+.landing-preview-portrait {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.landing-preview-rule {
+  height: 1px;
+  background: var(--border-default);
+}
+
+/* What the Master just revealed, as a Player sees it. */
+.landing-preview-revealed {
+  border-left: 2px solid var(--accent-primary);
+  padding-left: 10px;
+  margin-left: -12px;
+}
+
+.landing-role {
+  border-top: 1px solid var(--border-default);
+  padding-top: var(--mantine-spacing-md);
+}
+
+.landing-cmp th,
+.landing-cmp td {
+  vertical-align: top;
+}
+
+.landing-cmp .landing-us {
+  background: color-mix(in srgb, var(--accent-primary) 6%, transparent);
+}
+
+.landing-us {
+  border-color: color-mix(in srgb, var(--accent-primary) 40%, var(--border-default));
+}
+
+.landing-mark-y {
+  color: var(--state-success);
+}
+
+.landing-mark-n {
+  color: var(--text-muted);
+}
+
+.landing-mark-p {
+  color: var(--state-warning);
+}
+
+.landing-cta-text {
+  flex: 1;
+  min-width: 220px;
+}
+
+/* A long label (French, Polish) wraps instead of running out of the strip on a phone.
+   With `height: auto` the label no longer fills the button's height, so the
+   button centres it itself: one line or two, the gaps above and below match. */
+.landing-cta-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  height: auto;
+  min-height: var(--button-height);
+  padding-block: 6px;
+}
+
+.landing-cta-button .mantine-Button-label {
+  white-space: normal;
+}
+
+@media (max-width: 62em) {
+  .landing-hero-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* One column, the preview full width: shorter (578px measured at 900px,
+     601px in French). */
+  .landing-preview-loading {
+    height: 580px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-preview *,
+  .landing-preview *::before,
+  .landing-preview *::after {
+    transition: none !important;
+    animation: none !important;
+  }
 }
 
 .landing-step-number {
@@ -139,6 +297,25 @@ body {
 
   .landing-feature-text {
     display: none;
+  }
+
+  .landing-preview-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing-preview-portrait {
+    display: none;
+  }
+
+  .landing-preview-doc {
+    padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  }
+
+  /* 776-851px measured at 360px across the 12 languages (ko, zh-Hans 776;
+     it, pt-PT, ja 795; es, de, nl, pl 827; en, fr, ru 851): the middle keeps
+     the worst jump to 38px. */
+  .landing-preview-loading {
+    height: 813px;
   }
 
   /* The quiet lines keep their text and button, the icon goes. */

@@ -85,8 +85,8 @@
     "signInFailed": "サインインできませんでした。もう一度お試しください。"
   },
   "landing": {
-    "tagline": "キャンペーンの共有ノート",
-    "intro": "Ex Libris は、TRPG のグループがキャンペーンを一緒に書き上げる場所です。場所、キャラクター、出来事、秘密を記録し、それぞれ知るべき人だけに見せられます。",
+    "tagline": "キャンペーンをみんなで書こう。それぞれが読めるのは、自分のキャラクターが知っていることだけ。",
+    "intro": "場所、NPC、出来事、秘密をひとつのルームに。誰が何を見られるかはMasterが決め、物語が求めるときに残りを開示します。",
     "signIn": "ログイン",
     "tryDemo": "デモを試す",
     "seeInDemo": "デモで見る",
@@ -114,7 +114,7 @@
       },
       "export": {
         "title": "エクスポート",
-        "short": "3つのスタイルのPDF、JSON、Markdown。"
+        "short": "4つのスタイルのPDF、JSON、Markdown。"
       },
       "sections": {
         "title": "セクションとルームのホーム",
@@ -129,13 +129,114 @@
         "short": "セグメントのClock、競争や順番制も。"
       }
     },
-    "stepsTitle": "使い方",
-    "steps": {
-      "create": "キャンペーン用のルームを作成します。",
-      "invite": "リンクで Player を招待します。",
-      "write": "みんなでキャンペーンを書き、それぞれが見るべきものを見ます。"
+    "demoNote": "アカウント不要。何も保存されません。",
+    "preview": {
+      "label": "デモのプレビュー：{{name}}",
+      "loading": "デモのプレビューを読み込み中",
+      "restart": "最初から",
+      "hint": "デモの一部をこのページで：見る人を切り替えて、開示を試してみてください。",
+      "status": {
+        "master": "Masterの{{master}}にはすべて見えます。ノート「{{note}}」も。{{player}}の視点で見てみましょう。",
+        "masterRevealed": "{{master}}が「{{note}}」を開示しました。ルーム全員に見えるようになりました。",
+        "player": "{{player}}に見えるのはドキュメントと「{{shared}}」だけ。「{{note}}」があることも知りません。",
+        "playerSame": "{{player}}に見えるのは{{other}}と同じです。「{{note}}」はMasterだけのものです。",
+        "playerRevealed": "{{player}}にも「{{note}}」が見えるようになり、{{revealed}}の印が付いています。"
+      }
     },
-    "readyToStart": "キャンペーンを始めましょう"
+    "roles": {
+      "title": "誰のために",
+      "master": {
+        "title": "Masterのために",
+        "lead": "ルームを作り、物語の糸を握る人。",
+        "secrets": {
+          "title": "秘密を用意する",
+          "text": "物語が求めるときに開示：ルーム全員にも、選んだ人だけにも。"
+        },
+        "viewAs": {
+          "title": "Playerの視点で見る",
+          "text": "開示する前に、Playerが見ているとおりのルームを確認。"
+        },
+        "onePlace": {
+          "title": "キャンペーンのすべてを一か所に",
+          "text": "NPC、場所、マップ、クロック、セッション0。"
+        },
+        "print": {
+          "title": "ルールブックのように印刷",
+          "text": "4つのスタイルから選べるルームのPDF。"
+        }
+      },
+      "player": {
+        "title": "Playerのために",
+        "lead": "招待で参加し、物語を少しずつ見つけていく人。",
+        "notes": {
+          "title": "自分のノート、自分の推理",
+          "text": "非公開にも、Masterや選んだ人との共有にも。"
+        },
+        "discuss": {
+          "title": "どのドキュメントでも話し合う",
+          "text": "キャラクターとしても、返信やリアクションで。"
+        },
+        "find": {
+          "title": "すべてをもう一度見つける",
+          "text": "検索、ルームの索引、マップ、メンション。"
+        },
+        "invite": {
+          "title": "招待だけでOK",
+          "text": "Masterからのリンクひとつで、Google、Discord、GitHubのいずれかでログイン。"
+        }
+      }
+    },
+    "compare": {
+      "title": "こんなものの代わりに…",
+      "need": "必要なこと",
+      "insteadOf": "これの代わりに",
+      "tools": {
+        "doc": "共有ドキュメント",
+        "chat": "グループチャット",
+        "wiki": "Wiki"
+      },
+      "marks": {
+        "yes": "はい",
+        "no": "いいえ",
+        "byHand": "手作業",
+        "perPage": "ページ単位",
+        "partly": "一部",
+        "linksByHand": "手作業のリンク",
+        "inMargin": "余白で"
+      },
+      "rows": {
+        "see": "それぞれがキャラクターの知っていることだけを見る",
+        "reveal": "Masterが最適なタイミングで開示する",
+        "linked": "場所、NPC、出来事がつながっている",
+        "discuss": "すべての項目にディスカッション",
+        "print": "印刷できるルールブック"
+      },
+      "notes": {
+        "everyoneReadsAll": "全員がすべてを読める",
+        "channelPerSecret": "秘密ごとにチャンネル",
+        "notPerParagraph": "段落単位ではない",
+        "perItem": "ドキュメント、ノート、コメントごと",
+        "copyPaste": "コピー&ペースト",
+        "rewrite": "別の場所に書き直す",
+        "markedRevealed": "受け取った人には開示済みと表示",
+        "lostScrolling": "スクロールで埋もれる",
+        "mentionsMaps": "メンションとマップ",
+        "farFromNotes": "ノートから離れた場所",
+        "inCharacter": "キャラクターとしても",
+        "fourStyles": "4つのスタイルのPDF"
+      },
+      "cards": {
+        "doc": "全員がすべてを読める：秘密は別ファイル、開示するにはコピーするしかない。",
+        "chat": "秘密ごとにチャンネルが必要で、情報はスクロールで埋もれていく。",
+        "wiki": "権限はページ単位で段落単位ではなく、最適なタイミングで開示する方法もない。",
+        "us": "ドキュメント、ノート、コメントごとの公開範囲。Masterが開示し、すべてがメンションとマップでつながり、印刷できるPDFも。"
+      }
+    },
+    "cta": {
+      "title": "キャンペーンを始めよう",
+      "text": "ルームを作って、グループを招待しましょう。Google、Discord、GitHubでログインできます。",
+      "button": "ログインしてルームを作成"
+    }
   },
   "nav": {
     "menu": "クイックナビゲーション",

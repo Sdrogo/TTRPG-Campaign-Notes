@@ -85,8 +85,8 @@
     "signInFailed": "로그인하지 못했습니다. 다시 시도해 주세요."
   },
   "landing": {
-    "tagline": "캠페인을 위한 공유 노트",
-    "intro": "Ex Libris는 TRPG 그룹이 캠페인을 함께 써 내려가는 곳입니다. 장소, 캐릭터, 사건, 비밀을 기록하고, 각각 알아야 할 사람에게만 보여 줍니다.",
+    "tagline": "캠페인을 함께 쓰세요. 각자 자기 캐릭터가 아는 것만 읽습니다.",
+    "intro": "장소, NPC, 사건, 비밀을 하나의 룸에. 누가 무엇을 볼지는 Master가 정하고, 이야기가 원할 때 나머지를 공개합니다.",
     "signIn": "로그인",
     "tryDemo": "데모 체험하기",
     "seeInDemo": "데모에서 보기",
@@ -114,7 +114,7 @@
       },
       "export": {
         "title": "내보내기",
-        "short": "세 가지 스타일의 PDF, JSON, Markdown."
+        "short": "네 가지 스타일의 PDF, JSON, Markdown."
       },
       "sections": {
         "title": "섹션과 룸의 홈",
@@ -129,13 +129,114 @@
         "short": "세그먼트 Clock, 경주 또는 차례대로."
       }
     },
-    "stepsTitle": "사용 방법",
-    "steps": {
-      "create": "캠페인을 위한 룸을 만드세요.",
-      "invite": "링크로 Player를 초대하세요.",
-      "write": "함께 캠페인을 쓰고, 각자 봐야 할 것을 봅니다."
+    "demoNote": "계정이 필요 없습니다. 아무것도 저장되지 않습니다.",
+    "preview": {
+      "label": "데모 미리보기: {{name}}",
+      "loading": "데모 미리보기를 불러오는 중",
+      "restart": "처음부터",
+      "hint": "이 페이지 안의 데모 한 조각: 보는 사람을 바꾸고 공개해 보세요.",
+      "status": {
+        "master": "Master인 {{master}}에게는 노트 ‘{{note}}’까지 모두 보입니다. {{player}}의 시점으로 보세요.",
+        "masterRevealed": "{{master}}가 ‘{{note}}’를 공개했습니다: 이제 룸 전체에 보입니다.",
+        "player": "{{player}}에게는 문서와 ‘{{shared}}’만 보이고, ‘{{note}}’가 있다는 것도 모릅니다.",
+        "playerSame": "{{player}}에게는 {{other}}와 같은 것이 보입니다: ‘{{note}}’는 Master만의 것입니다.",
+        "playerRevealed": "{{player}}에게도 이제 ‘{{note}}’가 보이며 {{revealed}} 표시가 붙어 있습니다."
+      }
     },
-    "readyToStart": "캠페인을 시작할 준비가 되셨나요?"
+    "roles": {
+      "title": "누구를 위한 것인지",
+      "master": {
+        "title": "Master를 위해",
+        "lead": "룸을 만들고 이야기의 실마리를 쥔 사람.",
+        "secrets": {
+          "title": "비밀을 준비하세요",
+          "text": "이야기가 원할 때 공개하세요: 룸 전체에게, 또는 고른 사람에게."
+        },
+        "viewAs": {
+          "title": "Player 시점으로 보기",
+          "text": "공개하기 전에: 그가 보는 그대로의 룸."
+        },
+        "onePlace": {
+          "title": "캠페인 전체를 한곳에",
+          "text": "NPC, 장소, 지도, 클락, 세션 0."
+        },
+        "print": {
+          "title": "규칙서처럼 인쇄하세요",
+          "text": "네 가지 스타일의 룸 PDF."
+        }
+      },
+      "player": {
+        "title": "Player를 위해",
+        "lead": "초대로 들어와 이야기를 조금씩 알아가는 사람.",
+        "notes": {
+          "title": "나의 노트, 나의 추리",
+          "text": "비공개로, 또는 Master나 고른 사람과 공유."
+        },
+        "discuss": {
+          "title": "모든 문서에서 토론",
+          "text": "캐릭터로도, 답글과 반응과 함께."
+        },
+        "find": {
+          "title": "모든 것을 다시 찾기",
+          "text": "검색, 룸 색인, 지도, 멘션."
+        },
+        "invite": {
+          "title": "초대 하나면 충분합니다",
+          "text": "Master가 보낸 링크 하나, 그리고 Google, Discord 또는 GitHub로 로그인."
+        }
+      }
+    },
+    "compare": {
+      "title": "이것 대신…",
+      "need": "필요한 것",
+      "insteadOf": "이것 대신",
+      "tools": {
+        "doc": "공유 문서",
+        "chat": "그룹 채팅",
+        "wiki": "위키"
+      },
+      "marks": {
+        "yes": "예",
+        "no": "아니요",
+        "byHand": "수작업",
+        "perPage": "페이지 단위",
+        "partly": "일부",
+        "linksByHand": "수작업 링크",
+        "inMargin": "여백에"
+      },
+      "rows": {
+        "see": "각자 자기 캐릭터가 아는 것만 봅니다",
+        "reveal": "Master가 알맞은 순간에 공개합니다",
+        "linked": "장소, NPC, 사건이 연결됨",
+        "discuss": "모든 항목에 토론",
+        "print": "인쇄할 수 있는 규칙서"
+      },
+      "notes": {
+        "everyoneReadsAll": "모두가 모든 것을 읽음",
+        "channelPerSecret": "비밀마다 채널 하나",
+        "notPerParagraph": "문단 단위는 안 됨",
+        "perItem": "문서, 노트, 댓글마다",
+        "copyPaste": "복사해서 붙여넣기",
+        "rewrite": "다른 곳에 다시 씀",
+        "markedRevealed": "받는 사람에게 공개됨으로 표시",
+        "lostScrolling": "스크롤하다 묻힘",
+        "mentionsMaps": "멘션과 지도",
+        "farFromNotes": "노트와 떨어져 있음",
+        "inCharacter": "캐릭터로도",
+        "fourStyles": "네 가지 스타일의 PDF"
+      },
+      "cards": {
+        "doc": "모두가 모든 것을 읽습니다: 비밀은 별도 파일이고, 공개하려면 복사해야 합니다.",
+        "chat": "비밀마다 채널이 하나씩 필요하고, 정보는 스크롤하다 묻힙니다.",
+        "wiki": "권한은 문단이 아니라 페이지 단위이고, 알맞은 순간에 공개할 방법도 없습니다.",
+        "us": "문서, 노트, 댓글마다 공개 범위; Master가 공개; 모든 것이 멘션과 지도로 연결; 인쇄할 PDF까지."
+      }
+    },
+    "cta": {
+      "title": "캠페인을 시작하세요",
+      "text": "룸을 만들고 그룹을 초대하세요. Google, Discord 또는 GitHub로 로그인하세요.",
+      "button": "로그인하고 룸 만들기"
+    }
   },
   "nav": {
     "menu": "빠른 이동",

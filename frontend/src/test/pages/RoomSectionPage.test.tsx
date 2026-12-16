@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
@@ -20,6 +21,8 @@ import {
 import { rawClock, rawRules } from '../clockFixtures';
 import { renderWithProviders } from '../utils';
 import { RoomSectionPage } from '../../pages/RoomSectionPage';
+import { RoomDocumentsPage } from '../../pages/RoomDocumentsPage';
+import { ViewAsProvider } from '../../components/ViewAsProvider';
 
 vi.mock('../../lib/apiClient', async (original) => ({
   ...(await original<typeof import('../../lib/apiClient')>()),
@@ -85,6 +88,8 @@ beforeEach(() => {
         return Promise.resolve(rawSessionZeroOverview());
       case '/account':
         return Promise.resolve(rawAccount());
+      case '/rooms/room-1/bookmarks':
+        return Promise.resolve({ groups: [], bookmarks: [] });
       default:
         return Promise.resolve([]);
     }
@@ -297,5 +302,49 @@ describe('RoomSectionPage', () => {
     sections = () => Promise.reject(new Error('no'));
     render();
     expect(await screen.findByText('Impossibile caricare la pagina.')).toBeInTheDocument();
+  });
+});
+
+// Ticket #462: a Section's Document cards and the Documents page's carry the
+// same buttons for the same viewer, by the same rules (ticket #450).
+describe("the Document cards' bookmark and spotlight buttons", () => {
+  const cardButtons = async (path: string, page: ReactElement, query = '') => {
+    const { unmount } = renderWithProviders(
+      <Routes>
+        <Route path={path} element={page} />
+      </Routes>,
+      { route: `${path.replace(':roomId', 'room-1').replace(':sectionId', 'section-1')}${query}`, wrapper: ViewAsProvider },
+    );
+    const card = (await screen.findByRole('link', { name: 'Bunta' })).closest('.document-card') as HTMLElement;
+    const names = within(card)
+      .queryAllByRole('button')
+      .map((button) => button.getAttribute('aria-label'));
+    unmount();
+    return names;
+  };
+  const both = async (query = '') => ({
+    documents: await cardButtons('/rooms/:roomId/documents', <RoomDocumentsPage />, query),
+    section: await cardButtons('/rooms/:roomId/sections/:sectionId', <RoomSectionPage />, query),
+  });
+
+  it('gives a Player the bookmark button on both pages, no star (AC1, AC3)', async () => {
+    members = [rawMember({ user_id: 'user-1' }), rawMember({ user_id: 'user-2', role: 'master', display_name: 'Master' })];
+    const { documents, section } = await both();
+    expect(section).toEqual(['Aggiungi ai segnalibri']);
+    expect(section).toEqual(documents);
+  });
+
+  it('gives the Master the bookmark button and the star on both pages (AC2)', async () => {
+    members = [rawMember({ user_id: 'user-1', role: 'master', display_name: 'Io' })];
+    const { documents, section } = await both();
+    expect(section).toEqual(['Aggiungi ai segnalibri', 'Metti in evidenza']);
+    expect(section).toEqual(documents);
+  });
+
+  it('gives neither on both pages while the Master views the Room as a member (AC4)', async () => {
+    members = [rawMember({ user_id: 'user-1', role: 'master', display_name: 'Io' }), rawMember({ user_id: 'user-2', display_name: 'Alice' })];
+    const { documents, section } = await both('?as=user-2');
+    expect(section).toEqual([]);
+    expect(section).toEqual(documents);
   });
 });

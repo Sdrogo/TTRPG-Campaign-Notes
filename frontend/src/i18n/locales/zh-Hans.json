@@ -85,8 +85,8 @@
     "signInFailed": "登录未成功，请重试。"
   },
   "landing": {
-    "tagline": "你的战役共享笔记本",
-    "intro": "Ex Libris 是桌面角色扮演小组共同撰写战役的地方：地点、角色、事件和秘密，每一项都只让该知道的人看到。",
+    "tagline": "一起书写战役。每个人只读到自己角色知道的内容。",
+    "intro": "地点、NPC、事件和秘密，都在同一个房间里。Master 决定谁能看到什么，并在故事需要时揭示其余内容。",
     "signIn": "登录",
     "tryDemo": "试用演示",
     "seeInDemo": "在演示中查看",
@@ -114,7 +114,7 @@
       },
       "export": {
         "title": "导出",
-        "short": "三种样式的 PDF、JSON 和 Markdown。"
+        "short": "四种样式的 PDF、JSON 和 Markdown。"
       },
       "sections": {
         "title": "版块与房间主页",
@@ -129,13 +129,114 @@
         "short": "分段 Clock，竞速或轮流推进。"
       }
     },
-    "stepsTitle": "如何使用",
-    "steps": {
-      "create": "为你的战役创建一个房间。",
-      "invite": "用链接邀请你的 Player。",
-      "write": "一起撰写战役，每个人看到自己该看到的内容。"
+    "demoNote": "无需账号。不会保存任何内容。",
+    "preview": {
+      "label": "演示预览：{{name}}",
+      "loading": "正在加载演示预览",
+      "restart": "重新开始",
+      "hint": "演示的一部分，就在这个页面上：切换查看的人，试试揭示。",
+      "status": {
+        "master": "Master {{master}} 能看到一切，包括笔记“{{note}}”。试试以 {{player}} 的身份查看。",
+        "masterRevealed": "{{master}} 揭示了“{{note}}”：现在整个房间都能看到。",
+        "player": "{{player}} 能看到文档和“{{shared}}”，并不知道“{{note}}”的存在。",
+        "playerSame": "{{player}} 看到的和 {{other}} 一样：“{{note}}”只属于 Master。",
+        "playerRevealed": "{{player}} 现在能看到“{{note}}”，并标有“{{revealed}}”。"
+      }
     },
-    "readyToStart": "准备好开始你的战役了吗？"
+    "roles": {
+      "title": "为谁而做",
+      "master": {
+        "title": "为 Master",
+        "lead": "创建房间、掌握故事脉络的人。",
+        "secrets": {
+          "title": "准备秘密",
+          "text": "在故事需要时揭示：给整个房间，或给你选择的人。"
+        },
+        "viewAs": {
+          "title": "以 Player 身份查看",
+          "text": "揭示之前：看到与他完全相同的房间。"
+        },
+        "onePlace": {
+          "title": "整个战役集中在一处",
+          "text": "NPC、地点、地图、进度钟和第 0 次会话。"
+        },
+        "print": {
+          "title": "像规则书一样打印",
+          "text": "四种样式的房间 PDF。"
+        }
+      },
+      "player": {
+        "title": "为 Player",
+        "lead": "通过邀请加入、一点点发现故事的人。",
+        "notes": {
+          "title": "你的笔记，你的推理",
+          "text": "私密，或与 Master 及你选择的人共享。"
+        },
+        "discuss": {
+          "title": "讨论每个文档",
+          "text": "也可以以角色身份，带回复和表情回应。"
+        },
+        "find": {
+          "title": "再次找到一切",
+          "text": "搜索、房间索引、地图和提及。"
+        },
+        "invite": {
+          "title": "一个邀请就够了",
+          "text": "Master 发来的一个链接，使用 Google、Discord 或 GitHub 登录。"
+        }
+      }
+    },
+    "compare": {
+      "title": "与其用…",
+      "need": "你需要的",
+      "insteadOf": "与其用",
+      "tools": {
+        "doc": "共享文档",
+        "chat": "群聊",
+        "wiki": "Wiki"
+      },
+      "marks": {
+        "yes": "是",
+        "no": "否",
+        "byHand": "手动",
+        "perPage": "按页面",
+        "partly": "部分",
+        "linksByHand": "手动链接",
+        "inMargin": "在页边"
+      },
+      "rows": {
+        "see": "每个人只看到自己角色知道的内容",
+        "reveal": "Master 在合适的时机揭示",
+        "linked": "地点、NPC 和事件相互关联",
+        "discuss": "每个条目都有讨论",
+        "print": "可打印的规则书"
+      },
+      "notes": {
+        "everyoneReadsAll": "所有人都能读到全部",
+        "channelPerSecret": "每个秘密一个频道",
+        "notPerParagraph": "无法按段落",
+        "perItem": "按文档、笔记和评论",
+        "copyPaste": "复制粘贴",
+        "rewrite": "在别处重写",
+        "markedRevealed": "对收到的人标为已揭示",
+        "lostScrolling": "随滚动而丢失",
+        "mentionsMaps": "提及和地图",
+        "farFromNotes": "与笔记分开",
+        "inCharacter": "也可以以角色身份",
+        "fourStyles": "四种样式的 PDF"
+      },
+      "cards": {
+        "doc": "所有人都能读到全部：一个秘密就是一个单独的文件，揭示它就得复制它。",
+        "chat": "每个秘密一个频道，信息随着滚动而丢失。",
+        "wiki": "权限按页面而不是按段落，也无法在合适的时机揭示。",
+        "us": "按文档、笔记和评论设置可见性；Master 揭示；一切由提及和地图相连；还有可打印的 PDF。"
+      }
+    },
+    "cta": {
+      "title": "开始你的战役",
+      "text": "创建一个房间，邀请你的小组。使用 Google、Discord 或 GitHub 登录。",
+      "button": "登录并创建房间"
+    }
   },
   "nav": {
     "menu": "快速导航",

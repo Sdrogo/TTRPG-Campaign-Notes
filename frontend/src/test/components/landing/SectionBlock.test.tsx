@@ -1,14 +1,58 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { Route, Routes } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SectionBlock } from '../../../components/landing/SectionBlock';
 import { blockContent, type BlockSources } from '../../../components/landing/blockItems';
+import { ViewAsContext } from '../../../hooks/useViewAs';
+import { apiFetch } from '../../../lib/apiClient';
 import type { LandingBlock } from '../../../types/landing';
-import { rawPoll } from '../../fixtures';
+import { rawMember, rawPoll } from '../../fixtures';
 import { block, doc, map, overview, tag } from '../../landingFixtures';
 import { renderWithProviders } from '../../utils';
 
+// Partial: the Room stream (useRoomEvents) checks `instanceof ApiError`.
+vi.mock('../../../lib/apiClient', async (original) => ({
+  ...(await original<typeof import('../../../lib/apiClient')>()),
+  apiFetch: vi.fn(),
+}));
+vi.mock('../../../hooks/useRoomEvents', () => ({ useRoomEvents: vi.fn(() => 'open') }));
+
+const fetchMock = vi.mocked(apiFetch);
 const tags = [tag('t1', 'Tokyo'), tag('t2', 'PNG')];
+
+const bookmarkRow = (documentId: string) => ({
+  id: `bm-${documentId}`,
+  document_id: documentId,
+  group_id: null,
+  in_spotlight: false,
+  is_new: false,
+  name: documentId,
+  subtitle: null,
+  tag_ids: [],
+  image_url: null,
+});
+let bookmarked: string[];
+
+beforeEach(() => {
+  bookmarked = [];
+  fetchMock.mockReset();
+  fetchMock.mockImplementation(async (path, init) => {
+    if (path === '/rooms/room-1/bookmarks' && init?.method === 'POST') {
+      bookmarked.push((init.json as { document_id: string }).document_id);
+      // The answer is the whole list, as the backend's.
+      return { groups: [], bookmarks: bookmarked.map(bookmarkRow) } as never;
+    }
+    if (path.startsWith('/rooms/room-1/bookmarks/') && init?.method === 'DELETE') {
+      bookmarked = bookmarked.filter((id) => `/rooms/room-1/bookmarks/bm-${id}` !== path);
+      return undefined as never;
+    }
+    if (path === '/rooms/room-1/bookmarks') return { groups: [], bookmarks: bookmarked.map(bookmarkRow) } as never;
+    if (path === '/rooms/room-1/members')
+      return [rawMember({ user_id: 'user-1', role: 'master', display_name: 'Io' }), rawMember({ user_id: 'user-2', display_name: 'Alice' })] as never;
+    return [] as never;
+  });
+});
 
 function show(shown: LandingBlock, sources: Partial<BlockSources>, isMaster = false, extra: Partial<Parameters<typeof SectionBlock>[0]> = {}) {
   const all = { tags, ...sources };
@@ -144,5 +188,107 @@ describe('SectionBlock', () => {
     show(block({ tag_ids: ['t1'] }), { documents: [doc('a', 'Aiko', ['t1'])] }, true, { bar: <div>La barra</div> });
     await userEvent.click(screen.getByRole('button', { name: 'Comprimi Il blocco' }));
     expect(screen.getByRole('button', { name: 'Espandi Il blocco' })).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+// Ticket #462: a Section's Document cards carry the Documents page's buttons
+// when the Section is read, by the same rules (ticket #450).
+describe('SectionBlock bookmark and spotlight buttons', () => {
+  const twoDocuments = { documents: [doc('a', 'Aiko', ['t1']), doc('b', 'Bunta', ['t1'])] };
+  const card = (name: string) => screen.getByRole('link', { name }).closest('.document-card') as HTMLElement;
+  const buttons = (name: string) => within(card(name)).queryAllByRole('button').map((button) => button.getAttribute('aria-label'));
+
+  it('gives a Player the bookmark button on every card, never the star (AC1, AC3)', async () => {
+    show(block({ tag_ids: ['t1'] }), twoDocuments, false, { cardActions: true });
+    await waitFor(() => expect(within(card('Aiko')).getByRole('button', { name: 'Aggiungi ai segnalibri' })).toBeEnabled());
+    expect(buttons('Aiko')).toEqual(['Aggiungi ai segnalibri']);
+    expect(buttons('Bunta')).toEqual(['Aggiungi ai segnalibri']);
+    expect(screen.queryByRole('button', { name: 'Metti in evidenza' })).not.toBeInTheDocument();
+  });
+
+  it('bookmarks a Document and takes it out again, without opening it (AC1, AC7)', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <Routes>
+        <Route
+          path="/rooms/room-1/sections/s"
+          element={
+            <SectionBlock roomId="room-1" block={block({ tag_ids: ['t1'] })} heading="Il blocco" content={blockContent(block({ tag_ids: ['t1'] }), { tags, ...twoDocuments })} isMaster={false} cardActions />
+          }
+        />
+        <Route path="/rooms/room-1/documents/:id" element={<p>La pagina del Documento</p>} />
+      </Routes>,
+      { route: '/rooms/room-1/sections/s' },
+    );
+    const add = within(card('Aiko')).getByRole('button', { name: 'Aggiungi ai segnalibri' });
+    await waitFor(() => expect(add).toBeEnabled());
+    await user.click(add);
+    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/bookmarks', { method: 'POST', json: { document_id: 'a' } });
+    const remove = await within(card('Aiko')).findByRole('button', { name: 'Togli dai segnalibri' });
+    expect(screen.queryByText('La pagina del Documento')).not.toBeInTheDocument();
+    await user.click(remove);
+    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/bookmarks/bm-a', { method: 'DELETE' });
+    expect(await within(card('Aiko')).findByRole('button', { name: 'Aggiungi ai segnalibri' })).toBeInTheDocument();
+    expect(screen.queryByText('La pagina del Documento')).not.toBeInTheDocument();
+  });
+
+  it('gives the Master the bookmark button and the star, which opens the spotlight picker (AC2)', async () => {
+    const user = userEvent.setup();
+    show(block({ tag_ids: ['t1'] }), twoDocuments, true, { cardActions: true });
+    expect(buttons('Aiko')).toEqual(['Aggiungi ai segnalibri', 'Metti in evidenza']);
+    expect(buttons('Bunta')).toEqual(['Aggiungi ai segnalibri', 'Metti in evidenza']);
+    await user.click(within(card('Bunta')).getByRole('button', { name: 'Metti in evidenza' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Bunta/)).toBeInTheDocument();
+  });
+
+  it('shows neither button while the Master views the Room as a member (AC4)', () => {
+    renderWithProviders(
+      <ViewAsContext.Provider value={{ roomId: 'room-1', userId: 'user-2' }}>
+        <SectionBlock roomId="room-1" block={block({ tag_ids: ['t1'] })} heading="Il blocco" content={blockContent(block({ tag_ids: ['t1'] }), { tags, ...twoDocuments })} isMaster cardActions />
+      </ViewAsContext.Provider>,
+    );
+    expect(screen.getByRole('link', { name: 'Aiko' })).toBeInTheDocument();
+    expect(buttons('Aiko')).toEqual([]);
+  });
+
+  it('shows neither button unless the Section is being read (AC5)', () => {
+    show(block({ tag_ids: ['t1'] }), twoDocuments, true, { bar: <div>La barra</div> });
+    expect(buttons('Aiko')).toEqual([]);
+    expect(buttons('Bunta')).toEqual([]);
+  });
+
+  it('shows a Document bookmarked on one card as bookmarked on its other cards (AC6)', async () => {
+    const user = userEvent.setup();
+    // Aiko is under both groups: two cards for one Document.
+    show(block({ tag_ids: ['t1'], groups: [['t1'], ['t2']] }), { documents: [doc('a', 'Aiko', ['t1', 't2'])] }, false, { cardActions: true });
+    const adds = screen.getAllByRole('button', { name: 'Aggiungi ai segnalibri' });
+    expect(adds).toHaveLength(2);
+    await waitFor(() => expect(adds[0]).toBeEnabled());
+    await user.click(adds[0]);
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Togli dai segnalibri' })).toHaveLength(2));
+  });
+
+  it('leaves the cards of a maps block alone (AC8)', () => {
+    show(block({ kind: 'maps', tag_ids: [] }), { maps: [map({ id: 'm1', name: 'Corte' })] }, true, { cardActions: true });
+    expect(screen.getByRole('link', { name: 'Corte' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Aggiungi ai segnalibri' })).not.toBeInTheDocument();
+  });
+
+  it('works from the keyboard alone (AC9)', async () => {
+    const user = userEvent.setup();
+    show(block({ tag_ids: ['t1'] }), { documents: [doc('a', 'Aiko', ['t1'])] }, true, { cardActions: true });
+    const add = screen.getByRole('button', { name: 'Aggiungi ai segnalibri' });
+    await waitFor(() => expect(add).toBeEnabled());
+    // Right after the block's fold toggle come the card's buttons.
+    within(screen.getByRole('heading', { level: 2 })).getByRole('button').focus();
+    await user.tab();
+    expect(add).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/bookmarks', { method: 'POST', json: { document_id: 'a' } });
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Metti in evidenza' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 });

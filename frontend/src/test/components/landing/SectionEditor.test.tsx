@@ -180,6 +180,14 @@ describe('SectionEditor', () => {
     expect(savedBlocks()[1]).toEqual({ ...wire(zeroBlock), features: ['polls', 'stars_wishes', 'retro'] });
   });
 
+  // Ticket #462 AC5: the cards' bookmark and spotlight buttons are for reading the Section only.
+  it('shows the Document cards without their bookmark and spotlight buttons', () => {
+    editor([documentsBlock, plainBlock]);
+    expect(screen.getAllByRole('link', { name: 'Aiko' }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Aggiungi ai segnalibri' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Metti in evidenza' })).not.toBeInTheDocument();
+  });
+
   it('keeps a folded block folded while the groups of the next one are reordered, the saves giving new ids', async () => {
     const { rerender } = editor([plainBlock, documentsBlock]);
     const show = (blocks: Record<string, unknown>[]) =>
