@@ -239,6 +239,7 @@ function SectionBlocks({
           heading={blockHeading(block, sources.tags)}
           content={contents[index]}
           isMaster={isMaster}
+          cardActions
         />
         ),
       )}

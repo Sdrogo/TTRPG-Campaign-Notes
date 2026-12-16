@@ -20,8 +20,6 @@ import { useMainItems, useSetMainItems } from '../hooks/useMainItems';
 import { useMembers } from '../hooks/useMembers';
 import { useRoom, useUpdateRoomSettings } from '../hooks/useRooms';
 import { DocumentCard } from '../components/DocumentCard';
-import { BookmarkButton } from '../components/bookmarks/BookmarkButton';
-import { SpotlightButton } from '../components/bookmarks/SpotlightButton';
 import { CreateDocumentModal } from '../components/CreateDocumentModal';
 import { FullPageLoader, SignInRequired, SectionLoader } from '../components/PageState';
 import { PageLayout } from '../components/PageLayout';
@@ -37,6 +35,7 @@ import { filterDocumentsByTags } from '../lib/documentFilters';
 import { hasUnseenReveal } from '../lib/reveal';
 import { useMyReveals } from '../hooks/useReveals';
 import { useReadOnly } from '../hooks/useViewAs';
+import { useDocumentCardActions } from '../hooks/useDocumentCardActions';
 import {
   DEFAULT_GROUP_BY,
   groupDocumentsByMainItems,
@@ -258,7 +257,6 @@ function RoomDocumentsContent({ roomId, currentUserId }: { roomId: string; curre
             memberList={members.data ?? []}
             groupBy={groupBy}
             canEditGroups={canEditGroups}
-            canBookmark={!readOnly}
             isMaster={isMaster}
           />
         )}
@@ -330,7 +328,6 @@ function DocumentsGrid({
   memberList,
   groupBy,
   canEditGroups,
-  canBookmark,
   isMaster,
 }: {
   documents: Document[];
@@ -341,12 +338,12 @@ function DocumentsGrid({
   groupBy: DocumentGroupBy;
   /** The Administrator drags the groups by their heading (spec 60 Decision 14b). */
   canEditGroups: boolean;
-  /** Each card offers its bookmark toggle (ticket #450); not while previewing as a member. */
-  canBookmark: boolean;
-  /** The Master also gets each card's spotlight star. */
+  /** The Master also gets each card's spotlight star (ticket #450). */
   isMaster: boolean;
 }) {
   const { t } = useTranslation();
+  // Each card's bookmark toggle, and the Master's star: not while previewing as a member.
+  const actions = useDocumentCardActions(roomId, memberList, isMaster);
   const setItems = useSetMainItems(roomId);
   // Content revealed to the viewer they haven't opened yet marks its card
   // (spec 22). Not while previewing as a member: those are the Master's own.
@@ -377,22 +374,7 @@ function DocumentsGrid({
           headingOrder={headingOrder}
           revealed={hasUnseenReveal(reveals.data, document.id)}
           mentionLinks
-          actions={
-            canBookmark && (
-              <>
-                <BookmarkButton roomId={roomId} documentId={document.id} size="xs" />
-                {isMaster && (
-                  <SpotlightButton
-                    roomId={roomId}
-                    documentId={document.id}
-                    documentName={document.name}
-                    members={memberList}
-                    size="xs"
-                  />
-                )}
-              </>
-            )
-          }
+          actions={actions(document)}
         />
       ))}
     </CardGrid>

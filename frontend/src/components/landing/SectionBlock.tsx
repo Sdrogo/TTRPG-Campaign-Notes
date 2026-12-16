@@ -10,6 +10,7 @@ import { useTags } from '../../hooks/useTags';
 import { useMembers } from '../../hooks/useMembers';
 import { useMyReveals } from '../../hooks/useReveals';
 import { useReadOnly } from '../../hooks/useViewAs';
+import { useDocumentCardActions } from '../../hooks/useDocumentCardActions';
 import { hasUnseenReveal } from '../../lib/reveal';
 import { isBlockEmpty, type BlockContent } from './blockItems';
 import { REVEAL_BLOCK_EVENT, blockAnchor, sessionZeroHref, type SessionZeroItem } from '../../lib/landing';
@@ -26,6 +27,11 @@ interface SectionBlockProps {
   content: BlockContent | undefined;
   /** The Master sees an empty block ("Niente da mostrare"); the others don't. */
   isMaster: boolean;
+  /**
+   * The Documents page's bookmark and spotlight buttons on each Document card
+   * (ticket #462): only when the Section is read, never in its edit mode.
+   */
+  cardActions?: boolean;
   /** Edit mode's block bar, in place of the heading. */
   bar?: ReactNode;
   /** Edit mode's handle beside each sub-section heading, by its key. */
@@ -41,7 +47,7 @@ interface SectionBlockProps {
  * Items keep their own visibility: a block with nothing the viewer sees is
  * left out, except for the Master, who reads "Niente da mostrare".
  */
-export function SectionBlock({ roomId, block, heading, content, isMaster, bar, partHandle, wrapParts }: SectionBlockProps) {
+export function SectionBlock({ roomId, block, heading, content, isMaster, cardActions = false, bar, partHandle, wrapParts }: SectionBlockProps) {
   const { t } = useTranslation();
   const backState = useBackState();
   // A Documents block shows the Documents page's own cards (product owner,
@@ -51,6 +57,7 @@ export function SectionBlock({ roomId, block, heading, content, isMaster, bar, p
   const members = useMembers(roomId, hasDocuments);
   const readOnly = useReadOnly();
   const reveals = useMyReveals(hasDocuments && !readOnly);
+  const actions = useDocumentCardActions(roomId, members.data ?? [], isMaster, cardActions);
   const empty = isBlockEmpty(content);
   // Every block folds from its heading (spec 60 Decision 9): open at first
   // unless the Master set it to start folded (Decision 9b), not remembered;
@@ -151,6 +158,7 @@ export function SectionBlock({ roomId, block, heading, content, isMaster, bar, p
                 headingOrder={3}
                 revealed={hasUnseenReveal(reveals.data, document.id)}
                 mentionLinks
+                actions={actions(document)}
               />
             )),
           }))
