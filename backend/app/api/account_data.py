@@ -290,17 +290,34 @@ async def _visible_bookmarked_maps(
     session: AsyncSession, bookmarks: list[Bookmark], by_room: dict[uuid.UUID, Membership]
 ) -> dict[uuid.UUID, RelationshipMap]:
     """The maps of the user's bookmarks that they see now, in a Room they
-    are still in (Invariant 1; never a mention map, D-31)."""
-    map_ids = list({b.map_id for b in bookmarks if b.map_id is not None})
+    are still in and the bookmark's own Room (Invariant 1; never a mention
+    map, D-31). A member bookmarks a map once (`uq_bookmarks_user_map`)."""
+    bookmark_room = {b.map_id: b.room_id for b in bookmarks if b.map_id is not None}
+    map_ids = list(bookmark_room)
     maps = await relationship_maps_repo.get_maps_by_ids(session, map_ids)
     grants = await relationship_maps_repo.list_grants_for_maps(session, map_ids)
     return {
         m.id: m
         for m in maps
         if (member := by_room.get(m.room_id)) is not None
+        and m.room_id == bookmark_room[m.id]
         and m.source_document_id is None
         and is_map_visible(m, member.user_id, member.role, grants.get(m.id, []))
     }
+
+
+def _bookmark_shown(
+    bookmark: Bookmark,
+    visible: dict[uuid.UUID, Document],
+    visible_maps: dict[uuid.UUID, RelationshipMap],
+) -> bool:
+    """A bookmark goes in the export when the user sees its Document of the
+    bookmark's own Room (Invariant 1), or its map (`_visible_bookmarked_maps`
+    already checks the map's Room)."""
+    if bookmark.document_id is not None:
+        document = visible.get(bookmark.document_id)
+        return document is not None and document.room_id == bookmark.room_id
+    return bookmark.map_id in visible_maps
 
 
 @router.get("/export")
@@ -513,7 +530,7 @@ async def export_personal_data(
                 created_at=bookmark.created_at,
             )
             for bookmark in in_display_order(bookmarks, bookmark_groups)
-            if bookmark.document_id in visible or bookmark.map_id in visible_maps
+            if _bookmark_shown(bookmark, visible, visible_maps)
         ],
         friends=[
             ExportedFriend(

@@ -1320,6 +1320,51 @@ async def test_export_and_erasure_include_map_bookmarks(
     assert await _stored(db_session, room.player.id) == (0, 0)
 
 
+async def test_export_leaves_out_a_bookmark_of_another_rooms_target(
+    client: AsyncClient,
+    room: _Room,
+    make_token: Callable[..., str],
+    db_session: AsyncSession,
+) -> None:
+    # The player is in a second Room and sees its Document and map; a
+    # bookmark row of the first Room pointing at them (never written by the
+    # API) stays out of the download (security review of #468).
+    elsewhere = await _new_room(client, make_token)
+    invite = (
+        await client.post(
+            f"{elsewhere.url}/invitations",
+            json={"role": "player"},
+            headers=elsewhere.master.headers,
+        )
+    ).json()
+    joined = await client.post(f"/invitations/{invite['code']}/accept", headers=room.player.headers)
+    assert joined.status_code in (200, 201), joined.text
+    foreign_document = await _document(client, elsewhere, "Vallaki")
+    foreign_map = await _map(client, elsewhere, "Krezk")
+    for position, (document_id, map_id) in enumerate(
+        ((foreign_document, None), (None, foreign_map))
+    ):
+        db_session.add(
+            BookmarkRow(
+                id=uuid.uuid4(),
+                room_id=uuid.UUID(room.id),
+                user_id=uuid.UUID(room.player.id),
+                document_id=uuid.UUID(document_id) if document_id else None,
+                map_id=uuid.UUID(map_id) if map_id else None,
+                spotlight=False,
+                position=position,
+            )
+        )
+    await db_session.flush()
+
+    export = await client.get("/account/export", headers=room.player.headers)
+
+    assert export.status_code == 200
+    assert export.json()["bookmarks"] == []
+    assert foreign_document not in export.text
+    assert foreign_map not in export.text
+
+
 async def test_the_database_keeps_one_target_and_one_bookmark_per_map(
     client: AsyncClient, room: _Room, db_session: AsyncSession
 ) -> None:
