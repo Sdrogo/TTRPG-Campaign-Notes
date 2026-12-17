@@ -344,7 +344,7 @@ describe('demoFetch', () => {
       const { status, body } = await get('/rooms/demo/bookmarks');
       expect(status).toBe(200);
       expect(body.groups.map((group: Json) => group.name)).toEqual(['Il cast', 'Stasera']);
-      expect(body.bookmarks.map((b: Json) => b.document_id)).toEqual([MIRAI, LOBN, COLLECTOR, REDDOOR, LEDGER, PARK]);
+      expect(body.bookmarks.map((b: Json) => b.document_id ?? b.map_id)).toEqual([MIRAI, LOBN, COLLECTOR, REDDOOR, LEDGER, GEO_MAP, PARK]);
       expect(body.bookmarks[0]).toEqual({
         id: uid(911),
         document_id: MIRAI,
@@ -356,6 +356,52 @@ describe('demoFetch', () => {
         tag_ids: [uid(101), uid(106)],
         image_url: '/demo/mirai.webp',
       });
+    });
+
+    // Ticket #467, AC11: the sample list holds a map, in either language.
+    it("lists the geographic map's bookmark with its kind and name, and leaves out a map that is gone", async () => {
+      const row = (await get('/rooms/demo/bookmarks')).body.bookmarks.find((b: Json) => b.map_id === GEO_MAP);
+      expect(row).toEqual({
+        id: uid(917),
+        document_id: null,
+        map_id: GEO_MAP,
+        map_kind: 'geographic',
+        group_id: uid(902),
+        in_spotlight: false,
+        is_new: false,
+        name: 'Tokyo di notte',
+        subtitle: null,
+        tag_ids: [],
+        image_url: null,
+      });
+      expect(demoData('en').bookmarks.find((b) => b.map_id === GEO_MAP)).toBeDefined();
+      expect(demoData('en').maps.find((map) => map.id === GEO_MAP)!.name).toBe('Tokyo by night');
+
+      const bookmarks = demoData('it').bookmarks;
+      bookmarks.push({ id: 'gone', user_id: bookmarks[0].user_id, document_id: null, map_id: 'gone', group_id: null, spotlight: false, is_new: false });
+      try {
+        expect((await get('/rooms/demo/bookmarks')).body.bookmarks.map((b: Json) => b.id)).not.toContain('gone');
+      } finally {
+        bookmarks.pop();
+      }
+    });
+
+    it("lets only the Master read whom to spotlight a map for", async () => {
+      expect((await get(`/rooms/demo/maps/${GEO_MAP}/spotlight`)).body).toEqual({
+        players: [
+          { user_id: MARCO_ID, sees_document: true },
+          { user_id: GIULIA_ID, sees_document: true },
+        ],
+      });
+      const map = demoData('it').maps.find((candidate) => candidate.id === FREE_MAP)!;
+      map.visibility = 'master';
+      try {
+        expect((await get(`/rooms/demo/maps/${FREE_MAP}/spotlight`)).body.players.map((p: Json) => p.sees_document)).toEqual([false, false]);
+      } finally {
+        map.visibility = 'room';
+      }
+      expect((await get(`/rooms/demo/maps/${GEO_MAP}/spotlight`, MARCO_ID)).status).toBe(403);
+      expect((await get(`/rooms/demo/maps/${GEO_MAP}/spotlight/more`)).status).toBe(404);
     });
 
     // Security review of #450: bookmarks are private, so a preview as a Player
@@ -404,6 +450,7 @@ describe('demoFetch', () => {
         ['/rooms/demo/bookmarks/groups', 'POST'],
         ['/rooms/demo/bookmarks/groups/order', 'PUT'],
         [`/rooms/demo/documents/${MIRAI}/spotlight`, 'POST'],
+        [`/rooms/demo/maps/${GEO_MAP}/spotlight`, 'POST'],
       ]) {
         const response = demoFetch(path, method, null);
         expect(response.status).toBe(403);

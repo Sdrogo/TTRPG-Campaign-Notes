@@ -141,7 +141,7 @@ function PanelContent({
           <Text component="span" fw={600} c="var(--text-primary)" display="block">
             {t('bookmarks.empty')}
           </Text>
-          {t('bookmarks.emptyHint')}
+          {t('bookmarks.emptyHintWithMaps')}
         </EmptyState>
       </Stack>
     );

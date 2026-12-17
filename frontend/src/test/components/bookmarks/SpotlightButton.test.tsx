@@ -34,8 +34,8 @@ beforeEach(() => {
 function renderStars() {
   renderWithProviders(
     <>
-      <SpotlightButton roomId="room-1" documentId="doc-1" documentName="Ireena Kolyana" members={MEMBERS} size="xs" />
-      <SpotlightButton roomId="room-1" documentId="doc-2" documentName="Strahd" members={MEMBERS} size="xs" />
+      <SpotlightButton roomId="room-1" documentId="doc-1" name="Ireena Kolyana" members={MEMBERS} size="xs" />
+      <SpotlightButton roomId="room-1" documentId="doc-2" name="Strahd" members={MEMBERS} size="xs" />
     </>,
   );
   return screen.getAllByRole('button', { name: 'Metti in evidenza' });

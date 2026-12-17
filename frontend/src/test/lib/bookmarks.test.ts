@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+  bookmarkHref,
   bookmarkSections,
   dropTarget,
   moveLocally,
   placeFromKey,
   placeKey,
+  pointsTo,
   sectionDropId,
   SPOTLIGHT,
   stepGroup,
   stepMove,
+  targetOf,
   UNGROUPED,
 } from '../../lib/bookmarks';
 import type { Bookmark, Bookmarks } from '../../types/bookmark';
@@ -150,5 +153,27 @@ describe('dropTarget', () => {
     expect(dropTarget(DATA, 'a1', 's1')).toBeNull();
     expect(dropTarget(DATA, 'a1', 'section:spotlight')).toBeNull();
     expect(dropTarget(DATA, 's1', 'u1')).toEqual({ place: UNGROUPED, beforeId: 'u2' });
+  });
+});
+
+// Ticket #467: a bookmark points to a Document or a map, never both.
+describe('targets', () => {
+  const mapBookmark: Bookmark = { ...bookmark('m1'), documentId: null, map: { id: 'map-1', kind: 'free' } };
+
+  it('reads the target from documentId or mapId', () => {
+    expect(targetOf({ documentId: 'doc-1' })).toEqual({ kind: 'document', id: 'doc-1' });
+    expect(targetOf({ mapId: 'map-1' })).toEqual({ kind: 'map', id: 'map-1' });
+  });
+
+  it('tells a map from a Document with the same id', () => {
+    expect(pointsTo(mapBookmark, { kind: 'map', id: 'map-1' })).toBe(true);
+    expect(pointsTo(mapBookmark, { kind: 'document', id: 'map-1' })).toBe(false);
+    expect(pointsTo(bookmark('a1'), { kind: 'document', id: 'doc-a1' })).toBe(true);
+    expect(pointsTo(bookmark('a1'), { kind: 'map', id: 'doc-a1' })).toBe(false);
+  });
+
+  it("leads to the map's page or the Document's", () => {
+    expect(bookmarkHref('room-1', mapBookmark)).toBe('/rooms/room-1/maps/map-1');
+    expect(bookmarkHref('room-1', bookmark('a1'))).toBe('/rooms/room-1/documents/doc-a1');
   });
 });

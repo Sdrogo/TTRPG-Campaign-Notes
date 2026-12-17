@@ -200,6 +200,8 @@ beforeEach(() => {
     if (path === '/rooms/room-1/maps/map-1' && init?.method === 'DELETE') return routes.remove();
     if (path === '/rooms/room-1/maps/map-1') return routes.map();
     if (path === '/rooms/room-1/members') return Promise.resolve(routes.members);
+    if (path === '/rooms/room-1/bookmarks') return Promise.resolve({ groups: [], bookmarks: [] });
+    if (path === '/rooms/room-1/maps/map-1/spotlight') return Promise.resolve({ players: [] });
     return Promise.resolve([]);
   });
 });
@@ -220,6 +222,37 @@ async function menuItem(user: User, name: string) {
   await openActions(user);
   return screen.findByRole('menuitem', { name });
 }
+
+// Ticket #467, AC1, AC4, AC10: the bookmark and the Master's star beside the map's name.
+describe("the map page's bookmark and spotlight", () => {
+  it("gives the Master both on a free map, the star opening the map's spotlight", async () => {
+    const { user } = render();
+    const add = await screen.findByRole('button', { name: 'Aggiungi ai segnalibri' });
+    await vi.waitFor(() => expect(add).toBeEnabled());
+    await user.click(add);
+    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/bookmarks', { method: 'POST', json: { map_id: 'map-1' } });
+    await user.click(await screen.findByRole('button', { name: 'Metti in evidenza' }));
+    await screen.findByRole('dialog', { name: 'Metti in evidenza' });
+    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/maps/map-1/spotlight');
+  });
+
+  it('gives a Player the bookmark only, on a geographic map', async () => {
+    routes.map = () =>
+      Promise.resolve(rawMapDetail({ kind: 'geographic', plane_width: 2000, plane_height: 1400, groups: [], cards: [], arrows: [] }));
+    routes.members = [rawMember({ user_id: 'user-1', role: 'player' })];
+    render();
+    await screen.findByTestId('geo-board');
+    expect(screen.getByRole('button', { name: 'Aggiungi ai segnalibri' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Metti in evidenza' })).toBeNull();
+  });
+
+  it('shows neither while the Master previews a member', async () => {
+    render(true);
+    await screen.findByTestId('board');
+    expect(screen.queryByRole('button', { name: 'Aggiungi ai segnalibri' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Metti in evidenza' })).toBeNull();
+  });
+});
 
 describe('RelationshipMapPage', () => {
   it('waits for the session, and asks to sign in without one', () => {

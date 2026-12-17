@@ -427,7 +427,7 @@ function DocumentPanel({
                 <SpotlightButton
                   roomId={roomId}
                   documentId={document.id}
-                  documentName={document.name}
+                  name={document.name}
                   members={members}
                 />
               )}

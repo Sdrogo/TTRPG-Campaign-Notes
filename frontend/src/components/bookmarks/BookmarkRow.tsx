@@ -1,9 +1,11 @@
 import { Box, Group, Text, UnstyledButton } from '@mantine/core';
 import { Link } from 'react-router-dom';
+import { GraphIcon, MapTrifoldIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import type { BookmarkMove } from '../../hooks/useBookmarks';
 import type { BookmarkSection } from '../../lib/bookmarks';
 import { useBackState } from '../../lib/backNav';
+import { bookmarkHref } from '../../lib/bookmarks';
 import type { Bookmark, Bookmarks } from '../../types/bookmark';
 import type { Tag } from '../../types/tag';
 import { DragHandle, SortableItem } from '../landing/Sortable';
@@ -15,7 +17,7 @@ interface BookmarkRowProps {
   section: BookmarkSection;
   data: Bookmarks;
   tags: Tag[];
-  /** Its Document is the one on screen: marked in red. */
+  /** Its Document or map is the one on screen: marked in red. */
   current: boolean;
   draggable: boolean;
   reordering: boolean;
@@ -27,10 +29,11 @@ interface BookmarkRowProps {
 
 /**
  * One bookmark of the panel (the design's v1): its drag handle, the
- * Document's favourite image when it has one (no placeholder), its name cut
- * to one line, the gold dot of a spotlight not opened yet, its first Tag and
- * its ⋯ menu. A click opens the Document and closes the panel, except in
- * "Riordina", where the row only moves.
+ * Document's favourite image when it has one (no placeholder) or a map's icon
+ * as on the Maps page (ticket #467), its name cut to one line, the gold dot
+ * of a spotlight not opened yet, its first Tag and its ⋯ menu. A click opens
+ * the Document or the map and closes the panel, except in "Riordina", where
+ * the row only moves.
  */
 export function BookmarkRow({
   roomId,
@@ -51,7 +54,17 @@ export function BookmarkRow({
   const tag = bookmark.tagIds.map((id) => tags.find((candidate) => candidate.id === id)).find(Boolean);
   const content = (
     <>
-      {bookmark.imageUrl && <img src={bookmark.imageUrl} alt="" className="bookmark-thumb" />}
+      {bookmark.map ? (
+        <span className="bookmark-thumb bookmark-map-icon" data-kind={bookmark.map.kind} aria-hidden="true">
+          {bookmark.map.kind === 'geographic' ? (
+            <MapTrifoldIcon size={18} weight="duotone" />
+          ) : (
+            <GraphIcon size={18} weight="duotone" />
+          )}
+        </span>
+      ) : (
+        bookmark.imageUrl && <img src={bookmark.imageUrl} alt="" className="bookmark-thumb" />
+      )}
       <Text component="span" size="sm" truncate className="bookmark-name" fw={current ? 600 : undefined}>
         {bookmark.name}
       </Text>
@@ -93,7 +106,7 @@ export function BookmarkRow({
           ) : (
             <UnstyledButton
               component={Link}
-              to={`/rooms/${roomId}/documents/${bookmark.documentId}`}
+              to={bookmarkHref(roomId, bookmark)}
               state={backState}
               onClick={onNavigate}
               className="bookmark-link"

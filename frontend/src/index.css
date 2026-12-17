@@ -2625,6 +2625,14 @@ html body[data-scroll-locked] {
   border-radius: var(--mantine-radius-sm);
 }
 
+.bookmark-map-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  background: var(--bg-raised);
+}
+
 .bookmark-new-dot {
   width: 7px;
   height: 7px;

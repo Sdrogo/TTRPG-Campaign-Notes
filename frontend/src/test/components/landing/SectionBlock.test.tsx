@@ -21,13 +21,16 @@ vi.mock('../../../hooks/useRoomEvents', () => ({ useRoomEvents: vi.fn(() => 'ope
 const fetchMock = vi.mocked(apiFetch);
 const tags = [tag('t1', 'Tokyo'), tag('t2', 'PNG')];
 
-const bookmarkRow = (documentId: string) => ({
-  id: `bm-${documentId}`,
-  document_id: documentId,
+// A bookmarked id starting with `map:` is a map's (ticket #467).
+const bookmarkRow = (target: string) => ({
+  id: `bm-${target}`,
+  document_id: target.startsWith('map:') ? null : target,
+  map_id: target.startsWith('map:') ? target.slice(4) : null,
+  map_kind: target.startsWith('map:') ? 'free' : null,
   group_id: null,
   in_spotlight: false,
   is_new: false,
-  name: documentId,
+  name: target,
   subtitle: null,
   tag_ids: [],
   image_url: null,
@@ -39,7 +42,8 @@ beforeEach(() => {
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (path, init) => {
     if (path === '/rooms/room-1/bookmarks' && init?.method === 'POST') {
-      bookmarked.push((init.json as { document_id: string }).document_id);
+      const json = init.json as { document_id?: string; map_id?: string };
+      bookmarked.push(json.map_id ? `map:${json.map_id}` : json.document_id!);
       // The answer is the whole list, as the backend's.
       return { groups: [], bookmarks: bookmarked.map(bookmarkRow) } as never;
     }
@@ -269,10 +273,44 @@ describe('SectionBlock bookmark and spotlight buttons', () => {
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Togli dai segnalibri' })).toHaveLength(2));
   });
 
-  it('leaves the cards of a maps block alone (AC8)', () => {
-    show(block({ kind: 'maps', tag_ids: [] }), { maps: [map({ id: 'm1', name: 'Corte' })] }, true, { cardActions: true });
-    expect(screen.getByRole('link', { name: 'Corte' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Aggiungi ai segnalibri' })).not.toBeInTheDocument();
+  // Ticket #467 (AC1, AC4, AC10) replaces #462's AC8: a maps block's cards carry the buttons too.
+  describe('on map cards', () => {
+    const maps = { maps: [map({ id: 'm1', name: 'Corte' }), map({ id: 'm2', name: 'Atlante', kind: 'geographic' })] };
+    const mapBlock = block({ kind: 'maps', tag_ids: [] });
+
+    it('gives a Player the bookmark of a free and a geographic map, and toggles it', async () => {
+      const user = userEvent.setup();
+      show(mapBlock, maps, false, { cardActions: true });
+      expect(buttons('Corte')).toEqual(['Aggiungi ai segnalibri']);
+      expect(buttons('Atlante')).toEqual(['Aggiungi ai segnalibri']);
+      const add = within(card('Atlante')).getByRole('button', { name: 'Aggiungi ai segnalibri' });
+      await waitFor(() => expect(add).toBeEnabled());
+      await user.click(add);
+      expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/bookmarks', { method: 'POST', json: { map_id: 'm2' } });
+      expect(await within(card('Atlante')).findByRole('button', { name: 'Togli dai segnalibri' })).toBeInTheDocument();
+      expect(within(card('Corte')).getByRole('button', { name: 'Aggiungi ai segnalibri' })).toBeInTheDocument();
+    });
+
+    it("gives the Master the star, which opens the map's spotlight", async () => {
+      const user = userEvent.setup();
+      show(mapBlock, maps, true, { cardActions: true });
+      expect(buttons('Corte')).toEqual(['Aggiungi ai segnalibri', 'Metti in evidenza']);
+      await user.click(within(card('Corte')).getByRole('button', { name: 'Metti in evidenza' }));
+      expect(within(await screen.findByRole('dialog')).getByText(/Corte/)).toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/maps/m1/spotlight');
+    });
+
+    it('shows none in edit mode or while viewing as a member', () => {
+      const { unmount } = show(mapBlock, maps, true, { bar: <div>La barra</div> });
+      expect(buttons('Corte')).toEqual([]);
+      unmount();
+      renderWithProviders(
+        <ViewAsContext.Provider value={{ roomId: 'room-1', userId: 'user-2' }}>
+          <SectionBlock roomId="room-1" block={mapBlock} heading="Il blocco" content={blockContent(mapBlock, { tags, ...maps })} isMaster cardActions />
+        </ViewAsContext.Provider>,
+      );
+      expect(buttons('Atlante')).toEqual([]);
+    });
   });
 
   it('works from the keyboard alone (AC9)', async () => {

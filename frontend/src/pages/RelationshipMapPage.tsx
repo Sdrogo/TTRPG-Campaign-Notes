@@ -22,6 +22,8 @@ import { SplitToggle } from '../components/maps/SplitToggle';
 import { PageLayout } from '../components/PageLayout';
 import { VisibilityBadge } from '../components/VisibilityBadge';
 import { ActionsMenu, type ActionItem } from '../components/ActionsMenu';
+import { BookmarkButton } from '../components/bookmarks/BookmarkButton';
+import { SpotlightButton } from '../components/bookmarks/SpotlightButton';
 import { Crumbs } from '../components/PageHeading';
 import { useRoom } from '../hooks/useRooms';
 import { MapBoard } from '../components/maps/MapBoard';
@@ -356,6 +358,16 @@ function MapChrome({
           >
             {map.name}
           </Title>
+          {/* Ticket #467: as beside a Document's name, none under "View as". */}
+          {!readOnly && (
+            <Group gap={2} wrap="nowrap" style={{ flexShrink: 0 }}>
+              <BookmarkButton roomId={roomId} mapId={map.id} size="md" />
+              {/* `isMaster` needs `me`, so the members have loaded. */}
+              {access.isMaster && (
+                <SpotlightButton roomId={roomId} mapId={map.id} name={map.name} members={members.data!} size="md" />
+              )}
+            </Group>
+          )}
           <VisibilityBadge visibility={map.visibility} compact={!wide} />
           {map.playersCanEdit && (
             <Badge variant="light" color="gray" size="sm" style={{ flexShrink: 0 }}>

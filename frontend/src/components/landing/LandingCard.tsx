@@ -18,6 +18,8 @@ interface LandingCardProps {
   headingOrder?: 2 | 3 | 4;
   /** Edit-mode handles (drag, menu), above the card's link. */
   controls?: ReactNode;
+  /** Buttons beside the title, above the card's link: a map card's bookmark and star (ticket #467). */
+  actions?: ReactNode;
 }
 
 // The image keeps the right half as a Document card's does (`DocumentCard`).
@@ -32,7 +34,7 @@ const CARD_WITH_IMAGE_MIN_HEIGHT = { base: 180, sm: 200 };
  * description show their target's name, accent-coloured but not links (the
  * card's link lies over them), as on a Document card (spec 57c).
  */
-export function LandingCard({ to, state, title, description, imageUrl, badge, headingOrder = 3, controls }: LandingCardProps) {
+export function LandingCard({ to, state, title, description, imageUrl, badge, headingOrder = 3, controls, actions }: LandingCardProps) {
   const hasImage = Boolean(imageUrl);
   const text = description ? markdownToPlain(description, { separator: ' ' }) : '';
   return (
@@ -59,6 +61,11 @@ export function LandingCard({ to, state, title, description, imageUrl, badge, he
             <Badge size="sm" variant="light" color="accent" style={{ flexShrink: 0 }}>
               {badge}
             </Badge>
+          )}
+          {actions && (
+            <Group gap={2} wrap="nowrap" ml="auto" pos="relative" style={{ zIndex: 2, flexShrink: 0 }}>
+              {actions}
+            </Group>
           )}
         </Group>
         {text && (
