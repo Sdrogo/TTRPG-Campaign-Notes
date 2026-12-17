@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,6 +14,7 @@ vi.mock('../../lib/apiClient', async (original) => ({
   apiFetch: vi.fn(),
 }));
 vi.mock('../../hooks/useSession', () => ({ useSession: vi.fn() }));
+vi.mock('../../hooks/useRoomEvents', () => ({ useRoomEvents: vi.fn(() => 'open') }));
 
 const navigate = vi.fn();
 vi.mock('react-router-dom', async () => ({
@@ -85,6 +86,8 @@ beforeEach(() => {
     if (path === '/rooms/room-1/maps/import/preview') return Promise.resolve(importReport);
     if (path === '/rooms/room-1/maps/import') return Promise.resolve(rawGeoMapDetail({ id: 'map-7' }));
     if (path === '/rooms/room-1/maps') return routes.maps();
+    if (path === '/rooms/room-1/bookmarks' && init?.method === 'POST') return Promise.resolve({ groups: [], bookmarks: [] });
+    if (path === '/rooms/room-1/bookmarks') return Promise.resolve({ groups: [], bookmarks: [] });
     if (path === '/rooms/room-1/members') return Promise.resolve(routes.members);
     if (path === '/rooms/room-1') return Promise.resolve(routes.room);
     if (path === '/account') return Promise.resolve(rawAccount());
@@ -234,6 +237,76 @@ describe('RoomMapsPage', () => {
     render(true);
     await screen.findByRole('link', { name: /La Corte/ });
     expect(screen.queryByRole('button', { name: 'Nuova mappa' })).not.toBeInTheDocument();
+  });
+
+  // Ticket #467, AC1, AC4, AC10: each card's bookmark, the Master's star, none in a preview.
+  describe('the bookmark and spotlight buttons', () => {
+    const cardOf = (name: string) => screen.getByRole('link', { name }).closest('.maps-page-card') as HTMLElement;
+    const buttonsOf = (name: string) =>
+      within(cardOf(name)).queryAllByRole('button').map((button) => button.getAttribute('aria-label'));
+
+    it('gives a Player the bookmark on every card, without opening the map', async () => {
+      routes.maps = () => Promise.resolve([rawMap(), rawMap({ id: 'map-2', name: 'Atlante', kind: 'geographic' })]);
+      const { user } = render();
+      await screen.findByRole('link', { name: 'La Corte' });
+      expect(buttonsOf('La Corte')).toEqual(['Aggiungi ai segnalibri']);
+      expect(buttonsOf('Atlante')).toEqual(['Aggiungi ai segnalibri']);
+      const add = within(cardOf('Atlante')).getByRole('button', { name: 'Aggiungi ai segnalibri' });
+      await waitFor(() => expect(add).toBeEnabled());
+      await user.click(add);
+      expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/bookmarks', { method: 'POST', json: { map_id: 'map-2' } });
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('gives the Master the star too', async () => {
+      routes.members = [rawMember({ user_id: 'user-1', role: 'master' })];
+      render();
+      await waitFor(() => expect(buttonsOf('La Corte')).toEqual(['Aggiungi ai segnalibri', 'Metti in evidenza']));
+    });
+
+    it('lets Tab reach the card link before its buttons, as on a Document card', async () => {
+      routes.members = [rawMember({ user_id: 'user-1', role: 'master' })];
+      const { user } = render();
+      const link = await screen.findByRole('link', { name: 'La Corte' });
+      await waitFor(() => expect(buttonsOf('La Corte')).toHaveLength(2));
+      expect(cardOf('La Corte').querySelector('a, button')).toBe(link);
+      link.focus();
+      await user.tab();
+      expect(within(cardOf('La Corte')).getByRole('button', { name: 'Aggiungi ai segnalibri' })).toHaveFocus();
+      await user.tab();
+      expect(within(cardOf('La Corte')).getByRole('button', { name: 'Metti in evidenza' })).toHaveFocus();
+    });
+
+    it('shows the visibility as an icon on phones, so it fits next to the buttons', async () => {
+      const originalMatchMedia = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        ...originalMatchMedia(query),
+        matches: query === '(max-width: 48em)',
+      })) as typeof window.matchMedia;
+      try {
+        routes.members = [rawMember({ user_id: 'user-1', role: 'master' })];
+        render();
+        await waitFor(() => expect(buttonsOf('La Corte')).toHaveLength(2));
+        const badge = within(cardOf('La Corte')).getByRole('img', { name: 'Stanza' });
+        expect(badge).not.toHaveTextContent('Stanza');
+      } finally {
+        window.matchMedia = originalMatchMedia;
+      }
+    });
+
+    it('spells the visibility out on wider screens', async () => {
+      render();
+      await screen.findByRole('link', { name: 'La Corte' });
+      expect(within(cardOf('La Corte')).getByText('Stanza')).toBeInTheDocument();
+      expect(within(cardOf('La Corte')).queryByRole('img', { name: 'Stanza' })).toBeNull();
+    });
+
+    it('shows nothing while the Master previews a member', async () => {
+      routes.members = [rawMember({ user_id: 'user-1', role: 'master' })];
+      render(true);
+      await screen.findByRole('link', { name: 'La Corte' });
+      expect(buttonsOf('La Corte')).toEqual([]);
+    });
   });
 
   it('starts a new map at Room level until the Room loads', async () => {

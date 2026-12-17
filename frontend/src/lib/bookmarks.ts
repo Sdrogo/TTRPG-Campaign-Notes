@@ -1,8 +1,32 @@
-import type { Bookmark, BookmarkGroup, BookmarkPlace, Bookmarks } from '../types/bookmark';
+import type {
+  Bookmark,
+  BookmarkGroup,
+  BookmarkPlace,
+  Bookmarks,
+  BookmarkTarget,
+  BookmarkTargetProps,
+} from '../types/bookmark';
 
 // The quick access list's own rules (ticket #450, D-54): its sections and
 // where a move puts a bookmark. Pure, so the panel, its menus and its drag
 // all place a bookmark the same way the backend does.
+
+/** The target a component's `documentId` or `mapId` names (ticket #467). */
+export function targetOf(props: BookmarkTargetProps): BookmarkTarget {
+  return props.mapId === undefined ? { kind: 'document', id: props.documentId } : { kind: 'map', id: props.mapId };
+}
+
+/** Whether the bookmark points to that Document or map. */
+export function pointsTo(bookmark: Bookmark, target: BookmarkTarget): boolean {
+  return target.kind === 'map' ? bookmark.map?.id === target.id : bookmark.documentId === target.id;
+}
+
+/** Where a bookmark's row leads: its map's page or its Document's. */
+export function bookmarkHref(roomId: string, bookmark: Bookmark): string {
+  return bookmark.map
+    ? `/rooms/${roomId}/maps/${bookmark.map.id}`
+    : `/rooms/${roomId}/documents/${bookmark.documentId}`;
+}
 
 /** No group. */
 export const UNGROUPED: BookmarkPlace = { groupId: null, spotlight: false };

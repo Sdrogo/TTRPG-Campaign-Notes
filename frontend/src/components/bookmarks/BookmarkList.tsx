@@ -18,7 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { useCreateBookmarkGroup, useMoveBookmark, type BookmarkMove } from '../../hooks/useBookmarks';
 import { bookmarkSections, dropTarget } from '../../lib/bookmarks';
 import { notifyError } from '../../lib/notify';
-import type { Bookmarks } from '../../types/bookmark';
+import type { Bookmarks, BookmarkTarget } from '../../types/bookmark';
 import type { Tag } from '../../types/tag';
 import { BookmarkSectionView } from './BookmarkSectionView';
 import { GroupNameField } from './GroupNameField';
@@ -46,7 +46,13 @@ interface BookmarkListProps {
  */
 export function BookmarkList({ roomId, data, tags, reordering, readOnly, onNavigate }: BookmarkListProps) {
   const { t } = useTranslation();
-  const { documentId: currentId } = useParams<{ documentId?: string }>();
+  // The Document or map on screen (#467): its row is marked. A mention map's page has a `documentId` too.
+  const params = useParams<{ documentId?: string; mapId?: string }>();
+  const current: BookmarkTarget | null = params.mapId
+    ? { kind: 'map', id: params.mapId }
+    : params.documentId
+      ? { kind: 'document', id: params.documentId }
+      : null;
   const touch = useMediaQuery('(pointer: coarse)', false, { getInitialValueInEffect: false });
   const move = useMoveBookmark(roomId);
   const createGroup = useCreateBookmarkGroup(roomId);
@@ -107,7 +113,7 @@ export function BookmarkList({ roomId, data, tags, reordering, readOnly, onNavig
               section={section}
               data={data}
               tags={tags}
-              currentId={currentId}
+              current={current}
               collapsed={collapsed.has(section.key)}
               onToggle={() => toggle(section.key)}
               draggable={draggable}

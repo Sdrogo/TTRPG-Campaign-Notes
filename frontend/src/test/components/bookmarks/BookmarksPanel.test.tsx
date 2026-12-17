@@ -94,7 +94,11 @@ afterEach(() => {
   restoreMedia = undefined;
 });
 
-function renderPanel({ readOnly = false, onClose = vi.fn() }: { readOnly?: boolean; onClose?: () => void } = {}) {
+function renderPanel({
+  readOnly = false,
+  onClose = vi.fn(),
+  route = '/rooms/room-1/documents/doc-a1',
+}: { readOnly?: boolean; onClose?: () => void; route?: string } = {}) {
   const wrapper = readOnly
     ? ({ children }: { children: ReactNode }) => (
         <ViewAsContext.Provider value={{ roomId: 'room-1', userId: 'p1' }}>{children}</ViewAsContext.Provider>
@@ -106,8 +110,9 @@ function renderPanel({ readOnly = false, onClose = vi.fn() }: { readOnly?: boole
         path="/rooms/:roomId/documents/:documentId"
         element={<BookmarksPanel roomId="room-1" opened onClose={onClose} />}
       />
+      <Route path="/rooms/:roomId/maps/:mapId" element={<BookmarksPanel roomId="room-1" opened onClose={onClose} />} />
     </Routes>,
-    { route: '/rooms/room-1/documents/doc-a1', wrapper },
+    { route, wrapper },
   );
   return { user: userEvent.setup(), onClose };
 }
@@ -447,6 +452,61 @@ describe('the groups', () => {
     // A group made from the list's end moves nothing.
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Nome del nuovo gruppo' })).toBeNull());
     expect(calls('PATCH')).toEqual([]);
+  });
+});
+
+// Ticket #467, AC2: a map's bookmark is a row like a Document's.
+describe('a map bookmark', () => {
+  const mapRow = (id: string, kind: 'free' | 'geographic', groupId: string | null) => ({
+    id,
+    document_id: null,
+    map_id: `map-${id}`,
+    map_kind: kind,
+    group_id: groupId,
+    in_spotlight: false,
+    is_new: false,
+    name: `Map ${id}`,
+    subtitle: null,
+    tag_ids: [],
+    image_url: null,
+  });
+
+  beforeEach(() => {
+    list = { ...LIST, bookmarks: [...LIST.bookmarks, mapRow('m1', 'geographic', 'g1'), mapRow('m2', 'free', null)] } as typeof LIST;
+  });
+
+  it('shows the map icon, opens the map page and is marked there', async () => {
+    renderPanel({ route: '/rooms/room-1/maps/map-m1' });
+    const geographic = await screen.findByRole('link', { name: /Map m1/ });
+    expect(geographic).toHaveAttribute('href', '/rooms/room-1/maps/map-m1');
+    expect(geographic).toHaveAttribute('aria-current', 'page');
+    expect(geographic.querySelector('.bookmark-map-icon')).toHaveAttribute('data-kind', 'geographic');
+    expect(geographic.querySelector('img')).toBeNull();
+    expect(within(section('Barovia')).getByLabelText('3 segnalibri')).toBeInTheDocument();
+
+    const free = screen.getByRole('link', { name: /Map m2/ });
+    expect(free).toHaveAttribute('href', '/rooms/room-1/maps/map-m2');
+    expect(free).not.toHaveAttribute('aria-current');
+    expect(free.querySelector('.bookmark-map-icon')).toHaveAttribute('data-kind', 'free');
+    expect(screen.getByRole('link', { name: /Doc a1/ })).not.toHaveAttribute('aria-current');
+  });
+
+  it('moves from its menu and by drag like a Document row', async () => {
+    const { user } = renderPanel();
+    await user.click(await screen.findByRole('button', { name: 'Azioni per «Map m2»' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Indagini' }));
+    expect(fetchMock).toHaveBeenLastCalledWith('/rooms/room-1/bookmarks/m2', {
+      method: 'PATCH',
+      json: { group_id: 'g2', in_spotlight: false, before_id: null },
+    });
+
+    dragEnd!({ active: { id: 'm1' }, over: { id: 'a1' } } as unknown as DragEndEvent);
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenLastCalledWith('/rooms/room-1/bookmarks/m1', {
+        method: 'PATCH',
+        json: { group_id: 'g1', in_spotlight: false, before_id: 'a1' },
+      }),
+    );
   });
 });
 

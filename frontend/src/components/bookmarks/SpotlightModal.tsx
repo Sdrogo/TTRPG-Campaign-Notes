@@ -3,20 +3,22 @@ import { Button, Checkbox, Group, Loader, Modal, SegmentedControl, Stack, Text }
 import { EyeSlashIcon, InfoIcon, StarIcon } from '@phosphor-icons/react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useDocuments } from '../../hooks/useDocuments';
-import { useSpotlightDocument, useSpotlightPlayers } from '../../hooks/useBookmarks';
+import { useSpotlight, useSpotlightPlayers } from '../../hooks/useBookmarks';
+import { targetOf } from '../../lib/bookmarks';
 import { displayNameFor, findMember } from '../../lib/members';
 import { notifyError, notifySuccess } from '../../lib/notify';
+import type { BookmarkTargetProps } from '../../types/bookmark';
 import type { Member } from '../../types/member';
 import { UserAvatar } from '../UserAvatar';
 
-interface SpotlightModalProps {
+type SpotlightModalProps = BookmarkTargetProps & {
   roomId: string;
-  documentId: string;
-  documentName: string;
+  /** The Document's or map's name. */
+  name: string;
   /** Every member of the Room, for the Players' names. */
   members: Member[];
   onClose: () => void;
-}
+};
 
 /**
  * The Master's "Metti in evidenza" dialog (ticket #450, UC-38, AC6): for
@@ -25,14 +27,16 @@ interface SpotlightModalProps {
  * Character; a Player who can't see the Document yet is marked "non lo vede
  * ancora", with a note that it waits for them and reveals nothing before
  * (AC15). It never shows what a Player did with an earlier spotlight
- * (AC10). Spotlighting again is always allowed (AC9). Mounted only while
- * open.
+ * (AC10). Spotlighting again is always allowed (AC9). A map (`mapId`,
+ * ticket #467) works the same way, with its own waiting note. Mounted only
+ * while open.
  */
-export function SpotlightModal({ roomId, documentId, documentName, members, onClose }: SpotlightModalProps) {
+export function SpotlightModal({ roomId, name, members, onClose, ...props }: SpotlightModalProps) {
   const { t } = useTranslation();
-  const players = useSpotlightPlayers(roomId, documentId, true);
+  const target = targetOf(props);
+  const players = useSpotlightPlayers(roomId, target, true);
   const documents = useDocuments(roomId, true);
-  const spotlight = useSpotlightDocument(roomId, documentId);
+  const spotlight = useSpotlight(roomId, target);
   const [mode, setMode] = useState<'all' | 'choose'>('all');
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set());
   const list = players.data ?? [];
@@ -63,7 +67,7 @@ export function SpotlightModal({ roomId, documentId, documentName, members, onCl
           {/* The group's name in the spotlight gold, as in the design (04-spotlight-master). */}
           <Trans
             i18nKey="bookmarks.spotlight.intro"
-            values={{ name: documentName }}
+            values={{ name }}
             components={{ gold: <span className="spotlight-group-name" /> }}
           />
         </Text>
@@ -90,19 +94,19 @@ export function SpotlightModal({ roomId, documentId, documentName, members, onCl
             />
             <Stack gap={0} className="spotlight-players">
               {list.map((player) => {
-                const name = displayNameFor(members, player.userId);
+                const playerName = displayNameFor(members, player.userId);
                 const role = character(player.userId);
                 return (
                   <Group key={player.userId} gap="sm" wrap="nowrap" className="spotlight-player">
                     <Checkbox
-                      aria-label={name}
+                      aria-label={playerName}
                       checked={mode === 'all' || chosen.has(player.userId)}
                       disabled={mode === 'all'}
                       onChange={() => toggle(player.userId)}
                     />
                     <UserAvatar user={findMember(members, player.userId)} size={26} />
                     <Text size="sm" style={{ flex: 1, minWidth: 0 }} truncate>
-                      {name}
+                      {playerName}
                     </Text>
                     {player.seesDocument ? (
                       role && (
@@ -126,7 +130,7 @@ export function SpotlightModal({ roomId, documentId, documentName, members, onCl
               <Group gap="xs" wrap="nowrap" align="flex-start" className="spotlight-waiting">
                 <InfoIcon size={16} aria-hidden="true" style={{ flexShrink: 0 }} />
                 <Text size="xs">
-                  {t('bookmarks.spotlight.waiting', {
+                  {t(target.kind === 'map' ? 'bookmarks.spotlight.waitingMap' : 'bookmarks.spotlight.waiting', {
                     count: waiting.length,
                     names: waiting.map((player) => displayNameFor(members, player.userId)).join(', '),
                   })}

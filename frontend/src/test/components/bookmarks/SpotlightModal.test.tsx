@@ -52,7 +52,7 @@ beforeEach(() => {
 
 async function open() {
   const user = userEvent.setup();
-  renderWithProviders(<SpotlightButton roomId="room-1" documentId="doc-1" documentName="Ireena Kolyana" members={MEMBERS} />);
+  renderWithProviders(<SpotlightButton roomId="room-1" documentId="doc-1" name="Ireena Kolyana" members={MEMBERS} />);
   await user.click(screen.getByRole('button', { name: 'Metti in evidenza' }));
   const dialog = screen.getByRole('dialog', { name: 'Metti in evidenza' });
   return { user, dialog };
@@ -60,6 +60,22 @@ async function open() {
 
 // UC-38, AC6: the Master spotlights a Document for every Player or the chosen ones.
 describe('the spotlight dialog', () => {
+  // Ticket #467, AC4: a map, on its own route, with its own waiting note.
+  it('spotlights a map on the map route', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<SpotlightButton roomId="room-1" mapId="map-1" name="Barovia" members={MEMBERS} />);
+    await user.click(screen.getByRole('button', { name: 'Metti in evidenza' }));
+    const dialog = screen.getByRole('dialog', { name: 'Metti in evidenza' });
+    expect(dialog).toHaveTextContent('«Barovia» comparirà tra i segnalibri dei Player scelti');
+    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/maps/map-1/spotlight');
+    await within(dialog).findByRole('checkbox', { name: 'Lucia V.' });
+    expect(dialog).toHaveTextContent('Giulia T. non può ancora vedere questa mappa');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Metti in evidenza' }));
+    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/maps/map-1/spotlight', { method: 'POST', json: { user_ids: null } });
+    await waitFor(() => expect(notifySuccess).toHaveBeenCalledWith('In evidenza per 3 Player'));
+  });
+
   it('lists each Player with their Character, and marks who cannot see it yet (AC15)', async () => {
     const { dialog } = await open();
     expect(dialog).toHaveTextContent(

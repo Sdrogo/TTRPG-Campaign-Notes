@@ -1,6 +1,6 @@
 import i18n, { currentLanguage } from '../../i18n';
 import { DEMO_ROOM_ID } from './demoMode';
-import { MASTER_ID, demoData, type DemoComment, type DemoData, type DemoDocument, type Visibility } from './demoData';
+import { MASTER_ID, demoData, type DemoBookmark, type DemoComment, type DemoData, type DemoDocument, type Visibility } from './demoData';
 
 // The Demo's backend (spec 45_2): answers `apiClient`'s requests in the
 // browser from the sample Room, in the API's wire shape, as the viewer may
@@ -54,6 +54,17 @@ class Viewer {
   document(id: string): DemoDocument | undefined {
     const doc = this.data.documents.find((d) => d.id === id);
     return this.seesDocument(doc) ? doc : undefined;
+  }
+
+  /** The map (ticket #467), or undefined when it is hidden from the viewer, as the API's 404. */
+  map(id: string): Record<string, unknown> | undefined {
+    const map = this.data.maps.find((candidate) => candidate.id === id);
+    return map && this.seesMap(map) ? map : undefined;
+  }
+
+  /** Whether the map's visibility lets the viewer see it; its creator counts as its owner. */
+  seesMap(map: Record<string, unknown>): boolean {
+    return this.sees(map.visibility as Visibility, [map.created_by as string], map.selective_user_ids as string[]);
   }
 
   /** The Room's Documents the viewer sees. */
@@ -449,7 +460,7 @@ function sessionZeroOverview(viewer: Viewer) {
 
 /**
  * `GET .../bookmarks` (ticket #450): the viewer's own groups and the
- * bookmarks whose Document they see, in display order (spotlight group,
+ * bookmarks whose Document or map (#467) they see, in display order (spotlight group,
  * groups, no group); the hidden ones are left out and never counted (AC12).
  * The visitor is the Master, so a Player viewer is a preview as that Player:
  * empty, as the API answers under `X-View-As` (bookmarks are private).
@@ -457,7 +468,9 @@ function sessionZeroOverview(viewer: Viewer) {
 function bookmarkList(viewer: Viewer) {
   if (!viewer.isMaster) return { groups: [], bookmarks: [] };
   const groups = viewer.data.bookmarkGroups.filter((group) => group.user_id === viewer.id);
-  const mine = viewer.data.bookmarks.filter((bookmark) => bookmark.user_id === viewer.id && viewer.document(bookmark.document_id));
+  const sees = (bookmark: DemoBookmark) =>
+    bookmark.document_id ? Boolean(viewer.document(bookmark.document_id)) : Boolean(viewer.map(bookmark.map_id!));
+  const mine = viewer.data.bookmarks.filter((bookmark) => bookmark.user_id === viewer.id && sees(bookmark));
   const ordered = [
     ...mine.filter((bookmark) => bookmark.spotlight),
     ...groups.flatMap((group) => mine.filter((bookmark) => bookmark.group_id === group.id)),
@@ -466,6 +479,11 @@ function bookmarkList(viewer: Viewer) {
   return {
     groups: groups.map((group) => ({ id: group.id, name: group.name })),
     bookmarks: ordered.map((bookmark) => {
+      const place = { id: bookmark.id, group_id: bookmark.group_id, in_spotlight: bookmark.spotlight };
+      if (!bookmark.document_id) {
+        const map = viewer.map(bookmark.map_id!)!;
+        return { ...place, document_id: null, map_id: map.id, map_kind: map.kind, is_new: false, name: map.name, subtitle: null, tag_ids: [], image_url: null };
+      }
       const doc = viewer.document(bookmark.document_id)!;
       return {
         id: bookmark.id,
@@ -482,18 +500,24 @@ function bookmarkList(viewer: Viewer) {
   };
 }
 
-/** `GET .../documents/{id}/spotlight`: the Players and whether each sees the Document now (AC15). */
-function spotlightPlayers(data: DemoData, doc: DemoDocument) {
+/**
+ * `GET .../documents/{id}/spotlight` and `.../maps/{id}/spotlight` (#467):
+ * the Players and whether each sees the Document or map now (AC15).
+ */
+function spotlightPlayers(data: DemoData, sees: (player: Viewer) => boolean) {
   return {
     players: data.members
       .filter((member) => member.role === 'player')
-      .map((member) => ({ user_id: member.user_id, sees_document: new Viewer(member.user_id, data).seesDocument(doc) })),
+      .map((member) => ({ user_id: member.user_id, sees_document: sees(new Viewer(member.user_id, data)) })),
   };
 }
 
 type Answer = { status: number; body: unknown };
 
 const NOT_FOUND: Answer = { status: 404, body: { detail: 'Not found' } };
+
+/** Only the Master spotlights (AC6): a Player's preview gets the API's 403. */
+const FORBIDDEN: Answer = { status: 403, body: { detail: 'Forbidden' } };
 
 /** Routes a GET to the sample Room's answer; an unknown route is 404, as on the API. */
 function answer(path: string, viewer: Viewer): Answer {
@@ -604,6 +628,9 @@ function answer(path: string, viewer: Viewer): Answer {
         return ok(map.kind === 'free' ? freeMapDetail(map, viewer) : { ...mapSummary(map, viewer), groups: [], cards: [], arrows: [] });
       }
       if (sub === 'geo' && rest.length === 3 && map.kind === 'geographic') return ok(geoMapDetail(map, viewer));
+      if (sub === 'spotlight' && rest.length === 3) {
+        return viewer.isMaster ? ok(spotlightPlayers(data, (player) => player.seesMap(map))) : FORBIDDEN;
+      }
       return NOT_FOUND;
     }
     case 'documents': {
@@ -628,9 +655,8 @@ function answer(path: string, viewer: Viewer): Answer {
           // `null` for a Document without one, as the API answers.
           return rest.length === 3 ? ok(mentionMap(viewer, doc)) : NOT_FOUND;
         case 'spotlight':
-          // Only the Master spotlights (AC6): a Player's preview gets the API's 403.
           if (rest.length !== 3) return NOT_FOUND;
-          return viewer.isMaster ? ok(spotlightPlayers(data, doc)) : { status: 403, body: { detail: 'Forbidden' } };
+          return viewer.isMaster ? ok(spotlightPlayers(data, (player) => player.seesDocument(doc))) : FORBIDDEN;
         case 'linked-map':
           // No linked map is part of the sample Room.
           return rest.length === 3 ? ok(null) : NOT_FOUND;

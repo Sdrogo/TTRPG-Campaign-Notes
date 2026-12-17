@@ -16,7 +16,7 @@ import {
   useOrderBookmarkGroups,
   useRemoveBookmark,
   useRenameBookmarkGroup,
-  useSpotlightDocument,
+  useSpotlight,
   useSpotlightPlayers,
 } from '../../hooks/useBookmarks';
 import type { Bookmarks } from '../../types/bookmark';
@@ -93,6 +93,22 @@ describe('useBookmarks', () => {
     });
   });
 
+  // Ticket #467, AC2: a map's row carries its map and kind instead of a Document.
+  it("maps a map's bookmark with its map and kind", async () => {
+    fetchMock.mockResolvedValue({
+      groups: [],
+      bookmarks: [
+        { id: 'm1', document_id: null, map_id: 'map-1', map_kind: 'geographic', group_id: null, in_spotlight: false, is_new: false, name: 'Barovia', subtitle: null, tag_ids: [], image_url: null },
+      ],
+    });
+    const { result } = renderHookWithProviders(() => useBookmarks('room-1', true));
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.bookmarks).toEqual([
+      { id: 'm1', documentId: null, map: { id: 'map-1', kind: 'geographic' }, groupId: null, inSpotlight: false, isNew: false, name: 'Barovia', subtitle: null, tagIds: [], imageUrl: null },
+    ]);
+  });
+
   it('does not read while disabled', () => {
     renderHookWithProviders(() => useBookmarks('room-1', false));
     expect(fetchMock).not.toHaveBeenCalled();
@@ -124,10 +140,19 @@ describe('the writes that answer with the list', () => {
   it('adds a bookmark and stores the answer', async () => {
     fetchMock.mockResolvedValue(raw([{ id: 'b1' }]));
     const { result, queryClient } = renderWithList(() => useAddBookmark('room-1'));
-    await result.current.hook.mutateAsync('doc-b1');
+    await result.current.hook.mutateAsync({ kind: 'document', id: 'doc-b1' });
 
     expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/bookmarks', { method: 'POST', json: { document_id: 'doc-b1' } });
     expect(queryClient.getQueryData<Bookmarks>(KEY)?.bookmarks.map((b) => b.id)).toEqual(['b1']);
+  });
+
+  // Ticket #467, AC1.
+  it('bookmarks a map by its map_id', async () => {
+    fetchMock.mockResolvedValue(raw([]));
+    const { result } = renderWithList(() => useAddBookmark('room-1'));
+    await result.current.hook.mutateAsync({ kind: 'map', id: 'map-1' });
+
+    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/bookmarks', { method: 'POST', json: { map_id: 'map-1' } });
   });
 
   it('creates and renames a group', async () => {
@@ -336,7 +361,7 @@ describe('the groups', () => {
 describe('the spotlight', () => {
   it('reads the Players and whether they see the Document', async () => {
     fetchMock.mockResolvedValue({ players: [{ user_id: 'p1', sees_document: false }] });
-    const { result } = renderHookWithProviders(() => useSpotlightPlayers('room-1', 'doc-1', true));
+    const { result } = renderHookWithProviders(() => useSpotlightPlayers('room-1', { kind: 'document', id: 'doc-1' }, true));
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/documents/doc-1/spotlight');
@@ -345,11 +370,25 @@ describe('the spotlight', () => {
 
   it('spotlights for every Player (null) or the chosen ones, and resolves to whom', async () => {
     fetchMock.mockResolvedValue({ user_ids: ['p1', 'p2'] });
-    const { result } = renderHookWithProviders(() => useSpotlightDocument('room-1', 'doc-1'));
+    const { result } = renderHookWithProviders(() => useSpotlight('room-1', { kind: 'document', id: 'doc-1' }));
 
     await expect(result.current.mutateAsync(null)).resolves.toEqual(['p1', 'p2']);
     expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/documents/doc-1/spotlight', { method: 'POST', json: { user_ids: null } });
     await result.current.mutateAsync(['p2']);
     expect(fetchMock).toHaveBeenLastCalledWith('/rooms/room-1/documents/doc-1/spotlight', { method: 'POST', json: { user_ids: ['p2'] } });
+  });
+
+  // Ticket #467, AC4: a map's spotlight has its own route, read alike.
+  it("reads and writes a map's spotlight on the map route", async () => {
+    fetchMock.mockResolvedValue({ players: [{ user_id: 'p1', sees_document: true }] });
+    const players = renderHookWithProviders(() => useSpotlightPlayers('room-1', { kind: 'map', id: 'map-1' }, true));
+    await waitFor(() => expect(players.result.current.isSuccess).toBe(true));
+    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/maps/map-1/spotlight');
+    expect(players.result.current.data).toEqual([{ userId: 'p1', seesDocument: true }]);
+
+    fetchMock.mockResolvedValue({ user_ids: ['p1'] });
+    const write = renderHookWithProviders(() => useSpotlight('room-1', { kind: 'map', id: 'map-1' }));
+    await expect(write.result.current.mutateAsync(null)).resolves.toEqual(['p1']);
+    expect(fetchMock).toHaveBeenLastCalledWith('/rooms/room-1/maps/map-1/spotlight', { method: 'POST', json: { user_ids: null } });
   });
 });
