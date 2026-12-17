@@ -48,7 +48,8 @@ When a skill and a `context/` file disagree, `context/` wins.
    product owner says so:
    `gh issue create --title "<short title>" --body-file <file> --label "status:needs-approval"`,
    plus `enhancement` or `bug`, plus `needs-design` when the Design section
-   says "Needed". Write the body to a scratch file first; don't inline
+   says "Needed", plus `needs-security` when the Security review section
+   says "Needed" (`context/studio-workflow.md` -> Checks says when). Write the body to a scratch file first; don't inline
    long Markdown on the command line.
 4. On approval, move the label: `status:ready-for-design` if it has
    `needs-design`, otherwise `status:ready-for-dev`

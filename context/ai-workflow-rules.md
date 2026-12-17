@@ -105,6 +105,6 @@ Update the relevant context file whenever implementation changes:
 1. The current unit works end to end within its defined scope.
 2. No invariant defined in `architecture.md` was violated.
 3. `progress-tracker.md` reflects the completed work.
-4. Frontend build and unit tests pass (`npm run build` and `npm test`
-   in `frontend/`) and backend
-   checks pass (tests + type check in `backend/`).
+4. CI is green on the PR: the frontend build and suites, the backend
+   tests and type check, and the coverage gates. Locally only the checks
+   `context/studio-workflow.md` -> Checks lists.

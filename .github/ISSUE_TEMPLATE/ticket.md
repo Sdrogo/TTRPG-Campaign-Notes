@@ -33,6 +33,13 @@ frontend and backend: context/ai-workflow-rules.md -> When to Split Work. -->
 
 <!-- "Needed" (the issue also gets the needs-design label) or "Not needed: <why>". -->
 
+## Security review
+
+<!-- "Needed: <why>" (the issue also gets the needs-security label) or
+"Not needed: <why>". Needed when it touches the backend, visibility, roles,
+ownership, auth, user input reaching the server, files, external URLs or
+dependencies (context/studio-workflow.md -> Checks). -->
+
 ## Demo
 
 <!-- Does the Demo (spec 64) need sample data, a tour step or a landing card? -->
