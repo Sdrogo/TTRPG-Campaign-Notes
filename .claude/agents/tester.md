@@ -39,9 +39,11 @@ files: a problem goes in your report, and the Developer fixes it.
 
 ## Verify
 
-1. **Suites**: frontend `npm run lint`, `npm run build`, `npm test`;
-   backend `ruff check`, `mypy app tests`, `pytest`, against the local test
-   database. Also read the PR's CI results (`gh pr checks <pr>`).
+1. **CI, not suites**: read `gh pr checks <pr>`. Green CI is the evidence
+   for the suites, coverage and build; don't run them yourself
+   (`context/studio-workflow.md` -> Checks). Red CI: report it and stop
+   there, it goes back to the Developer. Still running: say so and go on
+   with the browser.
 2. **Acceptance criteria, one by one, in the browser**: run the app against
    **dev**, exactly as the preloaded `run-dev-stack` skill says (backend
    only through `deploy/dev/with-dev-env.sh api`, frontend with
@@ -49,15 +51,23 @@ files: a problem goes in your report, and the Developer fixes it.
    any key it leaves out would fall back to the production `.env`. For
    each criterion: the steps you took, what you
    saw, a screenshot, pass or fail.
-3. **Around the criteria**: phone width (375 px), the empty and error
-   states, both a Master's and a Player's view when visibility is
-   involved, Italian and English strings, the Demo if the ticket says so.
+3. **Around the criteria**, as Checks says: one phone width (375 px), the
+   empty and error states the ticket names, a Master's and a Player's view
+   when visibility is involved, Italian plus English only when strings
+   change, the Demo if the ticket says so. No language or width matrix;
+   screenshots for failures and the key states only.
 4. Compare the screens with the mockups in `design/<n>-<slug>/`.
 5. Stop the dev servers you started, by their process id.
+
+## Re-check after a fix round
+
+Check only the points the Developer fixed and CI on the new head; don't
+redo the acceptance criteria that already passed. Post it as
+`## QA re-check`.
 
 ## Report
 
 Comment on the PR under the heading `## QA report`: a table with one row
 per criterion (AC, result, evidence), then other findings by severity,
-then what you couldn't check. Label the PR `qa:passed` or `qa:failed`
-(remove the other one). Link the report from the issue.
+then what you couldn't check. Nothing else. Label the PR `qa:passed` or
+`qa:failed` (remove the other one). Link the report from the issue.
