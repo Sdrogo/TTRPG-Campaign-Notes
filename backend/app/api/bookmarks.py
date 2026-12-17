@@ -1,20 +1,21 @@
 """Bookmarks and the Master's spotlight (ticket #450, D-54, FR-D17, UC-38).
 
-Each member keeps their own bookmarks of a Room's Documents, in their own
+Each member keeps their own bookmarks of a Room's Documents and of its free
+and geographic maps (ticket #467), in their own
 groups or in none, plus the fixed "Spotlighted by the Master" group. They are
 private: every route acts on the caller's own bookmarks, and no route shows
 one member's bookmarks to another, the Master included (AC5, AC10).
 
-A bookmark of a Document the caller can't see now is never returned, counted
-or accepted as an argument (Invariant 1, VR-07): it answers like one that
-doesn't exist, and stays stored for when they see the Document again."""
+A bookmark of a Document or map the caller can't see now is never returned,
+counted or accepted as an argument (Invariant 1, VR-07): it answers like one
+that doesn't exist, and stays stored for when they see it again."""
 
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Header, status
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import (
@@ -24,9 +25,16 @@ from app.api.access import (
 )
 from app.api.errors import http_error, translated_error
 from app.api.image_uploads import sign_images
+from app.api.relationship_maps import get_visible_map
 from app.api.validation import UniqueIds
 from app.auth.dependencies import VIEW_AS_HEADER, CurrentUserDep
-from app.db import bookmarks_repo, documents_repo, reads_repo, rooms_repo
+from app.db import (
+    bookmarks_repo,
+    documents_repo,
+    reads_repo,
+    relationship_maps_repo,
+    rooms_repo,
+)
 from app.db.session import SessionDep
 from app.domain.bookmarks import (
     UNGROUPED,
@@ -40,6 +48,7 @@ from app.domain.bookmarks import (
     OnlyMasterSpotlightsError,
     Place,
     SpotlightTargetError,
+    Target,
     clean_group_name,
     end_position,
     ensure_can_add,
@@ -49,17 +58,20 @@ from app.domain.bookmarks import (
     group_order,
     in_display_order,
     is_new,
+    map_spotlight_audit_entry,
     move_into,
     place_of,
     spotlight_audit_entry,
     spotlight_targets,
+    target_of,
     top_position,
     visible_bookmarks,
 )
 from app.domain.errors import DomainError
-from app.domain.models import Membership, RoomRole
+from app.domain.models import AuditLogEntry, Membership, RoomRole
+from app.domain.relationship_maps import MapKind, RelationshipMap
 from app.i18n.dependencies import LocaleDep
-from app.realtime.audience import CHANGED, document_audience, push
+from app.realtime.audience import CHANGED, document_audience, map_audience, push
 from app.realtime.broker import BOOKMARKS, Event
 
 router = APIRouter(prefix="/rooms/{room_id}", tags=["bookmarks"])
@@ -72,12 +84,16 @@ ViewAsHeader = Annotated[str | None, Header(alias=VIEW_AS_HEADER, include_in_sch
 class BookmarkResponse(BaseModel):
     """A bookmark as its member sees it, with what the row of the list shows
     of its Document: name, subtitle, Tags and its favourite image (only when
-    the member sees that image). `in_spotlight` places it in the
-    "Spotlighted by the Master" group, else `group_id` (None: no group).
-    `is_new`: spotlighted and not opened since (the design's dot)."""
+    the member sees that image); or of its map (`map_id` set, `document_id`
+    null, #467): name and `map_kind`, with no subtitle, Tags or image.
+    `in_spotlight` places it in the "Spotlighted by the Master" group, else
+    `group_id` (None: no group). `is_new`: spotlighted and the Document not
+    opened since (the design's dot; never for a map)."""
 
     id: uuid.UUID
-    document_id: uuid.UUID
+    document_id: uuid.UUID | None
+    map_id: uuid.UUID | None = None
+    map_kind: MapKind | None = None
     group_id: uuid.UUID | None
     in_spotlight: bool
     is_new: bool
@@ -105,10 +121,18 @@ class BookmarksResponse(BaseModel):
 
 
 class AddBookmarkRequest(BaseModel):
-    """The Document to bookmark, at the end of a group (or of no group)."""
+    """The Document or the map (#467) to bookmark, exactly one of the two, at
+    the end of a group (or of no group)."""
 
-    document_id: uuid.UUID
+    document_id: uuid.UUID | None = None
+    map_id: uuid.UUID | None = None
     group_id: uuid.UUID | None = None
+
+    @model_validator(mode="after")
+    def _one_target(self) -> "AddBookmarkRequest":
+        if (self.document_id is None) == (self.map_id is None):
+            raise ValueError("give either document_id or map_id")
+        return self
 
 
 class MoveBookmarkRequest(BaseModel):
@@ -134,7 +158,8 @@ class GroupOrderRequest(BaseModel):
 
 
 class SpotlightRequest(BaseModel):
-    """The Players to spotlight the Document for; null is every Player."""
+    """The Players to spotlight the Document or map for; null is every
+    Player."""
 
     user_ids: UniqueIds | None = None
 
@@ -147,14 +172,16 @@ class SpotlightResponse(BaseModel):
 
 class SpotlightPlayer(BaseModel):
     """A Player of the Room, and whether they see the Document now: one who
-    doesn't gets the spotlight once they do (AC15)."""
+    doesn't gets the spotlight once they do (AC15). For a map's spotlight
+    (#467) `sees_document` says whether they see the map, so the dialog
+    reads both alike."""
 
     user_id: uuid.UUID
     sees_document: bool
 
 
 class SpotlightPlayersResponse(BaseModel):
-    """The Players the Master can spotlight the Document for."""
+    """The Players the Master can spotlight the Document or map for."""
 
     players: list[SpotlightPlayer]
 
@@ -176,19 +203,27 @@ def _fail(exc: DomainError, locale: str) -> Exception:
 
 
 class _Shown:
-    """The member's bookmarks and groups as stored, and the bookmarks among
-    them they see now, with what their rows show."""
+    """The member's bookmarks and groups as stored, the bookmarks among them
+    they see now, and the maps of those (their rows show their name and
+    kind)."""
 
     def __init__(
         self,
         stored: list[Bookmark],
         groups: list[BookmarkGroup],
         visible: list[Bookmark],
+        maps: dict[uuid.UUID, RelationshipMap],
     ) -> None:
         self.stored = stored
         self.groups = groups
         self.visible = visible
         self.visible_ids = {bookmark.id for bookmark in visible}
+        visible_map_ids = {b.map_id for b in visible if b.map_id is not None}
+        self.maps = {map_id: m for map_id, m in maps.items() if map_id in visible_map_ids}
+
+    def has(self, target: Target) -> bool:
+        """Whether the member already bookmarks it, hidden or not."""
+        return any(target_of(b) == target for b in self.stored)
 
     def in_place(self, place: Place) -> list[Bookmark]:
         """Every stored bookmark of a place, hidden ones included."""
@@ -201,22 +236,44 @@ class _Shown:
 
 async def _read(session: AsyncSession, member: Membership) -> _Shown:
     """Reads the member's bookmarks and groups, and filters the bookmarks
-    through the Document visibility filter (Invariant 1)."""
+    through the Document and map visibility filters (Invariant 1)."""
     stored = await bookmarks_repo.list_bookmarks(session, member.room_id, member.user_id)
     groups = await bookmarks_repo.list_groups(session, member.room_id, member.user_id)
-    document_ids = list({bookmark.document_id for bookmark in stored})
+    document_ids = list({b.document_id for b in stored if b.document_id is not None})
     documents = {d.id: d for d in await documents_repo.get_documents_by_ids(session, document_ids)}
     owners = await documents_repo.list_owner_ids_for_documents(session, document_ids)
     grants = await documents_repo.list_selective_grant_ids_for_documents(session, document_ids)
-    visible = visible_bookmarks(stored, documents, owners, grants, member.user_id, member.role)
-    return _Shown(stored, groups, visible)
+    map_ids = list({b.map_id for b in stored if b.map_id is not None})
+    maps = {m.id: m for m in await relationship_maps_repo.get_maps_by_ids(session, map_ids)}
+    map_grants = await relationship_maps_repo.list_grants_for_maps(session, map_ids)
+    visible = visible_bookmarks(
+        stored, documents, owners, grants, member.user_id, member.role, maps, map_grants
+    )
+    return _Shown(stored, groups, visible, maps)
+
+
+def _map_row(bookmark: Bookmark, relationship_map: RelationshipMap) -> BookmarkResponse:
+    """The row of a map's bookmark: the map's name and kind (#467)."""
+    return BookmarkResponse(
+        id=bookmark.id,
+        document_id=None,
+        map_id=relationship_map.id,
+        map_kind=relationship_map.kind,
+        group_id=bookmark.group_id,
+        in_spotlight=bookmark.spotlight,
+        is_new=is_new(bookmark, None),
+        name=relationship_map.name,
+        subtitle=None,
+        tag_ids=[],
+        image_url=None,
+    )
 
 
 async def _respond(session: AsyncSession, member: Membership, shown: _Shown) -> BookmarksResponse:
     """The list for the member. Names, Tags, images and visits are read only
-    for the Documents that passed the filter."""
+    for the Documents and maps that passed the filter."""
     ordered = in_display_order(shown.visible, shown.groups)
-    ids = [bookmark.document_id for bookmark in ordered]
+    ids = [bookmark.document_id for bookmark in ordered if bookmark.document_id is not None]
     documents = {d.id: d for d in await documents_repo.get_documents_by_ids(session, ids)}
     tags = await documents_repo.list_tag_ids_for_documents(session, ids)
     images = await get_visible_images_for_documents(session, ids, member)
@@ -227,26 +284,28 @@ async def _respond(session: AsyncSession, member: Membership, shown: _Shown) -> 
     }
     urls = await sign_images(favorites.values())
     last_read = await reads_repo.list_last_read_for_documents(session, member.user_id, ids)
+
+    def row(bookmark: Bookmark) -> BookmarkResponse:
+        if bookmark.map_id is not None:
+            return _map_row(bookmark, shown.maps[bookmark.map_id])
+        document_id = bookmark.document_id
+        assert document_id is not None  # One of the two, by the table's check.
+        favorite = favorites.get(document_id)
+        return BookmarkResponse(
+            id=bookmark.id,
+            document_id=document_id,
+            group_id=bookmark.group_id,
+            in_spotlight=bookmark.spotlight,
+            is_new=is_new(bookmark, last_read.get(document_id)),
+            name=documents[document_id].name,
+            subtitle=documents[document_id].subtitle,
+            tag_ids=tags.get(document_id, []),
+            image_url=urls.get(favorite.storage_path) if favorite is not None else None,
+        )
+
     return BookmarksResponse(
         groups=[BookmarkGroupResponse(id=g.id, name=g.name) for g in shown.groups],
-        bookmarks=[
-            BookmarkResponse(
-                id=bookmark.id,
-                document_id=bookmark.document_id,
-                group_id=bookmark.group_id,
-                in_spotlight=bookmark.spotlight,
-                is_new=is_new(bookmark, last_read.get(bookmark.document_id)),
-                name=documents[bookmark.document_id].name,
-                subtitle=documents[bookmark.document_id].subtitle,
-                tag_ids=tags.get(bookmark.document_id, []),
-                image_url=(
-                    urls.get(favorites[bookmark.document_id].storage_path)
-                    if bookmark.document_id in favorites
-                    else None
-                ),
-            )
-            for bookmark in ordered
-        ],
+        bookmarks=[row(bookmark) for bookmark in ordered],
     )
 
 
@@ -315,17 +374,25 @@ async def add_bookmark(
     session: SessionDep,
     locale: LocaleDep,
 ) -> BookmarksResponse:
-    """Bookmarks a Document the caller sees (404 otherwise, VR-07), last in
-    the group named or in no group (AC1). A Document already bookmarked
-    stays where it is, so a repeated click changes nothing. 409 beyond 200
-    bookmarks, counting only those the caller sees."""
+    """Bookmarks a Document or a free or geographic map the caller sees (404
+    otherwise, VR-07; a mention map or another Room's map too, #467 AC3,
+    AC6), last in the group named or in no group (AC1). One already
+    bookmarked stays where it is, so a repeated click changes nothing. 409
+    beyond 200 bookmarks, Documents and maps together, counting only those
+    the caller sees (#467 AC7). 422 unless exactly one of `document_id` and
+    `map_id` is given."""
     member = await _locked_member(session, room_id, current_user.id, locale)
-    await get_visible_document(
-        session, room_id, body.document_id, member.user_id, member.role, locale
-    )
+    if body.map_id is not None:
+        await get_visible_map(session, room_id, body.map_id, member, locale)
+    else:
+        assert body.document_id is not None  # The request's own check.
+        await get_visible_document(
+            session, room_id, body.document_id, member.user_id, member.role, locale
+        )
+    target = Target(body.document_id, body.map_id)
     shown = await _read(session, member)
     place = _target_place(shown, body.group_id, False, locale)
-    if not any(b.document_id == body.document_id for b in shown.stored):
+    if not shown.has(target):
         try:
             ensure_can_add(len(shown.visible))
         except BookmarkLimitError as exc:
@@ -336,7 +403,8 @@ async def add_bookmark(
                 id=uuid.uuid4(),
                 room_id=room_id,
                 user_id=member.user_id,
-                document_id=body.document_id,
+                document_id=target.document_id,
+                map_id=target.map_id,
                 group_id=place.group_id,
                 spotlight=False,
                 position=end_position(shown.in_place(place)),
@@ -516,6 +584,60 @@ async def _master(
     return member
 
 
+def _players(members: list[Membership], readers: set[uuid.UUID]) -> SpotlightPlayersResponse:
+    """Every Player of the Room and whether they are among `readers`."""
+    return SpotlightPlayersResponse(
+        players=[
+            SpotlightPlayer(user_id=m.user_id, sees_document=m.user_id in readers)
+            for m in sorted(members, key=lambda m: str(m.user_id))
+            if m.role == RoomRole.PLAYER
+        ]
+    )
+
+
+async def _spotlight(
+    session: AsyncSession,
+    member: Membership,
+    targets: list[uuid.UUID],
+    target: Target,
+    readers: set[uuid.UUID],
+    audit: AuditLogEntry,
+    locale: str,
+) -> SpotlightResponse:
+    """Puts the Document or map on top of each target's spotlight group,
+    unless they already bookmark it, and writes the AuditLog row in the same
+    transaction (Invariant 7). Only `readers`, who see it now, hear of it."""
+    room_id = member.room_id
+    present = await bookmarks_repo.lock_members(session, room_id, targets)
+    if set(targets) != present:  # A target left meanwhile.
+        raise _fail(SpotlightTargetError("errors.bookmark.spotlightTargets"), locale)
+    already = await bookmarks_repo.users_with_bookmark(session, target, targets)
+    tops = await bookmarks_repo.spotlight_tops(session, room_id, targets)
+    adding = [user_id for user_id in targets if user_id not in already]
+    await bookmarks_repo.insert_spotlights(
+        session,
+        room_id,
+        target,
+        {user_id: top_position(tops.get(user_id)) for user_id in adding},
+        datetime.now(UTC),
+    )
+    await rooms_repo.insert_audit_log(session, audit)
+    # Only those who see it hear of it now: for the others an event with
+    # nothing new in their list would hint at something hidden.
+    push(session, room_id, Event(None, CHANGED, None, BOOKMARKS), set(adding) & readers)
+    return SpotlightResponse(user_ids=targets)
+
+
+def _targets(
+    members: list[Membership], member: Membership, body: SpotlightRequest, locale: str
+) -> list[uuid.UUID]:
+    """The Players the spotlight reaches; 422 for one who isn't a Player."""
+    try:
+        return spotlight_targets(members, member, body.user_ids)
+    except SpotlightTargetError as exc:
+        raise _fail(exc, locale) from exc
+
+
 @router.get("/documents/{document_id}/spotlight")
 async def spotlight_players(
     room_id: uuid.UUID,
@@ -532,14 +654,7 @@ async def spotlight_players(
         session, room_id, document_id, member.user_id, member.role, locale
     )
     members = await rooms_repo.list_memberships(session, room_id)
-    readers = await document_audience(session, document)
-    return SpotlightPlayersResponse(
-        players=[
-            SpotlightPlayer(user_id=m.user_id, sees_document=m.user_id in readers)
-            for m in sorted(members, key=lambda m: str(m.user_id))
-            if m.role == RoomRole.PLAYER
-        ]
-    )
+    return _players(members, await document_audience(session, document))
 
 
 @router.post("/documents/{document_id}/spotlight")
@@ -560,31 +675,63 @@ async def spotlight_document(
     a Player of the Room; 404 for a Document not in the Room."""
     member = await _master(session, room_id, current_user.id, locale)
     members = await rooms_repo.list_memberships(session, room_id)
-    try:
-        targets = spotlight_targets(members, member, body.user_ids)
-    except SpotlightTargetError as exc:
-        raise _fail(exc, locale) from exc
+    targets = _targets(members, member, body, locale)
     document, _, _ = await get_visible_document(
         session, room_id, document_id, member.user_id, member.role, locale
     )
-    present = await bookmarks_repo.lock_members(session, room_id, targets)
-    if set(targets) != present:  # A target left meanwhile.
-        raise _fail(SpotlightTargetError("errors.bookmark.spotlightTargets"), locale)
-    already = await bookmarks_repo.users_with_bookmark(session, document_id, targets)
-    tops = await bookmarks_repo.spotlight_tops(session, room_id, targets)
-    adding = [user_id for user_id in targets if user_id not in already]
-    await bookmarks_repo.insert_spotlights(
+    return await _spotlight(
         session,
-        room_id,
-        document_id,
-        {user_id: top_position(tops.get(user_id)) for user_id in adding},
-        datetime.now(UTC),
+        member,
+        targets,
+        Target(document_id=document_id),
+        await document_audience(session, document),
+        spotlight_audit_entry(room_id, member.user_id, document_id, targets),
+        locale,
     )
-    await rooms_repo.insert_audit_log(
-        session, spotlight_audit_entry(room_id, member.user_id, document_id, targets)
+
+
+@router.get("/maps/{map_id}/spotlight")
+async def map_spotlight_players(
+    room_id: uuid.UUID,
+    map_id: uuid.UUID,
+    current_user: CurrentUserDep,
+    session: SessionDep,
+    locale: LocaleDep,
+) -> SpotlightPlayersResponse:
+    """The Document route's twin for a free or geographic map (#467 AC4):
+    every Player and whether they see the map now (`sees_document`). 403
+    for a Player, 404 for a map not in the Room or a mention map."""
+    member = await _master(session, room_id, current_user.id, locale)
+    relationship_map, grants = await get_visible_map(session, room_id, map_id, member, locale)
+    members = await rooms_repo.list_memberships(session, room_id)
+    return _players(members, await map_audience(session, relationship_map, grants))
+
+
+@router.post("/maps/{map_id}/spotlight")
+async def spotlight_map(
+    room_id: uuid.UUID,
+    map_id: uuid.UUID,
+    body: SpotlightRequest,
+    current_user: CurrentUserDep,
+    session: SessionDep,
+    locale: LocaleDep,
+) -> SpotlightResponse:
+    """A Master puts a free or geographic map in the spotlight (#467 AC4),
+    with the Document route's rules: on top of each target's spotlight group
+    unless they already bookmark it, waiting for a Player who can't see it
+    yet, audited in the same transaction. 403 for a Player; 422 for a target
+    who isn't a Player of the Room; 404 for a map not in the Room or a
+    mention map."""
+    member = await _master(session, room_id, current_user.id, locale)
+    members = await rooms_repo.list_memberships(session, room_id)
+    targets = _targets(members, member, body, locale)
+    relationship_map, grants = await get_visible_map(session, room_id, map_id, member, locale)
+    return await _spotlight(
+        session,
+        member,
+        targets,
+        Target(map_id=map_id),
+        await map_audience(session, relationship_map, grants),
+        map_spotlight_audit_entry(room_id, member.user_id, map_id, targets),
+        locale,
     )
-    # Only those who see the Document hear of it now: for the others an
-    # event with nothing new in their list would hint at a hidden Document.
-    readers = await document_audience(session, document)
-    push(session, room_id, Event(None, CHANGED, None, BOOKMARKS), set(adding) & readers)
-    return SpotlightResponse(user_ids=targets)

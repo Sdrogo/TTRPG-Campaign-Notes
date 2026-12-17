@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, status
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import visible_documents
 from app.api.errors import translated_error
@@ -22,6 +23,7 @@ from app.db import (
     clocks_repo,
     documents_repo,
     friends_repo,
+    relationship_maps_repo,
     rooms_repo,
     session_zero_ddi_repo,
     session_zero_polls_repo,
@@ -39,9 +41,10 @@ from app.domain.account import (
     ensure_confirmed,
     plan_account_erasure,
 )
-from app.domain.bookmarks import in_display_order, in_group_order
+from app.domain.bookmarks import Bookmark, in_display_order, in_group_order
 from app.domain.friends import view_for
 from app.domain.models import Document, Friendship, Membership
+from app.domain.relationship_maps import RelationshipMap, is_map_visible
 from app.i18n.dependencies import LocaleDep
 
 router = APIRouter(prefix="/account", tags=["account"])
@@ -193,11 +196,14 @@ class ExportedBookmarkGroup(BaseModel):
 class ExportedBookmark(BaseModel):
     """A bookmark of the user's (ticket #450), only of a Document they see
     now (Invariant 1): a hidden one, a Master's spotlight included, would
-    reveal that the Document exists (AC12, AC15)."""
+    reveal that the Document exists (AC12, AC15). A map's bookmark (#467
+    AC9) has `map_id` and `map_name` instead, only for a map they see."""
 
     room_id: uuid.UUID
-    document_id: uuid.UUID
-    document_name: str
+    document_id: uuid.UUID | None
+    document_name: str | None
+    map_id: uuid.UUID | None = None
+    map_name: str | None = None
     group_id: uuid.UUID | None
     in_spotlight: bool
     spotlighted_at: datetime | None
@@ -280,6 +286,23 @@ def _other(friendship: Friendship, user_id: uuid.UUID) -> uuid.UUID:
     return friendship.user_high if friendship.user_low == user_id else friendship.user_low
 
 
+async def _visible_bookmarked_maps(
+    session: AsyncSession, bookmarks: list[Bookmark], by_room: dict[uuid.UUID, Membership]
+) -> dict[uuid.UUID, RelationshipMap]:
+    """The maps of the user's bookmarks that they see now, in a Room they
+    are still in (Invariant 1; never a mention map, D-31)."""
+    map_ids = list({b.map_id for b in bookmarks if b.map_id is not None})
+    maps = await relationship_maps_repo.get_maps_by_ids(session, map_ids)
+    grants = await relationship_maps_repo.list_grants_for_maps(session, map_ids)
+    return {
+        m.id: m
+        for m in maps
+        if (member := by_room.get(m.room_id)) is not None
+        and m.source_document_id is None
+        and is_map_visible(m, member.user_id, member.role, grants.get(m.id, []))
+    }
+
+
 @router.get("/export")
 async def export_personal_data(
     current_user: CurrentUserDep, session: SessionDep
@@ -287,7 +310,7 @@ async def export_personal_data(
     """Spec 31_2 (GDPR art. 15 and 20): the caller's personal data as JSON -
     profile, Rooms and roles, the Documents they created, own or play, every
     Comment they wrote, their reactions, uploads, Session 0 post-its, their
-    bookmarks and bookmark groups (only of Documents they see), Friends
+    bookmarks and bookmark groups (only of Documents and maps they see), Friends
     and friend code, and the provider accounts and browsers they sign in with.
     Document names are given only for Documents they still see
     (Invariant 1); their own Comments are always theirs to read (VR-02)."""
@@ -317,7 +340,7 @@ async def export_personal_data(
         {row.id for row in created_or_played}
         | owned_ids
         | {comment.document_id for comment in comments}
-        | {bookmark.document_id for bookmark in bookmarks}
+        | {bookmark.document_id for bookmark in bookmarks if bookmark.document_id is not None}
     )
     documents = await documents_repo.get_documents_by_ids(session, list(referenced))
     room_of = {document.id: document.room_id for document in documents}
@@ -330,6 +353,7 @@ async def export_personal_data(
         for room_id, docs in candidates.items()
         for document in await visible_documents(session, docs, by_room[room_id])
     }
+    visible_maps = await _visible_bookmarked_maps(session, bookmarks, by_room)
     created_by = {row.id: row.created_by for row in created_or_played}
     played_by = {row.id: row.played_by for row in created_or_played}
 
@@ -480,14 +504,16 @@ async def export_personal_data(
             ExportedBookmark(
                 room_id=bookmark.room_id,
                 document_id=bookmark.document_id,
-                document_name=visible[bookmark.document_id].name,
+                document_name=visible[bookmark.document_id].name if bookmark.document_id else None,
+                map_id=bookmark.map_id,
+                map_name=visible_maps[bookmark.map_id].name if bookmark.map_id else None,
                 group_id=bookmark.group_id,
                 in_spotlight=bookmark.spotlight,
                 spotlighted_at=bookmark.spotlighted_at,
                 created_at=bookmark.created_at,
             )
             for bookmark in in_display_order(bookmarks, bookmark_groups)
-            if bookmark.document_id in visible
+            if bookmark.document_id in visible or bookmark.map_id in visible_maps
         ],
         friends=[
             ExportedFriend(

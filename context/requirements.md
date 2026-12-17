@@ -167,7 +167,7 @@ A web application, distributed online, where several Users contribute to the doc
 | D-51 | Import extensions (D-40): a whole **Obsidian vault** (zip or folder, pictures included, staged privately only for the import) can be imported as Documents; a file Document whose id matches nothing is matched to the Room's Document **with the same name** and offered as Copy or Replace; the JSON export carries each Note's Relational link flag. *(specs 65, 69, 71)* |
 | D-52 | On free maps, relations are drawn as **curves** with a **bend** each editor can drag, and each relation color can carry a **meaning**, listed in an on-screen **legend**; the Master keeps **Room presets** of meanings that maps stay linked to. A map card's name opens the Document beside the map. *(specs 62, 62b, 62c, 67, 68)* |
 | D-53 | **Self-hosted**: the app, its database, its files and its sign-in run on servers the product owner rents in the EU (OVHcloud, Strasbourg for production), with no third-party platform holding user data. The backend runs its own OAuth sign-in with the providers of FR-A1. Database and files are backed up nightly, encrypted, to a second server, with a written restore procedure; both servers are monitored, with email alerts and an Admin page for the operators. *(tickets 72, 73, 74, 75)* |
-| D-54 | **Bookmarks**: each member keeps private bookmarks of a Room's Documents (at most 200 per member and Room), in their own one-level groups or in none, in their own order. A Master can **spotlight** any Document for one, several or all Players: it lands in each Player's fixed "Spotlighted by the Master" group (newest first), unless they already bookmark it; from then on it is the Player's, and spotlighting it again brings it back if they removed it. A bookmark of a Document the member can't see is kept but never shown, counted or hinted at, and comes back when they see it. *(ticket #450)* |
+| D-54 | **Bookmarks**: each member keeps private bookmarks of a Room's Documents **and maps (free and geographic)** (at most 200 per member and Room, Documents and maps together), in their own one-level groups or in none, in their own order. A Master can **spotlight** any Document **or map** for one, several or all Players: it lands in each Player's fixed "Spotlighted by the Master" group (newest first), unless they already bookmark it; from then on it is the Player's, and spotlighting it again brings it back if they removed it. A bookmark of a Document or map the member can't see is kept but never shown, counted or hinted at, and comes back when they see it. A Document's mention map is not bookmarked on its own (D-31). *(tickets #450, #467)* |
 
 ---
 
@@ -356,7 +356,7 @@ erDiagram
 - **FR-D14** Read a Document aloud with the browser's voices (D-43).
 - **FR-D15** Preview a mentioned Document on hover, and open a Document or a map side by side with another (split view).
 - **FR-D16** Write descriptions and Notes in **Markdown** (D-50).
-- **FR-D17** Bookmark Documents in a quick access list reachable from every page of the Room, with groups and a free order (D-54).
+- **FR-D17** Bookmark Documents and maps in a quick access list reachable from every page of the Room, with groups and a free order (D-54).
 
 ### Tags, Glossary and navigation
 - **FR-N1** Per-Room Tags, with an optional category and default Tags on creation (D-14).
@@ -388,7 +388,7 @@ erDiagram
 - **FR-V4** Server-side visibility filter on every query (VR-07).
 - **FR-V5** History of visibility changes (VR-08).
 - **FR-V6** A reply cannot have a wider visibility than its parent Post (VR-04).
-- **FR-V7** **Spotlight** a Document for one, several or all Players (Master only, audited, D-54).
+- **FR-V7** **Spotlight** a Document or a map for one, several or all Players (Master only, audited, D-54).
 
 ### Maps
 - **FR-M1** Create, rename, describe, set the visibility of and delete a **free map** (D-30, VR-14).

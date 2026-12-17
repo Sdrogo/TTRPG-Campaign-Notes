@@ -22,6 +22,7 @@ Full history is archived; read it only when you need that detail:
 
 ## Current Status (2026-12-14)
 
+- **2026-12-17 Bookmarks and spotlight of maps, backend** (#467 unit 467_1, migration `64d4db76be3f`): a bookmark points to a Document or a free/geographic map; `POST /rooms/{id}/bookmarks` takes `map_id` (404 through `get_visible_map`), the list hides maps the member can't see and gives name and `map_kind`, the 200 limit counts both, `GET/POST /rooms/{id}/maps/{map_id}/spotlight` (Master only, AuditLog `map_spotlighted`), export and erasure include them. D-54, FR-D17, FR-V7 amended. See architecture.md → Bookmarks and spotlight of maps. Demo: not in this unit (backend only, Document response fields unchanged; 467_2 adds the map buttons, a sample map bookmark and the `demoFetch` routes).
 - **2026-12-17 lighter studio workflow** (product owner: agents took too long and too many tokens): CI is the only place the full suites, coverage gates and build run; the Developer runs the changed files' tests (with their coverage), lint and type check, and no longer loads `zizi-skills:tdd-skill` (short Test first rules in `developer.md` instead); the Tester reads CI and checks the criteria in the browser without a language/width matrix; the Security reviewer runs only on tickets with the new `needs-security` label and reads code; a fix round is re-checked on the fixed points only. See `studio-workflow.md` → Checks.
 - **2026-12-16 Spotlight dialog gives focus back to the star** (#464, frontend only, no migration): `SpotlightButton` focuses its own star (`preventScroll`) when the dialog closes by any way, on the Document page, the Documents page and Section cards (WCAG 2.4.3). Dialog content and request unchanged. Other dialogs mounted with `{open && <Modal opened>}` lose focus the same way: listed in the #464 Dev handoff for a later ticket. Demo: not needed (the star and dialog are already there).
 - **2026-12-16 Bookmark and spotlight on a Section's Document cards** (#462, frontend only, no migration): a custom Section's Documents blocks, while read, give each card the Documents page's bookmark toggle and the Master's spotlight star; neither in edit mode nor under View as. One hook, `useDocumentCardActions`, now builds the buttons for both pages. See ui-context.md → Bookmarks. Demo: not needed (the sample Sections already have Documents blocks and bookmarks work in the Demo since #450_2).
@@ -94,7 +95,9 @@ pending here and remind the product owner to label the release PR.
   deploy, so they ran; **not read from the database itself in this check**:
   confirm with `alembic current` or the *Migrate database* button if in
   doubt. Before: `c6f1a9d3e7b2` on 2026-11-18 (release PR #349).
-- **Pending**: `b7e2c9d4a1f6` (#450_1 bookmarks, after `c4f8a1d6e2b9`) on
+- **Pending**: `64d4db76be3f` (#467_1 map bookmarks, after `b7e2c9d4a1f6`) on
+  its PR, labelled `db-migration`: staging on merge, production with the
+  next release PR. `b7e2c9d4a1f6` (#450_1 bookmarks, after `c4f8a1d6e2b9`) on
   its PR, labelled `db-migration`: staging on merge, production with the
   next release PR. `b8e2d5f1a3c7` (ticket 82) once PR #415 merges: staging by
   the label, production with the next release PR (label it).
@@ -110,6 +113,7 @@ top of the chain below. Per-migration apply history up to 2026-11-04 is in
 the 2026-11-04 archive.
 
 Chain, newest first (where each came from):
+`64d4db76be3f` map bookmarks (#467_1) ←
 `b7e2c9d4a1f6` bookmarks (#450_1, after `c4f8a1d6e2b9` API keys) ←
 `b8e2d5f1a3c7` Retro link + longer titles (82, PR #415) ←
 `a1b4d7e2c9f6` Glossary (79) ←
