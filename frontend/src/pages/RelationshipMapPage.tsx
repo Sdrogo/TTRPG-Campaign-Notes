@@ -337,8 +337,8 @@ function MapChrome({
 
   return (
     <PageLayout allowEmptySide renderSide={renderSide} backTo={`/rooms/${roomId}/maps`} backLabel={t('maps.backToMaps')} roomId={roomId}>
-      {/* One line: the name, cut short if long, and the actions in a ⋮
-          menu beside it; under it the description, cut to two lines until a
+      {/* One line (two on a phone): the name, cut short if long, and the
+          actions in a ⋮ menu beside it; under it the description, cut to two lines until a
           tap opens it in full (and another closes it). */}
       <Stack gap={4}>
         {/* Ticket 84 Decision 6: the way up, as on every other Room page. */}
@@ -348,13 +348,17 @@ function MapChrome({
             { label: t('maps.title'), to: `/rooms/${roomId}/maps` },
           ]}
         />
-        <Group gap="xs" wrap="nowrap" align="center">
+        {/* On a phone the name takes the whole first row and the buttons,
+            badges and menu follow on a row of their own, as on a Document's
+            page: beside the bookmark and the star it kept only a few letters
+            (ticket #467 QA). */}
+        <Group gap="xs" wrap={wide ? 'nowrap' : 'wrap'} align="center">
           <Title
             order={1}
             fz="h2"
             lineClamp={1}
             title={map.name}
-            style={{ fontFamily: 'var(--font-display)', minWidth: 0, flex: '0 1 auto' }}
+            style={{ fontFamily: 'var(--font-display)', minWidth: 0, flex: wide ? '0 1 auto' : '1 1 100%' }}
           >
             {map.name}
           </Title>

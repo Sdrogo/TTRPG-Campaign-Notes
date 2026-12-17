@@ -143,6 +143,17 @@ function RoomMapsContent({ roomId, currentUserId }: { roomId: string; currentUse
               className="maps-page-card"
               data-kind={map.kind}
             >
+              {/* The link covers the card rather than wrapping it: an <a> may
+                  not contain the card's buttons (ticket #467), which sit above
+                  it. First child, so Tab reaches it before the buttons; its
+                  focus ring is drawn inside it, since the card clips overflow. */}
+              <Link
+                to={`/rooms/${roomId}/maps/${map.id}`}
+                state={backState}
+                aria-label={map.name}
+                className="maps-page-card-link"
+                style={{ position: 'absolute', inset: 0, zIndex: 1 }}
+              />
               <Box className="maps-page-card-visual" aria-hidden="true">
                 <Text className="maps-page-card-index">
                   {String(index + 1).padStart(2, '0')}
@@ -197,15 +208,6 @@ function RoomMapsContent({ roomId, currentUserId }: { roomId: string; currentUse
                   <ArrowUpRightIcon size={20} aria-hidden="true" />
                 </Group>
               </Stack>
-              {/* The link covers the card rather than wrapping it, as on a
-                  Document card: an <a> may not contain the card's buttons
-                  (ticket #467), which sit above it. */}
-              <Link
-                to={`/rooms/${roomId}/maps/${map.id}`}
-                state={backState}
-                aria-label={map.name}
-                style={{ position: 'absolute', inset: 0, zIndex: 1 }}
-              />
             </Card>
           );
         })}

@@ -264,6 +264,19 @@ describe('RoomMapsPage', () => {
       await waitFor(() => expect(buttonsOf('La Corte')).toEqual(['Aggiungi ai segnalibri', 'Metti in evidenza']));
     });
 
+    it('lets Tab reach the card link before its buttons, as on a Document card', async () => {
+      routes.members = [rawMember({ user_id: 'user-1', role: 'master' })];
+      const { user } = render();
+      const link = await screen.findByRole('link', { name: 'La Corte' });
+      await waitFor(() => expect(buttonsOf('La Corte')).toHaveLength(2));
+      expect(cardOf('La Corte').querySelector('a, button')).toBe(link);
+      link.focus();
+      await user.tab();
+      expect(within(cardOf('La Corte')).getByRole('button', { name: 'Aggiungi ai segnalibri' })).toHaveFocus();
+      await user.tab();
+      expect(within(cardOf('La Corte')).getByRole('button', { name: 'Metti in evidenza' })).toHaveFocus();
+    });
+
     it('shows nothing while the Master previews a member', async () => {
       routes.members = [rawMember({ user_id: 'user-1', role: 'master' })];
       render(true);

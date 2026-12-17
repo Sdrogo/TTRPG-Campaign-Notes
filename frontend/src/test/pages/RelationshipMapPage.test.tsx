@@ -246,6 +246,18 @@ describe("the map page's bookmark and spotlight", () => {
     expect(screen.queryByRole('button', { name: 'Metti in evidenza' })).toBeNull();
   });
 
+  // QA: beside the buttons a phone kept only a few letters of the name.
+  it('gives the name a row of its own on a phone', async () => {
+    render();
+    expect((await screen.findByRole('heading', { name: 'La Corte' })).style.flex).toBe('1 1 100%');
+  });
+
+  it('keeps the name on one row with the buttons on a wide screen', async () => {
+    wideScreen();
+    render();
+    expect((await screen.findByRole('heading', { name: 'La Corte' })).style.flex).toBe('0 1 auto');
+  });
+
   it('shows neither while the Master previews a member', async () => {
     render(true);
     await screen.findByTestId('board');
