@@ -681,17 +681,22 @@ class BookmarkGroupRow(Base):
 
 
 class BookmarkRow(Base):
-    """A member's bookmark of a Document (ticket #450, D-54), one per member
-    and Document. It sits in the fixed spotlight group (`spotlight`), in one
+    """A member's bookmark of a Document (ticket #450, D-54) or of a free or
+    geographic map (ticket #467), never both, one per member and Document or
+    map. It sits in the fixed spotlight group (`spotlight`), in one
     of the member's groups (`group_id`) or in none, ordered by `position`
     there. `spotlighted_at` is when a Master's spotlight added it. Kept
-    while the member can't see the Document (hidden on every read); deleted
-    with the Document, the group's deletion only ungroups it."""
+    while the member can't see the Document or map (hidden on every read);
+    deleted with it, the group's deletion only ungroups it."""
 
     __tablename__ = "bookmarks"
     __table_args__ = (
         UniqueConstraint("user_id", "document_id", name="uq_bookmarks_user_document"),
+        UniqueConstraint("user_id", "map_id", name="uq_bookmarks_user_map"),
         CheckConstraint("NOT (spotlight AND group_id IS NOT NULL)", name="ck_bookmarks_one_place"),
+        CheckConstraint(
+            "(document_id IS NULL) <> (map_id IS NULL)", name="ck_bookmarks_one_target"
+        ),
         Index("ix_bookmarks_room_id_user_id", "room_id", "user_id"),
         # The group must be the same member's, in the same Room. Deleting it
         # clears `group_id` only (the column list needs Postgres 15+); a
@@ -709,8 +714,13 @@ class BookmarkRow(Base):
         UUID(as_uuid=True), ForeignKey("rooms.id", ondelete="CASCADE")
     )
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
-    document_id: Mapped[uuid.UUID] = mapped_column(
+    document_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    map_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("relationship_maps.id", ondelete="CASCADE", name="fk_bookmarks_map_id"),
+        index=True,
     )
     group_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), index=True)
     spotlight: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())

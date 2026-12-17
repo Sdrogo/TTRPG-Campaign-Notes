@@ -49,7 +49,7 @@ async def erase_personal_rows(session: AsyncSession, user_id: uuid.UUID) -> None
     (spec 46 Decision 14), their Session 0 answers and the record of which
     Documents those made, their DDI acceptances (spec 47 Decision 14;
     the Documents stay), their poll votes (spec 53) and their bookmarks
-    and bookmark groups (ticket #450, AC17). Their
+    and bookmark groups, of Documents and maps (tickets #450 AC17, #467 AC9). Their
     Memberships are gone already (left or deleted with their Room); what
     else they wrote stays, with no profile behind it. Ids left in audit
     entries, versions and `created_by` columns no longer lead to anyone
