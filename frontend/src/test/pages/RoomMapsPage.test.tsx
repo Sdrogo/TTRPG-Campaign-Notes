@@ -277,6 +277,30 @@ describe('RoomMapsPage', () => {
       expect(within(cardOf('La Corte')).getByRole('button', { name: 'Metti in evidenza' })).toHaveFocus();
     });
 
+    it('shows the visibility as an icon on phones, so it fits next to the buttons', async () => {
+      const originalMatchMedia = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        ...originalMatchMedia(query),
+        matches: query === '(max-width: 48em)',
+      })) as typeof window.matchMedia;
+      try {
+        routes.members = [rawMember({ user_id: 'user-1', role: 'master' })];
+        render();
+        await waitFor(() => expect(buttonsOf('La Corte')).toHaveLength(2));
+        const badge = within(cardOf('La Corte')).getByRole('img', { name: 'Stanza' });
+        expect(badge).not.toHaveTextContent('Stanza');
+      } finally {
+        window.matchMedia = originalMatchMedia;
+      }
+    });
+
+    it('spells the visibility out on wider screens', async () => {
+      render();
+      await screen.findByRole('link', { name: 'La Corte' });
+      expect(within(cardOf('La Corte')).getByText('Stanza')).toBeInTheDocument();
+      expect(within(cardOf('La Corte')).queryByRole('img', { name: 'Stanza' })).toBeNull();
+    });
+
     it('shows nothing while the Master previews a member', async () => {
       routes.members = [rawMember({ user_id: 'user-1', role: 'master' })];
       render(true);

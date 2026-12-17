@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useMediaQuery } from '@mantine/hooks';
 import { CardGrid } from '../components/layout/CardGrid';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -65,6 +66,8 @@ function RoomMapsContent({ roomId, currentUserId }: { roomId: string; currentUse
   const createMap = useCreateMap(roomId);
   const [creating, setCreating] = useState(false);
   const [importing, setImporting] = useState(false);
+  // Icon-only visibility on phones, as on the Document page: the bookmark and star share its row.
+  const phone = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
   const readOnly = useReadOnly();
   const me = members.data?.find((member) => member.userId === currentUserId);
   // Ticket #467: the bookmark on every card, the Master's star too; none under "View as".
@@ -178,7 +181,7 @@ function RoomMapsContent({ roomId, currentUserId }: { roomId: string; currentUse
                           {actions}
                         </Group>
                       )}
-                      <VisibilityBadge visibility={map.visibility} />
+                      <VisibilityBadge visibility={map.visibility} compact={phone} />
                     </Group>
                   </Group>
                   <Badge variant="light" color="gray" w="fit-content">
