@@ -2,7 +2,7 @@ import type { Document } from '../types/document';
 import type { Tag } from '../types/tag';
 import type { Member } from '../types/member';
 import { memberDisplayName } from './members';
-import { currentLanguage } from '../i18n';
+import { compareNames } from './sorting';
 import type { MentionToken } from './mentionTokens';
 
 // Mentions (FR-D4, specs `06 - Quick navigation`, `06_1 - … refnment` and
@@ -184,9 +184,7 @@ export function compareRankedMentions(
 ): number {
   if (a.rank !== b.rank) return a.rank - b.rank;
   if (a.target.kind !== b.target.kind) return a.target.kind === 'document' ? -1 : 1;
-  return mentionTargetName(a.target).localeCompare(mentionTargetName(b.target), currentLanguage(), {
-    sensitivity: 'base',
-  });
+  return compareNames(mentionTargetName(a.target), mentionTargetName(b.target));
 }
 
 /**

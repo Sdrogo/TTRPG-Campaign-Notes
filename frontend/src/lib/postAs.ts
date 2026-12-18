@@ -1,7 +1,7 @@
-import { currentLanguage } from '../i18n';
 import { nameRank, normalizeForSearch } from './documentMentions';
 import { splitMentionTokens } from './mentionTokens';
 import type { Character } from '../types/character';
+import { compareNames } from './sorting';
 
 /**
  * From this many entries (you included) the "Post as" picker shows its
@@ -62,9 +62,9 @@ export function mentionedDocumentIds(texts: string[]): string[] {
   return ids;
 }
 
-/** Alphabetical in the UI language, accents and case ignored. */
+/** Alphabetical in the UI language, accents and case ignored, numbers by value. */
 export function compareCharacterNames(a: Character, b: Character): number {
-  return a.name.localeCompare(b.name, currentLanguage(), { sensitivity: 'base' });
+  return compareNames(a.name, b.name);
 }
 
 /** Only the Characters carrying `tagId`, or all of them without one. */

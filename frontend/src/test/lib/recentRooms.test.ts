@@ -45,6 +45,14 @@ describe('recentRooms (ticket 85 Decision 5)', () => {
     expect(() => recordRoomVisit('a')).not.toThrow();
   });
 
+  it('orders never-opened Rooms with numbers by value (#473)', () => {
+    const rooms = [
+      { id: 'c10', name: 'Campagna 10' },
+      { id: 'c2', name: 'Campagna 2' },
+    ];
+    expect(sortByRecent(rooms, (room) => room.id, (room) => room.name).map((room) => room.id)).toEqual(['c2', 'c10']);
+  });
+
   it('orders opened Rooms first, the others by name', () => {
     recordRoomVisit('z');
     recordRoomVisit('y');

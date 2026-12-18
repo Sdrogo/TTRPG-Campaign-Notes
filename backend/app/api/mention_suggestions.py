@@ -40,6 +40,7 @@ from app.domain.mention_suggestions import (
 from app.domain.mentions import MentionKind
 from app.domain.models import Document, Membership, MentionSource, MentionSourceKind, Note
 from app.domain.notes import plan_note_edit
+from app.domain.sorting import natural_key
 from app.i18n.dependencies import LocaleDep
 
 router = APIRouter(tags=["mentions"])
@@ -135,7 +136,7 @@ def _suggestions_for(
 ) -> MentionSuggestionsResponse:
     """The proposals in every managed Document's description and Notes."""
     sources: list[MentionSourceResponse] = []
-    for item in sorted(managed, key=lambda m: (m.document.name.casefold(), str(m.document.id))):
+    for item in sorted(managed, key=lambda m: (natural_key(m.document.name), str(m.document.id))):
         candidates = usable_candidates(documents, exclude_document_id=item.document.id)
         texts: list[tuple[Note | None, str]] = [(None, item.document.description)]
         texts += [(note, note.description) for note in item.notes]

@@ -21,6 +21,11 @@ describe('sortTagsByName', () => {
     expect(names).toEqual(['alfa', 'Città', 'zeta']);
   });
 
+  it('orders numbers in names by value (#473)', () => {
+    const names = sortTagsByName([tag('a', 'Atto 10'), tag('b', 'Atto 2')]).map((t) => t.name);
+    expect(names).toEqual(['Atto 2', 'Atto 10']);
+  });
+
   it('does not mutate the input array', () => {
     const input = [tag('a', 'zeta'), tag('b', 'alfa')];
     sortTagsByName(input);

@@ -199,6 +199,15 @@ def test_the_glossary_ignores_accents_and_case_and_puts_other_names_first() -> N
     ]
 
 
+def test_the_glossary_orders_numbers_in_names_by_value() -> None:
+    names = ["Capitolo 10", "Capitolo 2", "Capitolo 9"]
+    documents = [document(uid(60 + i), name) for i, name in enumerate(names)]
+    manual = _manual(documents=documents, main_items=[])
+
+    entries = [e.name for e in manual.glossary[0].entries]
+    assert entries == ["Capitolo 2", "Capitolo 9", "Capitolo 10"]
+
+
 def test_no_documents_means_no_glossary() -> None:
     assert _manual(documents=[]).glossary == []
 

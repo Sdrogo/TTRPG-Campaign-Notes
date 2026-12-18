@@ -60,6 +60,12 @@ def test_without_a_query_every_document_comes_by_name() -> None:
     ]
 
 
+def test_numbers_in_names_come_by_value() -> None:
+    found = search_documents([_document(n) for n in ["Capitolo 10", "Capitolo 2"]], None)
+
+    assert [d.name for d in found] == ["Capitolo 2", "Capitolo 10"]
+
+
 def test_names_starting_with_the_query_come_first_then_other_matches() -> None:
     documents = [
         _document("Old Rome"),

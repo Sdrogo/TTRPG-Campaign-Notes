@@ -90,6 +90,11 @@ describe('the landing helpers', () => {
     expect(blockMaps(maps, block({ kind: 'maps', tag_ids: [], map_kind: 'free' })).map((m) => m.id)).toEqual(['m3', 'm1']);
   });
 
+  it('orders numbered maps by value (#473)', () => {
+    const maps = [map({ id: 'm10', name: 'Mappa 10' }), map({ id: 'm2', name: 'Mappa 2' })];
+    expect(blockMaps(maps, block({ kind: 'maps', tag_ids: [] })).map((m) => m.id)).toEqual(['m2', 'm10']);
+  });
+
   it('lists what each Session 0 feature shows', () => {
     const data = overview();
     expect(sessionZeroItems(overview({ started: false, rounds: [] }), 'sessions')).toEqual([]);

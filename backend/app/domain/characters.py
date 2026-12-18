@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 
 from app.domain.errors import DomainError
 from app.domain.models import AuditLogEntry, Comment, Document, DocumentOwner, RoomRole
+from app.domain.sorting import natural_key
 
 CHARACTER_PLAYER_CHANGED = "character_player_changed"
 DOCUMENT_OWNER_ADDED = "document_owner_added"
@@ -108,7 +109,7 @@ def postable_characters(
     """The Documents, among those the user already sees, they may write as
     (D-24), sorted by name for the composer's picker."""
     allowed = [document for document in documents if can_post_as(document, user_id, role)]
-    return sorted(allowed, key=lambda document: (document.name.casefold(), str(document.id)))
+    return sorted(allowed, key=lambda document: (natural_key(document.name), str(document.id)))
 
 
 def character_shown_to(

@@ -45,6 +45,7 @@ from app.domain.bookmarks import Bookmark, in_display_order, in_group_order
 from app.domain.friends import view_for
 from app.domain.models import Document, Friendship, Membership
 from app.domain.relationship_maps import RelationshipMap, is_map_visible
+from app.domain.sorting import natural_key
 from app.i18n.dependencies import LocaleDep
 
 router = APIRouter(prefix="/account", tags=["account"])
@@ -405,7 +406,7 @@ async def export_personal_data(
                 role=membership.role.value,
                 is_admin=membership.is_admin,
             )
-            for room, membership in sorted(memberships, key=lambda pair: pair[0].name.casefold())
+            for room, membership in sorted(memberships, key=lambda pair: natural_key(pair[0].name))
         ],
         documents=[
             ExportedDocument(

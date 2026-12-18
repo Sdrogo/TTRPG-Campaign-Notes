@@ -33,6 +33,7 @@ from app.domain.models import (
     Tag,
     UserProfile,
 )
+from app.domain.sorting import natural_key
 from app.domain.visibility import (
     is_comment_visible_in_thread,
     is_note_visible,
@@ -324,7 +325,7 @@ def build_export(source: ExportInput) -> Export:
         users={m.user_id: profile.display_name for m, profile in source.members},
     )
     documents = [_export_document(item, source, directory) for item in source.documents]
-    documents.sort(key=lambda d: (d.name.casefold(), str(d.id)))
+    documents.sort(key=lambda d: (natural_key(d.name), str(d.id)))
     return Export(
         room_id=source.room.id,
         room_name=source.room.name,
@@ -337,7 +338,7 @@ def build_export(source: ExportInput) -> Export:
         ],
         tags=[
             ExportTag(tag.id, tag.name, tag.category)
-            for tag in sorted(source.tags, key=lambda t: (t.name.casefold(), str(t.id)))
+            for tag in sorted(source.tags, key=lambda t: (natural_key(t.name), str(t.id)))
         ],
         main_items=[tuple(item) for item in source.main_items],
         tag_filter=list(source.tag_filter),

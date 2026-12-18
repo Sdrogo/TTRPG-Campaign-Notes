@@ -131,6 +131,10 @@ Adopted 2026-09-24 (spec 09); see `architecture.md` → UI Language.
   term comes from `context/i18n-glossary.md`.
 - **Locale-sensitive formatting** (dates, relative times, sorting by
   name) uses `currentLanguage()`, never a hardcoded locale.
+- **Ordering by name** goes through the shared natural sort (#473), never a
+  bare `localeCompare` or `casefold()` key: `compareNames` in
+  `frontend/src/lib/sorting.ts`, `natural_key` in
+  `backend/app/domain/sorting.py` ("Capitolo 2" before "Capitolo 10").
 
 ## Testing (frontend)
 

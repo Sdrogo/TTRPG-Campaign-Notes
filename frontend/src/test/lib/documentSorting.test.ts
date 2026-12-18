@@ -30,6 +30,15 @@ describe('sortDocuments', () => {
     expect(names(sortDocuments(documents, 'name-desc'))).toEqual(['Zanna', 'Città', 'alfa']);
   });
 
+  it('orders numbers in names by value, and Z-A is the exact reverse (#473)', () => {
+    const numbered = ['Capitolo 10', 'Capitolo 2', 'Capitolo 11', 'Capitolo 1', 'Capitolo 9'].map((name, i) =>
+      doc(String(i), name),
+    );
+    const expected = ['Capitolo 1', 'Capitolo 2', 'Capitolo 9', 'Capitolo 10', 'Capitolo 11'];
+    expect(names(sortDocuments(numbered, 'name-asc'))).toEqual(expected);
+    expect(names(sortDocuments(numbered, 'name-desc'))).toEqual([...expected].reverse());
+  });
+
   it('does not mutate the input array', () => {
     sortDocuments(documents, 'name-desc');
     expect(names(documents)).toEqual(['Zanna', 'Città', 'alfa']);

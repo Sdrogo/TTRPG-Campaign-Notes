@@ -33,6 +33,7 @@ from app.domain.markdown import (
     without_placeholder_marks,
 )
 from app.domain.mentions import MentionKind
+from app.domain.sorting import natural_key
 
 
 class ManualStyle(StrEnum):
@@ -385,17 +386,23 @@ def build_document_manual(
     )
 
 
-def _sort_key(name: str) -> tuple[str, str]:
-    """`name` for ordering: accents and case ignored ("Élise" next to
-    "Elise"), the name itself breaking ties so the order is stable."""
+def _fold(name: str) -> str:
+    """`name` without accents, case folded ("Élise" = "elise")."""
     folded = unicodedata.normalize("NFKD", name.strip())
-    return ("".join(c for c in folded if not unicodedata.combining(c)).casefold(), name)
+    return "".join(c for c in folded if not unicodedata.combining(c)).casefold()
+
+
+def _sort_key(name: str) -> tuple[tuple[str | int, ...], str]:
+    """`name` for ordering: accents and case ignored ("Élise" next to
+    "Elise"), numbers by value (#473), the name itself breaking ties so the
+    order is stable."""
+    return (natural_key(_fold(name)), name)
 
 
 def _letter(name: str) -> str:
     """The glossary letter of `name`: its first character without accents,
     upper case, or "#" when that isn't a letter."""
-    first = _sort_key(name)[0][:1]
+    first = _fold(name)[:1]
     return first.upper() if first.isalpha() else "#"
 
 
