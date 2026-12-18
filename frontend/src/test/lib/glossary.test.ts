@@ -109,6 +109,11 @@ describe('listing', () => {
     expect(groupByLetter(entries).map((group) => group.letter)).toEqual(['#', 'A', 'M', 'S']);
   });
 
+  it('orders numbered terms by value within a letter (#473)', () => {
+    const numbered = [entry({ id: 'p10', term: 'Patto 10' }), entry({ id: 'p2', term: 'Patto 2' })];
+    expect(groupByLetter(numbered)[0].entries.map((e) => e.id)).toEqual(['p2', 'p10']);
+  });
+
   it('filters by typed word on terms and aliases, and by every picked Tag', () => {
     expect(filterGlossary(entries, 'fog', []).map((e) => e.id)).toEqual(['mist']);
     expect(filterGlossary(entries, '', ['t1']).map((e) => e.id)).toEqual(['a']);

@@ -1,5 +1,5 @@
 import type { Member } from '../types/member';
-import { currentLanguage } from '../i18n';
+import { compareNames } from './sorting';
 import { findMember, memberDisplayName } from './members';
 import { MAX_MENTION_SUGGESTIONS, nameRank, normalizeForSearch } from './documentMentions';
 
@@ -245,7 +245,7 @@ export function filterMemberCandidates(
     .filter((entry): entry is { member: Member; name: string; rank: number } => entry.rank !== null)
     .sort(
       (a, b) =>
-        a.rank - b.rank || a.name.localeCompare(b.name, currentLanguage(), { sensitivity: 'base' }),
+        a.rank - b.rank || compareNames(a.name, b.name),
     )
     .slice(0, limit)
     .map((entry) => entry.member);

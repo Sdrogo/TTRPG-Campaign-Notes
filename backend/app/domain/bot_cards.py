@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from app.domain.markdown import markdown_plain
 from app.domain.mentions import find_mentions
 from app.domain.models import Document
+from app.domain.sorting import natural_key
 
 MAX_DESCRIPTION_LENGTH = 1000
 MAX_QUERY_LENGTH = 100
@@ -55,7 +56,7 @@ def fold(text: str) -> str:
 def search_documents(documents: Sequence[Document], query: str | None) -> list[Document]:
     """The Documents matching `query` in their name or subtitle, names that
     start with it first, then by name; every Document by name without one."""
-    by_name = sorted(documents, key=lambda d: (fold(d.name), d.name, str(d.id)))
+    by_name = sorted(documents, key=lambda d: (natural_key(fold(d.name)), d.name, str(d.id)))
     needle = fold(query or "").strip()
     if not needle:
         return by_name

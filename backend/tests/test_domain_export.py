@@ -361,6 +361,21 @@ def test_documents_come_out_in_name_order_and_members_carry_no_email() -> None:
     assert "secret@example.com" not in render_markdown(export)
 
 
+def test_documents_and_tags_come_out_with_numbers_in_reading_order() -> None:
+    tags = [Tag(NPC, ROOM_ID, "Atto 10", None, 0), Tag(PLACE, ROOM_ID, "Atto 2", None, 1)]
+    export = _export(
+        ALICE,
+        [
+            _castle(document=_document(CASTLE, "Capitolo 10")),
+            _castle(document=_document(IRENA, "Capitolo 2")),
+        ],
+        tags=tags,
+    )
+
+    assert [d.name for d in export.documents] == ["Capitolo 2", "Capitolo 10"]
+    assert [t.name for t in export.tags] == ["Atto 2", "Atto 10"]
+
+
 # --- JSON --------------------------------------------------------------------
 
 

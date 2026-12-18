@@ -22,6 +22,7 @@ from app.db import documents_repo, rooms_repo, tags_repo, users_repo
 from app.db.session import SessionDep
 from app.domain.bot_cards import MAX_QUERY_LENGTH, fold, plain_description, search_documents
 from app.domain.models import Document, DocumentVisibility, Membership, RoomRole, Tag
+from app.domain.sorting import natural_key
 from app.i18n.dependencies import LocaleDep
 
 router = APIRouter(prefix="/bot/v1", tags=["bot"])
@@ -113,7 +114,7 @@ async def _cards(
         description = plain_description(document.description)
         own_tags = sorted(
             (tags[tag_id] for tag_id in tag_ids.get(document.id, []) if tag_id in tags),
-            key=lambda tag: (tag.main_position is None, fold(tag.name)),
+            key=lambda tag: (tag.main_position is None, natural_key(fold(tag.name))),
         )
         cards.append(
             BotDocumentCard(
@@ -155,7 +156,7 @@ async def list_rooms(user_id: KeyUserDep, session: SessionDep) -> list[BotRoomRe
             image_url=image_urls.get(room.image_path) if room.image_path else None,
             role=membership.role,
         )
-        for room, membership in sorted(rows, key=lambda row: fold(row[0].name))
+        for room, membership in sorted(rows, key=lambda row: natural_key(fold(row[0].name)))
     ]
 
 
@@ -166,7 +167,7 @@ async def list_room_tags(
     """Every Tag of the Room (Tags are seen by every member), by name."""
     await _membership(session, room_id, user_id, locale)
     tags = await tags_repo.list_tags(session, room_id)
-    return [_tag_response(tag) for tag in sorted(tags, key=lambda tag: fold(tag.name))]
+    return [_tag_response(tag) for tag in sorted(tags, key=lambda tag: natural_key(fold(tag.name)))]
 
 
 @router.get("/rooms/{room_id}/documents")

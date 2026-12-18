@@ -1,3 +1,5 @@
+import { compareNames } from './sorting';
+
 /**
  * The Rooms opened on this device, newest first (ticket 85 Decision 5), so
  * the home page's Rooms card lists the ones in play first. Kept in
@@ -43,6 +45,6 @@ export function sortByRecent<T>(items: T[], idOf: (item: T) => string, nameOf: (
     if (ra !== undefined && rb !== undefined) return ra - rb;
     if (ra !== undefined) return -1;
     if (rb !== undefined) return 1;
-    return nameOf(a).localeCompare(nameOf(b));
+    return compareNames(nameOf(a), nameOf(b));
   });
 }

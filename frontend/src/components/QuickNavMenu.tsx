@@ -4,15 +4,14 @@ import { Avatar, Burger, Loader, Menu, ScrollArea, Text } from '@mantine/core';
 import { BooksIcon, CheckIcon, HouseIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { useMyRooms } from '../hooks/useRooms';
-import { currentLanguage } from '../i18n';
+import { compareNames } from '../lib/sorting';
 import type { MyRoom } from '../types/room';
 
 /** The user's Rooms in use, alphabetical: archived ones stay on the Rooms page. */
 function sortedRooms(myRooms: MyRoom[]): MyRoom[] {
-  const collator = new Intl.Collator(currentLanguage(), { sensitivity: 'base' });
   return myRooms
     .filter((myRoom) => myRoom.room.status === 'active')
-    .sort((a, b) => collator.compare(a.room.name, b.room.name));
+    .sort((a, b) => compareNames(a.room.name, b.room.name));
 }
 
 /**
