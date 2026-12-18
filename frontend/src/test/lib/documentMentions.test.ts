@@ -257,6 +257,10 @@ describe('compareRankedMentions', () => {
     expect(compareRankedMentions(asTag(npcTag, 0), asDocument(documents[0], 0))).toBeGreaterThan(0);
   });
 
+  it('orders numbered names by value on a tie (#473)', () => {
+    expect(compareRankedMentions(asDocument(doc('x', 'Capitolo 2'), 0), asDocument(doc('y', 'Capitolo 10'), 0))).toBeLessThan(0);
+  });
+
   it('sorts alphabetically within the same kind on a tie', () => {
     expect(compareRankedMentions(asTag(npcTag, 0), asTag(placeTag, 0))).toBeLessThan(0);
   });

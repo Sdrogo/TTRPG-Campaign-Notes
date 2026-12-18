@@ -24,6 +24,7 @@ from app.domain.relationship_maps import (
     MapCard,
     MapColor,
 )
+from app.domain.sorting import natural_key
 
 MAX_MENTION_DEPTH = 3
 """Decision 2: at most three steps past the first level."""
@@ -152,9 +153,9 @@ def mention_graph(
         weight[source] += count
         weight[target] += count
 
-    def order(document_id: uuid.UUID) -> tuple[str, str]:
+    def order(document_id: uuid.UUID) -> tuple[tuple[str | int, ...], str]:
         """By name, then id, so equal names keep a fixed order."""
-        return (names.get(document_id, "").casefold(), str(document_id))
+        return (natural_key(names.get(document_id, "")), str(document_id))
 
     cards = [GraphCard(center_id, 0, None)]
     known = {center_id}
@@ -260,9 +261,9 @@ def ring_layout(
     center = next(card for card in graph.cards if card.step == 0)
     centers[center.document_id] = (0.0, 0.0)
 
-    def order(document_id: uuid.UUID) -> tuple[str, str]:
+    def order(document_id: uuid.UUID) -> tuple[tuple[str | int, ...], str]:
         """By name, then id."""
-        return (names.get(document_id, "").casefold(), str(document_id))
+        return (natural_key(names.get(document_id, "")), str(document_id))
 
     radius = 0.0
     last_step = max(card.step for card in graph.cards)

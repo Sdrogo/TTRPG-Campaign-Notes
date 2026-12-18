@@ -1,11 +1,10 @@
 import { resolveMainItems } from './mainItems';
-import { currentLanguage } from '../i18n';
+import { compareNames } from './sorting';
 import type { MainItem, Tag } from '../types/tag';
 
 /** Tags ordered by name, in the UI's current language. */
 export function sortTagsByName(tags: Tag[]): Tag[] {
-  const language = currentLanguage();
-  return [...tags].sort((a, b) => a.name.localeCompare(b.name, language, { sensitivity: 'base' }));
+  return [...tags].sort((a, b) => compareNames(a.name, b.name));
 }
 
 /**
@@ -41,10 +40,9 @@ export function groupTagsByCategory(tags: Tag[], items: MainItem[]): TagGroup[] 
     byCategory.set(tag.category, list);
   }
 
-  const language = currentLanguage();
   const categories = [...byCategory.keys()]
     .filter((category): category is string => category !== null)
-    .sort((a, b) => a.localeCompare(b, language, { sensitivity: 'base' }));
+    .sort(compareNames);
   // Each key came straight from `byCategory` above, so it's there.
   const orderedKeys: (string | null)[] = [...categories, ...(byCategory.has(null) ? [null] : [])];
 

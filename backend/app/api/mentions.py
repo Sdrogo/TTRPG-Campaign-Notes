@@ -38,6 +38,7 @@ from app.domain.models import (
     MentionSourceKind,
     Note,
 )
+from app.domain.sorting import natural_key
 from app.domain.visibility import is_comment_visible_in_thread, is_note_visible
 from app.i18n.dependencies import LocaleDep
 
@@ -232,7 +233,7 @@ async def visible_backlinks(
             mentions=[response for _, response in sorted(entries, key=lambda e: e[0])],
         )
         for document_id, entries in sorted(
-            groups.items(), key=lambda item: (documents[item[0]].name.casefold(), str(item[0]))
+            groups.items(), key=lambda item: (natural_key(documents[item[0]].name), str(item[0]))
         )
     ]
 

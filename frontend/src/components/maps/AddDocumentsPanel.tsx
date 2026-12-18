@@ -8,6 +8,7 @@ import type { Document } from '../../types/document';
 import type { MapDocument } from '../../types/map';
 import type { Tag } from '../../types/tag';
 import { TagFilter } from '../TagFilter';
+import { compareNames } from '../../lib/sorting';
 
 interface AddDocumentsPanelProps {
   opened: boolean;
@@ -41,7 +42,7 @@ export function AddDocumentsPanel({
   const needle = query.trim().toLocaleLowerCase();
   const shown = filterDocumentsByTags(documents, tagIds)
     .filter((document) => document.name.toLocaleLowerCase().includes(needle))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => compareNames(a.name, b.name));
 
   const handleClose = () => {
     setQuery('');

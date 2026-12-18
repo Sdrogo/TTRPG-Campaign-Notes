@@ -9,6 +9,7 @@ import type { DocumentVisibility } from '../types/document';
 import type { Member } from '../types/member';
 import { displayNameFor, findMember } from './members';
 import { toDisplay } from './mentionTokens';
+import { compareNames } from './sorting';
 
 /** An empty composer: a Room-visible Comment with no images, written as yourself. */
 export const EMPTY_COMMENT_VALUES: CommentFormValues = {
@@ -63,7 +64,7 @@ function sortComments(comments: Comment[], sort: CommentFilters['sort'], members
     case 'author':
       return comments.sort(
         (a, b) =>
-          displayNameFor(members, a.authorId).localeCompare(displayNameFor(members, b.authorId)) ||
+          compareNames(displayNameFor(members, a.authorId), displayNameFor(members, b.authorId)) ||
           byCreatedAt(a, b),
       );
   }
@@ -281,5 +282,5 @@ export function commentAuthors(comments: Comment[], members: Member[]) {
   const ids = [...new Set(comments.map((c) => c.authorId))];
   return ids
     .map((id) => ({ value: id, label: displayNameFor(members, id) }))
-    .sort((a, b) => a.label.localeCompare(b.label));
+    .sort((a, b) => compareNames(a.label, b.label));
 }

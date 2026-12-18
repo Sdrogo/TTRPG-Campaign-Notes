@@ -1,4 +1,3 @@
-import { currentLanguage } from '../i18n';
 import { filterDocumentsByTags } from './documentFilters';
 import { sortDocuments, type DocumentSort } from './documentSorting';
 import type { Document } from '../types/document';
@@ -16,6 +15,7 @@ import type {
 import { PAGE_SECTION_KINDS } from '../types/landing';
 import type { RelationshipMap } from '../types/map';
 import type { ModuleKind, OverviewRound, OverviewStep, Poll, SessionZeroOverview } from '../types/sessionZero';
+import { compareNames } from './sorting';
 
 /** A block on the wire. */
 export interface RawBlock {
@@ -159,10 +159,9 @@ export function blockDocuments(documents: Document[], block: LandingBlock, sort:
 
 /** A maps block's maps: of its kind when it has one, by name. */
 export function blockMaps(maps: RelationshipMap[], block: LandingBlock): RelationshipMap[] {
-  const language = currentLanguage();
   return maps
     .filter((map) => !block.mapKind || map.kind === block.mapKind)
-    .sort((a, b) => a.name.localeCompare(b.name, language, { sensitivity: 'base' }));
+    .sort((a, b) => compareNames(a.name, b.name));
 }
 
 /** The step kind a Session 0 feature lists; null for the sessions, Lines & Veils and polls. */

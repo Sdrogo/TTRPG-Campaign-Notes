@@ -3,6 +3,7 @@ import type {
   GlossaryFormValues,
   RawGlossaryEntry,
 } from '../types/glossary';
+import { compareNames } from './sorting';
 
 /** The limits the backend enforces (`app/domain/glossary.py`). */
 export const MAX_TERM_LENGTH = 120;
@@ -102,7 +103,7 @@ export function glossaryLetter(term: string): string {
 /** Entries grouped by letter, `#` first, each group by term; as the backend's order, accents ignored. */
 export function groupByLetter(entries: GlossaryEntry[]): { letter: string; entries: GlossaryEntry[] }[] {
   const groups = new Map<string, GlossaryEntry[]>();
-  const ordered = [...entries].sort((a, b) => termKey(a.term).localeCompare(termKey(b.term)));
+  const ordered = [...entries].sort((a, b) => compareNames(termKey(a.term), termKey(b.term)));
   for (const entry of ordered) {
     const letter = glossaryLetter(entry.term);
     groups.set(letter, [...(groups.get(letter) ?? []), entry]);
