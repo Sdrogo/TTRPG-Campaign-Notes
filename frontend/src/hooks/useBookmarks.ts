@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../lib/apiClient';
 import { notifyError } from '../lib/notify';
@@ -71,11 +72,32 @@ export function useBookmarks(roomId: string, enabled: boolean) {
 export const bookmarkReorderKey = (roomId: string) => ['rooms', roomId, 'bookmarks', 'reorder'];
 
 /**
+ * The mounted `useBookmarkEvents` callers, per query client and Room, in
+ * mount order. Every `BookmarkButton` calls it, so a page of cards has dozens
+ * (ticket #470): only the first one re-reads, the others stay quiet, and the
+ * next one takes over when it leaves.
+ */
+const bookmarkListeners = new WeakMap<QueryClient, Map<string, object[]>>();
+
+function listenersOf(queryClient: QueryClient): Map<string, object[]> {
+  let rooms = bookmarkListeners.get(queryClient);
+  if (!rooms) {
+    rooms = new Map();
+    bookmarkListeners.set(queryClient, rooms);
+  }
+  return rooms;
+}
+
+/**
  * Reads the list again when the Room stream says it may have changed: a
  * `bookmarks` event (the caller's own change on another tab or device, a
  * spotlight) or a `document` one, since a visibility change, a Reveal, an
  * Ownership or a Selective grant is how a hidden bookmark comes back or
  * goes (AC13, AC14). Also after the stream was down.
+ *
+ * Once per Room whatever the number of callers (ticket #470), and without
+ * cancelling a read already running (`cancelRefetch: false`), so events close
+ * together make one request.
  *
  * Not while reordering writes are queued: each answered move sends a
  * `bookmarks` event, and a list read then lacks the moves still waiting, so
@@ -85,9 +107,22 @@ export const bookmarkReorderKey = (roomId: string) => ['rooms', roomId, 'bookmar
  */
 export function useBookmarkEvents(roomId: string) {
   const queryClient = useQueryClient();
+  const [self] = useState(() => ({}));
+
+  useEffect(() => {
+    const rooms = listenersOf(queryClient);
+    rooms.set(roomId, [...(rooms.get(roomId) ?? []), self]);
+    return () => {
+      const rest = rooms.get(roomId)!.filter((listener) => listener !== self);
+      if (rest.length > 0) rooms.set(roomId, rest);
+      else rooms.delete(roomId);
+    };
+  }, [queryClient, roomId, self]);
+
   const reread = () => {
+    if (listenersOf(queryClient).get(roomId)?.[0] !== self) return;
     if (queryClient.isMutating({ mutationKey: bookmarkReorderKey(roomId) }) > 0) return;
-    void queryClient.invalidateQueries({ queryKey: bookmarksQueryKey(roomId) });
+    void queryClient.invalidateQueries({ queryKey: bookmarksQueryKey(roomId) }, { cancelRefetch: false });
   };
   useRoomEvents(
     roomId,

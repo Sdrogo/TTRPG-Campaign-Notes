@@ -5,7 +5,7 @@ import { apiFetch } from '../../lib/apiClient';
 import { notifyError } from '../../lib/notify';
 import type { RoomEvent } from '../../lib/roomEvents';
 import { useRoomEvents } from '../../hooks/useRoomEvents';
-import { renderHookWithProviders } from '../utils';
+import { createTestQueryClient, renderHookWithProviders } from '../utils';
 import {
   useAddBookmark,
   useBookmarkEvents,
@@ -132,7 +132,26 @@ describe('useBookmarkEvents', () => {
     event('document');
     onReopen();
     expect(invalidate).toHaveBeenCalledTimes(3);
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: KEY });
+    // #470: a read already running is not cancelled and started again.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: KEY }, { cancelRefetch: false });
+  });
+
+  // #470: one re-read per Room whatever the number of callers; the next takes over when the first leaves.
+  it('re-reads once for several callers, also after the first one leaves', () => {
+    const queryClient = createTestQueryClient();
+    const first = renderHookWithProviders(() => useBookmarkEvents('room-1'), { queryClient });
+    renderHookWithProviders(() => useBookmarkEvents('room-1'), { queryClient });
+    const [firstReopen, secondReopen] = eventsMock.mock.calls.map(([, , onReopen]) => onReopen);
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+
+    firstReopen();
+    secondReopen();
+    expect(invalidate).toHaveBeenCalledTimes(1);
+
+    first.unmount();
+    invalidate.mockClear();
+    secondReopen();
+    expect(invalidate).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -253,7 +272,7 @@ describe('useMoveBookmark', () => {
       expect(ids(queryClient)).toEqual(['b2', 'b3', 'b1']);
       // AC13 unchanged with nothing queued: an event reads the list again.
       event('document');
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: KEY });
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: KEY }, { cancelRefetch: false });
     });
 
     // Re-QA of #450: a callback given to `mutate` only runs for the latest call.
