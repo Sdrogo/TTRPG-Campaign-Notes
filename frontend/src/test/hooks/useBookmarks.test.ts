@@ -133,7 +133,7 @@ describe('useBookmarkEvents', () => {
     onReopen();
     expect(invalidate).toHaveBeenCalledTimes(3);
     // #470: a read already running is not cancelled and started again.
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: KEY }, { cancelRefetch: false });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: KEY, exact: true }, { cancelRefetch: false });
   });
 
   // #470: one re-read per Room whatever the number of callers; the next takes over when the first leaves.
@@ -272,7 +272,28 @@ describe('useMoveBookmark', () => {
       expect(ids(queryClient)).toEqual(['b2', 'b3', 'b1']);
       // AC13 unchanged with nothing queued: an event reads the list again.
       event('document');
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: KEY }, { cancelRefetch: false });
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: KEY, exact: true }, { cancelRefetch: false });
+    });
+
+    // #470 review: an event during a running read waits for it, but a move
+    // queued meanwhile wins: its answer is the server's list, no read follows.
+    it('drops the read owed to an event during a read when a move is queued before it settles', async () => {
+      const read = deferred();
+      const move = deferred();
+      fetchMock.mockReturnValueOnce(read.promise).mockReturnValueOnce(move.promise);
+      eventsMock.mockClear();
+      const { queryClient, result } = renderHookWithProviders(() => {
+        useBookmarkEvents('room-1');
+        return { hook: useMoveBookmark('room-1'), list: useBookmarks('room-1', true) };
+      });
+      await waitFor(() => expect(queryClient.isFetching({ queryKey: KEY })).toBe(1));
+      eventsMock.mock.calls[0][1]({ topic: 'bookmarks', kind: 'changed', id: null, revision: null });
+      result.current.hook.mutate({ bookmarkId: 'b3', place: { groupId: null, spotlight: false }, beforeId: 'b1' });
+      await waitFor(() => expect(queryClient.isFetching({ queryKey: KEY })).toBe(0));
+      move.resolve(raw([{ id: 'b3' }, { id: 'b1' }, { id: 'b2' }]));
+      await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+      expect(ids(queryClient)).toEqual(['b3', 'b1', 'b2']);
+      expect(fetchMock.mock.calls.filter(([path]) => path === '/rooms/room-1/bookmarks')).toHaveLength(1);
     });
 
     // Re-QA of #450: a callback given to `mutate` only runs for the latest call.

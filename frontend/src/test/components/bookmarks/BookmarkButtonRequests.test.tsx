@@ -73,23 +73,59 @@ describe('BookmarkButton requests (#470)', () => {
     expect(reads()).toBe(1);
   });
 
-  // AC2: one read per event whatever the number of buttons, none cancelled by the next event.
-  it('reads the list once per event, and not again while that read runs', async () => {
+  // AC2: a single event with no read running makes one read, whatever the number of buttons.
+  it('reads the list once for one event', async () => {
     await renderCards();
+    fetchMock.mockClear();
+
+    event('clock');
+    expect(reads()).toBe(0);
+    event('document');
+    expect(reads()).toBe(1);
+    await answerAll();
+    expect(reads()).toBe(1);
+  });
+
+  // AC2: events during a running read add exactly one read after it settles
+  // (that read may predate the change), not one per event, none cancelled.
+  it('reads once more after a running read when events came in meanwhile', async () => {
+    const { queryClient } = await renderCards();
     fetchMock.mockClear();
 
     event('bookmarks');
     expect(reads()).toBe(1);
     event('document');
     event('bookmarks');
+    event('document');
+    // Another query changing doesn't end the wait.
+    act(() => queryClient.setQueryData(['rooms', 'room-1', 'tags'], []));
     expect(reads()).toBe(1);
     await answerAll();
-
-    event('clock');
-    expect(reads()).toBe(1);
-    event('document');
     expect(reads()).toBe(2);
     await answerAll();
+    expect(reads()).toBe(2);
+
+    // A new burst during the follow-up read waits for it the same way.
+    event('bookmarks');
+    expect(reads()).toBe(3);
+    event('bookmarks');
+    await answerAll();
+    expect(reads()).toBe(4);
+    await answerAll();
+    expect(reads()).toBe(4);
+  });
+
+  // No extra read when nothing came in while the read ran.
+  it('reads no more when nothing came in during the read', async () => {
+    await renderCards();
+    fetchMock.mockClear();
+
+    event('bookmarks');
+    await answerAll();
+    expect(reads()).toBe(1);
+    event('clock');
+    await answerAll();
+    expect(reads()).toBe(1);
   });
 
   // AC2: a reopen of the stream reads once too.

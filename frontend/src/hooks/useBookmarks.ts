@@ -88,6 +88,38 @@ function listenersOf(queryClient: QueryClient): Map<string, object[]> {
   return rooms;
 }
 
+/** The Rooms, per query client, waiting for the running read to settle before reading again (#470). */
+const dirtyRooms = new WeakMap<QueryClient, Set<string>>();
+
+/**
+ * Reads the Room's list again, or once the running read settles if one runs:
+ * an event that came in meanwhile may not be in its answer. Later events of
+ * the same wait add nothing. Skipped while reordering writes are queued, then
+ * and when the wait ends (see `useBookmarkEvents`).
+ */
+function refreshBookmarks(queryClient: QueryClient, roomId: string) {
+  if (queryClient.isMutating({ mutationKey: bookmarkReorderKey(roomId) }) > 0) return;
+  const queryKey = bookmarksQueryKey(roomId);
+  if (queryClient.isFetching({ queryKey, exact: true }) === 0) {
+    void queryClient.invalidateQueries({ queryKey, exact: true }, { cancelRefetch: false });
+    return;
+  }
+  let dirty = dirtyRooms.get(queryClient);
+  if (!dirty) {
+    dirty = new Set();
+    dirtyRooms.set(queryClient, dirty);
+  }
+  if (dirty.has(roomId)) return;
+  dirty.add(roomId);
+  const rooms = dirty;
+  const unsubscribe = queryClient.getQueryCache().subscribe(() => {
+    if (queryClient.isFetching({ queryKey, exact: true }) > 0) return;
+    unsubscribe();
+    rooms.delete(roomId);
+    refreshBookmarks(queryClient, roomId);
+  });
+}
+
 /**
  * Reads the list again when the Room stream says it may have changed: a
  * `bookmarks` event (the caller's own change on another tab or device, a
@@ -95,9 +127,11 @@ function listenersOf(queryClient: QueryClient): Map<string, object[]> {
  * Ownership or a Selective grant is how a hidden bookmark comes back or
  * goes (AC13, AC14). Also after the stream was down.
  *
- * Once per Room whatever the number of callers (ticket #470), and without
- * cancelling a read already running (`cancelRefetch: false`), so events close
- * together make one request.
+ * Once per Room whatever the number of callers (ticket #470), and never
+ * cancelling a read already running: an event that comes in during a read
+ * marks the Room and one more read follows when that one settles (that read
+ * may have been answered before the change was saved), so a burst of events
+ * makes at most two requests, never one per event.
  *
  * Not while reordering writes are queued: each answered move sends a
  * `bookmarks` event, and a list read then lacks the moves still waiting, so
@@ -120,9 +154,7 @@ export function useBookmarkEvents(roomId: string) {
   }, [queryClient, roomId, self]);
 
   const reread = () => {
-    if (listenersOf(queryClient).get(roomId)?.[0] !== self) return;
-    if (queryClient.isMutating({ mutationKey: bookmarkReorderKey(roomId) }) > 0) return;
-    void queryClient.invalidateQueries({ queryKey: bookmarksQueryKey(roomId) }, { cancelRefetch: false });
+    if (listenersOf(queryClient).get(roomId)?.[0] === self) refreshBookmarks(queryClient, roomId);
   };
   useRoomEvents(
     roomId,
