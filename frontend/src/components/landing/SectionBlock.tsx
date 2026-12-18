@@ -10,7 +10,7 @@ import { useTags } from '../../hooks/useTags';
 import { useMembers } from '../../hooks/useMembers';
 import { useMyReveals } from '../../hooks/useReveals';
 import { useReadOnly } from '../../hooks/useViewAs';
-import { useDocumentCardActions } from '../../hooks/useDocumentCardActions';
+import { useDocumentCardActions, useMapCardActions } from '../../hooks/useDocumentCardActions';
 import { hasUnseenReveal } from '../../lib/reveal';
 import { isBlockEmpty, type BlockContent } from './blockItems';
 import { REVEAL_BLOCK_EVENT, blockAnchor, sessionZeroHref, type SessionZeroItem } from '../../lib/landing';
@@ -29,7 +29,8 @@ interface SectionBlockProps {
   isMaster: boolean;
   /**
    * The Documents page's bookmark and spotlight buttons on each Document card
-   * (ticket #462): only when the Section is read, never in its edit mode.
+   * (ticket #462) and map card (#467): only when the Section is read, never
+   * in its edit mode.
    */
   cardActions?: boolean;
   /** Edit mode's block bar, in place of the heading. */
@@ -54,10 +55,12 @@ export function SectionBlock({ roomId, block, heading, content, isMaster, cardAc
   // 2026-11-02, spec 57c), with the Tags, members and reveal marks they need.
   const hasDocuments = content?.kind === 'documents';
   const tags = useTags(roomId, hasDocuments);
-  const members = useMembers(roomId, hasDocuments);
+  // The spotlight dialog names the Players, on a Document card or a map card.
+  const members = useMembers(roomId, hasDocuments || (cardActions && isMaster && content?.kind === 'maps'));
   const readOnly = useReadOnly();
   const reveals = useMyReveals(hasDocuments && !readOnly);
   const actions = useDocumentCardActions(roomId, members.data ?? [], isMaster, cardActions);
+  const mapActions = useMapCardActions(roomId, members.data ?? [], isMaster, cardActions);
   const empty = isBlockEmpty(content);
   // Every block folds from its heading (spec 60 Decision 9): open at first
   // unless the Master set it to start folded (Decision 9b), not remembered;
@@ -138,6 +141,7 @@ export function SectionBlock({ roomId, block, heading, content, isMaster, cardAc
           state={backState}
           title={map.name}
           description={map.description || t(map.kind === 'geographic' ? 'roomLanding.mapKinds.geographic' : 'roomLanding.mapKinds.free')}
+          actions={mapActions(map)}
         />
       )),
     );

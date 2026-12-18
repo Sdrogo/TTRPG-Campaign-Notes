@@ -70,6 +70,22 @@ describe('BookmarkButton', () => {
     expect(await screen.findByRole('button', { name: 'Togli dai segnalibri' })).toBeEnabled();
   });
 
+  // Ticket #467, AC1: a map is bookmarked by its id, and a Document with the same id is not it.
+  it('adds a map, and tells a map from a Document', async () => {
+    const mapRow = { ...row('m1', 'ignored'), document_id: null, map_id: 'map-1', map_kind: 'free' };
+    fetchMock.mockImplementation((_path: string, init?: { method?: string }) =>
+      Promise.resolve(init?.method === 'POST' ? { groups: [], bookmarks: [mapRow] } : { groups: [], bookmarks: [row('b1', 'map-1')] }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<BookmarkButton roomId="room-1" mapId="map-1" />);
+
+    const off = await screen.findByRole('button', { name: 'Aggiungi ai segnalibri' });
+    await waitFor(() => expect(off).toBeEnabled());
+    await user.click(off);
+    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/bookmarks', { method: 'POST', json: { map_id: 'map-1' } });
+    expect(await screen.findByRole('button', { name: 'Togli dai segnalibri' })).toBeInTheDocument();
+  });
+
   it('waits for the list before it can be used, and says so when a write fails', async () => {
     fetchMock.mockReturnValueOnce(new Promise(() => {}));
     const first = renderWithProviders(<BookmarkButton roomId="room-1" documentId="doc-1" />);

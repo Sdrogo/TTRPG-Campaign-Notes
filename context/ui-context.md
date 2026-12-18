@@ -733,7 +733,7 @@ exception is a Badge's left/right section, at 14px. Icon color always follows `-
 rest and `--accent-primary` on hover/active — never a hardcoded
 color per icon.
 
-## Bookmarks (#450)
+## Bookmarks (#450, maps #467)
 
 - **Colour**: `--accent-spotlight` (`#e0b25a`, gold) is only for the Master's
   spotlight: the "Spotlighted by the Master" group heading and star, the "new"
@@ -754,7 +754,10 @@ color per icon.
   "New group" at the end. Loading: skeleton rows; error: a `danger` Alert with
   "Try again"; empty: `EmptyState`.
 - **Row** (`BookmarkRow`): drag handle, the favourite image as a 26 px
-  thumbnail only when there is one, the name (one line, ellipsis; bold with an
+  thumbnail only when there is one (a map's row, #467: its icon in a 26 px
+  `--bg-raised` square, `.bookmark-map-icon`, `MapTrifoldIcon` for a
+  geographic map and `GraphIcon` for a free one, as on the Maps page; it opens
+  the map page and is marked there), the name (one line, ellipsis; bold with an
   inset accent bar when it is the open Document, `aria-current="page"`), the
   gold "new" dot, the first Tag in muted text, then ⋯. The row is a link that
   closes the panel. ⋯ has Move up / Move down, one entry per other group, "No
@@ -774,8 +777,14 @@ color per icon.
 - **Document page and cards**: `BookmarkButton` (a bookmark icon, filled and
   `--accent-primary` when on, no tinted background) right of the Document's name and on each Document card
   of the Documents page and of a custom Section's Documents blocks while the Section is read, never in its
-  edit mode (#462; both use `useDocumentCardActions`, one rule); not on the #mention hover preview or map
-  cards; hidden under View as. The Master also gets `SpotlightButton` (a star) that
+  edit mode (#462; both use `useDocumentCardActions`, one rule); not on the #mention hover preview; hidden
+  under View as.
+- **Maps** (#467): the same two buttons (one rule, `useMapCardActions` beside `useDocumentCardActions`)
+  on each Maps page card (beside the visibility badge; the card's link now covers the card, as on a
+  Document card, so the buttons are not inside it), on a Section's maps block cards (`LandingCard`
+  `actions`, right of the title) and `md` right of the map's name on its page, free and geographic.
+  Never on a mention map (its panel on the Document page and its full-screen page). The spotlight
+  dialog's warning names the map ("can't see this map yet"). The Master also gets `SpotlightButton` (a star) that
   opens `SpotlightModal` (its sentence names the group in bold
   `--accent-spotlight`): "All Players" / "Choose Players" (SegmentedControl),
   one row per Player with avatar, name and their Character, or an eye-slash

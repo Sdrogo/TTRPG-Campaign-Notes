@@ -179,6 +179,14 @@ describe('MentionMapPage', () => {
     expect(screen.getByTestId('board')).toHaveAttribute('data-mode', 'mention');
   });
 
+  // Ticket #467, AC3: a mention map is part of its Document, never bookmarked on its own.
+  it('has no bookmark or spotlight button', async () => {
+    render();
+    await screen.findByTestId('board');
+    expect(screen.queryByRole('button', { name: 'Aggiungi ai segnalibri' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Metti in evidenza' })).toBeNull();
+  });
+
   it('saves a moved card shortly after and says so', async () => {
     wideScreen();
     const { user } = render();

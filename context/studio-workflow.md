@@ -61,8 +61,9 @@ committed; the dashboard's README says how to install them.
 /ticket -> status:needs-approval --(product owner)--> status:ready-for-design --/design--> status:design-review --(product owner)--> status:ready-for-dev
                                  \--(product owner, no needs-design)---------------------------------------------------------------> status:ready-for-dev
 status:ready-for-dev --/implement--> status:in-progress --> status:in-review (PR into staging)
-   on the PR, in parallel: Claude code review | /qa -> qa:passed or qa:failed | /security -> security:passed or security:changes-requested
-   qa:failed or security:changes-requested -> /implement <n> fixes on the same branch -> checks run again
+   on the PR: CI (suites, coverage, build) and the Claude code review run by themselves
+   /qa -> qa:passed or qa:failed      /security (only with needs-security) -> security:passed or security:changes-requested
+   findings -> /implement <n> fixes them in one round on the same branch -> re-check of the fixed points only
    all passed -> product owner merges into staging -> issue closed ("Merged in #<pr>")
 ```
 
@@ -77,6 +78,7 @@ status:ready-for-dev --/implement--> status:in-progress --> status:in-review (PR
 | `status:in-progress` | issue | Developer | being built on `ticket/<n>-<slug>` |
 | `status:in-review` | issue | Developer | PR open, checks running |
 | `needs-design` | issue | Product Owner | the ticket has a UI to design |
+| `needs-security` | issue | Product Owner | the ticket gets a security review (see Checks) |
 | `blocked:question` | issue | any role | a `## Question` waits for the product owner |
 | `qa:passed` / `qa:failed` | PR | Tester | acceptance criteria verified / not |
 | `security:passed` / `security:changes-requested` | PR | Security reviewer | nothing medium or above / findings to fix |
@@ -101,14 +103,56 @@ tool reading the issue) can find it.
 - `## Design handoff` (issue): chosen version and path in
   `design/<n>-<slug>/`, decisions with the product owner, states covered,
   new components or tokens, open points.
-- `## Dev handoff` (issue): PR link, what was built per acceptance
-  criterion, deviations, how to try it.
+- `## Dev handoff` (issue): PR link, deviations, what the Tester must
+  know (the PR body has the rest).
 - `## QA report` (PR): one row per acceptance criterion with evidence, other
   findings, what was not checked.
 - `## Security review` (PR): findings by severity with fix, what was found
   sound, what was not checked.
 - `## Question` (issue, with `blocked:question`): what is undefined and the
   options seen.
+
+## Checks: what runs where
+
+Added 2026-12-17 (product owner: the agents took too long and too many
+tokens, building and running full suites too often). **CI is the only
+place the full suites run**: the frontend and backend suites in shards,
+the 100% coverage gates, `tsc -b && vite build`, the backend image and the
+security checks (`.github/workflows/ci.yml`). No agent repeats them.
+
+| Who | Runs | Doesn't run |
+|---|---|---|
+| Developer | while working and once before the push, on the side it touched: the tests of the changed files (`npx vitest run <test files>`, or `npx vitest related <changed source files> --run`; `pytest <test files>`), with coverage of the changed files only (`--coverage --coverage.include=<changed source files>`; `--cov=app.<module> --cov-report=term-missing`); `npx oxlint <changed files>` and `npx tsc -b` (frontend), `ruff check` and `mypy app` (backend) | the full suites, `npm run build` / `vite build` (only when it touches `vite.config.ts`, dependencies or code splitting), the other side's checks, deliberately breaking tests (only for a new visibility or role rule: break it once, see the test fail) |
+| Tester | `gh pr checks <pr>` (CI green is the suites' evidence; red goes back to the Developer); the acceptance criteria in the browser | any suite, lint or build |
+| Security reviewer | the diff and the code paths it reaches; a single test file only to confirm a suspicion | any suite, lint, build or browser walk-through |
+
+- **Full suites locally** only to reproduce a CI failure, or when the
+  change is to shared test or build setup (`conftest.py`, `vitest.config.ts`,
+  test setup, i18n parity, the theme).
+- **Don't wait on CI**: push, open the PR and hand off. A red CI is the
+  next `/implement` round's first item.
+- **Browser checks (Tester)** follow the criteria, not a matrix: desktop
+  and one phone width (375 px), the Master's and a Player's view when
+  visibility is involved, Italian plus English only when strings change. A
+  third language only when a criterion is about layout with long strings.
+  Screenshots for failures and the key states only. Locale key parity is a
+  CI test: don't re-check it by hand.
+- **Security review only with `needs-security`**: the Product Owner sets it
+  when the ticket touches the backend, visibility, roles, ownership, auth,
+  user input reaching the server, files, external URLs or dependencies.
+  Purely visual or client-only changes skip it; the automatic Claude code
+  review still reads every PR.
+- **Fix rounds**: all findings of a report are fixed in one round (low and
+  nit included, or moved to a follow-up ticket the product owner agrees
+  to). The Tester then re-checks only the fixed points, plus CI; the
+  Security reviewer re-checks only if the fixes touch its area. No new full
+  QA pass after a fix round.
+- **One agent per role per round.** The main session doesn't add extra
+  verifier, critic or duplicate agents on top of the roles.
+- **Short reports**: the PR body is the full description; the
+  `## Dev handoff` is the PR link, deviations and anything the Tester must
+  know, not a copy of the PR body. QA and security reports: the table or
+  findings, then what wasn't checked, nothing else.
 
 ## Tickets and branches
 

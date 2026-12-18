@@ -83,11 +83,14 @@ export interface DemoComment {
   as_character: string | null;
 }
 
-/** A sample bookmark (ticket #450): its member, its Document and its place. */
+/** A sample bookmark (ticket #450): its member, its Document or map (#467) and its place. */
 export interface DemoBookmark {
   id: string;
   user_id: string;
-  document_id: string;
+  /** Its Document; null for a map's bookmark. */
+  document_id: string | null;
+  /** Its map (#467), when `document_id` is null. */
+  map_id?: string;
   /** Its group, or null for no group (or the spotlight group, see `spotlight`). */
   group_id: string | null;
   /** In the member's "Spotlighted by the Master" group. */
@@ -918,6 +921,8 @@ function build(lang: Lang): DemoData {
     bookmark(3, 'collector', 901),
     bookmark(4, 'reddoor', 902),
     bookmark(5, 'ledger', 902),
+    // Ticket #467: a map bookmark beside the Documents, the geographic map.
+    { id: uid(917), user_id: MASTER_ID, document_id: null, map_id: uid(502), group_id: uid(902), spotlight: false, is_new: false },
     bookmark(6, 'park'),
   ];
 

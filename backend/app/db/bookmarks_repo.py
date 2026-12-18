@@ -1,15 +1,16 @@
-"""Bookmarks and bookmark groups (ticket #450, D-54). Nothing here filters
+"""Bookmarks of Documents and maps and bookmark groups (tickets #450 and
+#467, D-54). Nothing here filters
 for a viewer: the routes do, through `app.domain.bookmarks`."""
 
 import uuid
 from collections.abc import Collection, Sequence
 from datetime import datetime
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import BookmarkGroupRow, BookmarkRow, MembershipRow
-from app.domain.bookmarks import Bookmark, BookmarkGroup, Place
+from app.domain.bookmarks import Bookmark, BookmarkGroup, Place, Target
 
 
 def _bookmark(row: BookmarkRow) -> Bookmark:
@@ -24,6 +25,7 @@ def _bookmark(row: BookmarkRow) -> Bookmark:
         position=row.position,
         spotlighted_at=row.spotlighted_at,
         created_at=row.created_at,
+        map_id=row.map_id,
     )
 
 
@@ -80,6 +82,7 @@ async def insert_bookmark(session: AsyncSession, bookmark: Bookmark) -> None:
             room_id=bookmark.room_id,
             user_id=bookmark.user_id,
             document_id=bookmark.document_id,
+            map_id=bookmark.map_id,
             group_id=bookmark.group_id,
             spotlight=bookmark.spotlight,
             position=bookmark.position,
@@ -149,13 +152,20 @@ async def delete_group(session: AsyncSession, group_id: uuid.UUID) -> None:
     await session.flush()
 
 
+def _target_column(target: Target) -> ColumnElement[bool]:
+    """The condition on a bookmark to point to `target`."""
+    if target.map_id is not None:
+        return BookmarkRow.map_id == target.map_id
+    return BookmarkRow.document_id == target.document_id
+
+
 async def users_with_bookmark(
-    session: AsyncSession, document_id: uuid.UUID, user_ids: Collection[uuid.UUID]
+    session: AsyncSession, target: Target, user_ids: Collection[uuid.UUID]
 ) -> set[uuid.UUID]:
-    """Which of `user_ids` already bookmark the Document."""
+    """Which of `user_ids` already bookmark the Document or map."""
     result = await session.execute(
         select(BookmarkRow.user_id).where(
-            BookmarkRow.document_id == document_id, BookmarkRow.user_id.in_(list(user_ids))
+            _target_column(target), BookmarkRow.user_id.in_(list(user_ids))
         )
     )
     return set(result.scalars())
@@ -181,18 +191,20 @@ async def spotlight_tops(
 async def insert_spotlights(
     session: AsyncSession,
     room_id: uuid.UUID,
-    document_id: uuid.UUID,
+    target: Target,
     positions: dict[uuid.UUID, int],
     now: datetime,
 ) -> None:
-    """Adds the Document to each member's spotlight group at their position."""
+    """Adds the Document or map to each member's spotlight group at their
+    position."""
     for user_id, position in positions.items():
         session.add(
             BookmarkRow(
                 id=uuid.uuid4(),
                 room_id=room_id,
                 user_id=user_id,
-                document_id=document_id,
+                document_id=target.document_id,
+                map_id=target.map_id,
                 group_id=None,
                 spotlight=True,
                 position=position,

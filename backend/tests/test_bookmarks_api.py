@@ -1,11 +1,13 @@
 """Bookmarks and the Master's spotlight (ticket #450, D-54): every route of
 `app/api/bookmarks.py`, with a Master and two Players, the visibility filter
-on the list (AC12-AC15), the cascades (AC16) and the personal data (AC17)."""
+on the list (AC12-AC15), the cascades (AC16) and the personal data (AC17);
+then the same for maps (ticket #467)."""
 
 import io
 import uuid
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -17,7 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import bookmarks_repo
-from app.db.models import AuditLogRow, BookmarkGroupRow, BookmarkRow
+from app.db.models import AuditLogRow, BookmarkGroupRow, BookmarkRow, RelationshipMapRow
 from app.domain import bookmarks as bookmarks_domain
 from app.main import app
 from app.realtime.broker import broker
@@ -173,6 +175,9 @@ async def test_add_list_and_remove(client: AsyncClient, room: _Room) -> None:
     assert bookmark == {
         "id": bookmark["id"],
         "document_id": strahd,
+        # Only a map's bookmark has these (#467): new fields, nothing else changed.
+        "map_id": None,
+        "map_kind": None,
         "group_id": None,
         "in_spotlight": False,
         "is_new": False,
@@ -933,3 +938,458 @@ async def test_the_database_keeps_a_bookmarks_group_its_own(
         )
     ).one()
     assert tuple(stored) == (None, uuid.UUID(room.player.id), uuid.UUID(room.id))
+
+
+# --- Maps (ticket #467) -------------------------------------------------------
+
+
+async def _map(
+    client: AsyncClient,
+    room: _Room,
+    name: str,
+    visibility: str = "room",
+    kind: str = "free",
+    **fields: Any,
+) -> str:
+    response = await client.post(
+        f"{room.url}/maps",
+        json={"name": name, "kind": kind, "visibility": visibility, **fields},
+        headers=room.master.headers,
+    )
+    assert response.status_code == 201, response.text
+    return str(response.json()["id"])
+
+
+async def _set_map_visibility(
+    client: AsyncClient, room: _Room, map_id: str, visibility: str, **fields: Any
+) -> None:
+    response = await client.patch(
+        f"{room.url}/maps/{map_id}",
+        json={"visibility": visibility, **fields},
+        headers=room.master.headers,
+    )
+    assert response.status_code == 200, response.text
+
+
+async def _add_map(
+    client: AsyncClient, room: _Room, member: _Member, map_id: str, **fields: Any
+) -> Any:
+    return await client.post(
+        f"{room.url}/bookmarks", json={"map_id": map_id, **fields}, headers=member.headers
+    )
+
+
+async def _spotlight_map(
+    client: AsyncClient,
+    room: _Room,
+    map_id: str,
+    user_ids: list[str] | None = None,
+    member: _Member | None = None,
+) -> Any:
+    return await client.post(
+        f"{room.url}/maps/{map_id}/spotlight",
+        json={"user_ids": user_ids},
+        headers=(member or room.master).headers,
+    )
+
+
+async def _mention_map(db_session: AsyncSession, room: _Room, document_id: str) -> str:
+    now = datetime.now(UTC)
+    row = RelationshipMapRow(
+        id=uuid.uuid4(),
+        room_id=uuid.UUID(room.id),
+        name="Menzioni",
+        description="",
+        visibility="room",
+        created_by=uuid.UUID(room.master.id),
+        created_at=now,
+        updated_at=now,
+        source_document_id=uuid.UUID(document_id),
+        mention_depth=0,
+    )
+    db_session.add(row)
+    await db_session.flush()
+    return str(row.id)
+
+
+async def test_a_free_and_a_geographic_map_are_bookmarked(client: AsyncClient, room: _Room) -> None:
+    strahd = await _document(client, room, "Strahd")
+    barovia = await _map(client, room, "Barovia", kind="geographic")
+    famiglia = await _map(client, room, "Famiglia")
+    await _add(client, room, room.player, strahd)
+
+    added = await _add_map(client, room, room.player, barovia)
+    assert added.status_code == 201, added.text
+    await _add_map(client, room, room.player, famiglia)
+    # A second click changes nothing (#467 AC1).
+    again = await _add_map(client, room, room.player, barovia)
+    assert again.status_code == 201
+
+    rows = again.json()["bookmarks"]
+    assert [b["name"] for b in rows] == ["Strahd", "Barovia", "Famiglia"]
+    assert rows[1] == {
+        "id": rows[1]["id"],
+        "document_id": None,
+        "map_id": barovia,
+        "map_kind": "geographic",
+        "group_id": None,
+        "in_spotlight": False,
+        "is_new": False,
+        "name": "Barovia",
+        "subtitle": None,
+        "tag_ids": [],
+        "image_url": None,
+    }
+    assert (rows[2]["map_id"], rows[2]["map_kind"]) == (famiglia, "free")
+    # The Document's row is as before.
+    assert (rows[0]["document_id"], rows[0]["map_id"]) == (strahd, None)
+
+    # Moved into a group and back, like a Document's (#467 AC2).
+    group = await _group(client, room, room.player, "Luoghi")
+    moved = await _move(client, room, room.player, rows[1]["id"], group_id=group)
+    assert moved.status_code == 200
+    assert next(b for b in moved.json()["bookmarks"] if b["map_id"] == barovia)["group_id"] == group
+    before = await _move(client, room, room.player, rows[2]["id"], before_id=rows[0]["id"])
+    assert [b["name"] for b in before.json()["bookmarks"]] == ["Barovia", "Famiglia", "Strahd"]
+
+    removed = await client.delete(
+        f"{room.url}/bookmarks/{rows[1]['id']}", headers=room.player.headers
+    )
+    assert removed.status_code == 204
+    assert await _names(client, room, room.player) == ["Famiglia", "Strahd"]
+
+
+async def test_a_bookmark_names_exactly_one_document_or_map(
+    client: AsyncClient, room: _Room
+) -> None:
+    strahd = await _document(client, room, "Strahd")
+    barovia = await _map(client, room, "Barovia")
+    both = await client.post(
+        f"{room.url}/bookmarks",
+        json={"document_id": strahd, "map_id": barovia},
+        headers=room.player.headers,
+    )
+    neither = await client.post(f"{room.url}/bookmarks", json={}, headers=room.player.headers)
+    assert (both.status_code, neither.status_code) == (422, 422)
+    assert await _names(client, room, room.player) == []
+
+
+async def test_a_player_never_gets_a_bookmark_of_a_map_they_cant_see(
+    client: AsyncClient, room: _Room, db_session: AsyncSession, make_token: Callable[..., str]
+) -> None:
+    names = ["Pubblica", "Master", "Privata", "Selettiva", "Concessa"]
+    ids = {name: await _map(client, room, name) for name in names}
+    bookmark_ids = {}
+    for name in names:
+        added = await _add_map(client, room, room.player, ids[name])
+        assert added.status_code == 201
+        bookmark_ids[name] = _id_of(added.json(), name)
+
+    await _set_map_visibility(client, room, ids["Master"], "master")
+    await _set_map_visibility(client, room, ids["Privata"], "private")
+    await _set_map_visibility(
+        client, room, ids["Selettiva"], "selective", selective_user_ids=[room.other.id]
+    )
+    await _set_map_visibility(
+        client, room, ids["Concessa"], "selective", selective_user_ids=[room.player.id]
+    )
+
+    response = await client.get(f"{room.url}/bookmarks", headers=room.player.headers)
+    # Not in the list, and nowhere in the response (#467 AC5).
+    assert [b["name"] for b in response.json()["bookmarks"]] == ["Pubblica", "Concessa"]
+    for hidden in ("Master", "Privata", "Selettiva"):
+        assert ids[hidden] not in response.text
+        assert bookmark_ids[hidden] not in response.text
+    # A hidden one answers like one that doesn't exist (VR-07).
+    unknown = await _move(client, room, room.player, str(uuid.uuid4()))
+    for hidden in ("Master", "Privata", "Selettiva"):
+        moved = await _move(client, room, room.player, bookmark_ids[hidden])
+        assert (moved.status_code, moved.json()) == (404, unknown.json())
+        removed = await client.delete(
+            f"{room.url}/bookmarks/{bookmark_ids[hidden]}", headers=room.player.headers
+        )
+        assert removed.status_code == 404
+
+    # Nor bookmarked anew: hidden, another Room's, a mention map, or no map
+    # at all answer the same 404 (#467 AC3, AC6).
+    missing = await _add_map(client, room, room.player, str(uuid.uuid4()))
+    assert missing.status_code == 404
+    elsewhere = await _new_room(client, make_token)
+    foreign = await _map(client, elsewhere, "Altrove")
+    mention = await _mention_map(db_session, room, await _document(client, room, "Strahd"))
+    for refused in (ids["Master"], ids["Privata"], ids["Selettiva"], foreign, mention):
+        answer = await _add_map(client, room, room.player, refused)
+        assert (answer.status_code, answer.json()) == (404, missing.json())
+    # A selective map granted to someone else is still the Master's to see.
+    assert (await _add_map(client, room, room.master, ids["Selettiva"])).status_code == 201
+
+    # None of that touched anything: once visible again, all are back in place.
+    for hidden in ("Master", "Privata", "Selettiva"):
+        await _set_map_visibility(client, room, ids[hidden], "room")
+    assert await _names(client, room, room.player) == names
+
+
+async def test_a_bookmark_of_a_mention_map_stored_anyway_is_never_shown(
+    client: AsyncClient, room: _Room, db_session: AsyncSession
+) -> None:
+    # Defence in depth (D-31): a row the API would refuse stays hidden.
+    mention = await _mention_map(db_session, room, await _document(client, room, "Strahd"))
+    db_session.add(
+        BookmarkRow(
+            id=uuid.uuid4(),
+            room_id=uuid.UUID(room.id),
+            user_id=uuid.UUID(room.player.id),
+            map_id=uuid.UUID(mention),
+            spotlight=False,
+            position=0,
+        )
+    )
+    await db_session.flush()
+    response = await client.get(f"{room.url}/bookmarks", headers=room.player.headers)
+    assert response.json()["bookmarks"] == []
+    assert mention not in response.text
+
+
+async def test_the_limit_counts_documents_and_maps_seen(
+    client: AsyncClient, room: _Room, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(bookmarks_domain, "MAX_BOOKMARKS", 2)
+    strahd = await _document(client, room, "Strahd")
+    barovia = await _map(client, room, "Barovia")
+    third = await _map(client, room, "Tre")
+    await _add(client, room, room.player, strahd)
+    await _add_map(client, room, room.player, barovia)
+
+    full = await _add_map(client, room, room.player, third)
+    assert full.status_code == 409
+    assert (
+        await _add(client, room, room.player, await _document(client, room, "X"))
+    ).status_code == 409
+
+    # A hidden map's bookmark doesn't count (#467 AC7).
+    await _set_map_visibility(client, room, barovia, "master")
+    assert (await _add_map(client, room, room.player, third)).status_code == 201
+
+
+async def test_only_a_master_spotlights_a_map(client: AsyncClient, room: _Room) -> None:
+    barovia = await _map(client, room, "Barovia")
+    refused = await _spotlight_map(client, room, barovia, None, member=room.player)
+    assert refused.status_code == 403
+    players = await client.get(f"{room.url}/maps/{barovia}/spotlight", headers=room.player.headers)
+    assert players.status_code == 403
+    assert await _names(client, room, room.other) == []
+
+
+async def test_spotlight_a_map_for_chosen_players(
+    client: AsyncClient, room: _Room, db_session: AsyncSession
+) -> None:
+    barovia = await _map(client, room, "Barovia", kind="geographic")
+    await _add_map(client, room, room.other, barovia)
+
+    response = await _spotlight_map(client, room, barovia, [room.player.id, room.other.id])
+
+    assert response.status_code == 200, response.text
+    assert sorted(response.json()["user_ids"]) == sorted([room.player.id, room.other.id])
+    [bookmark] = (await _list(client, room, room.player))["bookmarks"]
+    assert (bookmark["map_id"], bookmark["in_spotlight"], bookmark["group_id"]) == (
+        barovia,
+        True,
+        None,
+    )
+    # No visit of a map is recorded, so its spotlight has no "new" dot.
+    assert bookmark["is_new"] is False
+    # One who already had it keeps it where it was.
+    [kept] = (await _list(client, room, room.other))["bookmarks"]
+    assert kept["in_spotlight"] is False
+    assert await _names(client, room, room.master) == []
+
+    # Audited in the same request (#467 AC4, Invariant 7).
+    [entry] = (
+        (
+            await db_session.execute(
+                select(AuditLogRow).where(
+                    AuditLogRow.room_id == uuid.UUID(room.id),
+                    AuditLogRow.action == "map_spotlighted",
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert entry.actor_user_id == uuid.UUID(room.master.id)
+    assert entry.details == {
+        "map_id": barovia,
+        "user_ids": sorted([room.player.id, room.other.id]),
+    }
+
+    # A target who isn't a Player, another Room's map or a mention map.
+    not_player = await _spotlight_map(client, room, barovia, [room.master.id])
+    assert not_player.status_code == 422
+    assert (await _spotlight_map(client, room, str(uuid.uuid4()))).status_code == 404
+    mention = await _mention_map(db_session, room, await _document(client, room, "Strahd"))
+    assert (await _spotlight_map(client, room, mention)).status_code == 404
+    mention_players = await client.get(
+        f"{room.url}/maps/{mention}/spotlight", headers=room.master.headers
+    )
+    assert mention_players.status_code == 404
+
+
+async def test_a_spotlight_of_a_hidden_map_waits(client: AsyncClient, room: _Room) -> None:
+    secret = await _map(client, room, "Segreta", "selective", selective_user_ids=[room.other.id])
+    room_id = uuid.UUID(room.id)
+    streams = {
+        member.id: broker.subscribe(room_id, uuid.UUID(member.id))
+        for member in (room.player, room.other)
+    }
+
+    players = await client.get(f"{room.url}/maps/{secret}/spotlight", headers=room.master.headers)
+    assert players.status_code == 200
+    assert sorted((p["user_id"], p["sees_document"]) for p in players.json()["players"]) == sorted(
+        [(room.player.id, False), (room.other.id, True)]
+    )
+
+    try:
+        assert (await _spotlight_map(client, room, secret)).status_code == 200
+        heard = {}
+        for user_id, stream in streams.items():
+            heard[user_id] = 0
+            while not stream.queue.empty():
+                event = stream.queue.get_nowait()
+                if event is not None and event.topic == "bookmarks":
+                    heard[user_id] += 1
+        # Only who sees the map hears of it.
+        assert heard == {room.player.id: 0, room.other.id: 1}
+    finally:
+        for stream in streams.values():
+            broker.unsubscribe(stream)
+
+    hidden = await client.get(f"{room.url}/bookmarks", headers=room.player.headers)
+    assert hidden.json()["bookmarks"] == []
+    assert secret not in hidden.text
+    await _set_map_visibility(client, room, secret, "room")
+    [bookmark] = (await _list(client, room, room.player))["bookmarks"]
+    assert (bookmark["name"], bookmark["in_spotlight"]) == ("Segreta", True)
+
+
+async def test_deleting_a_map_removes_its_bookmarks_and_a_group_keeps_them(
+    client: AsyncClient, room: _Room, db_session: AsyncSession
+) -> None:
+    barovia = await _map(client, room, "Barovia")
+    famiglia = await _map(client, room, "Famiglia")
+    group = await _group(client, room, room.player, "Luoghi")
+    await _add_map(client, room, room.player, barovia, group_id=group)
+    await _add_map(client, room, room.player, famiglia, group_id=group)
+
+    # Deleting the group keeps its map bookmarks, ungrouped (#467 AC8).
+    assert (
+        await client.delete(f"{room.url}/bookmarks/groups/{group}", headers=room.player.headers)
+    ).status_code == 204
+    rows = (await _list(client, room, room.player))["bookmarks"]
+    assert [(b["name"], b["group_id"]) for b in rows] == [("Barovia", None), ("Famiglia", None)]
+
+    deleted = await client.delete(f"{room.url}/maps/{barovia}", headers=room.master.headers)
+    assert deleted.status_code == 204
+    assert await _names(client, room, room.player) == ["Famiglia"]
+    assert await _stored(db_session, room.player.id) == (1, 0)
+
+
+async def test_export_and_erasure_include_map_bookmarks(
+    client: AsyncClient, room: _Room, db_session: AsyncSession
+) -> None:
+    strahd = await _document(client, room, "Strahd")
+    barovia = await _map(client, room, "Barovia")
+    secret = await _map(client, room, "Segreta", "master")
+    await _add(client, room, room.player, strahd)
+    await _add_map(client, room, room.player, barovia)
+    await _spotlight_map(client, room, secret, [room.player.id])
+
+    export = await client.get("/account/export", headers=room.player.headers)
+
+    assert export.status_code == 200
+    bookmarks = export.json()["bookmarks"]
+    assert [
+        (b["document_id"], b["document_name"], b["map_id"], b["map_name"]) for b in bookmarks
+    ] == [(strahd, "Strahd", None, None), (None, None, barovia, "Barovia")]
+    # The spotlight of a map they can't see is not in the download (#467 AC9).
+    assert secret not in export.text
+
+    erased = await client.request(
+        "DELETE", "/account", json={"confirmation": "DELETE"}, headers=room.player.headers
+    )
+    assert erased.status_code == 204
+    assert await _stored(db_session, room.player.id) == (0, 0)
+
+
+async def test_export_leaves_out_a_bookmark_of_another_rooms_target(
+    client: AsyncClient,
+    room: _Room,
+    make_token: Callable[..., str],
+    db_session: AsyncSession,
+) -> None:
+    # The player is in a second Room and sees its Document and map; a
+    # bookmark row of the first Room pointing at them (never written by the
+    # API) stays out of the download (security review of #468).
+    elsewhere = await _new_room(client, make_token)
+    invite = (
+        await client.post(
+            f"{elsewhere.url}/invitations",
+            json={"role": "player"},
+            headers=elsewhere.master.headers,
+        )
+    ).json()
+    joined = await client.post(f"/invitations/{invite['code']}/accept", headers=room.player.headers)
+    assert joined.status_code in (200, 201), joined.text
+    foreign_document = await _document(client, elsewhere, "Vallaki")
+    foreign_map = await _map(client, elsewhere, "Krezk")
+    for position, (document_id, map_id) in enumerate(
+        ((foreign_document, None), (None, foreign_map))
+    ):
+        db_session.add(
+            BookmarkRow(
+                id=uuid.uuid4(),
+                room_id=uuid.UUID(room.id),
+                user_id=uuid.UUID(room.player.id),
+                document_id=uuid.UUID(document_id) if document_id else None,
+                map_id=uuid.UUID(map_id) if map_id else None,
+                spotlight=False,
+                position=position,
+            )
+        )
+    await db_session.flush()
+
+    export = await client.get("/account/export", headers=room.player.headers)
+
+    assert export.status_code == 200
+    assert export.json()["bookmarks"] == []
+    assert foreign_document not in export.text
+    assert foreign_map not in export.text
+
+
+async def test_the_database_keeps_one_target_and_one_bookmark_per_map(
+    client: AsyncClient, room: _Room, db_session: AsyncSession
+) -> None:
+    strahd = await _document(client, room, "Strahd")
+    barovia = await _map(client, room, "Barovia")
+
+    def row(document_id: str | None, map_id: str | None) -> BookmarkRow:
+        return BookmarkRow(
+            id=uuid.uuid4(),
+            room_id=uuid.UUID(room.id),
+            user_id=uuid.UUID(room.player.id),
+            document_id=uuid.UUID(document_id) if document_id else None,
+            map_id=uuid.UUID(map_id) if map_id else None,
+            spotlight=False,
+            position=0,
+        )
+
+    for document_id, map_id in ((strahd, barovia), (None, None)):
+        with pytest.raises(IntegrityError, match="ck_bookmarks_one_target"):
+            async with db_session.begin_nested():
+                db_session.add(row(document_id, map_id))
+                await db_session.flush()
+    db_session.add(row(None, barovia))
+    await db_session.flush()
+    with pytest.raises(IntegrityError, match="uq_bookmarks_user_map"):
+        async with db_session.begin_nested():
+            db_session.add(row(None, barovia))
+            await db_session.flush()

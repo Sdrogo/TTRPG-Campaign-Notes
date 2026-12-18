@@ -18,9 +18,9 @@ import {
   useRenameBookmarkGroup,
   type BookmarkMove,
 } from '../../hooks/useBookmarks';
-import { sectionDropId, stepGroup, type BookmarkSection } from '../../lib/bookmarks';
+import { pointsTo, sectionDropId, stepGroup, type BookmarkSection } from '../../lib/bookmarks';
 import { notifyError } from '../../lib/notify';
-import type { Bookmarks } from '../../types/bookmark';
+import type { Bookmarks, BookmarkTarget } from '../../types/bookmark';
 import type { Tag } from '../../types/tag';
 import { LabeledActionIcon } from '../LabeledActionIcon';
 import { BookmarkRow } from './BookmarkRow';
@@ -32,8 +32,8 @@ interface BookmarkSectionViewProps {
   section: BookmarkSection;
   data: Bookmarks;
   tags: Tag[];
-  /** The Document on screen, marked in the list. */
-  currentId: string | undefined;
+  /** The Document or map on screen, marked in the list. */
+  current: BookmarkTarget | null;
   collapsed: boolean;
   onToggle: () => void;
   draggable: boolean;
@@ -58,7 +58,7 @@ export function BookmarkSectionView({
   section,
   data,
   tags,
-  currentId,
+  current,
   collapsed,
   onToggle,
   draggable,
@@ -181,7 +181,7 @@ export function BookmarkSectionView({
               section={section}
               data={data}
               tags={tags}
-              current={bookmark.documentId === currentId}
+              current={current !== null && pointsTo(bookmark, current)}
               draggable={draggable}
               reordering={reordering}
               readOnly={readOnly}

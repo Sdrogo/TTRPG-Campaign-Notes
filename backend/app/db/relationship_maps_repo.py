@@ -170,6 +170,19 @@ async def get_map(session: AsyncSession, map_id: uuid.UUID) -> RelationshipMap |
     return map_from_row(row) if row else None
 
 
+async def get_maps_by_ids(
+    session: AsyncSession, map_ids: Collection[uuid.UUID]
+) -> list[RelationshipMap]:
+    """The maps among `map_ids` that exist, mention maps included. Not yet
+    checked against any viewer."""
+    if not map_ids:
+        return []
+    result = await session.execute(
+        select(RelationshipMapRow).where(RelationshipMapRow.id.in_(list(map_ids)))
+    )
+    return [map_from_row(row) for row in result.scalars()]
+
+
 async def get_mention_map(session: AsyncSession, document_id: uuid.UUID) -> RelationshipMap | None:
     """The Document's mention map (spec 36), or None. Not yet checked against
     any viewer."""

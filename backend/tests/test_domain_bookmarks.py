@@ -1,13 +1,17 @@
 """Bookmarks and the Master's spotlight (ticket #450, D-54): the rules that
 need no database - which bookmarks a member sees, where a move puts one, the
-order of the list, who a spotlight reaches, and the limits."""
+order of the list, who a spotlight reaches, and the limits; then the same
+for maps (ticket #467)."""
 
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 
 from app.domain.bookmarks import (
+    MAP_SPOTLIGHT_ACTION,
     MAX_BOOKMARKS,
     MAX_GROUP_NAME_LENGTH,
     MAX_GROUPS,
@@ -24,6 +28,7 @@ from app.domain.bookmarks import (
     OnlyMasterSpotlightsError,
     Place,
     SpotlightTargetError,
+    Target,
     clean_group_name,
     end_position,
     ensure_can_add,
@@ -33,14 +38,17 @@ from app.domain.bookmarks import (
     in_display_order,
     in_group_order,
     is_new,
+    map_spotlight_audit_entry,
     move_into,
     place_of,
     spotlight_audit_entry,
     spotlight_targets,
+    target_of,
     top_position,
     visible_bookmarks,
 )
 from app.domain.models import Document, DocumentVisibility, Membership, RoomRole
+from app.domain.relationship_maps import RelationshipMap
 
 ROOM = uuid.uuid4()
 MASTER = uuid.uuid4()
@@ -375,3 +383,88 @@ def test_spotlight_audit_entry_names_who_what_and_for_whom() -> None:
         "document_id": str(document_id),
         "user_ids": sorted([str(PLAYER), str(OTHER_PLAYER)]),
     }
+
+
+# --- Maps (ticket #467) -------------------------------------------------------
+
+
+def _map(
+    visibility: DocumentVisibility,
+    room_id: uuid.UUID = ROOM,
+    source_document_id: uuid.UUID | None = None,
+) -> RelationshipMap:
+    return RelationshipMap(
+        id=uuid.uuid4(),
+        room_id=room_id,
+        name="Barovia",
+        description="",
+        visibility=visibility,
+        created_by=MASTER,
+        created_at=T0,
+        updated_at=T0,
+        source_document_id=source_document_id,
+        mention_depth=0 if source_document_id else None,
+    )
+
+
+def _map_bookmark(map_id: uuid.UUID, **fields: Any) -> Bookmark:
+    return replace(_bookmark(**fields), document_id=None, map_id=map_id)
+
+
+def test_a_player_sees_only_bookmarks_of_maps_they_see() -> None:
+    shown = _map(DocumentVisibility.ROOM)
+    master_only = _map(DocumentVisibility.MASTER)
+    private = _map(DocumentVisibility.PRIVATE)
+    selective = _map(DocumentVisibility.SELECTIVE)
+    granted = _map(DocumentVisibility.SELECTIVE)
+    foreign = _map(DocumentVisibility.ROOM, room_id=uuid.uuid4())
+    mention = _map(DocumentVisibility.ROOM, source_document_id=uuid.uuid4())
+    maps = {m.id: m for m in (shown, master_only, private, selective, granted, foreign, mention)}
+    document = _document(DocumentVisibility.ROOM)
+    bookmarks = [
+        _bookmark(document.id),
+        *(_map_bookmark(m) for m in maps),
+        _map_bookmark(uuid.uuid4()),
+    ]
+    grants = {selective.id: [OTHER_PLAYER], granted.id: [PLAYER]}
+
+    seen = visible_bookmarks(
+        bookmarks, {document.id: document}, {}, {}, PLAYER, RoomRole.PLAYER, maps, grants
+    )
+
+    assert [(b.document_id, b.map_id) for b in seen] == [
+        (document.id, None),
+        (None, shown.id),
+        (None, granted.id),
+    ]
+    # The Master sees every map of the Room, never another Room's or a mention map.
+    by_master = visible_bookmarks(bookmarks, {}, {}, {}, MASTER, RoomRole.MASTER, maps, grants)
+    assert {b.map_id for b in by_master} == {
+        shown.id,
+        master_only.id,
+        private.id,
+        selective.id,
+        granted.id,
+    }
+    # Without the maps read, a map's bookmark counts as hidden.
+    assert visible_bookmarks(bookmarks[1:], {}, {}, {}, MASTER, RoomRole.MASTER) == []
+
+
+def test_a_map_spotlight_is_never_new() -> None:
+    assert not is_new(_map_bookmark(uuid.uuid4(), spotlight=True, spotlighted_at=T0), None)
+
+
+def test_target_of_a_bookmark() -> None:
+    map_id = uuid.uuid4()
+    document = _bookmark()
+    assert target_of(document) == Target(document_id=document.document_id)
+    assert target_of(_map_bookmark(map_id)) == Target(map_id=map_id)
+
+
+def test_map_spotlight_audit_entry_names_who_what_and_for_whom() -> None:
+    map_id = uuid.uuid4()
+    entry = map_spotlight_audit_entry(ROOM, MASTER, map_id, [PLAYER])
+
+    assert (entry.room_id, entry.actor_user_id, entry.target_user_id) == (ROOM, MASTER, None)
+    assert entry.action == MAP_SPOTLIGHT_ACTION == "map_spotlighted"
+    assert entry.details == {"map_id": str(map_id), "user_ids": [str(PLAYER)]}
