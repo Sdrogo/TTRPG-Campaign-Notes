@@ -7,7 +7,7 @@ import { boardWrites, shownModule, toSessionZero, viewOf, type RawSessionZero } 
 import type { Member } from '../../../types/member';
 import { rawSessionZero } from '../../fixtures';
 import { renderWithProviders } from '../../utils';
-import { members, renderBoard } from './harness';
+import { members, mockPhone, renderBoard } from './harness';
 
 vi.mock('@mantine/notifications', async (original) => {
   const actual = await original<typeof import('@mantine/notifications')>();
@@ -131,7 +131,7 @@ describe('PollBoard', () => {
     expect(screen.getByRole('checkbox', { name: 'Lun' })).toBeEnabled();
   });
 
-  // Decision 5: the tally, the names on hover, and everyone having voted.
+  // Decision 5: the tally, the names on hover; ticket #476: who voted in the table strip.
   it('shows the tally, who voted what, and when everyone has voted', async () => {
     const options = [
       option('o-1', 'D&D', { count: 2, voters: ['user-2', 'user-3'] }),
@@ -142,31 +142,83 @@ describe('PollBoard', () => {
       { can_manage: true },
     );
     expect(screen.getByText('2 voti')).toBeInTheDocument();
-    expect(screen.getByText('Hanno votato tutti')).toBeInTheDocument();
-    expect(screen.queryByText(/Mancano/)).not.toBeInTheDocument();
+    expect(screen.getByText('Hanno votato: 2 su 2')).toBeInTheDocument();
     await user.hover(screen.getByText('2 voti'));
     expect(await screen.findByText('Bianca, Carlo')).toBeInTheDocument();
     await user.hover(screen.getByText('0 voti'));
     expect(await screen.findByText('Nessun voto')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Dettagli' }));
+    const details = document.querySelector('.sz-strip-details') as HTMLElement;
+    expect(within(details).getAllByText('Ha votato')).toHaveLength(2);
+    // The Master is in the strip only when the poll lets them vote.
+    expect(within(details).queryByText('Mara')).not.toBeInTheDocument();
   });
 
-  it('lists who has not voted yet, and keeps counts without names', () => {
+  // AC3, AC10: who hasn't voted is a click away for whoever sees names; an anonymous poll shows only the count.
+  it('lists who has not voted yet, and keeps counts without names', async () => {
+    const named = renderPolls([poll({ master_votes: true, voter_count: 2, electorate: 3, not_voted: ['user-3'] })], {
+      can_manage: true,
+    });
+    await named.user.click(screen.getByRole('button', { name: 'Dettagli' }));
+    const row = (name: string) => screen.getByText(name).closest('.sz-strip-detail') as HTMLElement;
+    expect(within(row('Carlo')).getByText('Non ancora')).toBeInTheDocument();
+    expect(within(row('Mara')).getByText('Ha votato')).toBeInTheDocument();
+    document.body.innerHTML = '';
+
     const options = [option('o-1', 'D&D', { count: 1, voters: null }), option('o-2', 'PbtA', { count: 0, voters: null })];
     renderPolls([poll({ options, voter_count: 1, not_voted: ['user-3'], voters_visible: 'nobody' })], {
       can_manage: true,
     });
-    expect(screen.getByText('Mancano: Carlo')).toBeInTheDocument();
-    expect(screen.getByText('Anonimo')).toBeInTheDocument();
+    const strip = document.querySelector('.sz-strip') as HTMLElement;
+    expect(within(strip).getByText('Anonimo')).toBeInTheDocument();
+    expect(within(strip).getByText('Hanno votato: 1 su 2')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Dettagli' })).not.toBeInTheDocument();
+    expect(strip.querySelector('.sz-strip-avatar')).toBeNull();
     expect(screen.getByText('1 voto')).not.toHaveAttribute('tabindex');
+  });
+
+  // AC10: a Player who may not see the names gets the count and nothing else.
+  it('shows a Player only the count when the names are the Master\'s', () => {
+    renderPolls([poll({ voter_count: 1, not_voted: null })]);
+    const strip = document.querySelector('.sz-strip') as HTMLElement;
+    expect(within(strip).getByText('Hanno votato: 1 su 2')).toBeInTheDocument();
+    expect(within(strip).queryByText('Anonimo')).not.toBeInTheDocument();
+    expect(strip.querySelector('.sz-strip-avatar')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Dettagli' })).not.toBeInTheDocument();
+    expect(screen.getByText('Nomi visti solo dal Master')).toBeInTheDocument();
   });
 
   // Q5: a secret poll's tally stays hidden from a Player until revealed.
   it('keeps a secret tally hidden from a Player', () => {
     const options = [option('o-1', 'D&D', { count: null, voters: null }), option('o-2', 'PbtA', { count: null, voters: null })];
     renderPolls([poll({ results: 'hidden', tally_visible: false, options })]);
-    expect(screen.getByText('Voto segreto')).toBeInTheDocument();
+    expect(screen.getByText('Risultati segreti fino alla rivelazione')).toBeInTheDocument();
     expect(screen.getByText('Risultati segreti finché il Master non li rivela.')).toBeInTheDocument();
     expect(screen.queryByText(/voti?$/)).not.toBeInTheDocument();
+  });
+
+  // Ticket #476 AC4: the settings in one line of words, never more than two badges.
+  it('says the poll\'s settings in words, with at most two badges', () => {
+    const options = [option('o-1', 'Lun'), option('o-2', 'Mar'), option('o-3', 'Mer')];
+    renderPolls([poll({ max_choices: 2, results: 'hidden', voters_visible: 'nobody', options })]);
+    const card = document.querySelector('.sz-poll') as HTMLElement;
+    const rules = within(card).getByRole('list', { name: 'Regole del sondaggio' });
+    expect(within(rules).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      '2 voti a testa',
+      'Risultati segreti fino alla rivelazione',
+      'Anonimo',
+    ]);
+    expect([...card.querySelectorAll('.mantine-Badge-root')].map((badge) => badge.textContent)).toEqual([
+      'Aperto',
+      '2 voti rimasti',
+    ]);
+    document.body.innerHTML = '';
+    renderPolls([poll({ voters_visible: 'everyone', closed: true, can_vote: false })]);
+    expect(screen.getByText('Un voto a testa')).toBeInTheDocument();
+    expect(screen.getByText('Risultati in diretta')).toBeInTheDocument();
+    expect(screen.getByText('Voti nominativi')).toBeInTheDocument();
+    expect([...document.querySelectorAll('.mantine-Badge-root')].map((badge) => badge.textContent)).toEqual(['Chiuso']);
   });
 
   // Decisions 5 and 6: the Master reveals, hides, closes and reopens.
@@ -213,12 +265,12 @@ describe('PollBoard', () => {
     ];
     const { act, user } = renderPolls([poll({ options, voter_count: 4, has_votes: true })]);
     const cards = document.querySelectorAll<HTMLElement>('.sz-poll-card');
-    expect(screen.getByText('Hotel').tagName).toBe('STRONG');
+    // Both faces hold the description (ticket #476 v2); the front comes first.
+    expect(screen.getAllByText('Hotel')[0].tagName).toBe('STRONG');
     await user.click(screen.getByRole('link', { name: 'mappa' }));
     expect(act).not.toHaveBeenCalled();
-    await user.click(screen.getByText(/Scenario d'apertura/));
+    await user.click(screen.getAllByText(/Scenario d'apertura/)[0]);
     expect(act).toHaveBeenLastCalledWith(boardWrites.vote('p-1', ['o-1']));
-    // The front face's title (the back holds the same title, hidden).
     await user.click(screen.getAllByText('Budōkan')[0]);
     expect(act).toHaveBeenLastCalledWith(boardWrites.vote('p-1', ['o-2']));
     document.body.innerHTML = '';
@@ -230,6 +282,41 @@ describe('PollBoard', () => {
     expect(cards[1].style.getPropertyValue('--share')).toBe('25%');
     expect(cards[0]).toHaveAttribute('data-tally');
     expect(cards[0]).not.toHaveAttribute('data-flipped');
+  });
+
+  // Ticket #476 v2: the turned card keeps the description and shows the votes and who gave them.
+  it('keeps the details and the voters on the results side, the first five and "+N"', () => {
+    const crowd: Member[] = Array.from({ length: 7 }, (_, index) => ({
+      ...members[0],
+      userId: `voter-${index}`,
+      displayName: `Voter ${index}`,
+    }));
+    const options = [
+      option('o-1', 'Shibuya', {
+        description: 'Neon e folla',
+        count: 7,
+        voters: crowd.map((member) => member.userId),
+        winner: true,
+      }),
+      option('o-2', 'Odaiba', { count: 0, voters: [] }),
+    ];
+    renderBoard(<PollBoard />, {
+      board: pollBoard([poll({ closed: true, can_vote: false, options, voter_count: 7, electorate: 7, not_voted: [] })]),
+      roomMembers: [...roomMembers, ...crowd],
+    });
+    const back = document.querySelectorAll('.sz-poll-back')[0] as HTMLElement;
+    expect(within(back).getByText('Neon e folla')).toBeInTheDocument();
+    expect(within(back).getByText('7 voti')).toBeInTheDocument();
+    expect(within(back).getByText('Voter 0, Voter 1, Voter 2, Voter 3, Voter 4 +2')).toBeInTheDocument();
+    expect(within(document.querySelectorAll('.sz-poll-back')[1] as HTMLElement).getByText('Nessun voto')).toBeInTheDocument();
+  });
+
+  it('shows no voters on the results side when the names are hidden from the viewer', () => {
+    const options = [option('o-1', 'Shibuya', { count: 2, voters: null, winner: true }), option('o-2', 'Odaiba', { count: 1, voters: null })];
+    renderPolls([poll({ closed: true, can_vote: false, options, voter_count: 3, electorate: 3 })]);
+    const back = document.querySelectorAll('.sz-poll-back')[0] as HTMLElement;
+    expect(within(back).getByText('2 voti')).toBeInTheDocument();
+    expect(back.querySelector('.sz-voters')).toBeNull();
   });
 
   // Spec 54 Decisions 6-8: a revealed poll's cards turn over to title and share; the winner glows.
@@ -313,12 +400,17 @@ describe('Edit polls', () => {
     await rendered.user.click(screen.getByRole('button', { name: 'Modifica sondaggi' }));
     return { ...rendered, dialog: await screen.findByRole('dialog', { name: 'Modifica sondaggi' }) };
   }
+  /** The folded row of the poll whose question starts the row's name. */
+  const rowToggle = (dialog: HTMLElement, number: number, question: string) =>
+    within(dialog).getByRole('button', { name: new RegExp(`^${number} ${question}`) });
 
   // Decision 2: a new poll with its choices and settings, saved together.
   it('writes a new poll with its settings', async () => {
     const { act, user, dialog } = await openEditor();
     const save = within(dialog).getByRole('button', { name: 'Salva' });
     await user.click(within(dialog).getByRole('button', { name: 'Aggiungi sondaggio' }));
+    // The new poll's row opens on its own.
+    expect(within(dialog).getByRole('button', { name: /^1 Sondaggio 1/ })).toHaveAttribute('aria-expanded', 'true');
     expect(save).toBeDisabled();
     expect(within(dialog).getByText('Ogni sondaggio ha bisogno della domanda e di tutte le scelte.')).toBeInTheDocument();
     await user.type(within(dialog).getByRole('textbox', { name: 'Domanda' }), 'Quando giochiamo?');
@@ -334,7 +426,12 @@ describe('Edit polls', () => {
     await user.type(within(dialog).getByRole('textbox', { name: 'Scelta 2' }), 'Mar');
     await user.click(within(dialog).getByRole('button', { name: 'Aggiungi scelta' }));
     await user.type(within(dialog).getByRole('textbox', { name: 'Scelta 3' }), 'Mer');
+    expect(rowToggle(dialog, 1, 'Quando giochiamo\\?')).toHaveTextContent('3 scelte');
 
+    // The voting rules have their own fold, with their summary in its header.
+    const rules = within(dialog).getByRole('button', { name: /Regole del voto/ });
+    expect(rules).toHaveTextContent('Un voto a testa · Risultati in diretta · Nomi visti solo dal Master');
+    await user.click(rules);
     const votes = within(dialog).getByRole('textbox', { name: 'Voti a testa' });
     await user.clear(votes);
     await user.type(votes, '3');
@@ -345,6 +442,7 @@ describe('Edit polls', () => {
     await user.click(await screen.findByRole('option', { name: 'Segreti fino alla rivelazione' }));
     await user.click(within(dialog).getByRole('button', { name: 'Rimuovi la scelta 3' }));
     expect(votes).toHaveValue('2');
+    expect(rules).toHaveTextContent('2 voti a testa · Risultati segreti fino alla rivelazione · Voti nominativi');
 
     await user.click(save);
     expect(act).toHaveBeenLastCalledWith(
@@ -374,18 +472,27 @@ describe('Edit polls', () => {
       poll({ has_votes: true, hint: 'Uno solo' }),
       poll({ id: 'p-2', body: 'Che tono?', options: [option('o-3', 'Cupo'), option('o-4', 'Leggero')] }),
     ]);
+    // Every row starts folded; one opens at a time.
+    expect(within(dialog).queryByRole('textbox', { name: 'Domanda' })).not.toBeInTheDocument();
+    await user.click(rowToggle(dialog, 1, 'Quale sistema\\?'));
+    await user.click(within(dialog).getByRole('button', { name: /Regole del voto/ }));
     expect(within(dialog).getByText('Questo sondaggio ha già dei voti: le impostazioni sono bloccate.')).toBeInTheDocument();
-    expect(within(dialog).getAllByRole('textbox', { name: 'Voti a testa' })[0]).toBeDisabled();
+    expect(within(dialog).getByRole('textbox', { name: 'Voti a testa' })).toBeDisabled();
+    expect(within(dialog).getByRole('switch', { name: 'Vota anche il Master' })).toBeDisabled();
     expect(within(dialog).getAllByRole('button', { name: /Rimuovi la scelta/ })[0]).toBeDisabled();
 
     await user.click(within(dialog).getAllByRole('button', { name: 'Sposta giù' })[0]);
-    expect(within(dialog).getAllByRole('textbox', { name: 'Domanda' })[0]).toHaveValue('Che tono?');
+    expect(rowToggle(dialog, 1, 'Che tono\\?')).toBeInTheDocument();
+    expect(rowToggle(dialog, 2, 'Quale sistema\\?')).toHaveAttribute('aria-expanded', 'true');
     await user.click(within(dialog).getAllByRole('button', { name: 'Sposta su' })[1]);
-    expect(within(dialog).getAllByRole('textbox', { name: 'Domanda' })[0]).toHaveValue('Quale sistema?');
-    await user.type(within(dialog).getAllByRole('textbox', { name: 'Domanda' })[1], '!');
-    expect(within(dialog).getAllByRole('textbox', { name: 'Domanda' })[0]).toHaveValue('Quale sistema?');
-    await user.click(within(dialog).getAllByRole('button', { name: 'Rimuovi' })[1]);
-    const votes = within(dialog).getByRole('textbox', { name: 'Voti a testa' });
+    expect(rowToggle(dialog, 1, 'Quale sistema\\?')).toBeInTheDocument();
+
+    await user.click(rowToggle(dialog, 2, 'Che tono\\?'));
+    expect(rowToggle(dialog, 1, 'Quale sistema\\?')).toHaveAttribute('aria-expanded', 'false');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Domanda' }), '!');
+    expect(rowToggle(dialog, 2, 'Che tono\\?!')).toBeInTheDocument();
+    expect(rowToggle(dialog, 1, 'Quale sistema\\? ')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Rimuovi il sondaggio' }));
     await user.click(within(dialog).getByRole('button', { name: 'Salva' }));
     expect(act).toHaveBeenLastCalledWith(
       boardWrites.setPolls('m-poll', [
@@ -405,11 +512,29 @@ describe('Edit polls', () => {
       ]),
       expect.any(Function),
     );
-    expect(votes).toBeDisabled();
+  });
+
+  // Design 06: on a phone Move up / Move down live inside the open row.
+  it('moves a poll from inside its open row on a phone', async () => {
+    const restore = mockPhone();
+    try {
+      const { user, dialog } = await openEditor([poll(), poll({ id: 'p-2', body: 'Che tono?' })]);
+      expect(within(dialog).queryByRole('button', { name: 'Sposta giù' })).not.toBeInTheDocument();
+      await user.click(rowToggle(dialog, 1, 'Quale sistema\\?'));
+      await user.click(within(dialog).getByRole('button', { name: 'Sposta giù' }));
+      expect(rowToggle(dialog, 2, 'Quale sistema\\?')).toHaveAttribute('aria-expanded', 'true');
+      // A second click on the open row folds it again.
+      await user.click(rowToggle(dialog, 2, 'Quale sistema\\?'));
+      expect(within(dialog).queryByRole('textbox', { name: 'Domanda' })).not.toBeInTheDocument();
+    } finally {
+      restore();
+    }
   });
 
   it('treats an emptied votes-per-person field as 1', async () => {
     const { act, user, dialog } = await openEditor([poll()]);
+    await user.click(rowToggle(dialog, 1, 'Quale sistema\\?'));
+    await user.click(within(dialog).getByRole('button', { name: /Regole del voto/ }));
     await user.clear(within(dialog).getByRole('textbox', { name: 'Voti a testa' }));
     await user.click(within(dialog).getByRole('button', { name: 'Salva' }));
     const [write] = act.mock.lastCall as [{ json: { polls: { max_choices: number }[] } }];
@@ -418,12 +543,13 @@ describe('Edit polls', () => {
 
   it('caps polls and choices', async () => {
     const many = Array.from({ length: 20 }, (_, index) => option(`o-${index}`, `Scelta ${index}`));
-    const { dialog } = await openEditor([
+    const { user, dialog } = await openEditor([
       poll({ options: many }),
       ...Array.from({ length: 9 }, (_, index) => poll({ id: `p-${index + 2}` })),
     ]);
     expect(within(dialog).getByRole('button', { name: 'Aggiungi sondaggio' })).toBeDisabled();
-    expect(within(dialog).getAllByRole('button', { name: 'Aggiungi scelta' })[0]).toBeDisabled();
+    await user.click(rowToggle(dialog, 1, 'Quale sistema\\?'));
+    expect(within(dialog).getByRole('button', { name: 'Aggiungi scelta' })).toBeDisabled();
   }, 20_000);
 
   it('flags a poll outside 2 to 20 choices', async () => {
@@ -439,6 +565,7 @@ describe('Edit polls', () => {
 
     await user.click(screen.getByRole('button', { name: 'Modifica sondaggi' }));
     const again = await screen.findByRole('dialog', { name: 'Modifica sondaggi' });
+    await user.click(rowToggle(again, 1, 'Quale sistema\\?'));
     await user.type(within(again).getByRole('textbox', { name: 'Domanda' }), '!');
     await user.click(within(again).getByRole('button', { name: 'Annulla' }));
     expect(within(again).getByText(/modifiche non salvate/i)).toBeInTheDocument();

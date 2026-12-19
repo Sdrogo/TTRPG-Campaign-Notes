@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ActionIcon, Badge, Box, Button, Collapse, Group, Loader, Stack, Text } from '@mantine/core';
+import { ActionIcon, Badge, Box, Button, Collapse, Group, Skeleton, Stack, Text } from '@mantine/core';
 import { CaretDownIcon, CaretRightIcon, EyeIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { BlockHeading } from './BlockHeading';
@@ -9,6 +9,7 @@ import { DdiBoard } from '../sessionZero/DdiModule';
 import { PollBoard } from '../sessionZero/PollModule';
 import { QuestionsBoard } from '../sessionZero/QuestionsModule';
 import { BoardContext, type BoardContextValue } from '../sessionZero/boardContext';
+import { InToolBlockContext } from '../sessionZero/stepContext';
 import { useSetToolVisible, useToolWrite, type SectionTool } from '../../hooks/useLanding';
 import { useMembers } from '../../hooks/useMembers';
 import { useTags } from '../../hooks/useTags';
@@ -38,7 +39,8 @@ interface ToolBlockProps {
  * A tool block (spec 60 Decisions 1-4): a Session 0 step of the Section's
  * own, drawn inline with the Session 0 page's step components and written
  * through its routes. For the Master a hidden tool shows "Bozza" and a
- * one-click "Mostra ai giocatori"; the Players see it once shown.
+ * one-click "Mostra ai giocatori"; the Players see it once shown. Inside
+ * the block the step drops its own title for the block's heading (ticket #476).
  */
 export function ToolBlock({ roomId, sectionId, block, heading, tool, revision, loading, isMaster, bar }: ToolBlockProps) {
   const { t } = useTranslation();
@@ -75,7 +77,17 @@ export function ToolBlock({ roomId, sectionId, block, heading, tool, revision, l
 
   let body: ReactNode;
   if (!tool) {
-    body = loading ? <Loader size="sm" color="accent" /> : <Text c="red" size="sm">{t('roomLanding.tool.loadError')}</Text>;
+    // The shape of the strip and the cards while the step loads (ticket #476, design 08).
+    body = loading ? (
+      <Stack gap="sm" aria-busy="true" className="sz-step-loading">
+        <Skeleton height={48} radius="md" />
+        <Skeleton height={120} radius="md" />
+      </Stack>
+    ) : (
+      <Text c="red" size="sm">
+        {t('roomLanding.tool.loadError')}
+      </Text>
+    );
   } else {
     const board = toolBoard(tool.module, revision, isMaster);
     const module = board.modules[0];
@@ -91,17 +103,19 @@ export function ToolBlock({ roomId, sectionId, block, heading, tool, revision, l
     };
     body = (
       <BoardContext.Provider value={context}>
-        <BoardDnd>
-          {module.kind === 'poll' ? (
-            <PollBoard />
-          ) : module.kind === 'questions' ? (
-            <QuestionsBoard roomId={roomId} tags={tags.data ?? []} />
-          ) : module.kind === 'ddi' ? (
-            <DdiBoard roomId={roomId} />
-          ) : (
-            <RetroBoard />
-          )}
-        </BoardDnd>
+        <InToolBlockContext.Provider value>
+          <BoardDnd>
+            {module.kind === 'poll' ? (
+              <PollBoard />
+            ) : module.kind === 'questions' ? (
+              <QuestionsBoard roomId={roomId} tags={tags.data ?? []} />
+            ) : module.kind === 'ddi' ? (
+              <DdiBoard roomId={roomId} />
+            ) : (
+              <RetroBoard />
+            )}
+          </BoardDnd>
+        </InToolBlockContext.Provider>
       </BoardContext.Provider>
     );
   }

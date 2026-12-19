@@ -58,6 +58,9 @@ describe('ToolBlock (spec 60)', () => {
     show();
     expect(screen.getByText('Bozza')).toBeInTheDocument();
     expect(screen.getByText('Quale sistema?')).toBeInTheDocument();
+    // Ticket #476: the block's heading names the step, so the step drops its own title and keeps its actions.
+    expect(screen.queryByRole('heading', { level: 2, name: 'Sondaggi' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Modifica sondaggi' })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Mostra ai giocatori' }));
 
@@ -90,11 +93,12 @@ describe('ToolBlock (spec 60)', () => {
     questions.unmount();
     show({ tool: tool('ddi', { ddi: rawDdiStep() as never }), block: toolBlock({ tool_kind: 'ddi' }) });
     expect(screen.getByRole('region', { name: 'DDI' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2, name: "Dichiarazione d'Intenti" })).not.toBeInTheDocument();
   });
 
   it('waits for its tool, says when it failed, and is left out for a Player who can\'t see it', () => {
     const { unmount } = show({ tool: undefined, loading: true });
-    expect(document.querySelector('.mantine-Loader-root')).not.toBeNull();
+    expect(document.querySelector('.sz-step-loading')).not.toBeNull();
     unmount();
     const failed = show({ tool: undefined });
     expect(screen.getByText('Impossibile caricare lo strumento.')).toBeInTheDocument();

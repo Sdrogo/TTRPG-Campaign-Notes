@@ -416,14 +416,41 @@ function viewerPoll(viewer: Viewer, poll: Record<string, unknown>, options: Demo
   return { ...poll, my_option_ids: options.filter((option) => option.voters.includes(viewer.id)).map((option) => option.id) };
 }
 
+/** A Player's own rows of a list the Master reads whole, marked as theirs. */
+function ownRows<T extends { user_id: string }>(viewer: Viewer, rows: T[]): (T & { mine: boolean })[] {
+  return rows.filter((row) => row.user_id === viewer.id).map((row) => ({ ...row, mine: true }));
+}
+
+/**
+ * The sample Questions step as the viewer reads it (ticket #476): the Master
+ * every answer; a Player only their own, since the answers aren't revealed
+ * (spec 47 Decision 10), and "Create my Document" until they have one.
+ */
+function viewerQuestions(viewer: Viewer, questions: DemoData['sessionZero']['questions']) {
+  if (viewer.isMaster) return questions;
+  const answers = ownRows(viewer, questions.answers);
+  const documents = ownRows(viewer, questions.documents);
+  return { ...questions, answers, documents, can_create: answers.length > 0 && documents.length === 0, creatable: 0 };
+}
+
+/** The sample DDI step as the viewer reads it: a Player gets only their own acceptance (spec 47 Decision 8). */
+function viewerDdi(viewer: Viewer, ddi: DemoData['sessionZero']['ddi']) {
+  if (viewer.isMaster) return ddi;
+  const acceptances = ownRows(viewer, ddi.acceptances);
+  return { ...ddi, acceptances, can_accept: acceptances.length === 0 };
+}
+
 /** `GET .../session-zero`: the sample Session 0, already played; every write is refused. */
 function sessionZero(viewer: Viewer) {
   const sample = viewer.data.sessionZero;
-  const modules = sample.modules.map((module) =>
-    module.polls
-      ? { ...module, polls: (module.polls as Record<string, unknown>[]).map((poll) => viewerPoll(viewer, poll, sample.poll.options)) }
-      : module,
-  );
+  const modules = sample.modules.map((module) => {
+    if (module.polls) {
+      return { ...module, polls: (module.polls as Record<string, unknown>[]).map((poll) => viewerPoll(viewer, poll, sample.poll.options)) };
+    }
+    if (module.questions) return { ...module, questions: viewerQuestions(viewer, sample.questions) };
+    if (module.ddi) return { ...module, ddi: viewerDdi(viewer, sample.ddi) };
+    return module;
+  });
   return {
     started: true,
     revision: 1,

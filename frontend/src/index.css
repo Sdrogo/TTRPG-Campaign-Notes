@@ -1993,6 +1993,10 @@ html body[data-scroll-locked] {
   grid-area: 1 / 1;
   position: relative;
   min-width: 0;
+  min-height: 52px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   padding: 12px 14px 12px 20px;
   border: 1px solid var(--border-default);
   border-radius: var(--mantine-radius-md);
@@ -2042,7 +2046,7 @@ html body[data-scroll-locked] {
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
-/* The description folds away as the card turns, so the back is only as tall as its title. */
+/* Ticket #476 v2: the description stays on both faces, so the results keep each choice's details. */
 .sz-poll-description {
   display: grid;
   grid-template-rows: 1fr;
@@ -2053,9 +2057,6 @@ html body[data-scroll-locked] {
 }
 .sz-poll-card[data-flipped] .sz-poll-card-inner {
   transform: rotateY(180deg);
-}
-.sz-poll-card[data-flipped] .sz-poll-description {
-  grid-template-rows: 0fr;
 }
 .sz-poll-card[data-flipped] .sz-poll-front,
 .sz-poll-card:not([data-flipped]) .sz-poll-back {
@@ -2731,4 +2732,209 @@ html body[data-scroll-locked] {
 .spotlight-group-name {
   color: var(--accent-spotlight);
   font-weight: 600;
+}
+
+/* Ticket #476: the frame the Questions, DDI and Poll steps share (design 01). */
+.sz-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+}
+.sz-settings {
+  background: var(--bg-raised);
+}
+.sz-setting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+  padding-block: 10px;
+}
+.sz-setting-row + .sz-setting-row {
+  border-top: 1px solid var(--border-default);
+}
+.sz-step-empty {
+  border: 1px dashed var(--border-default);
+  background: transparent;
+}
+
+/* The table strip: avatars ringed by their state, "N su M", a meter, "Details". */
+.sz-strip {
+  container-type: inline-size;
+  border: 1px solid var(--border-default);
+  border-radius: var(--mantine-radius-md);
+  background: var(--bg-surface);
+}
+.sz-strip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 12px;
+}
+.sz-strip.sz-strip-empty {
+  padding: 8px 12px;
+  color: var(--text-muted);
+}
+.sz-strip-meter {
+  flex: 0 1 220px;
+  min-width: 80px;
+}
+.sz-strip-toggle {
+  margin-left: auto;
+}
+/* The rule is about the column the strip sits in (a Section's), not the screen. */
+@container (max-width: 480px) {
+  .sz-strip-meter {
+    display: none;
+  }
+}
+.sz-strip-details {
+  border-top: 1px solid var(--border-default);
+}
+.sz-strip-detail {
+  padding: 8px 12px;
+}
+.sz-strip-detail + .sz-strip-detail {
+  border-top: 1px solid var(--border-default);
+}
+.sz-strip-avatar {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--border-default);
+}
+.sz-strip-avatar[data-state='done'] {
+  box-shadow: 0 0 0 2px var(--state-success);
+}
+.sz-strip-avatar[data-state='partial'] {
+  box-shadow: none;
+  outline: 2px dashed var(--state-success);
+}
+.sz-strip-avatar[data-state='again'] {
+  box-shadow: 0 0 0 2px var(--state-warning);
+}
+.sz-strip-avatar[data-state='pending'] {
+  opacity: 0.5;
+}
+.sz-strip-mark {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  color: var(--bg-base);
+  background: var(--state-success);
+}
+.sz-strip-avatar[data-state='again'] .sz-strip-mark {
+  background: var(--state-warning);
+}
+
+/* The box with the viewer's last action; green once done. */
+.sz-step-finish {
+  background: var(--bg-raised);
+}
+.sz-step-finish[data-done] {
+  border-color: color-mix(in srgb, var(--state-success) 55%, var(--border-default));
+  background: color-mix(in srgb, var(--state-success) 10%, var(--bg-raised));
+}
+.sz-finish-status {
+  margin-top: 4px;
+}
+.sz-save-state {
+  color: var(--text-muted);
+}
+.sz-save-state[data-saved] {
+  color: var(--state-success);
+}
+
+/* Questions. */
+.sz-readers {
+  padding: 2px 8px;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--bg-raised);
+  color: var(--text-muted);
+}
+.sz-question-line {
+  padding-block: 8px;
+}
+.sz-question-line + .sz-question-line {
+  border-top: 1px solid var(--border-default);
+}
+.sz-q-number {
+  margin-right: 8px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+}
+.sz-q-where,
+.sz-q-hint {
+  display: block;
+}
+.sz-private-toggle {
+  align-self: flex-start;
+}
+
+/* Polls. */
+.sz-poll-rules {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sz-poll-actions {
+  padding-top: var(--mantine-spacing-xs);
+  border-top: 1px solid var(--border-default);
+}
+.sz-ddi-document {
+  max-width: 48rem;
+}
+
+/* Editors: one folded row per question or poll, the open one in the accent. */
+.sz-editor-row[data-open] {
+  border-color: var(--accent-primary);
+}
+.sz-editor-toggle {
+  flex: 1;
+  min-width: 0;
+  padding-block: 6px;
+  border-radius: var(--mantine-radius-sm);
+}
+.sz-editor-rules .sz-editor-toggle {
+  display: block;
+  width: 100%;
+}
+
+/* A phone: no sideways scroll, the last action in a bar at the bottom (variant A). */
+@media (max-width: 48em) {
+  .sz-hide-phone {
+    display: none;
+  }
+  .sz-setting-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sz-step-finish {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    box-shadow: 0 -6px 16px color-mix(in srgb, var(--bg-base) 80%, transparent);
+  }
+  .sz-step-finish:has(.sz-finish-action) .sz-finish-text {
+    display: none;
+  }
+  .sz-step-finish:has(.sz-finish-action) .sz-finish-status {
+    margin-top: 0;
+  }
+}
+/* AC9: on a touch screen every button of a step and its editors is at least 44px tall. */
+@media (pointer: coarse) {
+  .sz-step .mantine-Button-root,
+  .sz-editor-modal .mantine-Button-root,
+  .sz-editor-toggle {
+    min-height: 44px;
+  }
 }

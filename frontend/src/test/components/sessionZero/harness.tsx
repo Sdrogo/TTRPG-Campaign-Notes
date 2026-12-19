@@ -22,6 +22,27 @@ export const members: Member[] = [
   },
 ];
 
+/**
+ * Makes `useMediaQuery('(max-width: 48em)')` match, as on a phone, until the
+ * returned function restores `matchMedia`.
+ */
+export function mockPhone(): () => void {
+  const spy = vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query: string) =>
+      ({
+        matches: query.includes('max-width: 48em'),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }) as MediaQueryList,
+  );
+  return () => spy.mockRestore();
+}
+
 /** A column in the page's model, from `rawPostItColumn`'s overrides. */
 export function column(overrides: Record<string, unknown> = {}): PostItColumn {
   return toSessionZero(rawSessionZero({ retro: [rawPostItColumn(overrides)] }) as RawSessionZero).retro[0];

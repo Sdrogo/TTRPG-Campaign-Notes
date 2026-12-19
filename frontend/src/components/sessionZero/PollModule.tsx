@@ -10,16 +10,32 @@ import {
   Paper,
   Radio,
   Select,
+  SimpleGrid,
   Stack,
   Switch,
   Text,
   TextInput,
-  Title,
   Tooltip,
+  UnstyledButton,
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
-import { ArrowDownIcon, ArrowUpIcon, CheckCircleIcon, PlusIcon, TrashIcon, TrophyIcon } from '@phosphor-icons/react';
+import {
+  CaretDownIcon,
+  CaretUpIcon,
+  CheckCircleIcon,
+  CheckSquareIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  LockSimpleIcon,
+  MaskHappyIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  TrashIcon,
+  TrophyIcon,
+  UsersIcon,
+  XIcon,
+} from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { LabeledActionIcon } from '../LabeledActionIcon';
 import { MarkdownText } from '../mentions/MarkdownText';
@@ -41,11 +57,14 @@ import {
 } from '../../lib/sessionZero';
 import type { Poll, PollResults, PollVotersVisible, SessionZeroModule } from '../../types/sessionZero';
 import { useBoard } from './boardContext';
+import { EditorFooter, EditorRow, MoveButtons } from './StepEditor';
+import { EmptyStep, StepFrame } from './StepFrame';
+import { TableStrip, VoterAvatars, type StripEntry } from './TableStrip';
 
 /**
- * A Poll step (spec 53): the Master's polls, one under the other. Each
- * shows how many have voted and, when the viewer may see it, the tally and
- * who voted what; a voter votes right here, saved on each change.
+ * A Poll step (spec 53, layout ticket #476): the Master's polls, one under
+ * the other. Each shows how many have voted and, when the viewer may see it,
+ * the tally and who voted what; a voter votes right here, saved on each change.
  */
 export function PollBoard() {
   const { t } = useTranslation();
@@ -58,21 +77,28 @@ export function PollBoard() {
   const editable = open && writable;
   return (
     <Box component="section" aria-label={t('sessionZero.modules.kinds.poll')} className="sz-polls" data-tour="poll">
-      <Stack gap="md">
-        <Group gap="md" align="center">
-          <Title order={2} fz="h3">
-            {t('sessionZero.polls.title')}
-          </Title>
-          {board.canManage && editable && (
-            <Button size="compact-sm" variant="default" ml="auto" onClick={() => setEditing(true)}>
+      <StepFrame
+        title={t('sessionZero.polls.title')}
+        actions={
+          board.canManage &&
+          editable && (
+            <Button
+              size="compact-sm"
+              variant="default"
+              leftSection={<PencilSimpleIcon size={14} aria-hidden="true" />}
+              onClick={() => setEditing(true)}
+            >
               {t('sessionZero.polls.edit')}
             </Button>
-          )}
-        </Group>
+          )
+        }
+      >
         {polls.length === 0 ? (
-          <Text size="sm" c="dimmed">
-            {board.canManage ? t('sessionZero.polls.noneMaster') : t('sessionZero.polls.nonePlayer')}
-          </Text>
+          board.canManage ? (
+            <EmptyStep title={t('sessionZero.polls.noneMaster')} />
+          ) : (
+            <EmptyStep title={t('sessionZero.polls.nonePlayer')} body={t('sessionZero.polls.nonePlayerBody')} />
+          )
         ) : (
           <div className="sz-polls-grid" data-count={polls.length}>
             {polls.map((poll) => (
@@ -80,7 +106,7 @@ export function PollBoard() {
             ))}
           </div>
         )}
-      </Stack>
+      </StepFrame>
       {editing && <PollsEditor module={module} polls={polls} onClose={() => setEditing(false)} />}
     </Box>
   );
@@ -114,10 +140,51 @@ function isComplete(poll: Poll): boolean {
 }
 
 /**
- * One poll: its settings at a glance, the choices as a column of cards (to
- * vote, with the tally on their left edge, spec 54), progress and the
- * Master's actions. Once the poll shows its results the cards turn over to
- * their title and share; "Show the options" turns them back for the viewer.
+ * A poll's settings said once, in plain words with an icon each (ticket #476
+ * AC4): votes per person, live or secret results, and who sees the names.
+ * Every viewer reads them, as they read the badges they replace.
+ */
+function PollRules({ poll }: { poll: Poll }) {
+  const { t } = useTranslation();
+  const results =
+    poll.results === 'live'
+      ? { icon: <EyeIcon size={14} aria-hidden="true" />, text: t('sessionZero.polls.rules.live') }
+      : poll.revealed
+        ? { icon: <EyeIcon size={14} aria-hidden="true" />, text: t('sessionZero.polls.rules.revealed') }
+        : { icon: <EyeSlashIcon size={14} aria-hidden="true" />, text: t('sessionZero.polls.rules.secret') };
+  const names = {
+    everyone: { icon: <UsersIcon size={14} aria-hidden="true" />, text: t('sessionZero.polls.rules.named') },
+    master: { icon: <UsersIcon size={14} aria-hidden="true" />, text: t('sessionZero.polls.rules.masterNames') },
+    nobody: { icon: <MaskHappyIcon size={14} aria-hidden="true" />, text: t('sessionZero.polls.rules.anonymous') },
+  }[poll.votersVisible];
+  const rules = [
+    {
+      icon: <CheckSquareIcon size={14} aria-hidden="true" />,
+      text: poll.maxChoices === 1 ? t('sessionZero.polls.rules.one') : t('sessionZero.polls.rules.many', { count: poll.maxChoices }),
+    },
+    results,
+    names,
+  ];
+  return (
+    <Group component="ul" gap="sm" className="sz-poll-rules" aria-label={t('sessionZero.polls.rulesLabel')}>
+      {rules.map((rule) => (
+        <Group component="li" key={rule.text} gap={4} wrap="nowrap">
+          {rule.icon}
+          <Text component="span" size="xs" c="dimmed">
+            {rule.text}
+          </Text>
+        </Group>
+      ))}
+    </Group>
+  );
+}
+
+/**
+ * One poll: at most two badges (open or closed, and the votes left), its
+ * rules in one line, the choices as a column of cards (to vote, with the
+ * tally on their left edge, spec 54), the actions and the table strip. Once
+ * the poll shows its results the cards turn over to their share and voters;
+ * "Show the options" turns them back for the viewer.
  */
 function PollCard({ poll, editable }: { poll: Poll; editable: boolean }) {
   const { t } = useTranslation();
@@ -127,7 +194,6 @@ function PollCard({ poll, editable }: { poll: Poll; editable: boolean }) {
   const vote = (optionIds: string[]) => act(boardWrites.vote(poll.id, optionIds));
   const toggle = (optionId: string, checked: boolean) =>
     vote(checked ? [...poll.myOptionIds, optionId] : poll.myOptionIds.filter((id) => id !== optionId));
-  const names = (ids: string[]) => ids.map((id) => displayNameFor(members, id)).join(', ');
   const results = pollShowsResults(poll) && poll.tallyVisible;
   // "Show the options" lasts until the poll's results state changes.
   const resultsKey = `${poll.closed}-${poll.revealed}`;
@@ -137,6 +203,22 @@ function PollCard({ poll, editable }: { poll: Poll; editable: boolean }) {
   const shares = pollShares(poll);
   const ready = useMounted();
   const single = poll.maxChoices === 1;
+  const master = board.canManage && editable;
+
+  // Who voted, from what the API sent: names only when `notVoted` comes (AC10).
+  const anonymous = poll.votersVisible === 'nobody';
+  const notVoted = poll.notVoted;
+  const entries: StripEntry[] | null =
+    anonymous || notVoted === null
+      ? null
+      : members
+          .filter((member) => member.role === 'player' || (member.role === 'master' && poll.masterVotes))
+          .map((member) =>
+            notVoted.includes(member.userId)
+              ? { userId: member.userId, state: 'pending', badge: t('sessionZero.polls.stateNotYet') }
+              : { userId: member.userId, state: 'done', badge: t('sessionZero.polls.stateVoted') },
+          );
+
   const cards = (
     <Stack gap="sm" className="sz-poll-cards" data-ready={ready || undefined}>
       {poll.options.map((option, index) => (
@@ -155,10 +237,20 @@ function PollCard({ poll, editable }: { poll: Poll; editable: boolean }) {
       ))}
     </Stack>
   );
+  const peek = results && (
+    <Button size="compact-sm" variant="subtle" color="gray" onClick={() => setPeekedAt(peeking ? null : resultsKey)}>
+      {peeking ? t('sessionZero.polls.showResults') : t('sessionZero.polls.showOptions')}
+    </Button>
+  );
+  const withdraw = voting && !flipped && poll.myOptionIds.length > 0 && (
+    <Button size="compact-sm" variant="subtle" color="gray" disabled={busy} onClick={() => vote([])}>
+      {t('sessionZero.polls.withdraw')}
+    </Button>
+  );
   return (
     <Paper withBorder radius="md" p="md" className="sz-poll">
       <Stack gap="sm">
-        <Group justify="space-between" align="flex-start" gap="xs">
+        <Group justify="space-between" align="flex-start" gap="xs" wrap="nowrap">
           <Box style={{ flex: 1, minWidth: 0 }}>
             <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
               {poll.body}
@@ -169,22 +261,10 @@ function PollCard({ poll, editable }: { poll: Poll; editable: boolean }) {
               </Text>
             )}
           </Box>
-          <Group gap={6}>
-            {poll.closed && (
-              <Badge variant="light" color="gray">
-                {t('sessionZero.polls.closed')}
-              </Badge>
-            )}
-            {poll.results === 'hidden' && (
-              <Badge variant="light" color="grape">
-                {poll.revealed ? t('sessionZero.polls.revealed') : t('sessionZero.polls.secret')}
-              </Badge>
-            )}
-            {poll.votersVisible === 'nobody' && (
-              <Badge variant="light" color="gray">
-                {t('sessionZero.polls.anonymous')}
-              </Badge>
-            )}
+          <Group gap={6} wrap="nowrap" style={{ flexShrink: 0 }}>
+            <Badge variant="light" color={poll.closed ? 'gray' : 'green'}>
+              {poll.closed ? t('sessionZero.polls.closed') : t('sessionZero.polls.open')}
+            </Badge>
             {voting && poll.maxChoices > 1 && (
               <Badge variant="filled" color={left > 0 ? 'blue' : 'gray'}>
                 {t('sessionZero.polls.votesLeft', { count: left })}
@@ -192,6 +272,7 @@ function PollCard({ poll, editable }: { poll: Poll; editable: boolean }) {
             )}
           </Group>
         </Group>
+        <PollRules poll={poll} />
 
         {/* Not keyed on `flipped`: a different wrapper would remount the cards and skip the flip. */}
         {voting && single ? (
@@ -204,76 +285,54 @@ function PollCard({ poll, editable }: { poll: Poll; editable: boolean }) {
           </Box>
         )}
 
-        <Group gap="xs">
-          {results && (
-            <Button
-              size="compact-xs"
-              variant="subtle"
-              color="gray"
-              w="fit-content"
-              onClick={() => setPeekedAt(peeking ? null : resultsKey)}
-            >
-              {peeking ? t('sessionZero.polls.showResults') : t('sessionZero.polls.showOptions')}
-            </Button>
-          )}
-          {voting && !flipped && poll.myOptionIds.length > 0 && (
-            <Button
-              size="compact-xs"
-              variant="subtle"
-              color="gray"
-              w="fit-content"
-              disabled={busy}
-              onClick={() => vote([])}
-            >
-              {t('sessionZero.polls.withdraw')}
-            </Button>
-          )}
-        </Group>
         {!poll.tallyVisible && (
-          <Text size="xs" c="dimmed">
-            {t('sessionZero.polls.secretHint')}
-          </Text>
+          <Group gap={4} wrap="nowrap">
+            <EyeSlashIcon size={14} aria-hidden="true" />
+            <Text size="xs" c="dimmed">
+              {t('sessionZero.polls.secretHint')}
+            </Text>
+          </Group>
         )}
 
-        <Group justify="space-between" gap="xs">
-          <Group gap="xs">
-            <Text size="sm" c="dimmed">
-              {t('sessionZero.polls.progress', { count: poll.voterCount, total: poll.electorate })}
-            </Text>
-            {isComplete(poll) && (
-              <Badge variant="light" color="green" leftSection={<CheckCircleIcon size={14} aria-hidden="true" />}>
-                {t('sessionZero.polls.everyoneVoted')}
-              </Badge>
-            )}
-          </Group>
-          {board.canManage && editable && (
+        {(peek || withdraw || master) && (
+          <Group justify="space-between" gap="xs" className="sz-poll-actions">
             <Group gap="xs">
-              {poll.results === 'hidden' && (
+              {peek}
+              {withdraw}
+            </Group>
+            {master && (
+              <Group gap="xs" ml="auto">
                 <Button
                   size="compact-sm"
                   variant="default"
                   disabled={busy}
-                  onClick={() => act(boardWrites.revealPoll(poll.id, !poll.revealed))}
+                  onClick={() => act(boardWrites.closePoll(poll.id, !poll.closed))}
                 >
-                  {poll.revealed ? t('sessionZero.polls.hide') : t('sessionZero.polls.reveal')}
+                  {poll.closed ? t('sessionZero.polls.reopen') : t('sessionZero.polls.close')}
                 </Button>
-              )}
-              <Button
-                size="compact-sm"
-                variant={poll.closed ? 'default' : 'light'}
-                disabled={busy}
-                onClick={() => act(boardWrites.closePoll(poll.id, !poll.closed))}
-              >
-                {poll.closed ? t('sessionZero.polls.reopen') : t('sessionZero.polls.close')}
-              </Button>
-            </Group>
-          )}
-        </Group>
-        {poll.notVoted && poll.notVoted.length > 0 && (
-          <Text size="xs" c="dimmed">
-            {t('sessionZero.polls.notVoted', { names: names(poll.notVoted) })}
-          </Text>
+                {poll.results === 'hidden' && (
+                  <Button
+                    size="compact-sm"
+                    variant="default"
+                    leftSection={poll.revealed ? <EyeSlashIcon size={14} aria-hidden="true" /> : <EyeIcon size={14} aria-hidden="true" />}
+                    disabled={busy}
+                    onClick={() => act(boardWrites.revealPoll(poll.id, !poll.revealed))}
+                  >
+                    {poll.revealed ? t('sessionZero.polls.hide') : t('sessionZero.polls.reveal')}
+                  </Button>
+                )}
+              </Group>
+            )}
+          </Group>
         )}
+
+        <TableStrip
+          label={t('sessionZero.polls.progress', { count: poll.voterCount, total: poll.electorate })}
+          done={poll.voterCount}
+          total={poll.electorate}
+          entries={entries}
+          anonymous={anonymous}
+        />
       </Stack>
     </Paper>
   );
@@ -292,8 +351,9 @@ function useMounted(): boolean {
 /**
  * A choice as a card (spec 54): the front holds the title, the description
  * and, for a voter, the radio or checkbox (a click anywhere on the card but a
- * link ticks it); the back only the title and the share. The left edge fills
- * to the share whenever the viewer sees the tally.
+ * link ticks it); the back keeps the title and the description and adds the
+ * share, the count and, when the viewer may see them, who voted (ticket #476
+ * v2). The left edge fills to the share whenever the viewer sees the tally.
  */
 function OptionCard({
   poll,
@@ -342,6 +402,13 @@ function OptionCard({
   ) : mine && !flipped ? (
     <CheckCircleIcon size={18} weight="fill" aria-label={t('sessionZero.polls.yourVote')} />
   ) : null;
+  const description = option.description && (
+    <div className="sz-poll-description">
+      <div>
+        <MarkdownText text={option.description} mt={4} fz="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }} />
+      </div>
+    </div>
+  );
 
   return (
     <Box
@@ -360,44 +427,50 @@ function OptionCard({
           data-disabled={(voting && disabled && !mine) || undefined}
           onClick={tick}
         >
-          <Group justify="space-between" wrap="nowrap" gap="xs" align="flex-start">
-            <Group gap="sm" wrap="nowrap" align="flex-start" style={{ flex: 1, minWidth: 0 }}>
-              {control && <Box pt={2}>{control}</Box>}
-              <Text id={titleId} fw={600} style={{ overflowWrap: 'anywhere' }}>
-                {option.body}
-              </Text>
+          <Group justify="space-between" wrap="nowrap" gap="xs" align="center">
+            <Group gap="sm" wrap="nowrap" align="center" style={{ flex: 1, minWidth: 0 }}>
+              {control && <Box style={{ display: 'flex' }}>{control}</Box>}
+              <Box style={{ minWidth: 0 }}>
+                <Text id={titleId} fw={600} style={{ overflowWrap: 'anywhere' }}>
+                  {option.body}
+                </Text>
+                {description}
+              </Box>
             </Group>
             {option.count !== null && !flipped && <VoteCount option={option} count={option.count} />}
           </Group>
-          {option.description && (
-            <div className="sz-poll-description">
-              <div>
-                <MarkdownText text={option.description} mt={6} fz="sm" style={{ overflowWrap: 'anywhere' }} />
-              </div>
-            </div>
-          )}
         </Box>
         <Box className="sz-poll-face sz-poll-back" aria-hidden={!flipped || undefined}>
-          <Group justify="space-between" wrap="nowrap" gap="sm" w="100%">
-            <Group gap={6} wrap="nowrap" style={{ flex: 1, minWidth: 0 }}>
-              {mine && flipped && (
-                <CheckCircleIcon size={18} weight="fill" aria-label={t('sessionZero.polls.yourVote')} />
+          <Group justify="space-between" wrap="nowrap" gap="sm" w="100%" align="flex-start">
+            <Box style={{ flex: 1, minWidth: 0 }}>
+              <Group gap={6} wrap="nowrap">
+                {mine && flipped && <CheckCircleIcon size={18} weight="fill" aria-label={t('sessionZero.polls.yourVote')} />}
+                {winner && <TrophyIcon size={18} aria-label={t('sessionZero.polls.winner')} />}
+                <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
+                  {option.body}
+                </Text>
+              </Group>
+              {description}
+              {option.count !== null && flipped && (
+                <Group gap={6} mt={4} wrap="wrap" className="sz-poll-voters">
+                  {option.count === 0 ? (
+                    <Text size="xs" c="dimmed">
+                      {t('sessionZero.polls.noVotes')}
+                    </Text>
+                  ) : (
+                    <>
+                      <Text size="xs" c="dimmed">
+                        {t('sessionZero.polls.votes', { count: option.count })}
+                      </Text>
+                      {option.voters && option.voters.length > 0 && <VoterAvatars userIds={option.voters} />}
+                    </>
+                  )}
+                </Group>
               )}
-              <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
-                {option.body}
-              </Text>
-              {winner && <TrophyIcon size={18} aria-label={t('sessionZero.polls.winner')} />}
-            </Group>
-            <Stack gap={2} align="flex-end">
-              <Text
-                component="span"
-                className="sz-poll-share"
-                aria-label={t('sessionZero.polls.share', { share: share ?? 0 })}
-              >
-                {share ?? 0}%
-              </Text>
-              {option.count !== null && flipped && <VoteCount option={option} count={option.count} />}
-            </Stack>
+            </Box>
+            <Text component="span" className="sz-poll-share" aria-label={t('sessionZero.polls.share', { share: share ?? 0 })}>
+              {share ?? 0}%
+            </Text>
           </Group>
         </Box>
       </div>
@@ -457,8 +530,9 @@ function blankPoll(key: number): DraftRow {
 /**
  * "Edit polls" (Decisions 2 and 3): every poll and its choices, saved
  * together; a poll or choice removed takes its votes with it, and a poll's
- * settings are locked once it has votes. A click outside doesn't close it,
- * and closing with unsaved changes asks first.
+ * settings are locked once it has votes. One folded row per poll, one open
+ * at a time, its voting rules in their own fold (ticket #476). A click
+ * outside doesn't close it, and closing with unsaved changes asks first.
  */
 function PollsEditor({ module, polls, onClose }: { module: SessionZeroModule; polls: Poll[]; onClose: () => void }) {
   const { t } = useTranslation();
@@ -484,6 +558,8 @@ function PollsEditor({ module, polls, onClose }: { module: SessionZeroModule; po
   );
   const [initial] = useState(() => draftSignature(rows));
   const [leaving, setLeaving] = useState(false);
+  const [openKey, setOpenKey] = useState<number | null>(null);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const phone = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
   const problem = pollsProblem(rows);
   const close = () => (draftSignature(rows) === initial ? onClose() : setLeaving(true));
@@ -495,6 +571,16 @@ function PollsEditor({ module, polls, onClose }: { module: SessionZeroModule; po
       next.splice(to, 0, previous[index]);
       return next;
     });
+  const toggle = (key: number) => {
+    setOpenKey(openKey === key ? null : key);
+    setRulesOpen(false);
+  };
+  const add = () => {
+    const key = nextKey.current++;
+    setRows([...rows, blankPoll(key)]);
+    setOpenKey(key);
+    setRulesOpen(false);
+  };
   const visibility: { value: PollVotersVisible; label: string }[] = (['master', 'everyone', 'nobody'] as const).map(
     (value) => ({ value, label: t(`sessionZero.polls.visibility.${value}`) }),
   );
@@ -502,6 +588,16 @@ function PollsEditor({ module, polls, onClose }: { module: SessionZeroModule; po
     value,
     label: t(`sessionZero.polls.results.${value}`),
   }));
+  const summary = (row: DraftRow) =>
+    [
+      row.maxChoices === 1 ? t('sessionZero.polls.rules.one') : t('sessionZero.polls.rules.many', { count: row.maxChoices }),
+      row.results === 'live' ? t('sessionZero.polls.rules.live') : t('sessionZero.polls.rules.secret'),
+      {
+        everyone: t('sessionZero.polls.rules.named'),
+        master: t('sessionZero.polls.rules.masterNames'),
+        nobody: t('sessionZero.polls.rules.anonymous'),
+      }[row.votersVisible],
+    ].join(' · ');
 
   return (
     <Modal
@@ -512,65 +608,42 @@ function PollsEditor({ module, polls, onClose }: { module: SessionZeroModule; po
       fullScreen={phone}
       closeOnClickOutside={false}
       centered
+      classNames={{ content: 'sz-editor-modal' }}
     >
-      <Stack>
+      <Stack gap="sm">
         <Text size="xs" c="dimmed">
           {t('sessionZero.polls.editHint')}
         </Text>
         {rows.map((row, index) => (
-          <Paper key={row.key} withBorder radius="sm" p="xs">
-            <Stack gap={6}>
-              <Group justify="space-between" wrap="nowrap" gap={4}>
-                <Text size="sm" fw={500}>
-                  {t('sessionZero.polls.number', { number: index + 1 })}
-                </Text>
-                <Group gap={2} wrap="nowrap">
-                  <LabeledActionIcon
-                    variant="subtle"
-                    color="gray"
-                    size="sm"
-                    aria-label={t('sessionZero.modules.moveUp')}
-                    disabled={index === 0}
-                    onClick={() => move(index, index - 1)}
-                  >
-                    <ArrowUpIcon size={16} />
-                  </LabeledActionIcon>
-                  <LabeledActionIcon
-                    variant="subtle"
-                    color="gray"
-                    size="sm"
-                    aria-label={t('sessionZero.modules.moveDown')}
-                    disabled={index === rows.length - 1}
-                    onClick={() => move(index, index + 1)}
-                  >
-                    <ArrowDownIcon size={16} />
-                  </LabeledActionIcon>
-                  <LabeledActionIcon
-                    variant="subtle"
-                    color="danger"
-                    size="sm"
-                    aria-label={t('sessionZero.modules.remove')}
-                    onClick={() => setRows(rows.filter((other) => other.key !== row.key))}
-                  >
-                    <TrashIcon size={16} />
-                  </LabeledActionIcon>
-                </Group>
-              </Group>
+          <EditorRow
+            key={row.key}
+            index={index}
+            count={rows.length}
+            text={row.body || t('sessionZero.polls.number', { number: index + 1 })}
+            summary={
+              <Text size="xs" c="dimmed">
+                {t('sessionZero.polls.choicesCount', { count: row.options.length })}
+              </Text>
+            }
+            open={openKey === row.key}
+            phone={phone}
+            onToggle={() => toggle(row.key)}
+            move={move}
+          >
+            <Stack gap="xs">
               <TextInput
-                size="xs"
                 label={t('sessionZero.polls.question')}
                 value={row.body}
                 maxLength={MAX_POLL_LENGTH}
                 onChange={(event) => update(row.key, { body: event.currentTarget.value })}
               />
               <TextInput
-                size="xs"
                 label={t('sessionZero.polls.hint')}
                 value={row.hint}
                 maxLength={MAX_HINT_LENGTH}
                 onChange={(event) => update(row.key, { hint: event.currentTarget.value })}
               />
-              <Text size="xs" fw={500}>
+              <Text size="sm" fw={500}>
                 {t('sessionZero.polls.choices')}
               </Text>
               {row.options.map((option, optionIndex) => {
@@ -579,48 +652,46 @@ function PollsEditor({ module, polls, onClose }: { module: SessionZeroModule; po
                     options: row.options.map((other, at) => (at === optionIndex ? { ...other, ...changes } : other)),
                   });
                 return (
-                  <Stack key={optionIndex} gap={4}>
-                    <Group gap={4} wrap="nowrap">
+                  <Group key={optionIndex} gap={4} wrap="nowrap" align="flex-start">
+                    <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
                       <TextInput
-                        size="xs"
-                        style={{ flex: 1 }}
                         aria-label={t('sessionZero.polls.choice', { number: optionIndex + 1 })}
                         placeholder={t('sessionZero.polls.choice', { number: optionIndex + 1 })}
                         value={option.body}
                         maxLength={MAX_POLL_OPTION_LENGTH}
                         onChange={(event) => change({ body: event.currentTarget.value })}
                       />
-                      <LabeledActionIcon
-                        variant="subtle"
-                        color="danger"
-                        size="sm"
-                        aria-label={t('sessionZero.polls.removeChoice', { number: optionIndex + 1 })}
-                        disabled={row.options.length <= MIN_POLL_OPTIONS}
-                        onClick={() => {
-                          const options = row.options.filter((_, at) => at !== optionIndex);
-                          update(row.key, { options, maxChoices: Math.min(row.maxChoices, options.length) });
-                        }}
-                      >
-                        <TrashIcon size={16} />
-                      </LabeledActionIcon>
-                    </Group>
-                    <MentionTextarea
-                      size="xs"
-                      markdown
-                      autosize
-                      minRows={1}
-                      maxRows={8}
-                      aria-label={t('sessionZero.polls.choiceDescription', { number: optionIndex + 1 })}
-                      placeholder={t('sessionZero.polls.choiceDescription', { number: optionIndex + 1 })}
-                      value={option.description}
-                      maxLength={MAX_POLL_DESCRIPTION_LENGTH}
-                      onChange={(description) => change({ description })}
-                    />
-                  </Stack>
+                      <MentionTextarea
+                        markdown
+                        autosize
+                        minRows={1}
+                        maxRows={8}
+                        aria-label={t('sessionZero.polls.choiceDescription', { number: optionIndex + 1 })}
+                        placeholder={t('sessionZero.polls.choiceDescription', { number: optionIndex + 1 })}
+                        value={option.description}
+                        maxLength={MAX_POLL_DESCRIPTION_LENGTH}
+                        onChange={(description) => change({ description })}
+                      />
+                    </Stack>
+                    <LabeledActionIcon
+                      variant="subtle"
+                      color="danger"
+                      size="md"
+                      mt={4}
+                      aria-label={t('sessionZero.polls.removeChoice', { number: optionIndex + 1 })}
+                      disabled={row.options.length <= MIN_POLL_OPTIONS}
+                      onClick={() => {
+                        const options = row.options.filter((_, at) => at !== optionIndex);
+                        update(row.key, { options, maxChoices: Math.min(row.maxChoices, options.length) });
+                      }}
+                    >
+                      <XIcon size={16} />
+                    </LabeledActionIcon>
+                  </Group>
                 );
               })}
               <Button
-                size="compact-xs"
+                size="compact-sm"
                 variant="subtle"
                 w="fit-content"
                 leftSection={<PlusIcon size={14} />}
@@ -629,51 +700,83 @@ function PollsEditor({ module, polls, onClose }: { module: SessionZeroModule; po
               >
                 {t('sessionZero.polls.addChoice')}
               </Button>
-              <Group grow gap="xs" align="flex-end">
-                <NumberInput
-                  size="xs"
-                  label={t('sessionZero.polls.maxChoices')}
-                  min={1}
-                  max={row.options.length}
-                  clampBehavior="strict"
-                  allowDecimal={false}
-                  value={row.maxChoices}
-                  disabled={row.locked}
-                  onChange={(value) => update(row.key, { maxChoices: typeof value === 'number' ? value : 1 })}
-                />
-                <Select
-                  size="xs"
-                  label={t('sessionZero.polls.votersVisible')}
-                  allowDeselect={false}
-                  data={visibility}
-                  value={row.votersVisible}
-                  disabled={row.locked}
-                  onChange={(value) => update(row.key, { votersVisible: value as PollVotersVisible })}
-                />
-                <Select
-                  size="xs"
-                  label={t('sessionZero.polls.resultsLabel')}
-                  allowDeselect={false}
-                  data={results}
-                  value={row.results}
-                  disabled={row.locked}
-                  onChange={(value) => update(row.key, { results: value as PollResults })}
-                />
+              <Paper withBorder radius="md" className="sz-editor-rules">
+                <UnstyledButton aria-expanded={rulesOpen} onClick={() => setRulesOpen(!rulesOpen)} className="sz-editor-toggle" px="sm" py={8}>
+                  <Group gap="sm" wrap="nowrap" justify="space-between">
+                    <Group gap={6} wrap="nowrap">
+                      {rulesOpen ? <CaretUpIcon size={14} aria-hidden="true" /> : <CaretDownIcon size={14} aria-hidden="true" />}
+                      <Text size="sm" fw={600}>
+                        {t('sessionZero.polls.rulesFold')}
+                      </Text>
+                    </Group>
+                    <Text size="xs" c="dimmed" truncate className="sz-hide-phone">
+                      {summary(row)}
+                    </Text>
+                  </Group>
+                </UnstyledButton>
+                {rulesOpen && (
+                  <Stack gap="xs" px="sm" pb="sm">
+                    {row.locked && (
+                      <Group gap={4} wrap="nowrap">
+                        <LockSimpleIcon size={14} aria-hidden="true" />
+                        <Text size="xs" c="dimmed">
+                          {t('sessionZero.polls.locked')}
+                        </Text>
+                      </Group>
+                    )}
+                    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs" verticalSpacing="xs" className="sz-editor-pair">
+                      <NumberInput
+                        label={t('sessionZero.polls.maxChoices')}
+                        min={1}
+                        max={row.options.length}
+                        clampBehavior="strict"
+                        allowDecimal={false}
+                        value={row.maxChoices}
+                        disabled={row.locked}
+                        onChange={(value) => update(row.key, { maxChoices: typeof value === 'number' ? value : 1 })}
+                      />
+                      <Select
+                        label={t('sessionZero.polls.resultsLabel')}
+                        allowDeselect={false}
+                        data={results}
+                        value={row.results}
+                        disabled={row.locked}
+                        onChange={(value) => update(row.key, { results: value as PollResults })}
+                      />
+                    </SimpleGrid>
+                    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs" verticalSpacing="xs" className="sz-editor-pair">
+                      <Select
+                        label={t('sessionZero.polls.votersVisible')}
+                        allowDeselect={false}
+                        data={visibility}
+                        value={row.votersVisible}
+                        disabled={row.locked}
+                        onChange={(value) => update(row.key, { votersVisible: value as PollVotersVisible })}
+                      />
+                      <Switch
+                        label={t('sessionZero.polls.masterVotes')}
+                        checked={row.masterVotes}
+                        disabled={row.locked}
+                        onChange={(event) => update(row.key, { masterVotes: event.currentTarget.checked })}
+                      />
+                    </SimpleGrid>
+                  </Stack>
+                )}
+              </Paper>
+              <Group justify={phone ? 'space-between' : 'flex-end'} gap="xs">
+                {phone && <MoveButtons index={index} count={rows.length} move={move} />}
+                <Button
+                  size="compact-sm"
+                  variant="subtle"
+                  color="danger"
+                  leftSection={<TrashIcon size={14} aria-hidden="true" />}
+                  onClick={() => setRows(rows.filter((other) => other.key !== row.key))}
+                >
+                  {t('sessionZero.polls.removePoll')}
+                </Button>
               </Group>
-              <Switch
-                size="sm"
-                label={t('sessionZero.polls.masterVotes')}
-                checked={row.masterVotes}
-                disabled={row.locked}
-                onChange={(event) => update(row.key, { masterVotes: event.currentTarget.checked })}
-              />
-              {row.locked && (
-                <Text size="xs" c="dimmed">
-                  {t('sessionZero.polls.locked')}
-                </Text>
-              )}
             </Stack>
-          </Paper>
+          </EditorRow>
         ))}
         <Group justify="space-between">
           <Button
@@ -681,7 +784,7 @@ function PollsEditor({ module, polls, onClose }: { module: SessionZeroModule; po
             variant="default"
             leftSection={<PlusIcon size={16} />}
             disabled={rows.length >= MAX_POLLS}
-            onClick={() => setRows([...rows, blankPoll(nextKey.current++)])}
+            onClick={add}
           >
             {t('sessionZero.polls.add')}
           </Button>
@@ -691,28 +794,14 @@ function PollsEditor({ module, polls, onClose }: { module: SessionZeroModule; po
             </Text>
           )}
         </Group>
-        {leaving ? (
-          <Group justify="flex-end" gap="sm">
-            <Text size="sm" c="dimmed" mr="auto">
-              {t('sessionZero.questions.unsaved')}
-            </Text>
-            <Button variant="subtle" color="gray" onClick={() => setLeaving(false)}>
-              {t('sessionZero.questions.keepEditing')}
-            </Button>
-            <Button color="danger" variant="light" onClick={onClose}>
-              {t('sessionZero.questions.discard')}
-            </Button>
-          </Group>
-        ) : (
-          <Group justify="flex-end">
-            <Button variant="subtle" color="gray" onClick={close}>
-              {t('common.cancel')}
-            </Button>
-            <Button disabled={busy || problem !== null} onClick={() => act(boardWrites.setPolls(module.id, rows), onClose)}>
-              {t('common.save')}
-            </Button>
-          </Group>
-        )}
+        <EditorFooter
+          leaving={leaving}
+          onKeep={() => setLeaving(false)}
+          onDiscard={onClose}
+          onCancel={close}
+          saveDisabled={busy || problem !== null}
+          onSave={() => act(boardWrites.setPolls(module.id, rows), onClose)}
+        />
       </Stack>
     </Modal>
   );

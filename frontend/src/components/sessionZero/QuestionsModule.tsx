@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TrailLink } from '../TrailLink';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -6,11 +6,11 @@ import {
   Badge,
   Box,
   Button,
-  Checkbox,
   Group,
   Modal,
   Paper,
   Select,
+  SimpleGrid,
   Stack,
   Switch,
   Text,
@@ -19,10 +19,19 @@ import {
   Title,
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { ArrowDownIcon, ArrowUpIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react';
+import {
+  EyeIcon,
+  EyeSlashIcon,
+  FileTextIcon,
+  LockSimpleIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  TrashIcon,
+} from '@phosphor-icons/react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { LabeledActionIcon } from '../LabeledActionIcon';
-import { displayNameFor } from '../../lib/members';
+import { UserAvatar } from '../UserAvatar';
+import { displayNameFor, findMember } from '../../lib/members';
 import { useBackState } from '../../lib/backNav';
 import {
   MAX_ANSWER_LENGTH,
@@ -41,6 +50,9 @@ import {
 import type { Tag } from '../../types/tag';
 import type { Answer, Question, QuestionsStep, SessionZero, SessionZeroModule } from '../../types/sessionZero';
 import { useBoard } from './boardContext';
+import { EditorFooter, EditorRow, MoveButtons } from './StepEditor';
+import { EmptyStep, SaveState, SettingRow, StepFinish, StepFrame, type SaveStatus } from './StepFrame';
+import { TableStrip, type StripEntry } from './TableStrip';
 
 /** How long typing pauses before the answers are saved (Decision 10). */
 export const ANSWER_SAVE_DELAY_MS = 800;
@@ -52,9 +64,9 @@ interface QuestionsBoardProps {
 }
 
 /**
- * A Questions step (spec 47 Decisions 9-11): the Master writes the questions
- * and follows the answers, one row per Player; a Player answers in a form
- * saved as they type and makes their Document from it.
+ * A Questions step (spec 47 Decisions 9-11, layout ticket #476): the Master
+ * writes the questions and follows the answers, one row per Player; a Player
+ * answers in a form saved as they type and makes their Document from it.
  */
 export function QuestionsBoard({ roomId, tags }: QuestionsBoardProps) {
   const { t } = useTranslation();
@@ -81,140 +93,213 @@ interface StepProps {
   editable: boolean;
 }
 
-/** A question's text, where its answer goes and its hint, read-only. */
-function QuestionLine({ question, index, tags }: { question: Question; index: number; tags: Tag[] }) {
-  const { t } = useTranslation();
-  const tag = tags.find((candidate) => candidate.id === question.tagId);
-  return (
-    <Paper withBorder radius="sm" p="xs">
-      <Group justify="space-between" wrap="nowrap" align="flex-start" gap="xs">
-        <Text size="sm" fw={500}>
-          {index + 1}. {question.body}
-        </Text>
-        <Badge variant="light" color="gray" style={{ flexShrink: 0 }}>
-          {t(`sessionZero.questions.targets.${question.target}`)}
-          {tag && ` · ${tag.name}`}
-        </Badge>
-      </Group>
-      {question.hint && (
-        <Text size="xs" c="dimmed">
-          {question.hint}
-        </Text>
-      )}
-    </Paper>
-  );
+/** The Players' answer counts for the strip: done once every question has an answer, partly once one has. */
+function answerEntries(step: QuestionsStep, userIds: string[], t: TFunction): StripEntry[] {
+  const total = step.questions.length;
+  return userIds.map((userId) => {
+    const count = new Set(step.answers.filter((answer) => answer.userId === userId).map((answer) => answer.questionId)).size;
+    if (count >= total) {
+      return { userId, state: 'done', badge: t('sessionZero.questions.stateDone'), detail: t('sessionZero.questions.detailAll') };
+    }
+    if (count > 0) {
+      return {
+        userId,
+        state: 'partial',
+        badge: t('sessionZero.questions.statePartial'),
+        detail: t('sessionZero.questions.detailSome', { count, total }),
+      };
+    }
+    return { userId, state: 'pending', badge: t('sessionZero.questions.stateNone'), detail: t('sessionZero.questions.detailNone') };
+  });
 }
 
-/** The Master's side: settings, the questions, and every Player's answers. */
+/** The Master's side: settings, the strip, the questions folded away, and every Player's answers. */
 function MasterQuestions({ roomId, tags, module, step, editable }: StepProps & { tags: Tag[] }) {
   const { t } = useTranslation();
   const { act, busy, members, writable } = useBoard();
   const [editing, setEditing] = useState(false);
-  const tagSelectId = useId();
   const players = members.filter((member) => member.role === 'player');
   // Spec 70 Decisions 11-13: the Players' own Documents need a Name question; "New Document" ones don't.
   const hasName = step.questions.some((question) => question.target === 'name');
   const makesDocuments = hasName || step.questions.some((question) => question.target === 'document');
   const tagOptions = tags.map((tag) => ({ value: tag.id, label: tag.name }));
-  return (
-    <Stack gap="md">
-      <Stack gap="xs">
-        {/* Title, settings and "Edit questions" share one row, wrapping on a narrow screen. */}
-        <Group gap="md" align="center">
-          <Title order={2} fz="h3">
-            {t('sessionZero.questions.title')}
-          </Title>
+  const edit = editable && (
+    <Button size="compact-sm" variant="default" leftSection={<PencilSimpleIcon size={14} aria-hidden="true" />} onClick={() => setEditing(true)}>
+      {t('sessionZero.questions.edit')}
+    </Button>
+  );
+  const editor = editing && <QuestionsEditor module={module} step={step} tags={tags} onClose={() => setEditing(false)} />;
+
+  if (step.questions.length === 0) {
+    return (
+      <StepFrame title={t('sessionZero.questions.title')} actions={edit}>
+        <EmptyStep title={t('sessionZero.questions.emptyTitle')} body={editable ? t('sessionZero.questions.emptyBody') : undefined}>
           {editable && (
-            <>
-              {hasName && (
-                <Group gap={6} wrap="nowrap">
-                  <Text component="label" htmlFor={tagSelectId} size="xs" fw={500}>
-                    {t('sessionZero.questions.tag')}
-                  </Text>
-                  <Select
-                    id={tagSelectId}
-                    size="xs"
-                    w={140}
-                    placeholder={t('sessionZero.questions.noTag')}
-                    clearable
-                    data={tagOptions}
-                    value={step.tagId}
-                    disabled={busy}
-                    onChange={(value) => act(boardWrites.setQuestionsTag(module.id, value))}
-                  />
-                </Group>
-              )}
-              <Switch
-                size="sm"
-                label={t('sessionZero.questions.bypass')}
-                checked={step.playersBypassCreationRule}
-                disabled={busy}
-                onChange={(event) => act(boardWrites.setCreationBypass(module.id, event.currentTarget.checked))}
-              />
-              <Button size="compact-sm" variant="default" ml="auto" onClick={() => setEditing(true)}>
-                {t('sessionZero.questions.edit')}
-              </Button>
-            </>
+            <Button size="compact-sm" leftSection={<PencilSimpleIcon size={14} aria-hidden="true" />} onClick={() => setEditing(true)}>
+              {t('sessionZero.questions.write')}
+            </Button>
           )}
-        </Group>
-        {step.questions.length === 0 ? (
-          <Text size="sm" c="dimmed">
-            {t('sessionZero.questions.noneMaster')}
-          </Text>
-        ) : (
-          step.questions.map((question, index) => (
-            <QuestionLine key={question.id} question={question} index={index} tags={tags} />
-          ))
+        </EmptyStep>
+        {editor}
+      </StepFrame>
+    );
+  }
+
+  const entries = answerEntries(
+    step,
+    players.map((player) => player.userId),
+    t,
+  );
+  const settings = editable && (
+    <Stack gap={0}>
+      {hasName && (
+        <SettingRow
+          label={t('sessionZero.questions.tag')}
+          description={t('sessionZero.questions.tagHint')}
+          control={({ labelId, descriptionId }) => (
+            <Select
+              aria-labelledby={labelId}
+              aria-describedby={descriptionId}
+              w={200}
+              placeholder={t('sessionZero.questions.noTag')}
+              clearable
+              data={tagOptions}
+              value={step.tagId}
+              disabled={busy}
+              onChange={(value) => act(boardWrites.setQuestionsTag(module.id, value))}
+            />
+          )}
+        />
+      )}
+      <SettingRow
+        label={t('sessionZero.questions.bypass')}
+        description={t('sessionZero.questions.bypassHint')}
+        control={({ labelId, descriptionId }) => (
+          <Switch
+            aria-labelledby={labelId}
+            aria-describedby={descriptionId}
+            checked={step.playersBypassCreationRule}
+            disabled={busy}
+            onChange={(event) => act(boardWrites.setCreationBypass(module.id, event.currentTarget.checked))}
+          />
         )}
-      </Stack>
-      {step.questions.length > 0 && (
-        <Stack gap="xs">
-          <Group justify="space-between">
-            <Title order={3} fz="h5">
-              {t('sessionZero.questions.answers')}
-            </Title>
-            {editable && (
-              <Group gap="xs">
-                <Button
-                  size="compact-sm"
-                  variant="default"
-                  disabled={busy}
-                  onClick={() => act(boardWrites.revealAnswers(module.id, !step.answersRevealed))}
-                >
-                  {step.answersRevealed ? t('sessionZero.questions.hide') : t('sessionZero.questions.reveal')}
-                </Button>
-                {makesDocuments && (
-                  <Button
-                    size="compact-sm"
-                    disabled={busy || step.creatable === 0}
-                    onClick={() => act(boardWrites.createEveryoneDocuments(module.id))}
-                  >
-                    {t('sessionZero.questions.createAll', {
-                      count: step.creatable,
-                    })}
-                  </Button>
-                )}
-              </Group>
+      />
+    </Stack>
+  );
+  return (
+    <StepFrame
+      title={t('sessionZero.questions.title')}
+      actions={edit}
+      settings={settings || undefined}
+      strip={
+        <TableStrip
+          label={t('sessionZero.questions.progress', {
+            count: entries.filter((entry) => entry.state === 'done').length,
+            total: entries.length,
+          })}
+          done={entries.filter((entry) => entry.state === 'done').length}
+          total={entries.length}
+          entries={entries}
+        />
+      }
+    >
+      <Group justify="space-between" gap="xs" className="sz-questions-bar">
+        <Group gap={6} wrap="nowrap" className="sz-readers">
+          {step.answersRevealed ? <EyeIcon size={14} aria-hidden="true" /> : <EyeSlashIcon size={14} aria-hidden="true" />}
+          <Text size="xs">{step.answersRevealed ? t('sessionZero.questions.revealedHint') : t('sessionZero.questions.privateHint')}</Text>
+        </Group>
+        {editable && (
+          <Group gap="xs">
+            <Button
+              size="compact-sm"
+              variant="default"
+              leftSection={step.answersRevealed ? <EyeSlashIcon size={14} aria-hidden="true" /> : <EyeIcon size={14} aria-hidden="true" />}
+              disabled={busy}
+              onClick={() => act(boardWrites.revealAnswers(module.id, !step.answersRevealed))}
+            >
+              {step.answersRevealed ? t('sessionZero.questions.hide') : t('sessionZero.questions.reveal')}
+            </Button>
+            {makesDocuments && (
+              <Button
+                size="compact-sm"
+                disabled={busy || step.creatable === 0}
+                onClick={() => act(boardWrites.createEveryoneDocuments(module.id))}
+              >
+                {t('sessionZero.questions.createAll', { count: step.creatable })}
+              </Button>
             )}
           </Group>
-          <Text size="xs" c="dimmed">
-            {step.answersRevealed ? t('sessionZero.questions.revealedHint') : t('sessionZero.questions.privateHint')}
-          </Text>
-          <AnswersByPlayer
-            roomId={roomId}
-            module={module}
-            step={step}
-            userIds={players.map((player) => player.userId)}
-            canEdit={writable}
-          />
-        </Stack>
-      )}
-      {editing && <QuestionsEditor module={module} step={step} tags={tags} onClose={() => setEditing(false)} />}
-    </Stack>
+        )}
+      </Group>
+      <QuestionList step={step} tags={tags} />
+      <AnswersByPlayer
+        roomId={roomId}
+        module={module}
+        step={step}
+        userIds={players.map((player) => player.userId)}
+        canEdit={writable}
+      />
+      {editor}
+    </StepFrame>
   );
 }
 
-/** One row per Player: how many questions they answered, their answers and their Document. */
+/** "Le domande (N)": the questions folded into one row, with where each answer goes once opened. */
+function QuestionList({ step, tags }: { step: QuestionsStep; tags: Tag[] }) {
+  const { t } = useTranslation();
+  const targets = [...new Set(step.questions.map((question) => t(`sessionZero.questions.targets.${question.target}`)))];
+  return (
+    <Accordion variant="separated" chevronPosition="left" className="sz-question-list">
+      <Accordion.Item value="questions">
+        <Accordion.Control>
+          <Group justify="space-between" wrap="nowrap" gap="sm">
+            <Group gap={6} wrap="nowrap">
+              <Text size="sm" fw={600}>
+                {t('sessionZero.questions.list')}
+              </Text>
+              <Text size="sm" c="dimmed">
+                {step.questions.length}
+              </Text>
+            </Group>
+            <Text size="xs" c="dimmed" className="sz-hide-phone" lineClamp={1}>
+              {targets.join(', ')}
+            </Text>
+          </Group>
+        </Accordion.Control>
+        <Accordion.Panel>
+          <Stack gap={0}>
+            {step.questions.map((question, index) => {
+              const tag = tags.find((candidate) => candidate.id === question.tagId);
+              return (
+                <Group key={question.id} gap="sm" wrap="nowrap" align="flex-start" className="sz-question-line">
+                  <Text size="xs" c="dimmed" ff="monospace" pt={2}>
+                    {index + 1}
+                  </Text>
+                  <Box style={{ minWidth: 0 }}>
+                    <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
+                      {question.body}
+                    </Text>
+                    <Text size="xs" c="dimmed">
+                      {t(`sessionZero.questions.targets.${question.target}`)}
+                      {tag && ` · ${tag.name}`}
+                    </Text>
+                    {question.hint && (
+                      <Text size="xs" c="dimmed" fs="italic">
+                        {question.hint}
+                      </Text>
+                    )}
+                  </Box>
+                </Group>
+              );
+            })}
+          </Stack>
+        </Accordion.Panel>
+      </Accordion.Item>
+    </Accordion>
+  );
+}
+
+/** One closed row per Player: how many questions they answered, their answers and their Document. */
 function AnswersByPlayer({
   roomId,
   module,
@@ -230,77 +315,51 @@ function AnswersByPlayer({
   canEdit?: boolean;
 }) {
   const { t } = useTranslation();
-  const { act, members } = useBoard();
-  if (userIds.length === 0) {
-    return (
-      <Text size="sm" c="dimmed">
-        {t('sessionZero.questions.noPlayers')}
-      </Text>
-    );
-  }
+  const { members } = useBoard();
+  if (userIds.length === 0) return null;
   return (
-    <Accordion variant="separated" multiple>
+    <Accordion variant="separated" multiple chevronPosition="left" className="sz-answers">
       {userIds.map((userId) => {
         const answers = new Map(
           step.answers.filter((answer) => answer.userId === userId).map((answer) => [answer.questionId, answer]),
         );
         const document = step.documents.find((link) => link.userId === userId && link.questionId === null);
+        const name = displayNameFor(members, userId);
         return (
           <Accordion.Item key={userId} value={userId}>
             <Accordion.Control>
-              <Group justify="space-between" wrap="nowrap" pr="xs">
-                <Text size="sm" fw={500}>
-                  {displayNameFor(members, userId)}
+              <Group gap="sm" wrap="nowrap">
+                <span aria-hidden="true" style={{ display: 'inline-flex' }}>
+                  <UserAvatar user={findMember(members, userId)} size={28} />
+                </span>
+                <Text size="sm" fw={600}>
+                  {name}
                 </Text>
                 <Text size="xs" c="dimmed">
-                  {t('sessionZero.questions.answered', {
-                    count: answers.size,
-                    total: step.questions.length,
-                  })}
+                  {t('sessionZero.questions.answered', { count: answers.size, total: step.questions.length })}
                 </Text>
               </Group>
             </Accordion.Control>
             <Accordion.Panel>
-              <Stack gap="xs">
-                {canEdit ? (
-                  <>
-                    <Text size="xs" c="dimmed">
-                      {t('sessionZero.questions.masterEdits')}
-                    </Text>
-                    <AnswerFields
-                      questions={step.questions}
-                      saved={answers}
-                      editable
-                      privacyEditable={false}
-                      save={(changed) =>
-                        act(
-                          boardWrites.saveAnswersFor(
-                            module.id,
-                            userId,
-                            changed.map(({ questionId, body }) => ({
-                              questionId,
-                              body,
-                            })),
-                          ),
-                        )
-                      }
-                    />
-                  </>
-                ) : (
-                  step.questions.map((question) => (
-                    <ReadAnswer key={question.id} question={question} answer={answers.get(question.id)} />
-                  ))
-                )}
+              <Stack gap="sm">
                 {document && (
                   <Button
                     component={TrailLink}
                     to={`/rooms/${roomId}/documents/${document.documentId}`}
                     size="compact-sm"
                     variant="light"
-                    style={{ alignSelf: 'flex-start' }}
+                    leftSection={<FileTextIcon size={14} aria-hidden="true" />}
+                    style={{ alignSelf: 'flex-end' }}
                   >
                     {t('sessionZero.questions.openDocument')}
                   </Button>
+                )}
+                {canEdit ? (
+                  <MasterAnswerFields module={module} step={step} userId={userId} name={name} saved={answers} />
+                ) : (
+                  step.questions.map((question) => (
+                    <ReadAnswer key={question.id} question={question} answer={answers.get(question.id)} />
+                  ))
                 )}
               </Stack>
             </Accordion.Panel>
@@ -308,6 +367,50 @@ function AnswersByPlayer({
         );
       })}
     </Accordion>
+  );
+}
+
+/** A Player's answers as the Master edits them (spec 70), with the save state under them. */
+function MasterAnswerFields({
+  module,
+  step,
+  userId,
+  name,
+  saved,
+}: {
+  module: SessionZeroModule;
+  step: QuestionsStep;
+  userId: string;
+  name: string;
+  saved: Map<string, Answer>;
+}) {
+  const { t } = useTranslation();
+  const { act } = useBoard();
+  const [status, setStatus] = useState<SaveStatus>('idle');
+  return (
+    <>
+      <Text size="xs" c="dimmed">
+        {t('sessionZero.questions.masterEdits')}
+      </Text>
+      <AnswerFields
+        questions={step.questions}
+        saved={saved}
+        editable
+        privacyEditable={false}
+        onStatus={setStatus}
+        save={(changed, done) =>
+          act(
+            boardWrites.saveAnswersFor(
+              module.id,
+              userId,
+              changed.map(({ questionId, body }) => ({ questionId, body })),
+            ),
+            done,
+          )
+        }
+      />
+      <SaveState status={status} savedText={t('sessionZero.questions.savedFor', { name })} />
+    </>
   );
 }
 
@@ -332,15 +435,17 @@ interface LocalAnswer {
 }
 
 /**
- * A Player's side: their form, saved as they type (Decision 10), "Create my
- * Document" once the Name question is answered (Decision 11), and everyone's
- * answers once the Master reveals them.
+ * A Player's side: a lead line, one card per question saved as they type
+ * (Decision 10), then the box with "Create my Document" once the Name
+ * question is answered (Decision 11) and the save state (a fixed bar on a
+ * phone, ticket #476 variant A), and everyone's answers once revealed.
  */
 function PlayerQuestions({ roomId, module, step, editable }: StepProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const backState = useBackState();
   const { act, busy, members } = useBoard();
+  const [status, setStatus] = useState<SaveStatus>('idle');
   const mine = step.documents.find((link) => link.mine && link.questionId === null);
   const nameQuestion = step.questions.find((question) => question.target === 'name');
   const named = step.answers.some((answer) => answer.mine && answer.questionId === nameQuestion?.id);
@@ -355,6 +460,7 @@ function PlayerQuestions({ roomId, module, step, editable }: StepProps) {
     .filter((member) => member.role === 'player')
     .map((member) => member.userId)
     .filter((userId) => step.answers.some((answer) => answer.userId === userId && !answer.mine));
+  const saved = new Map(step.answers.filter((answer) => answer.mine).map((answer) => [answer.questionId, answer]));
 
   const create = () =>
     act(boardWrites.createMyDocument(module.id), (next: SessionZero) => {
@@ -369,56 +475,85 @@ function PlayerQuestions({ roomId, module, step, editable }: StepProps) {
 
   if (step.questions.length === 0) {
     return (
-      <Text size="sm" c="dimmed">
-        {t('sessionZero.questions.nonePlayer')}
-      </Text>
+      <StepFrame title={t('sessionZero.questions.title')}>
+        <EmptyStep title={t('sessionZero.questions.nonePlayer')} />
+      </StepFrame>
     );
   }
-  return (
-    <Stack gap="md">
-      <Title order={2} fz="h3">
-        {t('sessionZero.questions.title')}
-      </Title>
-      <AnswerForm module={module} step={step} editable={editable} />
-      {!nameQuestion ? (
-        step.canCreate && editable ? (
-          <Group gap="sm">
-            <Button disabled={busy} onClick={() => act(boardWrites.createMyDocument(module.id))}>
-              {t('sessionZero.questions.createMineExtras')}
-            </Button>
-          </Group>
-        ) : (
-          editable &&
-          unmadeExtra && (
-            <Text size="sm" c="dimmed">
-              {t('sessionZero.questions.masterCreatesExtras')}
-            </Text>
-          )
-        )
-      ) : (
-        <Group gap="sm">
-          {mine ? (
-            <Button
-              component={Link}
-              to={`/rooms/${roomId}/documents/${mine.documentId}`}
-              state={backState}
-              variant="light"
-            >
+
+  const progress = editable && (
+    <>
+      <SaveState status={status} />
+      <Text size="xs" c="dimmed">
+        {t('sessionZero.questions.answeredMine', { count: saved.size, total: step.questions.length })}
+      </Text>
+    </>
+  );
+  let finish: ReactNode = null;
+  if (nameQuestion) {
+    if (mine) {
+      finish = (
+        <StepFinish
+          done
+          title={t('sessionZero.questions.finishDone')}
+          status={progress}
+          action={
+            <Button component={Link} to={`/rooms/${roomId}/documents/${mine.documentId}`} state={backState} variant="light">
               {t('sessionZero.questions.openMine')}
             </Button>
-          ) : step.canCreate && editable ? (
+          }
+        />
+      );
+    } else if (step.canCreate && editable) {
+      finish = (
+        <StepFinish
+          title={t('sessionZero.questions.finishName')}
+          hint={t('sessionZero.questions.finishLater')}
+          status={progress}
+          action={
             <Button disabled={busy} onClick={create}>
               {t('sessionZero.questions.createMine')}
             </Button>
-          ) : (
-            editable && (
-              <Text size="sm" c="dimmed">
-                {named ? t('sessionZero.questions.masterCreates') : t('sessionZero.questions.nameFirst')}
-              </Text>
-            )
-          )}
-        </Group>
+          }
+        />
+      );
+    } else if (editable) {
+      finish = (
+        <StepFinish title={named ? t('sessionZero.questions.masterCreates') : t('sessionZero.questions.nameFirst')} status={progress} />
+      );
+    }
+  } else if (step.canCreate && editable) {
+    finish = (
+      <StepFinish
+        status={progress}
+        action={
+          <Button disabled={busy} onClick={() => act(boardWrites.createMyDocument(module.id))}>
+            {t('sessionZero.questions.createMineExtras')}
+          </Button>
+        }
+      />
+    );
+  } else if (editable) {
+    finish = <StepFinish title={unmadeExtra ? t('sessionZero.questions.masterCreatesExtras') : undefined} status={progress} />;
+  }
+
+  return (
+    <StepFrame title={t('sessionZero.questions.title')}>
+      {editable && (
+        <Text size="sm" c="dimmed" maw="40rem">
+          {t('sessionZero.questions.lead')}
+        </Text>
       )}
+      <AnswerFields
+        questions={step.questions}
+        saved={saved}
+        editable={editable}
+        privacyEditable
+        numbered
+        onStatus={setStatus}
+        save={(answers, done) => act(boardWrites.saveAnswers(module.id, answers), done)}
+      />
+      {finish}
       {step.answersRevealed && others.length > 0 && (
         <Stack gap="xs">
           <Title order={3} fz="h5">
@@ -427,30 +562,7 @@ function PlayerQuestions({ roomId, module, step, editable }: StepProps) {
           <AnswersByPlayer roomId={roomId} module={module} step={step} userIds={others} />
         </Stack>
       )}
-    </Stack>
-  );
-}
-
-/** The Player's own answers, saved as they type (Decision 10). */
-function AnswerForm({ module, step, editable }: Omit<StepProps, 'roomId'>) {
-  const { t } = useTranslation();
-  const { act } = useBoard();
-  const saved = new Map(step.answers.filter((answer) => answer.mine).map((answer) => [answer.questionId, answer]));
-  return (
-    <Stack gap="sm">
-      {editable && (
-        <Text size="xs" c="dimmed">
-          {t('sessionZero.questions.autosave')}
-        </Text>
-      )}
-      <AnswerFields
-        questions={step.questions}
-        saved={saved}
-        editable={editable}
-        privacyEditable
-        save={(answers) => act(boardWrites.saveAnswers(module.id, answers))}
-      />
-    </Stack>
+    </StepFrame>
   );
 }
 
@@ -470,17 +582,22 @@ interface AnswerFieldsProps {
   editable: boolean;
   /** Whether the Private tick of a Note answer can change (the Player's choice only, spec 70 Decision 3). */
   privacyEditable: boolean;
-  save: (answers: (LocalAnswer & { questionId: string })[]) => void;
+  /** The Player's own form numbers its cards (design 02). */
+  numbered?: boolean;
+  /** Sends the answers; `done` runs once they are stored. */
+  save: (answers: (LocalAnswer & { questionId: string })[], done: () => void) => void;
+  /** Where the answers stand, for the save state ("Salvataggio…", "Salvato"). */
+  onStatus?: (status: SaveStatus) => void;
 }
 
 /**
- * One field per question; changes are sent once typing pauses, when a field
+ * One card per question; changes are sent once typing pauses, when a field
  * is left, and when the fields go away. What was typed stays on screen
  * while it is being typed or sent; a field nobody is typing in follows the
  * stored answer, so the Master's edits reach the Player's open form (spec 70
  * Decision 6).
  */
-function AnswerFields({ questions, saved, editable, privacyEditable, save }: AnswerFieldsProps) {
+function AnswerFields({ questions, saved, editable, privacyEditable, numbered = false, save, onStatus }: AnswerFieldsProps) {
   const { t } = useTranslation();
   const [local, setLocal] = useState<Record<string, LocalAnswer>>({});
   const pending = useRef<Record<string, LocalAnswer>>({});
@@ -488,6 +605,12 @@ function AnswerFields({ questions, saved, editable, privacyEditable, save }: Ans
   // Fields whose text was sent: what was stored when it was, and what was sent.
   const sent = useRef<Record<string, { before: string; text: string }>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // Saves sent and not answered yet: "Salvato" waits for all of them.
+  const inFlight = useRef(0);
+  const status = useRef(onStatus);
+  useEffect(() => {
+    status.current = onStatus;
+  });
 
   const flush = () => {
     clearTimeout(timer.current);
@@ -497,7 +620,11 @@ function AnswerFields({ questions, saved, editable, privacyEditable, save }: Ans
     for (const answer of answers) {
       sent.current[answer.questionId] = { before: storedText(saved.get(answer.questionId)), text: comparable(answer) };
     }
-    save(answers);
+    inFlight.current += 1;
+    save(answers, () => {
+      inFlight.current -= 1;
+      if (inFlight.current === 0 && Object.keys(pending.current).length === 0) status.current?.('saved');
+    });
   };
   // What is still unsent goes when the fields do (another step, another page).
   const latestFlush = useRef(flush);
@@ -537,6 +664,7 @@ function AnswerFields({ questions, saved, editable, privacyEditable, save }: Ans
   const change = (question: Question, value: LocalAnswer, now = false) => {
     setLocal((previous) => ({ ...previous, [question.id]: value }));
     pending.current[question.id] = value;
+    status.current?.('saving');
     clearTimeout(timer.current);
     if (now) flush();
     else timer.current = setTimeout(() => latestFlush.current(), ANSWER_SAVE_DELAY_MS);
@@ -544,11 +672,26 @@ function AnswerFields({ questions, saved, editable, privacyEditable, save }: Ans
 
   return (
     <Stack gap="sm">
-      {questions.map((question) => {
+      {questions.map((question, index) => {
         const value = valueOf(question);
         const field = {
-          label: question.body,
-          description: question.hint ?? undefined,
+          label: (
+            <>
+              {numbered && (
+                <span className="sz-q-number" aria-hidden="true">
+                  {index + 1}
+                </span>
+              )}
+              {question.body}
+            </>
+          ),
+          description: (
+            <>
+              <span className="sz-q-where">{t(`sessionZero.questions.goesTo.${question.target}`)}</span>
+              {question.hint && <span className="sz-q-hint">{question.hint}</span>}
+            </>
+          ),
+          placeholder: editable ? t('sessionZero.questions.placeholder') : undefined,
           value: value.body,
           readOnly: !editable,
           onFocus: () => {
@@ -559,20 +702,15 @@ function AnswerFields({ questions, saved, editable, privacyEditable, save }: Ans
             flush();
           },
         };
-        const where = t(`sessionZero.questions.goesTo.${question.target}`);
+        const isPrivate = value.notePrivate;
         return (
-          <Paper key={question.id} withBorder radius="sm" p="sm">
-            <Stack gap={4}>
+          <Paper key={question.id} withBorder radius="md" p="sm" className="sz-answer-card">
+            <Stack gap={6}>
               {question.target === 'name' || question.target === 'subtitle' ? (
                 <TextInput
                   {...field}
                   maxLength={question.target === 'name' ? MAX_NAME_ANSWER_LENGTH : MAX_SUBTITLE_ANSWER_LENGTH}
-                  onChange={(event) =>
-                    change(question, {
-                      ...value,
-                      body: event.currentTarget.value,
-                    })
-                  }
+                  onChange={(event) => change(question, { ...value, body: event.currentTarget.value })}
                 />
               ) : (
                 <Textarea
@@ -580,28 +718,23 @@ function AnswerFields({ questions, saved, editable, privacyEditable, save }: Ans
                   autosize
                   minRows={2}
                   maxLength={MAX_ANSWER_LENGTH}
-                  onChange={(event) =>
-                    change(question, {
-                      ...value,
-                      body: event.currentTarget.value,
-                    })
-                  }
+                  onChange={(event) => change(question, { ...value, body: event.currentTarget.value })}
                 />
               )}
-              <Group justify="space-between" gap="xs">
-                <Text size="xs" c="dimmed">
-                  {where}
-                </Text>
-                {question.target === 'note' && (
-                  <Checkbox
-                    size="xs"
-                    label={t('sessionZero.questions.private')}
-                    checked={value.notePrivate}
-                    disabled={!editable || !privacyEditable}
-                    onChange={(event) => change(question, { ...value, notePrivate: event.currentTarget.checked }, true)}
-                  />
-                )}
-              </Group>
+              {question.target === 'note' && (
+                <Button
+                  size="compact-sm"
+                  variant={isPrivate ? 'light' : 'default'}
+                  color={isPrivate ? 'grape' : undefined}
+                  className="sz-private-toggle"
+                  leftSection={isPrivate ? <LockSimpleIcon size={14} aria-hidden="true" /> : <EyeIcon size={14} aria-hidden="true" />}
+                  aria-pressed={isPrivate}
+                  disabled={!editable || !privacyEditable}
+                  onClick={() => change(question, { ...value, notePrivate: !isPrivate }, true)}
+                >
+                  {isPrivate ? t('sessionZero.questions.privateOn') : t('sessionZero.questions.privateOff')}
+                </Button>
+              )}
             </Stack>
           </Paper>
         );
@@ -622,8 +755,9 @@ function draftSignature(rows: DraftRow[]): string {
 /**
  * "Edit questions" (Decision 9): the whole list, saved together; a question
  * removed takes its answers with it. The first question added asks for the
- * Name, the next ones for the description. A click outside doesn't close
- * it, and closing with unsaved changes asks first.
+ * Name, the next ones for the description. One folded row per question, one
+ * open at a time (ticket #476). A click outside doesn't close it, and
+ * closing with unsaved changes asks first.
  */
 function QuestionsEditor({
   module,
@@ -651,6 +785,7 @@ function QuestionsEditor({
   );
   const [initial] = useState(() => draftSignature(rows));
   const [leaving, setLeaving] = useState(false);
+  const [openKey, setOpenKey] = useState<number | null>(null);
   const phone = useMediaQuery('(max-width: 48em)', false, {
     getInitialValueInEffect: false,
   });
@@ -669,17 +804,9 @@ function QuestionsEditor({
     // An empty list starts with the Name question; without one, a new
     // question can't fill a Document (spec 70 Decisions 11 and 14).
     const target = rows.length === 0 ? 'name' : rows.some((row) => row.target === 'name') ? 'description' : 'none';
-    setRows([
-      ...rows,
-      {
-        key: nextKey.current++,
-        id: null,
-        body: '',
-        hint: '',
-        target,
-        tagId: null,
-      },
-    ]);
+    const key = nextKey.current++;
+    setRows([...rows, { key, id: null, body: '', hint: '', target, tagId: null }]);
+    setOpenKey(key);
   };
   const named = rows.some((row) => row.target === 'name');
   // Without a Name question, Subtitle, Description and Note have no Document to fill (spec 70 Decision 11).
@@ -700,92 +827,79 @@ function QuestionsEditor({
       fullScreen={phone}
       closeOnClickOutside={false}
       centered
+      classNames={{ content: 'sz-editor-modal' }}
     >
-      <Stack>
+      <Stack gap="sm">
         <Text size="xs" c="dimmed">
           {t('sessionZero.questions.editHint')}
         </Text>
-        {rows.map((row, index) => (
-          <Paper key={row.key} withBorder radius="sm" p="xs">
-            <Stack gap={6}>
-              <Group justify="space-between" wrap="nowrap" gap={4}>
-                <Text size="sm" fw={500}>
-                  {t('sessionZero.questions.number', { number: index + 1 })}
-                </Text>
-                <Group gap={2} wrap="nowrap">
-                  <LabeledActionIcon
-                    variant="subtle"
-                    color="gray"
-                    size="sm"
-                    aria-label={t('sessionZero.modules.moveUp')}
-                    disabled={index === 0}
-                    onClick={() => move(index, index - 1)}
-                  >
-                    <ArrowUpIcon size={16} />
-                  </LabeledActionIcon>
-                  <LabeledActionIcon
-                    variant="subtle"
-                    color="gray"
-                    size="sm"
-                    aria-label={t('sessionZero.modules.moveDown')}
-                    disabled={index === rows.length - 1}
-                    onClick={() => move(index, index + 1)}
-                  >
-                    <ArrowDownIcon size={16} />
-                  </LabeledActionIcon>
-                  <LabeledActionIcon
+        {rows.map((row, index) => {
+          const tag = tags.find((candidate) => candidate.id === row.tagId);
+          return (
+            <EditorRow
+              key={row.key}
+              index={index}
+              count={rows.length}
+              text={row.body || t('sessionZero.questions.number', { number: index + 1 })}
+              summary={
+                <Badge variant="light" color="gray">
+                  {t(`sessionZero.questions.targets.${row.target}`)}
+                  {row.target === 'document' && tag && ` · ${tag.name}`}
+                </Badge>
+              }
+              open={openKey === row.key}
+              phone={phone}
+              onToggle={() => setOpenKey(openKey === row.key ? null : row.key)}
+              move={move}
+            >
+              <Stack gap="xs">
+                <TextInput
+                  label={t('sessionZero.questions.question')}
+                  value={row.body}
+                  maxLength={MAX_QUESTION_LENGTH}
+                  onChange={(event) => update(row.key, { body: event.currentTarget.value })}
+                />
+                <TextInput
+                  label={t('sessionZero.questions.hint')}
+                  value={row.hint}
+                  maxLength={MAX_HINT_LENGTH}
+                  onChange={(event) => update(row.key, { hint: event.currentTarget.value })}
+                />
+                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs" verticalSpacing="xs" className="sz-editor-pair">
+                  <Select
+                    label={t('sessionZero.questions.target')}
+                    allowDeselect={false}
+                    data={targetsFor(row.target)}
+                    value={row.target}
+                    onChange={(value) => update(row.key, { target: value as QuestionDraft['target'] })}
+                  />
+                  {row.target === 'document' && (
+                    <Select
+                      label={t('sessionZero.questions.documentTag')}
+                      placeholder={t('sessionZero.questions.noTag')}
+                      clearable
+                      data={tagOptions}
+                      value={row.tagId}
+                      onChange={(value) => update(row.key, { tagId: value })}
+                    />
+                  )}
+                </SimpleGrid>
+                <Group justify={phone ? 'space-between' : 'flex-end'} gap="xs">
+                  {phone && <MoveButtons index={index} count={rows.length} move={move} />}
+                  <Button
+                    size="compact-sm"
                     variant="subtle"
                     color="danger"
-                    size="sm"
-                    aria-label={t('sessionZero.modules.remove')}
+                    leftSection={<TrashIcon size={14} aria-hidden="true" />}
                     onClick={() => setRows(rows.filter((other) => other.key !== row.key))}
                   >
-                    <TrashIcon size={16} />
-                  </LabeledActionIcon>
+                    {t('sessionZero.questions.remove')}
+                  </Button>
                 </Group>
-              </Group>
-              <TextInput
-                size="xs"
-                label={t('sessionZero.questions.question')}
-                value={row.body}
-                maxLength={MAX_QUESTION_LENGTH}
-                onChange={(event) => update(row.key, { body: event.currentTarget.value })}
-              />
-              <TextInput
-                size="xs"
-                label={t('sessionZero.questions.hint')}
-                value={row.hint}
-                maxLength={MAX_HINT_LENGTH}
-                onChange={(event) => update(row.key, { hint: event.currentTarget.value })}
-              />
-              <Group grow gap="xs" align="flex-end">
-                <Select
-                  size="xs"
-                  label={t('sessionZero.questions.target')}
-                  allowDeselect={false}
-                  data={targetsFor(row.target)}
-                  value={row.target}
-                  onChange={(value) =>
-                    update(row.key, {
-                      target: value as QuestionDraft['target'],
-                    })
-                  }
-                />
-                {row.target === 'document' && (
-                  <Select
-                    size="xs"
-                    label={t('sessionZero.questions.documentTag')}
-                    placeholder={t('sessionZero.questions.noTag')}
-                    clearable
-                    data={tagOptions}
-                    value={row.tagId}
-                    onChange={(value) => update(row.key, { tagId: value })}
-                  />
-                )}
-              </Group>
-            </Stack>
-          </Paper>
-        ))}
+              </Stack>
+            </EditorRow>
+          );
+        })}
         <Group justify="space-between">
           <Button
             size="xs"
@@ -802,32 +916,16 @@ function QuestionsEditor({
             </Text>
           )}
         </Group>
-        {leaving ? (
-          <Group justify="flex-end" gap="sm">
-            <Text size="sm" c="dimmed" mr="auto">
-              {t('sessionZero.questions.unsaved')}
-            </Text>
-            <Button variant="subtle" color="gray" onClick={() => setLeaving(false)}>
-              {t('sessionZero.questions.keepEditing')}
-            </Button>
-            <Button color="danger" variant="light" onClick={onClose}>
-              {t('sessionZero.questions.discard')}
-            </Button>
-          </Group>
-        ) : (
-          <Group justify="flex-end">
-            <Button variant="subtle" color="gray" onClick={close}>
-              {t('common.cancel')}
-            </Button>
-            <Button
-              disabled={busy || problem !== null}
-              onClick={() => act(boardWrites.setQuestions(module.id, rows), onClose)}
-            >
-              {t('common.save')}
-            </Button>
-          </Group>
-        )}
+        <EditorFooter
+          leaving={leaving}
+          onKeep={() => setLeaving(false)}
+          onDiscard={onClose}
+          onCancel={close}
+          saveDisabled={busy || problem !== null}
+          onSave={() => act(boardWrites.setQuestions(module.id, rows), onClose)}
+        />
       </Stack>
     </Modal>
   );
 }
+
