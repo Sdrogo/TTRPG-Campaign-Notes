@@ -10,7 +10,7 @@
 # The lock, exported with its hashes (ticket 76): runtime packages and the
 # build tool. uv only runs in this stage (its image has no shell, hence the
 # exec form); the image below never carries it.
-FROM ghcr.io/astral-sh/uv:0.13.15@sha256:9e1afff0fa28872489c48436636abdb8b81f1a7cb4ad2052e73cb28b834f0027 AS lock
+FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS lock
 WORKDIR /src
 COPY pyproject.toml uv.lock ./
 RUN ["/uv", "export", "--frozen", "--no-dev", "--no-emit-project", "--quiet", "--output-file", "/src/requirements.txt"]
