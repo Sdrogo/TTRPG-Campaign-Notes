@@ -1,0 +1,1 @@
+v1/04-polls, v1/06-phone: rejected 2026-12-20 because the results cards dropped the choice descriptions and who voted (product owner: "vorrei che nel sondaggio, nella schermata in cui vengono mostrati i risultati, i dettagli delle risposte diverse sia visibile").

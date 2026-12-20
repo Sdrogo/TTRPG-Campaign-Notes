@@ -34,6 +34,7 @@ const DOC = {
   ledger: uid(210),
   kissa: uid(211),
   kaito: uid(212),
+  ddi: uid(213),
 };
 
 /** The Document the landing page's live preview shows (ticket #459): Hoshino Mirai, with a Master-only Note. */
@@ -158,6 +159,13 @@ export interface DemoSessionZero {
   linesVeils: Record<string, unknown>[];
   /** The sample poll's option ids with the members who chose them (spec 53). */
   poll: { id: string; options: { id: string; body: string; description: string | null; voters: string[] }[] };
+  /**
+   * The Questions step's content as the Master reads it (ticket #476): every
+   * answer and Document with `mine` false; `demoFetch` narrows it per viewer.
+   */
+  questions: Record<string, unknown> & { answers: { user_id: string }[]; documents: { user_id: string }[] };
+  /** The DDI step as the Master reads it: every acceptance; a Player gets their own. */
+  ddi: Record<string, unknown> & { acceptances: { user_id: string }[] };
   overviewLinesVeils: Record<string, number>;
 }
 
@@ -187,6 +195,7 @@ function build(lang: Lang): DemoData {
     neon: t('The Night the Neon Died', 'La Notte in cui Morì il Neon'),
     ledger: t('The Ledger of Favours', 'Il Registro dei Favori'),
     kissa: t('The Net Café', 'Il manga kissa'),
+    ddi: t('Declaration of Intent', "Dichiarazione d'Intenti"),
   };
   const m = (key: keyof typeof DOC) => mention(names[key], DOC[key]);
   const image = (file: string) => `/demo/${file}.webp`;
@@ -317,6 +326,37 @@ function build(lang: Lang): DemoData {
       description: t(
         `Private: only Jun's player and the Master see this. A manga kissa at 3am, rows of cubicles lit blue, where Jun's old crew hides stolen phones and one very old safe.`,
         `Privato: lo vedono solo il player di Jun e il Master. Un manga kissa alle 3 di notte, file di cubicoli illuminati di blu, dove la vecchia banda di Jun nasconde telefoni rubati e una cassaforte antichissima.`,
+      ),
+    }),
+    // Ticket #476: the Session 0's DDI, which the table reads and accepts.
+    doc('ddi', {
+      subtitle: t('What we play, and how', 'Cosa giochiamo, e come'),
+      tag_ids: [],
+      description: t(
+        `We play a **Vampire: the Masquerade** chronicle in Tokyo, in 2026. The characters are fledglings bound by a debt to the same creditor.
+
+**The tone**
+Nocturnal, urban, political. Violence happens but rarely settles anything: scenes are won with favours, secrets and debts.
+
+**What we promise at the table**
+- Everyone gets at least one scene per session where their character decides.
+- The Master doesn't kill a character without talking about it first.
+- Out of character, anyone can stop a scene by saying "pause".
+
+**Lines and veils**
+The Room's ones apply, on the Lines & Veils page.`,
+        `Giochiamo una cronaca di **Vampiri: la Masquerade** a Tokyo, nel 2026. I personaggi sono neonati legati da un debito con la stessa creditrice.
+
+**Il tono**
+Notturno, urbano, politico. La violenza c'è ma raramente risolve qualcosa: le scene si vincono con favori, segreti e debiti.
+
+**Cosa promettiamo al tavolo**
+- Ognuno ha almeno una scena per sessione in cui il suo personaggio decide.
+- Il Master non uccide un personaggio senza averne parlato prima.
+- Fuori dal gioco, chiunque può fermare una scena con «pausa».
+
+**Linee e veli**
+Valgono quelle della Stanza, nella pagina Lines & Veils.`,
       ),
     }),
   ];
@@ -580,7 +620,8 @@ function build(lang: Lang): DemoData {
     ],
   };
 
-  // Spec 64 Decision 3: a Session 0 already played (steps: Lines and Veils, Stars and Wishes, a poll).
+  // Spec 64 Decision 3: a Session 0 already played (steps: Lines and Veils, Stars and Wishes,
+  // Questions and DDI since ticket #476, a poll).
   const postIt = (id: number, columnId: string, position: number, body: string, authorId: string | null, reactions: { emoji: string; user_ids: string[] }[] = []) => ({
     id: uid(id),
     column_id: columnId,
@@ -640,16 +681,65 @@ function build(lang: Lang): DemoData {
     { id: uid(752), body: t('Odaiba', 'Odaiba'), description: t('Containers and the bridge', 'Container e il ponte'), voters: [MARCO_ID] },
     { id: uid(753), body: 'Ikebukuro', description: null, voters: [] },
   ];
+  // Ticket #476: a Questions step (Giulia answered everything, one Note answer Private; Marco half)
+  // and a DDI step (accepted by Giulia, not yet by Marco).
+  const question = (n: number, position: number, body: string, target: string, tagId: string | null = null) => ({
+    id: uid(n),
+    position,
+    body,
+    hint: null,
+    target,
+    tag_id: tagId,
+  });
+  const answer = (questionId: number, userId: string, body: string, notePrivate = false) => ({
+    question_id: uid(questionId),
+    user_id: userId,
+    body,
+    note_private: notePrivate,
+    updated_at: '2026-10-18T19:40:00Z',
+    mine: false,
+  });
+  const questions = {
+    tag_id: TAG.pc,
+    answers_revealed: false,
+    players_bypass_creation_rule: false,
+    questions: [
+      question(761, 0, t('What is your character called?', 'Come si chiama il tuo personaggio?'), 'name'),
+      question(762, 1, t('Which Clan, and why do you hide it?', 'Quale Clan, e perché lo nascondi?'), 'description'),
+      question(763, 2, t('Who Embraced you, and what do you owe them?', 'Chi ti ha Abbracciato, e cosa gli devi?'), 'note'),
+      question(764, 3, t('A place in Tokyo that feels like yours', 'Un luogo di Tokyo che senti tuo'), 'document', TAG.place),
+    ],
+    answers: [
+      answer(761, GIULIA_ID, 'Yui Ishida'),
+      answer(762, GIULIA_ID, t('Toreador, but she tells everyone she is Ventrue.', 'Toreador, ma dice a tutti di essere Ventrue.')),
+      answer(763, GIULIA_ID, t('My sister. I owe her my silence about the night at Odaiba.', 'Mia sorella. Le devo il silenzio sulla notte di Odaiba.'), true),
+      answer(764, GIULIA_ID, t('The Kissa Mimosa\nA café in Shimokitazawa where nobody asks questions.', 'Il Kissa Mimosa\nUn caffè di Shimokitazawa dove nessuno fa domande.')),
+      answer(761, MARCO_ID, 'Jun Takeda'),
+      answer(762, MARCO_ID, t('Brujah, and proud of it.', 'Brujah, e ne va fiero.')),
+    ],
+    documents: [{ user_id: GIULIA_ID, question_id: null, document_id: DOC.yui, mine: false }],
+    can_create: false,
+    creatable: 1,
+  };
+  const ddi = {
+    document_id: DOC.ddi,
+    document_hidden: false,
+    changed_at: '2026-10-17T21:00:00Z',
+    acceptances: [{ user_id: GIULIA_ID, accepted_at: '2026-10-18T19:10:00Z', outdated: false, mine: false }],
+    can_accept: false,
+  };
   const session = {
     rounds: [{ id: uid(701), number: 1, title: null, started_at: '2026-10-18T19:00:00Z', closed_at: null }],
     roundId: uid(701),
     modules: [
       { id: uid(711), kind: 'lines_veils', position: 0, columns: [] },
       { id: uid(712), kind: 'stars_wishes', position: 1, columns: starsColumns },
+      { id: uid(714), kind: 'questions', position: 2, columns: [], questions },
+      { id: uid(715), kind: 'ddi', position: 3, columns: [], ddi },
       {
         id: uid(713),
         kind: 'poll',
-        position: 2,
+        position: 4,
         columns: [],
         polls: [
           {
@@ -667,7 +757,7 @@ function build(lang: Lang): DemoData {
             my_option_ids: [],
             voter_count: 3,
             electorate: 3,
-            not_voted: null,
+            not_voted: [],
             tally_visible: true,
             can_vote: false,
           },
@@ -677,6 +767,8 @@ function build(lang: Lang): DemoData {
     currentModuleId: uid(712),
     linesVeils,
     poll: { id: uid(741), options: pollOptions },
+    questions,
+    ddi,
     overviewLinesVeils: { must: 1, veils: 1, lines: 2 },
   };
 

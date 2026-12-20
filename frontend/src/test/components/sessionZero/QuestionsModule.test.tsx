@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { act as act_, cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { Route, Routes } from 'react-router-dom';
@@ -9,7 +9,8 @@ import { boardWrites, shownModule, toSessionZero, viewOf, type RawSessionZero } 
 import { rawSessionZero } from '../../fixtures';
 import { renderWithProviders } from '../../utils';
 import type { Tag } from '../../../types/tag';
-import { members, renderBoard } from './harness';
+import { matchMediaQueries } from '../../media';
+import { CLEAR_44, clearButtonSize, members, mockPhone, renderBoard } from './harness';
 
 const tags: Tag[] = [
   { id: 'tag-pc', name: 'PC', category: null, mainPosition: null },
@@ -86,20 +87,75 @@ describe('QuestionsBoard for the Master', () => {
   const master = (overrides: Record<string, unknown> = {}, board: Record<string, unknown> = {}) =>
     questionsBoard(overrides, { can_manage: true, ...board });
 
-  // Spec 47 Decision 9: the questions, where each answer goes, the main Documents' Tag.
-  it('shows the questions and changes the settings at once', async () => {
-    const { act, user } = renderQuestions({ board: master() });
+  // Spec 47 Decision 9: the questions and where each answer goes, folded into one row (ticket #476).
+  it('folds the questions into one row, with where each answer goes', async () => {
+    const { user } = renderQuestions({ board: master() });
     const section = screen.getByRole('region', { name: 'Domande' });
-    expect(section).toHaveTextContent('1. Come ti chiami?');
+    expect(within(section).getByRole('heading', { level: 2, name: 'Domande' })).toBeInTheDocument();
+    const fold = screen.getByRole('button', { name: /Le domande/ });
+    expect(fold).toHaveAttribute('aria-expanded', 'false');
+    expect(fold).toHaveTextContent('5');
+    expect(fold).toHaveTextContent('Nome, Sottotitolo, Descrizione, Nota, Nuovo Documento');
+    await user.click(fold);
+    expect(section).toHaveTextContent('Come ti chiami?');
     expect(section).toHaveTextContent('Il nome del tuo PG');
     expect(section).toHaveTextContent('Nuovo Documento · NPC');
+  });
 
+  // Ticket #476 AC2: the Tag and the creation switch live in the settings, closed when the step opens.
+  it('changes the settings at once from the settings panel, closed at first', async () => {
+    const { act, user } = renderQuestions({ board: master() });
+    expect(screen.queryByRole('combobox', { name: 'Tag dei Documenti dei Player' })).not.toBeInTheDocument();
+    const settings = screen.getByRole('button', { name: 'Impostazioni' });
+    expect(settings).toHaveAttribute('aria-expanded', 'false');
+    await user.click(settings);
+    expect(settings).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Lo ricevono i Documenti creati dalle risposte, per ritrovarli insieme.')).toBeInTheDocument();
     await user.click(screen.getByRole('combobox', { name: 'Tag dei Documenti dei Player' }));
     await user.click(await screen.findByRole('option', { name: 'NPC' }));
     expect(act).toHaveBeenLastCalledWith(boardWrites.setQuestionsTag('m-q', 'tag-npc'));
 
-    await user.click(screen.getByRole('switch', { name: /anche se la Stanza non lo permette/ }));
+    await user.click(screen.getByRole('switch', { name: 'I Player creano i propri Documenti' }));
     expect(act).toHaveBeenLastCalledWith(boardWrites.setCreationBypass('m-q', false));
+    await user.click(settings);
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+  });
+
+  // AC9 (QA #482): on a touch screen the Tag's "x" is 44px, written on the button itself.
+  it('gives the Tag a 44px "x" on a touch screen', async () => {
+    const restore = matchMediaQueries(['(pointer: coarse)']);
+    try {
+      const { user } = renderQuestions({ board: master() });
+      await user.click(screen.getByRole('button', { name: 'Impostazioni' }));
+      expect(clearButtonSize(screen.getByRole('combobox', { name: 'Tag dei Documenti dei Player' }))).toBe(CLEAR_44);
+    } finally {
+      restore();
+    }
+  });
+
+  // AC3: how many answered everything, at a glance; each Player's state one click away.
+  it('sums up the answers in the table strip, the detail one click away', async () => {
+    const roomMembers = [
+      ...members,
+      { ...members[0], userId: 'user-3', displayName: 'Carlo' },
+      { ...members[0], userId: 'user-4', displayName: 'Dora' },
+    ];
+    const all = questions.map((question) => answer(question.id, 'Sì', { user_id: 'user-3' }));
+    const { user } = renderQuestions({
+      board: master({ answers: [answer('q-name', 'Ireena'), answer('q-desc', 'Barovia'), ...all] }),
+      roomMembers,
+    });
+    expect(screen.getByText('Hanno risposto a tutto: 1 su 3')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Dettagli' }));
+    const row = (name: string) => document.querySelector(`.sz-strip-details`)!.querySelectorAll('.sz-strip-detail')[
+      ['Bianca', 'Carlo', 'Dora'].indexOf(name)
+    ] as HTMLElement;
+    expect(row('Bianca')).toHaveTextContent('Bianca2 di 5In corso');
+    expect(row('Carlo')).toHaveTextContent('Carlotutte le risposteFatto');
+    expect(row('Dora')).toHaveTextContent('Doranessuna rispostaNon ancora');
+    expect(row('Carlo').querySelector('.sz-strip-avatar')).toHaveAttribute('data-state', 'done');
+    expect(row('Bianca').querySelector('.sz-strip-avatar')).toHaveAttribute('data-state', 'partial');
+    expect(row('Dora').querySelector('.sz-strip-avatar')).toHaveAttribute('data-state', 'pending');
   });
 
   // Decisions 10 and 11: every Player's answers, reveal, and "everyone's Documents".
@@ -112,11 +168,14 @@ describe('QuestionsBoard for the Master', () => {
     const { act, user } = renderQuestions({ board });
     expect(screen.getByText('Ogni Player vede solo le proprie risposte.')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Bianca/ }));
-    expect(screen.getByText('2/5 risposte')).toBeInTheDocument();
+    // The avatar's initials stay out of the row's name.
+    const player = screen.getByRole('button', { name: 'Bianca 2/5 risposte' });
+    expect(player).toHaveAttribute('aria-expanded', 'false');
+    expect(player).toHaveTextContent('2/5 risposte');
+    await user.click(player);
     // Spec 70: the Master's view of the answers is editable in place.
     expect(await screen.findByRole('textbox', { name: 'Come ti chiami?' })).toHaveValue('Ireena');
-    expect(screen.getByRole('checkbox', { name: 'Privata' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Privata: la leggete solo tu e il Master' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Apri il Documento').closest('a')).toHaveAttribute('href', '/rooms/room-1/documents/doc-9');
 
     await user.click(screen.getByRole('button', { name: 'Rivela le risposte' }));
@@ -133,20 +192,29 @@ describe('QuestionsBoard for the Master', () => {
     expect(act).toHaveBeenLastCalledWith(boardWrites.revealAnswers('m-q', false));
   });
 
-  it('says when there are no questions yet, or no Players', () => {
-    renderQuestions({ board: master({ questions: [] }) });
-    expect(screen.getByText('Ancora nessuna domanda: scrivile con «Modifica domande».')).toBeInTheDocument();
-    expect(screen.queryByText('Risposte')).not.toBeInTheDocument();
-    document.body.innerHTML = '';
+  // Design 08: no strip and no settings until there is something to follow.
+  it('says when there are no questions yet, or no Players', async () => {
+    const { user } = renderQuestions({ board: master({ questions: [] }) });
+    expect(screen.getByText('Ancora nessuna domanda.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Impostazioni' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Hanno risposto/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Scrivi le domande' }));
+    expect(await screen.findByRole('dialog', { name: 'Modifica domande' })).toBeInTheDocument();
+    cleanup();
+
+    renderQuestions({ board: master({ questions: [] }, { rounds: closed }) });
+    expect(screen.getByText('Ancora nessuna domanda.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Scrivi le domande' })).not.toBeInTheDocument();
+    cleanup();
 
     renderQuestions({ board: master(), roomMembers: [] });
-    expect(screen.getByText('Nessun Player nella Stanza.')).toBeInTheDocument();
+    expect(screen.getByText('Nessun Player nella Stanza. Invita qualcuno dalla pagina della Stanza.')).toBeInTheDocument();
   });
 
   it('only shows a closed session\'s questions, but still edits its answers', async () => {
     const { act, user } = renderQuestions({ board: master({ answers: [answer('q-name', 'Ireena')] }, { rounds: closed }) });
     expect(screen.queryByRole('button', { name: 'Modifica domande' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Impostazioni' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Rivela le risposte' })).not.toBeInTheDocument();
     // Spec 70 Decision 8: the Master fixes a past session's answers too.
     await user.click(screen.getByRole('button', { name: /Bianca/ }));
@@ -154,32 +222,41 @@ describe('QuestionsBoard for the Master', () => {
     await user.tab();
     expect(act).toHaveBeenLastCalledWith(
       boardWrites.saveAnswersFor('m-q', 'user-2', [{ questionId: 'q-desc', body: 'Barovia' }]),
+      expect.any(Function),
     );
   });
 
   // Spec 70: the Master writes, changes and clears a Player's answers; the Private tick stays theirs.
-  it('edits a Player\'s answers in place, saved as they type', async () => {
+  it('edits a Player\'s answers in place, saved as they type, with the save state', async () => {
     const board = master({ answers: [answer('q-name', 'Ireena'), answer('q-note', 'Un segreto', { note_private: true })] });
     const { act, user } = renderQuestions({ board });
     await user.click(screen.getByRole('button', { name: /Bianca/ }));
     expect(screen.getByText('Le modifiche si salvano mentre scrivi. Il Player le vede subito.')).toBeInTheDocument();
-    expect(await screen.findByRole('checkbox', { name: 'Privata' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Privata: la leggete solo tu e il Master' })).toBeDisabled();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
 
     const name = screen.getByRole('textbox', { name: 'Come ti chiami?' });
     await user.clear(name);
     await user.type(name, 'Ireena Kolyana');
     expect(act).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent('Salvataggio…');
     await vi.waitFor(
       () =>
         expect(act).toHaveBeenLastCalledWith(
           boardWrites.saveAnswersFor('m-q', 'user-2', [{ questionId: 'q-name', body: 'Ireena Kolyana' }]),
+          expect.any(Function),
         ),
       { timeout: ANSWER_SAVE_DELAY_MS * 3 },
+    );
+    // The timer's save re-renders after the write is called: wait for it rather than race it.
+    await vi.waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Salvato. Bianca vede subito le tue modifiche.'),
     );
     await user.clear(screen.getByRole('textbox', { name: 'Un segreto?' }));
     await user.tab();
     expect(act).toHaveBeenLastCalledWith(
       boardWrites.saveAnswersFor('m-q', 'user-2', [{ questionId: 'q-note', body: '' }]),
+      expect.any(Function),
     );
   });
 
@@ -200,33 +277,46 @@ describe('Edit questions', () => {
     await rendered.user.click(screen.getByRole('button', { name: 'Modifica domande' }));
     return { ...rendered, dialog: await screen.findByRole('dialog', { name: 'Modifica domande' }) };
   }
+  /** The folded row of question `number`, named by its text. */
+  const rowToggle = (dialog: HTMLElement, number: number, text: string) =>
+    within(dialog).getByRole('button', { name: new RegExp(`^${number} ${text}`) });
 
   it('edits, reorders, removes and adds questions, then saves them together', async () => {
     const { act, user, dialog } = await openEditor({ questions: questions.slice(0, 2) });
+    // One folded row per question, with where its answer goes.
+    expect(rowToggle(dialog, 1, 'Come ti chiami\\?')).toHaveTextContent('Nome');
+    expect(within(dialog).queryByRole('textbox', { name: 'Domanda' })).not.toBeInTheDocument();
     const ups = within(dialog).getAllByRole('button', { name: 'Sposta su' });
     expect(ups[0]).toBeDisabled();
     expect(within(dialog).getAllByRole('button', { name: 'Sposta giù' })[1]).toBeDisabled();
     await user.click(ups[1]);
-    expect(within(dialog).getAllByRole('textbox', { name: 'Domanda' })[0]).toHaveValue('In due parole?');
+    expect(rowToggle(dialog, 1, 'In due parole\\?')).toBeInTheDocument();
     await user.click(within(dialog).getAllByRole('button', { name: 'Sposta giù' })[0]);
-    expect(within(dialog).getAllByRole('textbox', { name: 'Domanda' })[0]).toHaveValue('Come ti chiami?');
+    expect(rowToggle(dialog, 1, 'Come ti chiami\\?')).toBeInTheDocument();
 
-    // A new question asks for the description once there is a Name one; with no text it can't be saved.
+    // A new question asks for the description once there is a Name one, and opens; with no text it can't be saved.
     await user.click(within(dialog).getByRole('button', { name: 'Aggiungi domanda' }));
     expect(within(dialog).getByText('Ogni domanda ha bisogno di un testo.')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Salva' })).toBeDisabled();
-    const third = within(dialog).getAllByRole('textbox', { name: 'Domanda' })[2];
-    await user.type(third, 'Chi ti cerca?');
-    await user.type(within(dialog).getAllByRole('textbox', { name: 'Suggerimento (facoltativo)' })[2], 'Un nemico');
-    expect(within(dialog).getAllByRole('combobox', { name: 'Dove va la risposta' })[2]).toHaveValue('Descrizione');
+    expect(rowToggle(dialog, 3, 'Domanda 3')).toHaveAttribute('aria-expanded', 'true');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Domanda' }), 'Chi ti cerca?');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Suggerimento (facoltativo)' }), 'Un nemico');
+    expect(within(dialog).getByRole('combobox', { name: 'Dove va la risposta' })).toHaveValue('Descrizione');
 
     // "New Document" asks for its Tag.
-    await user.click(within(dialog).getAllByRole('combobox', { name: 'Dove va la risposta' })[2]);
+    await user.click(within(dialog).getByRole('combobox', { name: 'Dove va la risposta' }));
     await user.click(await screen.findByRole('option', { name: 'Nuovo Documento' }));
     await user.click(within(dialog).getByRole('combobox', { name: 'Tag del nuovo Documento' }));
     await user.click(await screen.findByRole('option', { name: 'NPC' }));
+    expect(rowToggle(dialog, 3, 'Chi ti cerca\\?')).toHaveTextContent('Nuovo Documento · NPC');
+    // QA #482: the text and the badge sit in the boxes that let the badge give way first on a phone.
+    expect(within(rowToggle(dialog, 3, 'Chi ti cerca\\?')).getByText('Chi ti cerca?')).toHaveClass('sz-editor-row-text');
+    expect(within(rowToggle(dialog, 3, 'Chi ti cerca\\?')).getByText(/Nuovo Documento/).closest('.sz-editor-row-summary')).not.toBeNull();
 
-    await user.click(within(dialog).getAllByRole('button', { name: 'Rimuovi' })[1]);
+    // Opening another row closes this one; its Remove takes it away.
+    await user.click(rowToggle(dialog, 2, 'In due parole\\?'));
+    expect(rowToggle(dialog, 3, 'Chi ti cerca\\?')).toHaveAttribute('aria-expanded', 'false');
+    await user.click(within(dialog).getByRole('button', { name: 'Rimuovi la domanda' }));
     await user.click(within(dialog).getByRole('button', { name: 'Salva' }));
     expect(act).toHaveBeenLastCalledWith(
       boardWrites.setQuestions('m-q', [
@@ -236,6 +326,40 @@ describe('Edit questions', () => {
       expect.any(Function),
     );
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  // AC9 (QA #482): on a touch screen the new Document's Tag has a 44px "x".
+  it('gives the new Document\'s Tag a 44px "x" on a touch screen', async () => {
+    const restore = matchMediaQueries(['(pointer: coarse)']);
+    try {
+      const { user, dialog } = await openEditor({ questions: questions.slice(4) });
+      await user.click(rowToggle(dialog, 1, 'Un PNG legato a te\\?'));
+      expect(clearButtonSize(within(dialog).getByRole('combobox', { name: 'Tag del nuovo Documento' }))).toBe(CLEAR_44);
+    } finally {
+      restore();
+    }
+  });
+
+  // Design 06: on a phone Move up / Move down live inside the open row.
+  it('moves a question from inside its open row on a phone', async () => {
+    const restore = mockPhone();
+    try {
+      const { user, dialog } = await openEditor({ questions: questions.slice(0, 2) });
+      expect(within(dialog).queryByRole('button', { name: 'Sposta giù' })).not.toBeInTheDocument();
+      await user.click(rowToggle(dialog, 1, 'Come ti chiami\\?'));
+      await user.click(within(dialog).getByRole('button', { name: 'Sposta giù' }));
+      expect(rowToggle(dialog, 2, 'Come ti chiami\\?')).toHaveAttribute('aria-expanded', 'true');
+    } finally {
+      restore();
+    }
+  });
+
+  it('closes an open row again from its header', async () => {
+    const { user, dialog } = await openEditor({ questions: questions.slice(0, 1) });
+    await user.click(rowToggle(dialog, 1, 'Come ti chiami\\?'));
+    expect(within(dialog).getByRole('textbox', { name: 'Domanda' })).toHaveValue('Come ti chiami?');
+    await user.click(rowToggle(dialog, 1, 'Come ti chiami\\?'));
+    expect(within(dialog).queryByRole('textbox', { name: 'Domanda' })).not.toBeInTheDocument();
   });
 
   it('starts an empty list with the Name question, and asks before dropping it', async () => {
@@ -279,18 +403,24 @@ describe('QuestionsBoard for a Player', () => {
     expect(screen.getByText('Il Master non ha ancora scritto le domande.')).toBeInTheDocument();
   });
 
-  // Decision 10: one field per question, saved as they type.
+  // Decision 10: one card per question, saved as they type; ticket #476: the save state shows.
   it('saves the answers when a field is left, when typing pauses and at once for "Private"', async () => {
     const { act, user } = renderQuestions({ board: questionsBoard({ answers: [mine('q-name', 'Ireena')] }) });
+    expect(screen.getByText(/Rispondi mentre ne parlate al tavolo/)).toBeInTheDocument();
     const name = screen.getByRole('textbox', { name: 'Come ti chiami?' });
     expect(name).toHaveValue('Ireena');
     expect(screen.getByText('Diventa il nome del tuo Documento.')).toBeInTheDocument();
+    expect(screen.getByText('1 di 5')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
     await user.type(name, ' Kolyana');
     expect(act).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent('Salvataggio…');
     await user.tab();
     expect(act).toHaveBeenLastCalledWith(
       boardWrites.saveAnswers('m-q', [{ questionId: 'q-name', body: 'Ireena Kolyana', notePrivate: false }]),
+      expect.any(Function),
     );
+    expect(screen.getByRole('status')).toHaveTextContent('Salvato');
     await user.tab();
     expect(act).toHaveBeenCalledTimes(1);
 
@@ -299,14 +429,49 @@ describe('QuestionsBoard for a Player', () => {
       () =>
         expect(act).toHaveBeenLastCalledWith(
           boardWrites.saveAnswers('m-q', [{ questionId: 'q-desc', body: 'Barovia', notePrivate: false }]),
+          expect.any(Function),
         ),
       { timeout: ANSWER_SAVE_DELAY_MS * 3 },
     );
 
-    await user.click(screen.getByRole('checkbox', { name: 'Privata' }));
+    const tick = screen.getByRole('button', { name: 'Visibile al tavolo quando il Master rivela' });
+    expect(tick).toHaveAttribute('aria-pressed', 'false');
+    await user.click(tick);
     expect(act).toHaveBeenLastCalledWith(
       boardWrites.saveAnswers('m-q', [{ questionId: 'q-note', body: '', notePrivate: true }]),
+      expect.any(Function),
     );
+    expect(screen.getByRole('button', { name: 'Privata: la leggete solo tu e il Master' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  // "Salvato" waits for every save on its way, and for nothing left to send.
+  it('says "Salvato" only once every save is stored', async () => {
+    const act = vi.fn();
+    const raw = toSessionZero(rawSessionZero(questionsBoard()) as RawSessionZero);
+    const module = shownModule(raw, null);
+    renderWithProviders(
+      <BoardContext.Provider
+        value={{ board: viewOf(raw, module), module, members, act: act as never, busy: false, writable: true, glowing: new Set<string>() }}
+      >
+        <QuestionsBoard roomId="room-1" tags={tags} />
+      </BoardContext.Provider>,
+    );
+    const user = userEvent.setup();
+    await user.type(screen.getByRole('textbox', { name: 'Come ti chiami?' }), 'Ireena');
+    await user.tab();
+    await user.type(screen.getByRole('textbox', { name: 'In due parole?' }), 'Sposa');
+    await user.tab();
+    expect(act).toHaveBeenCalledTimes(2);
+    await user.type(screen.getByRole('textbox', { name: 'Da dove vieni?' }), 'B');
+    const stored = (call: number) => (act.mock.calls[call][1] as () => void)();
+    act_(() => stored(0));
+    expect(screen.getByRole('status')).toHaveTextContent('Salvataggio…');
+    act_(() => stored(1));
+    // "Da dove vieni?" is still to send.
+    expect(screen.getByRole('status')).toHaveTextContent('Salvataggio…');
+    await user.tab();
+    act_(() => stored(2));
+    expect(screen.getByRole('status')).toHaveTextContent('Salvato');
   });
 
   it('sends what is still unsent when the form goes away', async () => {
@@ -316,6 +481,7 @@ describe('QuestionsBoard for a Player', () => {
     cleanup();
     expect(act).toHaveBeenLastCalledWith(
       boardWrites.saveAnswers('m-q', [{ questionId: 'q-sub', body: 'Sposa', notePrivate: false }]),
+      expect.any(Function),
     );
   });
 
@@ -328,6 +494,7 @@ describe('QuestionsBoard for a Player', () => {
       board: questionsBoard({ answers: [mine('q-name', 'Ireena')], can_create: true }),
       next: created,
     });
+    expect(screen.getByText('Hai risposto alla domanda sul nome: puoi già creare il tuo Documento.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Crea il mio Documento' }));
     expect(act).toHaveBeenCalledWith(boardWrites.createMyDocument('m-q'), expect.any(Function));
     expect(await screen.findByText('Pagina del Documento')).toBeInTheDocument();
@@ -346,6 +513,7 @@ describe('QuestionsBoard for a Player', () => {
     renderQuestions({
       board: questionsBoard({ documents: [{ user_id: 'user-1', question_id: null, document_id: 'doc-1', mine: true }] }),
     });
+    expect(screen.getByText('Il tuo Documento è pronto.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Apri il tuo Documento' })).toHaveAttribute('href', '/rooms/room-1/documents/doc-1');
   });
 
@@ -360,9 +528,10 @@ describe('QuestionsBoard for a Player', () => {
   it('only shows a closed session\'s answers', () => {
     renderQuestions({ board: questionsBoard({ answers: [mine('q-note', 'Segreto', { note_private: true })] }, { rounds: closed }) });
     expect(screen.getByRole('textbox', { name: 'Un segreto?' })).toHaveAttribute('readonly');
-    expect(screen.getByRole('checkbox', { name: 'Privata' })).toBeDisabled();
-    expect(screen.getByRole('checkbox', { name: 'Privata' })).toBeChecked();
-    expect(screen.queryByText(/si salvano mentre scrivi/)).not.toBeInTheDocument();
+    const tick = screen.getByRole('button', { name: 'Privata: la leggete solo tu e il Master' });
+    expect(tick).toBeDisabled();
+    expect(tick).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText(/si salvano/)).not.toBeInTheDocument();
     expect(screen.queryByText(/per creare il tuo Documento/)).not.toBeInTheDocument();
   });
 
@@ -489,6 +658,10 @@ describe('A step without a Name question', () => {
     expect(screen.queryByText(/creerà/)).not.toBeInTheDocument();
     expect(screen.queryByText(/nome/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Crea/ })).not.toBeInTheDocument();
+    cleanup();
+    // A closed session has no last action to offer.
+    renderQuestions({ board: questionsBoard({ questions: noName.slice(0, 1) }, { rounds: closed }) });
+    expect(document.querySelector('.sz-step-finish')).toBeNull();
   });
 
   it('hides the Tag of the Players\' Documents, and "everyone\'s Documents" when nothing is made', () => {
@@ -505,7 +678,9 @@ describe('A step without a Name question', () => {
     await user.click(screen.getByRole('button', { name: 'Modifica domande' }));
     const dialog = await screen.findByRole('dialog', { name: 'Modifica domande' });
     await user.click(within(dialog).getByRole('button', { name: 'Aggiungi domanda' }));
-    await user.click(within(dialog).getAllByRole('button', { name: 'Rimuovi' })[0]);
+    await user.click(within(dialog).getByRole('button', { name: /^1 Come ti chiami/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Rimuovi la domanda' }));
+    await user.click(within(dialog).getByRole('button', { name: /^1 Domanda 1/ }));
     // The new question doesn't fill a Document now that there is no Name question.
     await user.type(within(dialog).getByRole('textbox', { name: 'Domanda' }), 'Chi ti cerca?');
     const target = within(dialog).getByRole('combobox', { name: 'Dove va la risposta' });
@@ -526,6 +701,6 @@ describe('A step without a Name question', () => {
     await user.click(screen.getByRole('button', { name: 'Modifica domande' }));
     const dialog = await screen.findByRole('dialog', { name: 'Modifica domande' });
     await user.click(within(dialog).getByRole('button', { name: 'Aggiungi domanda' }));
-    expect(within(dialog).getAllByRole('combobox', { name: 'Dove va la risposta' })[2]).toHaveValue('Non nel Documento');
+    expect(within(dialog).getByRole('combobox', { name: 'Dove va la risposta' })).toHaveValue('Non nel Documento');
   });
 });

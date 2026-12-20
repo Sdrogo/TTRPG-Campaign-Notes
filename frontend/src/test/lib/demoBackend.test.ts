@@ -74,7 +74,7 @@ describe('demoFetch', () => {
   it('answers the Session 0 as a played snapshot, manageable by the Master only', async () => {
     const master = (await get('/rooms/demo/session-zero')).body;
     expect(master).toMatchObject({ started: true, can_manage: true, timer: null, hidden_modules: 0 });
-    expect(master.modules.map((module: { kind: string }) => module.kind)).toEqual(['lines_veils', 'stars_wishes', 'poll']);
+    expect(master.modules.map((module: { kind: string }) => module.kind)).toEqual(['lines_veils', 'stars_wishes', 'questions', 'ddi', 'poll']);
     expect(master.lines_veils.map((column: { kind: string }) => column.kind)).toEqual(['must', 'veils', 'lines']);
     expect((await get('/rooms/demo/session-zero', MARCO_ID)).body.can_manage).toBe(false);
     expect((await get('/rooms/demo/session-zero/events')).status).toBe(404);
@@ -82,7 +82,7 @@ describe('demoFetch', () => {
 
   it('shows each viewer their own poll choice and the Session 0 at a glance', async () => {
     const pollOf = async (viewer: string | null) =>
-      (await get('/rooms/demo/session-zero', viewer)).body.modules[2].polls[0];
+      (await get('/rooms/demo/session-zero', viewer)).body.modules[4].polls[0];
     expect((await pollOf(MARCO_ID)).my_option_ids).toEqual([uid(752)]);
     expect((await pollOf(GIULIA_ID)).my_option_ids).toEqual([uid(751)]);
     expect((await pollOf(null)).options.find((option: { winner: boolean }) => option.winner)).toMatchObject({ count: 2 });
@@ -91,9 +91,37 @@ describe('demoFetch', () => {
     expect(overview.rounds[0].steps.map((step: { kind: string; cards: number }) => [step.kind, step.cards])).toEqual([
       ['lines_veils', 0],
       ['stars_wishes', 4],
+      ['questions', 0],
+      ['ddi', 0],
       ['poll', 0],
     ]);
-    expect(overview.rounds[0].steps[2].polls).toHaveLength(1);
+    expect(overview.rounds[0].steps[4].polls).toHaveLength(1);
+  });
+
+  // Ticket #476 AC13: a Questions and a DDI step; a Player reads only their own answers and acceptance.
+  it('answers the Questions and DDI steps as each viewer reads them', async () => {
+    const steps = async (viewer: string | null) => {
+      const modules = (await get('/rooms/demo/session-zero', viewer)).body.modules;
+      return { questions: modules[2].questions, ddi: modules[3].ddi };
+    };
+    const master = await steps(null);
+    expect(new Set(master.questions.answers.map((answer: { user_id: string }) => answer.user_id))).toEqual(new Set([GIULIA_ID, MARCO_ID]));
+    expect(master.questions.answers.some((answer: { note_private: boolean }) => answer.note_private)).toBe(true);
+    expect(master.questions).toMatchObject({ answers_revealed: false, creatable: 1 });
+    expect(master.ddi.acceptances).toEqual([expect.objectContaining({ user_id: GIULIA_ID, outdated: false })]);
+    expect((await get(`/rooms/demo/documents/${master.ddi.document_id}`)).status).toBe(200);
+
+    const marco = await steps(MARCO_ID);
+    expect(marco.questions.answers).toHaveLength(2);
+    expect(marco.questions.answers.every((answer: { user_id: string; mine: boolean }) => answer.user_id === MARCO_ID && answer.mine)).toBe(true);
+    expect(marco.questions).toMatchObject({ documents: [], can_create: true, creatable: 0 });
+    expect(marco.ddi).toMatchObject({ acceptances: [], can_accept: true });
+    expect((await get(`/rooms/demo/documents/${marco.ddi.document_id}`, MARCO_ID)).status).toBe(200);
+
+    const giulia = await steps(GIULIA_ID);
+    expect(giulia.questions.answers).toHaveLength(4);
+    expect(giulia.questions).toMatchObject({ can_create: false, documents: [expect.objectContaining({ mine: true })] });
+    expect(giulia.ddi).toMatchObject({ can_accept: false, acceptances: [expect.objectContaining({ mine: true })] });
   });
 
   // Specs 55, 60, 61, 64: the sample Room's landing, which the visitor can't edit.

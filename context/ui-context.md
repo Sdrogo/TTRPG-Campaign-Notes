@@ -1263,7 +1263,9 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   textarea saved on blur), and an image button beside the title opens
   "Modifica info".
   **Tool blocks** (spec 60_3, `ToolBlock`): a Session 0 step drawn inline
-  under a `BlockHeading`, with the Session 0 page's own step components.
+  under a `BlockHeading`, with the Session 0 page's own step components
+  (since #476 the step frame drops its own `h2` there and keeps its
+  buttons on a right-aligned row; skeletons while the tool loads).
   The add-block popover (spec 63) has two groups: a "Contenuti della
   Stanza" `Divider` over three tiles (Documenti, Mappe, Clock), then a
   "Sessione 0" `Divider` with a wide "Panoramica" tile and, under a hint,
@@ -1380,7 +1382,7 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   feature cards gain a `sm` "See it in the demo" anchor.
 - Screenshots: `demo/` (and `demo/tour/`) in the project files.
 
-## Session 0 (specs 46, 46c, 46d and 47)
+## Session 0 (specs 46, 46c, 46d and 47; ticket #476)
 
 - Steps (spec 47, `ModuleStepper` in `components/sessionZero/ModuleChain.tsx`):
   a wrapping row under the header, `nav` "Steps". Each step is a
@@ -1407,94 +1409,152 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   with its two fixed columns, Stars (gold) and Wishes (blue), named in
   the viewer's language, with no column menu, no drag by the heading and
   no "Add column".
-- Questions step (spec 47_2, `QuestionsBoard`): an `h4` "Questions". The
-  Master has one wrapping row: the title, the "Tag of the Players'
-  Documents" label beside its 140 px select, the creation switch and
-  "Edit questions" (default, `compact-sm`) pushed right,
-  then one bordered row per question with a grey light badge for where
-  its answer goes ("New Document · NPC") and the hint dimmed; below, an
-  `h5` "Answers" with "Reveal the answers" / "Hide the answers" and
-  "Create everyone's Documents (N)", a dimmed line on who reads the
-  answers, and a separated accordion, one item per Player ("2/5
-  answered"), with each answer (dimmed "—" when missing) and "Open the
-  Document". Since spec 70 the Master's accordion shows each Player's
-  answers as the Player's own fields (editable, autosaved, the Private tick
-  disabled) under a dimmed "Your edits are saved as you type..." line,
-  also in a closed session; read-only only in a "View as" preview. In
-  both forms a field nobody is typing in follows the stored answer.
-  Without a Name question (spec 70) the Master's Tag select is hidden,
-  "Create everyone's Documents" only shows when a "New Document" question
-  exists, the editor disables Subtitle, Description and Note (a new
-  question defaults to "Not in the Document"), and a Player gets "Create
-  my Documents" (or "The Master will create your Documents."). "Edit questions" is an `xl` dialog (full screen on a
-  phone) that a click outside doesn't close; closing it with unsaved
-  changes (×, Esc, Cancel) swaps the buttons for "You have unsaved
-  changes." with "Keep editing" and "Discard" (red light): one bordered block per
-  question (text, hint, "Where the answer goes" select, a Tag select for
-  "New Document"), "Move up" / "Move down" / "Remove" icons, "Add
-  question", the first problem in red `xs`, and Save disabled while there
-  is one. A Player sees one bordered block per question (one-line input
-  for Name and Subtitle, an autosized textarea otherwise, the hint as
-  description), a dimmed line saying where the answer goes and a
-  "Private" checkbox on Note answers; answers save 800 ms after typing
-  stops, when a field is left and when the step goes away. Then "Create
-  my Document" (filled; it opens the new Document), "Open your Document"
-  (light) once made, or a dimmed line on what it waits for; once
-  revealed, the other Players' answers in the same accordion.
-- DDI step (spec 47_3, `DdiBoard`): the Master sees a searchable,
-  clearable "DDI Document" select of the Room's Documents and "Create
-  from the template" (default) on one row, then a bordered box
-  "Acceptances" with one badge per Player (green light with a check once
-  accepted, yellow light "To accept again" once the Document changed
-  after, default "Not yet"), then the Document. The Document is a
-  bordered `md` paper: its name as an `h4`, "Open the Document" (light,
-  `compact-sm`) on the right, the description and each Note the viewer
-  sees (bold title, text in `pre-wrap`). A Player sees the Document, a
-  yellow light alert when it changed after they accepted, and at the
-  end "I have read and accept" (filled), or a green "You accepted the
-  DDI." with a subtle "Withdraw"; a dimmed line when there is no DDI yet
-  or they don't see it.
+- Step frame (ticket #476, `StepFrame` in `components/sessionZero/StepFrame.tsx`):
+  the Questions, DDI and Poll steps share one frame, `.sz-step`. An `h2`
+  (the step's name) with the Master's actions on the right ("Edit
+  questions", "Edit polls": default `compact-sm` with a pencil; a Player's
+  green "Accepted" badge on a DDI); a **Settings** button (`compact-sm`
+  default, gear, caret, `aria-expanded`) only when the step has settings,
+  which opens an inline panel on `--bg-raised` (`.sz-settings`, one
+  `SettingRow` per setting: the name, one dimmed line on what it changes,
+  the control on the right; stacked on a phone), closed whenever the step
+  opens and left out of the DOM while closed; then the table strip; then
+  the step body. Inside a Section's tool block (`InToolBlockContext`) the
+  `h2` gives way to the block's heading and the buttons sit on a
+  right-aligned row. An empty step is a dashed box (`EmptyStep`,
+  `.sz-step-empty`) with a bold line, a dimmed one and what the viewer can
+  do. The viewer's last action ("Create my Document", "I have read and
+  accept") sits in a box at the end (`StepFinish`, `.sz-step-finish`,
+  `--bg-raised`, green tint and border once done); on a phone
+  (`max-width: 48em`) it sticks to the bottom of the screen while the step
+  is on it, and when it holds a button only the status line (save state,
+  "N of M") stays beside it (design variant A). On a touch screen
+  (`pointer: coarse`) every control of a step, its Settings and its editors
+  is at least 44px to tap (QA on PR #482): buttons, text inputs and selects
+  (44px tall), a clearable select's "x" (44px, the right section widened
+  to 72px for it and the chevron; set on the elements by
+  `useTouchClearable`, since Mantine writes the button's size inline), a switch's whole row (44px), the icon
+  buttons (Move up / Move down, "Remove the choice") and the editor's close
+  (44px); the poll editor's number input drops its steppers there
+  (`hideControls`, numeric keyboard). Scoped to `.sz-step` and
+  `.sz-editor-modal`: the Session 0 header and step bar keep their size.
+- Table strip (`TableStrip`, `.sz-strip`): a bordered `md` row on
+  `--bg-surface`: the members' avatars (34px circles, `aria-hidden`) with a
+  2px ring for their state (green with a check mark = done, dashed green
+  = partly, `--state-warning` with a retry mark = to accept again, 50%
+  opacity = not yet), the summary ("Answered everything: 1 of 2",
+  "Accepted: ...", "Voted: ..."), a 6px success meter (hidden when the
+  strip's own column is under 480px: a container query) and a subtle
+  "Details" / "Hide details" that opens one row per member (avatar, name,
+  a dimmed line, the state badge on the right). Names only come from what
+  the API sent: a poll whose names the viewer can't see shows only the
+  count; an anonymous one a mask, "Anonymous" and the count. With nobody
+  to count it is a dimmed line "No Players in the Room yet...".
+- Questions step (spec 47_2, `QuestionsBoard`): the Master's frame has
+  "Edit questions", the settings "Tag of the Players' Documents" (hidden
+  without a Name question, spec 70) and "Players create their own
+  Documents" (switch), and the strip (done = every question answered,
+  partly = some). Then a bar: who reads the answers as a grey chip with an
+  eye (`.sz-readers`) on the left, "Reveal the answers" / "Hide the
+  answers" and "Create everyone's Documents (N)" (filled; only with a
+  Name or "New Document" question) on the right; the questions folded into
+  one separated accordion row "The questions N" (the targets listed on
+  the right, hidden on a phone; open: number in mono, text, target and Tag,
+  hint in italics); then one closed accordion row per Player (avatar,
+  name, "2/5 answers"), open: "Open the Document" (light) and, since spec
+  70, the Player's own fields, editable and autosaved, the Private toggle
+  disabled, with the save state under them ("Saved. Giulia sees your
+  changes right away."); read-only in a "View as" preview, also in a
+  closed session. Empty: a dashed box "No questions yet." with "Write the
+  questions" (filled). A Player sees a dimmed lead line, one bordered `md`
+  card per question (the number in mono before the question, aria-hidden;
+  under it the dimmed "where it goes" line and the hint; a one-line input
+  for Name and Subtitle, an autosized textarea otherwise), and on Note
+  answers the Private tick as a `compact-sm` toggle button
+  (`aria-pressed`): grape light with a padlock "Private: only you and the
+  Master read it", or default with an eye "Seen by the table when the
+  Master reveals". Answers save 800 ms after typing stops, when a field is
+  left and when the step goes away; the save state ("Saving…" / "Saved",
+  `role="status"`) and "N of M" sit in the finish box with "Create my
+  Document" and why, the green "Your Document is ready." with "Open your
+  Document", or what it waits for. Once revealed, the other Players'
+  answers in the same accordion. "Edit questions" is an `xl` dialog (full
+  screen on a phone) that a click outside doesn't close; closing it with
+  unsaved changes swaps the buttons for "You have unsaved changes." with
+  "Keep editing" and "Discard" (red light). One folded row per question
+  (`EditorRow`, `.sz-editor-row`: number in mono, the text cut to one
+  line, the target badge, a caret; the text keeps at least half the row
+  and a long badge ("New Document · Place") is cut with an ellipsis first,
+  `.sz-editor-row-text` / `.sz-editor-row-summary`; Move up / Move down on the right, inside
+  the open row on a phone), one open at a time with the accent border, a
+  new question opening on its own; open: text, hint, "Where the answer
+  goes" and a Tag select for "New Document" (side by side from `sm`),
+  "Remove the question" (subtle red). "Add question", the first problem in
+  red `xs`, and Save disabled while there is one.
+- DDI step (spec 47_3, `DdiBoard`): titled "Declaration of Intent". The
+  Master's settings are the searchable, clearable "DDI Document" select
+  and "Start from the template" ("From the template", default); with no
+  Document they sit in the empty box instead ("Pick the table's DDI.").
+  The strip counts the accepted (to accept again shows "had accepted
+  before the change of 18 December"), then the Document: a bordered `md`
+  paper with no title of its own (the step's `h2` is the only one, QA on
+  PR #482): a top row with the Document's name in dimmed `xs` only when it
+  differs from the step's name, and "Open the Document" (light,
+  `compact-sm`, file icon) on the right, then the description and each Note the viewer sees;
+  skeletons while it loads, a red alert with "Try again" if it can't be
+  read. A Player sees a yellow light alert when it changed after they
+  accepted, a green "Accepted" badge in the frame once they did, the
+  Document, and the finish box "Read it all?" with "I have read and
+  accept" (filled `lg`; disabled in a "View as" preview) or the green
+  "You accepted this version." with a subtle "Withdraw"; a dashed box
+  when there is no DDI yet or they don't see it.
 - Poll step (spec 53, `PollBoard` in `components/sessionZero/PollModule.tsx`):
-  an `h4` "Polls" with the Master's "Edit polls" (default,
-  `compact-sm`) on the right, then one bordered `md` paper per poll (from
-  1200px, two or more polls sit **two per row** in `.sz-polls-grid`, each
-  card filling its poll and the winner growing 2% instead of 4%; a lone
-  poll and narrower screens keep one column): the
-  question (bold) and its hint (dimmed), light badges on the right
-  ("Closed" grey, "Secret vote"/"Results revealed" grape, "Anonymous"
-  grey) and, for a voter with more than one vote, a filled blue badge
-  "N votes left" (grey at 0). Since spec 54 the choices are **cards in
-  one centred column** (at most 44rem, `.sz-poll-cards` in `index.css`):
-  `bg-raised`, `md` radius, the title bold and under it the description
-  (`MarkdownText`, `sm`). A voter's card has its radio (one vote) or
-  checkbox (unticked ones dimmed once no votes are left) before the title
-  and a click anywhere on it but a link ticks it, saved on each change;
-  the voter's card has an accent border; a subtle "Withdraw vote" under the
-  column. Anyone else sees their own vote with a filled check. When the
-  viewer sees the tally each card shows "N votes" on the right (a tooltip
-  with the names when they may see them) and its **left edge** (5px) fills
-  from the bottom in `--accent-primary` to the choice's share of all the
-  votes cast. Once the poll shows its results (closed, or a secret one
-  revealed) the cards **turn over** (rotateY 600ms, 80ms apart, the
-  description folding away) to a back with only the title and the share in
-  `--font-display` 2rem accent, the count under it; the winner card(s) get
-  an accent ring and glow, scale 1.04 (1.02 on a phone) and a trophy. A
-  subtle "Show the options"/"Show the results" turns them back for the
-  viewer. Transitions run only after mount (`data-ready`), so a page opened
-  on results shows them at once; with reduced motion nothing turns, folds
-  or grows. Under it "Voted: N of M", a green light
-  "Everyone has voted" badge once complete (and a success toast for the
-  Master when it happens live), the Master's "Reveal results"/"Hide
-  results" (secret polls) and "Close poll"/"Reopen", and a dimmed "Still
-  to vote: ..." for whoever sees names. "Edit polls" is an `xl` modal
-  like "Edit questions" (full screen on a phone, no close on outside
-  click, asks before dropping changes): per poll the question, hint, the
-  choices (2 to 20, each removable down to 2, each with an autosizing
-  "Choice N description (optional)" mention textarea under it, spec 54)
-  with "Add choice", then
-  "Votes per person" (number), "Who sees the names" and "Results"
-  selects on one row and the "The Master votes too" switch; a voted
-  poll's settings are disabled with a dimmed note.
+  the frame with the Master's "Edit polls", then one bordered `md` paper
+  per poll (from 1200px, two or more polls sit **two per row** in
+  `.sz-polls-grid`, each card filling its poll and the winner growing 2%
+  instead of 4%; a lone poll and narrower screens keep one column): the
+  question (bold) and its hint (dimmed), and at most two light badges on
+  the right (ticket #476): green "Open" / grey "Closed" and, for a voter
+  with more than one vote, a filled blue "N votes left" (grey at 0). Under
+  them the poll's rules in one dimmed `xs` line with an icon each
+  (`.sz-poll-rules`, a list named "Poll rules"): "One vote each" / "N votes
+  each", "Live results" / "Results secret until revealed" / "Results
+  revealed", "Names shown" / "Names seen by the Master only" /
+  "Anonymous". The choices are **cards in one centred column** (spec 54,
+  at most 44rem, `.sz-poll-cards`), at least 52px tall: `bg-raised`, `md`
+  radius, the title bold and under it the description (`MarkdownText`,
+  `sm`, dimmed). A voter's card has its radio (one vote) or checkbox
+  (unticked ones dimmed once no votes are left) before the title and a
+  click anywhere on it but a link ticks it, saved on each change; the
+  voter's card has an accent border. Anyone else sees their own vote with
+  a filled check. When the viewer sees the tally each card shows "N votes"
+  on the right (a tooltip with the names when they may see them) and its
+  **left edge** (5px) fills from the bottom in `--accent-primary` to the
+  choice's share of all the votes cast. Once the poll shows its results
+  (closed, or a secret one revealed) the cards **turn over** (rotateY
+  600ms, 80ms apart) to a back that keeps the title and the description
+  (v2) and adds the share in `--font-display` 2rem accent on the right and
+  "N votes" with, when the viewer may see names, the first five voters'
+  avatars (22px) and names and "+N" ("No votes" at 0); the winner card(s)
+  get an accent ring and glow, scale 1.04 (1.02 on a phone) and a trophy.
+  Transitions run only after mount (`data-ready`), so a page opened on
+  results shows them at once; with reduced motion nothing turns or grows.
+  Under the cards the dimmed secret hint, then a row with a subtle "Show
+  the options"/"Show the results" and "Withdraw vote" on the left and the
+  Master's "Close poll"/"Reopen" and "Reveal results"/"Hide results"
+  (secret polls) on the right, and the table strip last (the Master
+  counted when "The Master votes too" is on). The Master gets a success
+  toast when the last voter votes live. "Edit polls" is an `xl` modal like
+  "Edit questions" (full screen on a phone, no close on outside click,
+  asks before dropping changes), one folded row per poll (number, question,
+  "N choices"), one open at a time: question, hint, the choices (2 to 20,
+  each with an "x" to remove down to 2 and an autosizing "Choice N
+  description (optional)" mention textarea under it, spec 54), "Add
+  choice", then a "Voting rules" fold with its summary in the header
+  ("One vote each · Live results · Names seen by the Master only"):
+  "Votes per person" and "Results", "Who sees the names" and "The Master
+  votes too"; a voted poll's rules are disabled under a padlock line. Then
+  "Remove the poll" (subtle red).
 
 - Header (`SessionZeroHeader`, spec 46d Decision 4): one wrapping row
   above the boards, no section titles. The session selector
