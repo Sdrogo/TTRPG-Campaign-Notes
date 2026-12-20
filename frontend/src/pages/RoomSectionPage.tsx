@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button, Group, Select, Stack, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../hooks/useSession';
@@ -13,6 +13,11 @@ import { useTags } from '../hooks/useTags';
 import { useReadOnly } from '../hooks/useViewAs';
 import { FullPageLoader, SignInRequired, SectionLoader } from '../components/PageState';
 import { PageLayout } from '../components/PageLayout';
+import { RoomTitleActions } from '../components/RoomTitleActions';
+import { CreateDocumentModal } from '../components/CreateDocumentModal';
+import { CreateMapModal } from '../components/maps/CreateMapModal';
+import { canCreateDocuments, canManageTags } from '../lib/roomPermissions';
+import { viewAsCandidates } from '../lib/viewAs';
 import { EditModeButton } from '../components/landing/EditModeButton';
 import { SectionBlock } from '../components/landing/SectionBlock';
 import { SectionEditor } from '../components/landing/SectionEditor';
@@ -60,6 +65,23 @@ function RoomSectionContent({ roomId, sectionId, currentUserId }: { roomId: stri
   const canEdit = isMaster && Boolean(section?.canEdit);
   const [editing, setEditing] = useState(false);
   const blocks = section?.blocks ?? [];
+  const navigate = useNavigate();
+  // Ticket #488: the Documents page's heading actions, plus a create action
+  // for each kind of content the Section's saved blocks list (D-13, also for
+  // maps). None under "View as".
+  const canCreate = canCreateDocuments(me, room.data) && !readOnly;
+  const [creatingDocument, setCreatingDocument] = useState(false);
+  const [creatingMap, setCreatingMap] = useState(false);
+  const createActions = canCreate
+    ? [
+        ...(blocks.some((block) => block.kind === 'documents')
+          ? [{ key: 'document', label: t('documents.create'), onClick: () => setCreatingDocument(true) }]
+          : []),
+        ...(blocks.some((block) => block.kind === 'maps')
+          ? [{ key: 'map', label: t('maps.create'), onClick: () => setCreatingMap(true) }]
+          : []),
+      ]
+    : [];
   const tags = useTags(roomId, true);
   const documents = useDocuments(roomId, editing || blocks.some((block) => block.kind === 'documents'));
   const maps = useMaps(roomId, editing || blocks.some((block) => block.kind === 'maps'));
@@ -127,6 +149,23 @@ function RoomSectionContent({ roomId, sectionId, currentUserId }: { roomId: stri
                 </Group>
               )
             }
+            actions={
+              room.data &&
+              me &&
+              !readOnly && (
+                <RoomTitleActions
+                  roomId={roomId}
+                  roomName={room.data.name}
+                  isAdmin={me.isAdmin}
+                  isMaster={isMaster}
+                  canImport={canCreate}
+                  currentUserId={currentUserId}
+                  onLeft={() => navigate('/rooms')}
+                  viewAsMembers={isMaster ? viewAsCandidates(members.data!) : undefined}
+                  createActions={createActions}
+                />
+              )
+            }
             description={
               canEdit && editing ? (
                 <SectionDescriptionEditor roomId={roomId} section={section} />
@@ -177,6 +216,23 @@ function RoomSectionContent({ roomId, sectionId, currentUserId }: { roomId: stri
             />
           )}
         </>
+      )}
+      <CreateDocumentModal
+        opened={creatingDocument}
+        onClose={() => setCreatingDocument(false)}
+        roomId={roomId}
+        canManageTags={canManageTags(me)}
+        defaultVisibility={room.data?.defaultVisibility}
+      />
+      {creatingMap && (
+        <CreateMapModal
+          roomId={roomId}
+          // `creatingMap` needs `me`, so the members have loaded.
+          members={members.data!}
+          creatorId={currentUserId}
+          defaultVisibility={room.data?.defaultVisibility}
+          onClose={() => setCreatingMap(false)}
+        />
       )}
       </DocumentMentionsProvider>
     </PageLayout>

@@ -11,6 +11,7 @@ import {
   rawBlock,
   rawDocument,
   rawMap,
+  rawMapDetail,
   rawMember,
   rawPoll,
   rawRoom,
@@ -23,6 +24,7 @@ import { renderWithProviders } from '../utils';
 import { RoomSectionPage } from '../../pages/RoomSectionPage';
 import { RoomDocumentsPage } from '../../pages/RoomDocumentsPage';
 import { ViewAsProvider } from '../../components/ViewAsProvider';
+import { matchMediaQueries } from '../media';
 
 vi.mock('../../lib/apiClient', async (original) => ({
   ...(await original<typeof import('../../lib/apiClient')>()),
@@ -346,5 +348,240 @@ describe("the Document cards' bookmark and spotlight buttons", () => {
     const { documents, section } = await both('?as=user-2');
     expect(section).toEqual([]);
     expect(section).toEqual(documents);
+  });
+});
+
+// Ticket #488: the Documents page's heading actions on a custom Section, with
+// a create action per kind of content its blocks list.
+describe("the Section heading's actions", () => {
+  const master = rawMember({ user_id: 'user-1', role: 'master', is_admin: true, display_name: 'Io' });
+  const alice = rawMember({ user_id: 'user-2', display_name: 'Alice' });
+  const withBlocks = (...kinds: string[]) =>
+    Promise.resolve(
+      rawSections([
+        rawSection({
+          blocks: kinds.map((kind) =>
+            kind === 'documents'
+              ? rawBlock({ id: 'b-docs', tag_ids: ['tag-1'] })
+              : rawBlock({ id: `b-${kind}`, kind, tag_ids: [], features: ['retro'] }),
+          ),
+        }),
+      ]),
+    );
+  const actionsToggle = () => screen.findByRole('button', { name: 'Azioni per la Stanza La Cripta' });
+  const createButton = (name: RegExp) => screen.queryByRole('button', { name });
+
+  /** Renders the Section on a wide screen (`sm` and up); `restore` puts the phone back. */
+  async function renderWide(route?: string) {
+    const restore = matchMediaQueries(['(min-width: 48em)']);
+    const user = render(route);
+    await actionsToggle();
+    return { user, restore };
+  }
+
+  beforeEach(() => {
+    members = [master, alice];
+  });
+
+  it('shows the create buttons, View as, Invite and Actions in that order on a wide screen (AC1, AC4)', async () => {
+    sections = () => withBlocks('documents', 'maps');
+    const { restore } = await renderWide();
+    try {
+      const heading = (await actionsToggle()).closest('.page-heading') as HTMLElement;
+      const names = within(heading)
+        .getAllByRole('button')
+        .map((button) => button.textContent)
+        .filter((name) => ['Crea Documento', 'Nuova mappa', 'Vedi come un membro', 'Invita', 'Azioni'].includes(name ?? ''));
+      expect(names).toEqual(['Crea Documento', 'Nuova mappa', 'Vedi come un membro', 'Invita', 'Azioni']);
+    } finally {
+      restore();
+    }
+  });
+
+  it('offers only the create action its blocks call for (AC4)', async () => {
+    sections = () => withBlocks('documents');
+    const { restore } = await renderWide();
+    try {
+      expect(createButton(/Crea Documento/)).toBeInTheDocument();
+      expect(createButton(/Nuova mappa/)).not.toBeInTheDocument();
+    } finally {
+      restore();
+    }
+  });
+
+  it('offers no create action without Documents or Maps blocks, keeping the rest (AC4)', async () => {
+    sections = () => withBlocks('session_zero');
+    const { restore } = await renderWide();
+    try {
+      expect(createButton(/Crea Documento/)).not.toBeInTheDocument();
+      expect(createButton(/Nuova mappa/)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Vedi come un membro' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Invita' })).toBeInTheDocument();
+    } finally {
+      restore();
+    }
+  });
+
+  it('opens an empty create Document window and creates the Document (AC2)', async () => {
+    sections = () => withBlocks('documents', 'maps');
+    const { user, restore } = await renderWide();
+    try {
+      await user.click(createButton(/Crea Documento/)!);
+      const dialog = await screen.findByRole('dialog', { name: 'Crea Documento' });
+      const name = within(dialog).getByRole('textbox', { name: /^Nome/ });
+      expect(name).toHaveValue('');
+      await user.type(name, 'Kaito');
+      await user.click(within(dialog).getByRole('button', { name: /Crea/ }));
+      await vi.waitFor(() =>
+        expect(fetchMock).toHaveBeenCalledWith(
+          '/rooms/room-1/documents',
+          expect.objectContaining({ method: 'POST', json: expect.objectContaining({ name: 'Kaito', tag_ids: [] }) }),
+        ),
+      );
+    } finally {
+      restore();
+    }
+  });
+
+  it('opens the new map window over the Section and then the new map (AC3)', async () => {
+    sections = () => withBlocks('maps');
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((path: string, init?: { method?: string }) =>
+      path === '/rooms/room-1/maps' && init?.method === 'POST'
+        ? Promise.resolve(rawMapDetail({ id: 'map-9', name: 'Kindred' }))
+        : base(path, init as never),
+    );
+    const restore = matchMediaQueries(['(min-width: 48em)']);
+    try {
+      renderWithProviders(
+        <Routes>
+          <Route path="/rooms/:roomId/sections/:sectionId" element={<RoomSectionPage />} />
+          <Route path="/rooms/:roomId/maps/:mapId" element={<p>La mappa</p>} />
+        </Routes>,
+        { route: '/rooms/room-1/sections/section-1' },
+      );
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole('button', { name: /Nuova mappa/ }));
+      const dialog = await screen.findByRole('dialog', { name: 'Nuova mappa' });
+      // The Maps page's window: the choice of a free board or a geographic map.
+      expect(within(dialog).getByText('Mappa geografica')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: 'Tokyo' })).toBeInTheDocument();
+      await user.type(within(dialog).getByRole('textbox', { name: /Nome/ }), 'Kindred');
+      await user.click(within(dialog).getByRole('button', { name: 'Nuova mappa' }));
+      expect(await screen.findByText('La mappa')).toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/rooms/room-1/maps',
+        expect.objectContaining({ method: 'POST', json: expect.objectContaining({ name: 'Kindred', kind: 'free' }) }),
+      );
+    } finally {
+      restore();
+    }
+  });
+
+  it('gives a Player who may create Documents the create actions, and one who may not none (AC5)', async () => {
+    members = [rawMember({ user_id: 'user-1' })];
+    sections = () => withBlocks('documents', 'maps');
+    const allowed = await renderWide();
+    try {
+      expect(createButton(/Crea Documento/)).toBeInTheDocument();
+      expect(createButton(/Nuova mappa/)).toBeInTheDocument();
+      // Not an Administrator, not the Master: no Invite, no View as.
+      expect(screen.queryByRole('button', { name: 'Invita' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Vedi come un membro' })).not.toBeInTheDocument();
+    } finally {
+      allowed.restore();
+    }
+  });
+
+  it('gives a Player the Room forbids to create Documents no create action (AC5)', async () => {
+    members = [rawMember({ user_id: 'user-1' })];
+    room = () => Promise.resolve(rawRoom({ players_can_create_documents: false }));
+    sections = () => withBlocks('documents', 'maps');
+    const { user, restore } = await renderWide();
+    try {
+      expect(createButton(/Crea Documento/)).not.toBeInTheDocument();
+      expect(createButton(/Nuova mappa/)).not.toBeInTheDocument();
+      await user.click(await actionsToggle());
+      expect(screen.queryByRole('menuitem', { name: /Crea Documento|Nuova mappa/ })).not.toBeInTheDocument();
+    } finally {
+      restore();
+    }
+  });
+
+  it('shows none of the actions while the Master views the Room as a member (AC6)', async () => {
+    sections = () => withBlocks('documents', 'maps');
+    const restore = matchMediaQueries(['(min-width: 48em)']);
+    try {
+      renderWithProviders(
+        <Routes>
+          <Route path="/rooms/:roomId/sections/:sectionId" element={<RoomSectionPage />} />
+        </Routes>,
+        { route: '/rooms/room-1/sections/section-1?as=user-2', wrapper: ViewAsProvider },
+      );
+      expect(await screen.findByRole('heading', { level: 1, name: 'Tokyo' })).toBeInTheDocument();
+      await screen.findByRole('link', { name: 'Aiko' });
+      expect(createButton(/Crea Documento/)).not.toBeInTheDocument();
+      expect(createButton(/Nuova mappa/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Azioni per la Stanza/ })).not.toBeInTheDocument();
+    } finally {
+      restore();
+    }
+  });
+
+  // The tests' screen is a phone.
+  it('puts the create actions at the top of the Actions menu on a phone, none in the row (AC7)', async () => {
+    sections = () => withBlocks('documents', 'maps');
+    const user = render();
+    await user.click(await actionsToggle());
+    expect(createButton(/Crea Documento/)).not.toBeInTheDocument();
+    expect(createButton(/Nuova mappa/)).not.toBeInTheDocument();
+    const items = within(screen.getByRole('menu'))
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent);
+    expect(items.slice(0, 3)).toEqual(['Crea Documento', 'Nuova mappa', 'Invita']);
+
+    await user.click(screen.getByRole('menuitem', { name: 'Crea Documento' }));
+    expect(await screen.findByRole('dialog', { name: 'Crea Documento' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await user.click(await actionsToggle());
+    await user.click(screen.getByRole('menuitem', { name: 'Nuova mappa' }));
+    expect(await screen.findByRole('dialog', { name: 'Nuova mappa' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('takes whoever leaves the Room from the Actions menu to their Rooms', async () => {
+    members = [rawMember({ user_id: 'user-1' })];
+    renderWithProviders(
+      <Routes>
+        <Route path="/rooms/:roomId/sections/:sectionId" element={<RoomSectionPage />} />
+        <Route path="/rooms" element={<p>Le mie Stanze</p>} />
+      </Routes>,
+      { route: '/rooms/room-1/sections/section-1' },
+    );
+    const user = userEvent.setup();
+    await user.click(await actionsToggle());
+    await user.click(screen.getByRole('menuitem', { name: 'Esci' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Uscire da "La Cripta"?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Esci' }));
+    expect(await screen.findByText('Le mie Stanze')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/members/user-1', { method: 'DELETE' });
+  });
+
+  it('keeps the actions while the Master turns edit mode on and off (AC9)', async () => {
+    sections = () => withBlocks('documents', 'maps');
+    const { user, restore } = await renderWide();
+    try {
+      await user.click(screen.getByRole('button', { name: 'Modifica' }));
+      expect(createButton(/Crea Documento/)).toBeInTheDocument();
+      expect(createButton(/Nuova mappa/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Fine' }));
+      expect(createButton(/Crea Documento/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Azioni per la Stanza La Cripta' })).toBeInTheDocument();
+    } finally {
+      restore();
+    }
   });
 });
