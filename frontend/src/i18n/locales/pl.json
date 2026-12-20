@@ -1687,7 +1687,6 @@
       "submit": "Importuj",
       "recolored": "Obszary jednego Dokumentu w różnych kolorach, wszystkie przyjmą kolor pierwszego:"
     },
-    "openPreview": "Otwórz w podglądzie",
     "legend": {
       "title": "Legenda",
       "chip_one": "Legenda · {{count}}",

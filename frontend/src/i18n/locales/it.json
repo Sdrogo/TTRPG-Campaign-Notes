@@ -1619,7 +1619,6 @@
       "submit": "Importa",
       "recolored": "Aree dello stesso Documento con colori diversi, prendono tutte il colore della prima:"
     },
-    "openPreview": "Apri in anteprima",
     "legend": {
       "title": "Legenda",
       "chip_one": "Legenda · {{count}}",

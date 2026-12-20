@@ -1585,7 +1585,6 @@
       "submit": "インポート",
       "recolored": "同じドキュメントのエリアの色が異なります。すべて最初のエリアの色になります："
     },
-    "openPreview": "プレビューで開く",
     "legend": {
       "title": "凡例",
       "chip_other": "凡例 · {{count}}",
