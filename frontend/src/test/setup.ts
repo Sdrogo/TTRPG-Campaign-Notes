@@ -53,11 +53,14 @@ Object.defineProperty(window, 'matchMedia', {
   }),
 });
 
-// Pointer capture is used by Mantine's Combobox/Select; jsdom has no
-// implementation and user-event calls it while simulating a click.
-Element.prototype.hasPointerCapture ??= () => false;
-Element.prototype.setPointerCapture ??= () => {};
-Element.prototype.releasePointerCapture ??= () => {};
+// Pointer capture is used by Mantine's Combobox/Select and by the map and
+// split-view drags. Always a no-op here: since 31.3 jsdom implements it and
+// throws NotFoundError for any pointer but the mouse (id 1), because
+// synthetic events never make a touch pointer "active". A browser captures
+// the pointer of its own pointerdown, which is always active.
+Element.prototype.hasPointerCapture = () => false;
+Element.prototype.setPointerCapture = () => {};
+Element.prototype.releasePointerCapture = () => {};
 Element.prototype.scrollIntoView ??= () => {};
 
 // Mantine's autosize Textarea re-measures when webfonts finish loading;
