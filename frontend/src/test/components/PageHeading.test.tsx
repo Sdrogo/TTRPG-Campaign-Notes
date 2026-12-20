@@ -13,6 +13,15 @@ describe('PageHeading', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Mappe' })).toBeInTheDocument();
     expect(container.querySelector('.page-heading-kicker')).toBeNull();
     expect(container.querySelector('.page-heading-actions')).toBeNull();
+    expect(container.querySelector('.page-heading-below')).toBeNull();
+  });
+
+  // Ticket 490: a second, full-width row inside the heading, above its rule.
+  it('puts a full-width row under the title row, inside the heading', () => {
+    renderWithProviders(<PageHeading title="Sessione 0" below={<nav aria-label="Tappe">1. Retro</nav>} />);
+    const row = screen.getByRole('navigation', { name: 'Tappe' });
+    expect(row.parentElement).toHaveClass('page-heading-below');
+    expect(row.closest('.page-heading')).toContainElement(screen.getByRole('heading', { level: 1 }));
   });
 
   it('shows the kicker, description, controls and actions', () => {
