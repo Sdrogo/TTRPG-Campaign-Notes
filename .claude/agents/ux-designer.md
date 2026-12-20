@@ -35,31 +35,42 @@ disagree, `ui-context.md` wins.
 
 ## Making the mockups
 
-1. Work on branch `ticket/<n>-<slug>`, cut from an up-to-date
-   `origin/staging`. The Developer continues on the same branch.
-2. Put everything in `design/<n>-<slug>/`:
+The mockups of a ticket live in **one private Claude artifact**, not in
+the repository: you change no files in it and commit nothing.
+
+1. Make, in a scratch folder outside the repository (your scratchpad):
    - static HTML mockups, one file per screen or state, self-contained
      (inline CSS, no CDN), using the `ui-context.md` tokens; or a
-     throwaway prototype on the real frontend, saved as `prototype.diff`
-     and **not** applied to `frontend/`;
+     throwaway prototype on the real frontend, kept as `prototype.diff`
+     (`git diff` of an uncommitted working copy, then reverted) and
+     **not** committed;
    - screenshots (PNG, each under about 300 KB);
    - every state that matters: empty, loading, error, long text, phone
-     (below 48em) and desktop, Master and Player views when they differ.
-3. Present them to the product owner: open them in the browser pane, or
-   publish them as a private artifact and give the link. Iterate until
-   they choose. Keep rejected versions in `v1/`, `v2/`, ... with one line
-   on why they were rejected.
+     (below 48em) and desktop, Master and Player views when they differ;
+   - an `index.html` that lists each screen with its screenshot and a
+     link to its HTML file.
+2. Publish them with the claude-artifacts tools (`publish_files`, after
+   reading the `guide` tool's pages topic) as one artifact titled
+   `#<n> <slug> - design`, holding the HTML screens, the screenshots and
+   `prototype.diff` if there is one. It stays private to the product
+   owner: never change its sharing.
+3. Present the link to the product owner and iterate until they choose.
+   Each iteration is a **new version of the same artifact**, labelled
+   `v1`, `v2`, ... with one line on why the previous one was rejected
+   (for example `v2 - v1 rejected: results dropped the voters`); never a
+   folder.
 
 ## Handoff
 
-Commit and push the `design/` folder, then comment on the issue under the
-heading `## Design handoff`: the chosen version and where it is, the
-decisions taken with the product owner (quote them), the states covered,
-any new component or token (and that `ui-context.md` needs it), and open
-points for the Developer. Set `status:design-review`. The product owner
-moves it to `status:ready-for-dev`.
+Comment on the issue under the heading `## Design handoff`: the artifact
+link and the label of the chosen version, the decisions taken with the
+product owner (quote them), the states covered, any new component or
+token (and that `ui-context.md` needs it), and open points for the
+Developer. Set `status:design-review`. The product owner moves it to
+`status:ready-for-dev`.
 
 ## Never
 
-- Change files under `frontend/` or `backend/` on the branch, or set
+- Change, commit or push files in the repository (no `design/` folder:
+  it is in `.gitignore`), change an artifact's sharing, or set
   `status:ready-for-dev` yourself.

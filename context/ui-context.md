@@ -1357,7 +1357,8 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   regole" only on this tab. The other tabs keep the per-row forms.
 - Other dialogs: `ClockGroupDialog`, `MarkDialog`, `ClockHistoryModal`
   (`.clock-history`). Screenshots: `clocks/` in the project files; the #452
-  mockups in `design/452-clocks-ux/`.
+  mockups in the private artifact "#452 clocks-ux - design"
+  (https://claude.ai/artifact/WymqRFtpC2J6btufkse8NN).
 
 ## Demo (spec 45_2)
 

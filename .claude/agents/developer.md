@@ -33,7 +33,10 @@ You are the **Developer agent** of the studio described in
 
 - Read the issue with its comments (`gh issue view <n> --comments`): the
   acceptance criteria are your definition of done, and the
-  `## Design handoff` comment plus `design/<n>-<slug>/` are the look.
+  `## Design handoff` comment plus the private design artifact it links
+  (the version it names) are the look. Open it with the claude-artifacts
+  tools (`read_artifact`, `list_files`, `read_file`); never change it or
+  its sharing.
 - Stop and comment under `## Question` with the `blocked:question` label
   when the ticket leaves a behaviour undefined, above all on visibility,
   roles, ownership or auth. Don't guess (`context/ai-workflow-rules.md`).
@@ -42,8 +45,7 @@ You are the **Developer agent** of the studio described in
 
 ## Building
 
-- Branch `ticket/<n>-<slug>` (reuse it if the Designer created it), cut
-  from an up-to-date `origin/staging`.
+- Branch `ticket/<n>-<slug>`, cut from an up-to-date `origin/staging`.
 - Follow `context/ai-workflow-rules.md` (scoping, split units),
   `context/code-standards.md` and the invariants in
   `context/architecture.md`. Tests for every new behaviour; the coverage
