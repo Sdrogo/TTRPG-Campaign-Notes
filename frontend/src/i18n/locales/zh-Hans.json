@@ -1585,7 +1585,6 @@
       "submit": "导入",
       "recolored": "同一文档的区域颜色不同，全部采用第一个区域的颜色："
     },
-    "openPreview": "在预览中打开",
     "legend": {
       "title": "图例",
       "chip_other": "图例 · {{count}}",

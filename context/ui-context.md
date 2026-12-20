@@ -1089,12 +1089,14 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   tooltip "Mostra/Nascondi il pannello affiancato"; spec 62c moved it out
   of the ⋮ menu) that opens/closes the split (`?side=` with no value =
   open, nothing picked: the pane says "Seleziona una card per vederne le
-  info"). Clicking a Document card's name never leaves the map (spec 62b):
-  it shows that Document in the pane, opening the pane if closed (tooltip
-  "Apri in anteprima"; Ctrl/Cmd-click still opens a tab); clicking the
-  card selects it and, while the pane is open, shows it there
-  (`MapBoard`'s `onSelectDocument`, read-only boards too). The small boards
-  on a Document's page have no pane: their names still go to the Document.
+  info"). A click anywhere on a Document card, name included, never leaves
+  the map: it shows that Document in the pane, opening it if closed
+  (`MapBoard`'s `onNodeClick` -> `onSelectDocument`, read-only boards too).
+  There the name is plain text (#484: no link, no tooltip, no Ctrl/Cmd-click
+  tab, and it drags like the rest of the card); while editing, the name and
+  caption keep 28 px from the sides so the grip and the pencil never cover
+  them. The small boards on a Document's page have no pane: their names
+  still go to the Document.
 - **Split view**: `?side=<documentId>` on any Room page (`PageLayout`; an empty
   `?side=` counts as open only where `PageLayout` gets `allowEmptySide`, i.e. the two map pages, and is ignored elsewhere); a `place:` value shows what `PageLayout`'s `renderSide` gives (a geographic map's place, spec 50) and is ignored on a page without it
   splits it in `SplitView`: the page left, `DocumentSidePane` right (sticky

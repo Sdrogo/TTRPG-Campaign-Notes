@@ -1585,7 +1585,6 @@
       "submit": "가져오기",
       "recolored": "같은 문서의 구역 색이 서로 달라 모두 첫 구역의 색을 따릅니다:"
     },
-    "openPreview": "미리보기로 열기",
     "legend": {
       "title": "범례",
       "chip_other": "범례 · {{count}}",

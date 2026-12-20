@@ -1619,7 +1619,6 @@
       "submit": "Import",
       "recolored": "Areas of one Document in different colors, all taking the first one's color:"
     },
-    "openPreview": "Open in preview",
     "legend": {
       "title": "Legend",
       "chip_one": "Legend · {{count}}",

@@ -1619,7 +1619,6 @@
       "submit": "Importeren",
       "recolored": "Gebieden van één Document in verschillende kleuren, krijgen allemaal de kleur van het eerste:"
     },
-    "openPreview": "Openen in voorbeeld",
     "legend": {
       "title": "Legenda",
       "chip_one": "Legenda · {{count}}",

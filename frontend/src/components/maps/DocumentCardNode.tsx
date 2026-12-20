@@ -1,5 +1,4 @@
-import type { MouseEvent } from 'react';
-import { Box, Image, Paper, Stack, Text, Tooltip } from '@mantine/core';
+import { Box, Image, Paper, Stack, Text } from '@mantine/core';
 import { type NodeProps } from '@xyflow/react';
 import { DotsSixIcon, PencilSimpleIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +15,10 @@ const IMAGE_CARD_HEIGHT = CARD_WIDTH * 1.5;
 // The image melts into the card's surface towards the name, like a Document
 // card's image does into its own.
 const FADE_INTO_CARD = 'linear-gradient(to bottom, transparent 30%, var(--bg-raised) 92%)';
+
+/** The card's side padding: wide enough while editing to keep the text clear of the grip and the pencil. */
+const TEXT_INSET = 8;
+const TEXT_INSET_EDITING = 28;
 
 /** A mark that the card can be picked up and moved anywhere by its body. */
 function DragGrip() {
@@ -44,10 +47,10 @@ function DragGrip() {
  * card, else the Document's favorite) as the card's background fading into
  * the card towards the bottom, where its name and caption (the map's own, or
  * else the Document's subtitle) are, in the card's color and struck through
- * when it is. On the map pages a click on its name shows the Document in the
- * split pane (spec 62b), and a tooltip says so (spec 62c); Ctrl/Cmd-click
- * still opens it in a new tab. Elsewhere (the small boards on a Document's
- * page) the name goes to the Document.
+ * when it is. On the map pages the name is plain text: a click anywhere on the
+ * card shows the Document in the split pane (MapBoard's onNodeClick) and a
+ * press anywhere drags it (ticket #484). Elsewhere (the small boards on a
+ * Document's page, no split pane) the name goes to the Document.
  */
 export function DocumentCardNode({ data, selected }: NodeProps<DocumentCardNodeType>) {
   const { t } = useTranslation();
@@ -57,7 +60,12 @@ export function DocumentCardNode({ data, selected }: NodeProps<DocumentCardNodeT
   const caption = card.caption ?? document.subtitle;
   const decoration = card.struck ? 'line-through' : undefined;
   const backState = useBackState();
-  const name = (
+  const nameStyle = { fontFamily: 'var(--font-display)', fontSize: 18, lineHeight: 1.2, overflowWrap: 'anywhere' } as const;
+  const name = onSelect ? (
+    <Text fw={600} ta="center" c={colorValue(card.color)} td={decoration} style={nameStyle}>
+      {document.name}
+    </Text>
+  ) : (
     <Text
       component={Link}
       to={`/rooms/${roomId}/documents/${document.id}`}
@@ -67,26 +75,12 @@ export function DocumentCardNode({ data, selected }: NodeProps<DocumentCardNodeT
       c={colorValue(card.color)}
       td={decoration}
       className="nodrag"
-      onClick={(event: MouseEvent) => {
-        // A plain click picks the card for the split pane; Ctrl/Cmd still opens a tab.
-        if (onSelect && !event.ctrlKey && !event.metaKey && !event.shiftKey) event.preventDefault();
-      }}
-      style={{
-        fontFamily: 'var(--font-display)',
-        fontSize: 18,
-        lineHeight: 1.2,
-      }}
+      style={nameStyle}
     >
       {document.name}
     </Text>
   );
-  const named = onSelect ? (
-    <Tooltip label={t('maps.openPreview')} withArrow openDelay={400}>
-      {name}
-    </Tooltip>
-  ) : (
-    name
-  );
+  const inset = editable ? TEXT_INSET_EDITING : TEXT_INSET;
 
   return (
     <Paper
@@ -122,8 +116,8 @@ export function DocumentCardNode({ data, selected }: NodeProps<DocumentCardNodeT
           <Box data-testid="map-card-fade" pos="absolute" inset={0} style={{ background: FADE_INTO_CARD }} />
         </Box>
       )}
-      <Stack gap={4} p={8} pos="relative">
-        {named}
+      <Stack gap={4} py={8} pos="relative" style={{ paddingLeft: inset, paddingRight: inset }}>
+        {name}
         {caption && (
           <Text size="xs" c="dimmed" ta="center" td={decoration} style={{ whiteSpace: 'pre-line' }}>
             {caption}

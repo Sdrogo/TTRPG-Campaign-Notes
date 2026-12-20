@@ -1619,7 +1619,6 @@
       "submit": "Importieren",
       "recolored": "Gebiete eines Dokuments in verschiedenen Farben, alle bekommen die Farbe des ersten:"
     },
-    "openPreview": "In der Vorschau öffnen",
     "legend": {
       "title": "Legende",
       "chip_one": "Legende · {{count}}",

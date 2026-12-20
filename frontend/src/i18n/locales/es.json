@@ -1619,7 +1619,6 @@
       "submit": "Importar",
       "recolored": "Zonas de un mismo Documento con colores distintos, todas toman el color de la primera:"
     },
-    "openPreview": "Abrir en vista previa",
     "legend": {
       "title": "Leyenda",
       "chip_one": "Leyenda · {{count}}",
