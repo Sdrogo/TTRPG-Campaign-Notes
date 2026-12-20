@@ -2908,6 +2908,19 @@ html body[data-scroll-locked] {
   display: block;
   width: 100%;
 }
+/* A folded row keeps at least half its width for the text; a long summary
+   ("Nuovo Documento · Luogo") is cut first (QA #482). */
+.sz-editor-row-text {
+  flex: 1 1 auto;
+  min-width: 50%;
+}
+.sz-editor-row-summary {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.sz-editor-row-summary .mantine-Badge-root {
+  max-width: 100%;
+}
 
 /* A phone: no sideways scroll, the last action in a bar at the bottom (variant A). */
 @media (max-width: 48em) {
@@ -2930,11 +2943,44 @@ html body[data-scroll-locked] {
     margin-top: 0;
   }
 }
-/* AC9: on a touch screen every button of a step and its editors is at least 44px tall. */
+/* AC9: on a touch screen every control of a step, its Settings and its
+   editors is at least 44px to tap (QA #482). Scoped to the steps and their
+   editors: the Session 0 header and step bar keep their size. The number
+   inputs drop their steppers there (PollModule `hideControls`): the keyboard
+   does the job. */
 @media (pointer: coarse) {
   .sz-step .mantine-Button-root,
   .sz-editor-modal .mantine-Button-root,
   .sz-editor-toggle {
     min-height: 44px;
+  }
+  :is(.sz-step, .sz-editor-modal) .mantine-Input-wrapper {
+    --input-height-xs: 44px;
+    --input-height-sm: 44px;
+    --input-height-md: 44px;
+  }
+  /* A clearable Select: its "x" is 44px, the right section wide enough for it and the chevron. */
+  :is(.sz-step, .sz-editor-modal) .mantine-InputClearButton-root {
+    --cb-size: 44px;
+  }
+  :is(.sz-step, .sz-editor-modal) .mantine-Input-section[data-position='right']:has([data-combined-clear-section]) {
+    --section-size: 64px;
+  }
+  :is(.sz-step, .sz-editor-modal) .mantine-Input-wrapper:has([data-combined-clear-section]) {
+    --input-padding-inline-end: 64px;
+  }
+  /* A switch: its whole row, label included, takes the tap (the input covers the root). */
+  :is(.sz-step, .sz-editor-modal) .mantine-Switch-body {
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+  }
+  :is(.sz-step, .sz-editor-modal) .mantine-ActionIcon-root:not(.mantine-Input-section *):not(.compact-touch-target) {
+    --ai-size-xs: 44px;
+    --ai-size-sm: 44px;
+    --ai-size-md: 44px;
+  }
+  .sz-editor-modal .mantine-Modal-close {
+    --cb-size: 44px;
   }
 }

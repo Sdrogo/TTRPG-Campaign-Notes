@@ -1428,8 +1428,15 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   `--bg-raised`, green tint and border once done); on a phone
   (`max-width: 48em`) it sticks to the bottom of the screen while the step
   is on it, and when it holds a button only the status line (save state,
-  "N of M") stays beside it (design variant A). On a touch screen every
-  button of a step and of its editors is at least 44px tall.
+  "N of M") stays beside it (design variant A). On a touch screen
+  (`pointer: coarse`) every control of a step, its Settings and its editors
+  is at least 44px to tap (QA on PR #482): buttons, text inputs and selects
+  (44px tall), a clearable select's "x" (44px, the right section widened
+  to 64px for it and the chevron), a switch's whole row (44px), the icon
+  buttons (Move up / Move down, "Remove the choice") and the editor's close
+  (44px); the poll editor's number input drops its steppers there
+  (`hideControls`, numeric keyboard). Scoped to `.sz-step` and
+  `.sz-editor-modal`: the Session 0 header and step bar keep their size.
 - Table strip (`TableStrip`, `.sz-strip`): a bordered `md` row on
   `--bg-surface`: the members' avatars (34px circles, `aria-hidden`) with a
   2px ring for their state (green with a check mark = done, dashed green
@@ -1475,7 +1482,9 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   unsaved changes swaps the buttons for "You have unsaved changes." with
   "Keep editing" and "Discard" (red light). One folded row per question
   (`EditorRow`, `.sz-editor-row`: number in mono, the text cut to one
-  line, the target badge, a caret; Move up / Move down on the right, inside
+  line, the target badge, a caret; the text keeps at least half the row
+  and a long badge ("New Document · Place") is cut with an ellipsis first,
+  `.sz-editor-row-text` / `.sz-editor-row-summary`; Move up / Move down on the right, inside
   the open row on a phone), one open at a time with the accent border, a
   new question opening on its own; open: text, hint, "Where the answer
   goes" and a Tag select for "New Document" (side by side from `sm`),
@@ -1487,8 +1496,10 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   Document they sit in the empty box instead ("Pick the table's DDI.").
   The strip counts the accepted (to accept again shows "had accepted
   before the change of 18 December"), then the Document: a bordered `md`
-  paper with its name as an `h3`, "Open the Document" (light,
-  `compact-sm`, file icon), the description and each Note the viewer sees;
+  paper with no title of its own (the step's `h2` is the only one, QA on
+  PR #482): a top row with the Document's name in dimmed `xs` only when it
+  differs from the step's name, and "Open the Document" (light,
+  `compact-sm`, file icon) on the right, then the description and each Note the viewer sees;
   skeletons while it loads, a red alert with "Try again" if it can't be
   read. A Player sees a yellow light alert when it changed after they
   accepted, a green "Accepted" badge in the frame once they did, the

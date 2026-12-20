@@ -1,5 +1,5 @@
 import { TrailLink } from '../TrailLink';
-import { Alert, Badge, Box, Button, Group, Paper, Select, Skeleton, Stack, Text, Title } from '@mantine/core';
+import { Alert, Badge, Box, Button, Group, Paper, Select, Skeleton, Stack, Text } from '@mantine/core';
 import { CheckIcon, FileTextIcon, WarningIcon } from '@phosphor-icons/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -222,7 +222,7 @@ function PlayerDdi({ roomId, module, step, editable, writable }: StepProps & { w
   );
 }
 
-/** The DDI's Document, read-only: its name, description and the Notes the viewer sees. */
+/** The DDI's Document, read-only: its description and the Notes the viewer sees, its name when it isn't the step's. */
 function DdiDocument({ roomId, documentId }: { roomId: string; documentId: string }) {
   const { t } = useTranslation();
   const document = useDocument(roomId, documentId, true);
@@ -247,13 +247,17 @@ function DdiDocument({ roomId, documentId }: { roomId: string; documentId: strin
     );
   }
   const { name, description, notes } = document.data;
+  // The step heading is the title (QA #482): the card names the Document only when it is called otherwise.
+  const otherName = name.trim().toLocaleLowerCase() !== t('sessionZero.ddi.title').trim().toLocaleLowerCase();
   return (
     <Paper withBorder radius="md" p="md" className="sz-ddi-document">
       <Stack gap="sm">
-        <Group justify="space-between" wrap="nowrap" align="flex-start">
-          <Title order={3} fz="h3">
-            {name}
-          </Title>
+        <Group justify={otherName ? 'space-between' : 'flex-end'} wrap="nowrap" align="center">
+          {otherName && (
+            <Text size="xs" c="dimmed" truncate className="sz-ddi-name">
+              {name}
+            </Text>
+          )}
           <Button
             component={TrailLink}
             to={`/rooms/${roomId}/documents/${documentId}`}

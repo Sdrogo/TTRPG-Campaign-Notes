@@ -35,8 +35,9 @@ export function MoveButtons({ index, count, move }: { index: number; count: numb
 
 /**
  * An editor's folded row (ticket #476, design 05): the number, the text cut
- * to one line and a summary; a click opens it. On a phone Move up / Move
- * down sit inside the open row, so the folded one stays readable.
+ * to one line and a summary; a click opens it. The text keeps at least
+ * half the row, the summary giving way first (QA #482). On a phone Move up /
+ * Move down sit inside the open row, so the folded one stays readable.
  */
 export function EditorRow({
   index,
@@ -67,10 +68,10 @@ export function EditorRow({
             <Text size="xs" c="dimmed" ff="monospace">
               {index + 1}
             </Text>
-            <Text size="sm" fw={600} truncate style={{ flex: 1, minWidth: 0 }}>
+            <Text size="sm" fw={600} truncate className="sz-editor-row-text">
               {text}
             </Text>
-            <Box style={{ flexShrink: 0 }}>{summary}</Box>
+            <Box className="sz-editor-row-summary">{summary}</Box>
             {open ? <CaretUpIcon size={14} aria-hidden="true" /> : <CaretDownIcon size={14} aria-hidden="true" />}
           </Group>
         </UnstyledButton>

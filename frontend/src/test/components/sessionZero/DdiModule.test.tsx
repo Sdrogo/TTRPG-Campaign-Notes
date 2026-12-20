@@ -113,7 +113,9 @@ describe('DdiBoard for the Master', () => {
       roomMembers,
     });
     expect(screen.getByRole('heading', { level: 2, name: "Dichiarazione d'Intenti" })).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { level: 3, name: "Dichiarazione d'Intenti" })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Apri il Documento' })).toBeInTheDocument();
+    // QA #482: the step heading is the only title; the card doesn't repeat a name equal to it.
+    expect(screen.getAllByText("Dichiarazione d'Intenti")).toHaveLength(1);
     // Spec 48: the template's Markdown headings read as headings.
     expect(screen.getByRole('heading', { name: 'Dietro il Tavolo' })).toBeInTheDocument();
     expect(screen.getByText('Orari')).toBeInTheDocument();
@@ -131,6 +133,19 @@ describe('DdiBoard for the Master', () => {
     expect(screen.queryByText('Carlo')).not.toBeInTheDocument();
   });
 
+  it('names the Document in small print when its name isn\'t the step\'s', async () => {
+    fetchMock.mockImplementation((path: string) =>
+      path === '/rooms/room-1/documents/doc-ddi'
+        ? Promise.resolve(rawDocument({ id: 'doc-ddi', name: 'Patto del tavolo', description: 'Testo.' }))
+        : Promise.reject(new ApiError(404, 'Not found')),
+    );
+    renderBoard(<DdiBoard roomId="room-1" />, { board: master() });
+    const name = await screen.findByText('Patto del tavolo');
+    expect(name).toHaveClass('sz-ddi-name');
+    expect(screen.queryByRole('heading', { name: 'Patto del tavolo' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: "Dichiarazione d'Intenti" })).toBeInTheDocument();
+  });
+
   it('says only "to accept again" when the DDI has no change date', async () => {
     const { user } = renderBoard(<DdiBoard roomId="room-1" />, {
       board: master({ changed_at: null, acceptances: [acceptance({ outdated: true })] }),
@@ -144,7 +159,7 @@ describe('DdiBoard for the Master', () => {
     renderBoard(<DdiBoard roomId="room-1" />, { board: master({}, { rounds: closed }), roomMembers: [] });
     expect(screen.getByText('Nessun Player nella Stanza. Invita qualcuno dalla pagina della Stanza.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Impostazioni' })).not.toBeInTheDocument();
-    expect(await screen.findByRole('heading', { level: 3, name: "Dichiarazione d'Intenti" })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Apri il Documento' })).toBeInTheDocument();
     document.body.innerHTML = '';
     renderBoard(<DdiBoard roomId="room-1" />, { board: master({ document_id: null }, { rounds: closed }) });
     expect(screen.getByText('Scegli la DDI del tavolo.')).toBeInTheDocument();
@@ -174,7 +189,7 @@ describe('DdiBoard for a Player', () => {
   // Decision 8: "I have read and accept" at the end, taken back, or given again after a change.
   it('accepts the DDI from the box at its end', async () => {
     const { act, user } = renderBoard(<DdiBoard roomId="room-1" />, { board: ddiBoard({ can_accept: true }) });
-    expect(await screen.findByRole('heading', { level: 3, name: "Dichiarazione d'Intenti" })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Apri il Documento' })).toBeInTheDocument();
     expect(screen.getByText('Hai letto tutto?')).toBeInTheDocument();
     // The strip is the Master's: a Player isn't told who else accepted.
     expect(screen.queryByText(/Hanno accettato/)).not.toBeInTheDocument();

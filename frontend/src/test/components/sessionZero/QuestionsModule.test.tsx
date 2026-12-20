@@ -235,7 +235,10 @@ describe('QuestionsBoard for the Master', () => {
         ),
       { timeout: ANSWER_SAVE_DELAY_MS * 3 },
     );
-    expect(screen.getByRole('status')).toHaveTextContent('Salvato. Bianca vede subito le tue modifiche.');
+    // The timer's save re-renders after the write is called: wait for it rather than race it.
+    await vi.waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Salvato. Bianca vede subito le tue modifiche.'),
+    );
     await user.clear(screen.getByRole('textbox', { name: 'Un segreto?' }));
     await user.tab();
     expect(act).toHaveBeenLastCalledWith(
@@ -293,6 +296,9 @@ describe('Edit questions', () => {
     await user.click(within(dialog).getByRole('combobox', { name: 'Tag del nuovo Documento' }));
     await user.click(await screen.findByRole('option', { name: 'NPC' }));
     expect(rowToggle(dialog, 3, 'Chi ti cerca\\?')).toHaveTextContent('Nuovo Documento · NPC');
+    // QA #482: the text and the badge sit in the boxes that let the badge give way first on a phone.
+    expect(within(rowToggle(dialog, 3, 'Chi ti cerca\\?')).getByText('Chi ti cerca?')).toHaveClass('sz-editor-row-text');
+    expect(within(rowToggle(dialog, 3, 'Chi ti cerca\\?')).getByText(/Nuovo Documento/).closest('.sz-editor-row-summary')).not.toBeNull();
 
     // Opening another row closes this one; its Remove takes it away.
     await user.click(rowToggle(dialog, 2, 'In due parole\\?'));

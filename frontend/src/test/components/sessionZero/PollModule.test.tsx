@@ -7,6 +7,7 @@ import { boardWrites, shownModule, toSessionZero, viewOf, type RawSessionZero } 
 import type { Member } from '../../../types/member';
 import { rawSessionZero } from '../../fixtures';
 import { renderWithProviders } from '../../utils';
+import { matchMediaQueries } from '../../media';
 import { members, mockPhone, renderBoard } from './harness';
 
 vi.mock('@mantine/notifications', async (original) => {
@@ -526,6 +527,25 @@ describe('Edit polls', () => {
       // A second click on the open row folds it again.
       await user.click(rowToggle(dialog, 2, 'Quale sistema\\?'));
       expect(within(dialog).queryByRole('textbox', { name: 'Domanda' })).not.toBeInTheDocument();
+    } finally {
+      restore();
+    }
+  });
+
+  // AC9 (QA #482): a touch screen gets no 17px steppers; the number keyboard does the job.
+  it('drops the votes-per-person steppers on a touch screen', async () => {
+    const mouse = await openEditor([poll()]);
+    await mouse.user.click(rowToggle(mouse.dialog, 1, 'Quale sistema\\?'));
+    await mouse.user.click(within(mouse.dialog).getByRole('button', { name: /Regole del voto/ }));
+    expect(mouse.dialog.querySelector('.mantine-NumberInput-controls')).not.toBeNull();
+    document.body.innerHTML = '';
+    const restore = matchMediaQueries(['(pointer: coarse)']);
+    try {
+      const { user, dialog } = await openEditor([poll()]);
+      await user.click(rowToggle(dialog, 1, 'Quale sistema\\?'));
+      await user.click(within(dialog).getByRole('button', { name: /Regole del voto/ }));
+      expect(within(dialog).getByRole('textbox', { name: 'Voti a testa' })).toHaveAttribute('inputmode', 'numeric');
+      expect(dialog.querySelector('.mantine-NumberInput-controls')).toBeNull();
     } finally {
       restore();
     }

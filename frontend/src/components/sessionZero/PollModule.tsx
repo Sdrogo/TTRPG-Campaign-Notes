@@ -561,6 +561,8 @@ function PollsEditor({ module, polls, onClose }: { module: SessionZeroModule; po
   const [openKey, setOpenKey] = useState<number | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
   const phone = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
+  // AC9: a touch screen gets no steppers (too small to tap); the number keyboard does the job.
+  const touch = useMediaQuery('(pointer: coarse)', false, { getInitialValueInEffect: false });
   const problem = pollsProblem(rows);
   const close = () => (draftSignature(rows) === initial ? onClose() : setLeaving(true));
   const update = (key: number, changes: Partial<PollDraft>) =>
@@ -731,6 +733,8 @@ function PollsEditor({ module, polls, onClose }: { module: SessionZeroModule; po
                         max={row.options.length}
                         clampBehavior="strict"
                         allowDecimal={false}
+                        inputMode="numeric"
+                        hideControls={touch}
                         value={row.maxChoices}
                         disabled={row.locked}
                         onChange={(value) => update(row.key, { maxChoices: typeof value === 'number' ? value : 1 })}
