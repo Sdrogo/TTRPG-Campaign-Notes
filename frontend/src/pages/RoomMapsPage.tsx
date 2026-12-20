@@ -22,7 +22,7 @@ import {
 } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../hooks/useSession';
-import { useCreateMap, useMaps } from '../hooks/useMaps';
+import { useMaps } from '../hooks/useMaps';
 import { useMembers } from '../hooks/useMembers';
 import { useRoom } from '../hooks/useRooms';
 import { useReadOnly } from '../hooks/useViewAs';
@@ -30,7 +30,7 @@ import { useMapCardActions } from '../hooks/useDocumentCardActions';
 import { FullPageLoader, SignInRequired, SectionLoader } from '../components/PageState';
 import { PageLayout } from '../components/PageLayout';
 import { VisibilityBadge } from '../components/VisibilityBadge';
-import { MapFormModal } from '../components/maps/MapFormModal';
+import { CreateMapModal } from '../components/maps/CreateMapModal';
 import { MapImportModal } from '../components/maps/MapImportModal';
 import { canCreateDocuments } from '../lib/roomPermissions';
 import { formatRelativeTime } from '../lib/time';
@@ -63,7 +63,6 @@ function RoomMapsContent({ roomId, currentUserId }: { roomId: string; currentUse
   const room = useRoom(roomId, true);
   const maps = useMaps(roomId, true);
   const members = useMembers(roomId, true);
-  const createMap = useCreateMap(roomId);
   const [creating, setCreating] = useState(false);
   const [importing, setImporting] = useState(false);
   // Icon-only visibility on phones, as on the Document page: the bookmark and star share its row.
@@ -216,31 +215,13 @@ function RoomMapsContent({ roomId, currentUserId }: { roomId: string; currentUse
         })}
       </CardGrid>
       {showCreate && (
-        <MapFormModal
-          title={t('maps.create')}
-          initialValues={{
-            name: '',
-            description: '',
-            visibility: room.data?.defaultVisibility ?? 'room',
-            selectiveUserIds: [],
-            kind: 'free',
-          }}
-          kindChoice
+        <CreateMapModal
+          roomId={roomId}
           // `showCreate` needs `me`, so the members have loaded.
           members={members.data!}
           creatorId={currentUserId}
-          submitLabel={t('maps.create')}
-          submitting={createMap.isPending}
-          error={createMap.error?.message ?? null}
-          onClose={() => {
-            createMap.reset();
-            closeCreate();
-          }}
-          onSubmit={(values) =>
-            createMap.mutate(values, {
-              onSuccess: (created) => void navigate(`/rooms/${roomId}/maps/${created.id}`),
-            })
-          }
+          defaultVisibility={room.data?.defaultVisibility}
+          onClose={closeCreate}
         />
       )}
       {importing && (
