@@ -19,6 +19,7 @@ import { useTags } from '../hooks/useTags';
 import { useReadOnly } from '../hooks/useViewAs';
 import { FullPageLoader, FullPageMessage, SignInRequired } from '../components/PageState';
 import { SplitToggle } from '../components/maps/SplitToggle';
+import { SaveErrorLine } from '../components/maps/SaveErrorLine';
 import { PageLayout } from '../components/PageLayout';
 import { VisibilityBadge } from '../components/VisibilityBadge';
 import { ActionsMenu, type ActionItem } from '../components/ActionsMenu';
@@ -332,7 +333,8 @@ function MapChrome({
     pending: t('maps.unsaved'),
     saving: t('maps.saving'),
     saved: t('maps.saved'),
-    error: autosave.error?.message || t('maps.saveError'),
+    // The error has a line of its own under the title row (ticket #486).
+    error: null,
   };
 
   return (
@@ -380,14 +382,9 @@ function MapChrome({
           )}
           <Group gap="xs" wrap="nowrap" ml="auto" style={{ flexShrink: 0 }}>
             {status[saveState] && (
-              <Text size="sm" c={saveState === 'error' ? 'red' : 'dimmed'} role="status">
+              <Text size="sm" c="dimmed" role="status">
                 {status[saveState]}
               </Text>
-            )}
-            {saveState === 'error' && (
-              <Button size="xs" variant="light" onClick={autosave.retry}>
-                {t('maps.retry')}
-              </Button>
             )}
             <SplitToggle />
             <ActionsMenu
@@ -424,6 +421,9 @@ function MapChrome({
             />
           </Group>
         </Group>
+        {saveState === 'error' && (
+          <SaveErrorLine message={autosave.error?.message || t('maps.saveError')} onRetry={autosave.retry} />
+        )}
         {map.description && (
           <Text
             size="sm"

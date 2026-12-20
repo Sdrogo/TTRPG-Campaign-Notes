@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Box, Button, Group, Stack, Text, Title } from '@mantine/core';
+import { Box, Group, Stack, Text, Title } from '@mantine/core';
 import { ActionsMenu } from '../components/ActionsMenu';
 import { Crumbs } from '../components/PageHeading';
 import { useRoom } from '../hooks/useRooms';
@@ -18,6 +18,7 @@ import { FullPageLoader, FullPageMessage, SignInRequired } from '../components/P
 import { PageLayout } from '../components/PageLayout';
 import { MapBoard } from '../components/maps/MapBoard';
 import { SplitToggle } from '../components/maps/SplitToggle';
+import { SaveErrorLine } from '../components/maps/SaveErrorLine';
 import { useSideDocument } from '../hooks/useSideDocument';
 import { MentionMapModal } from '../components/maps/MentionMapModal';
 import type { Board, MentionMap } from '../types/map';
@@ -101,7 +102,8 @@ function MentionMapEditor({
     pending: t('maps.unsaved'),
     saving: t('maps.saving'),
     saved: t('maps.saved'),
-    error: autosave.error?.message ?? t('maps.saveError'),
+    // The error has a line of its own under the title row (ticket #486).
+    error: null,
   };
 
   return (
@@ -128,14 +130,9 @@ function MentionMapEditor({
         </Stack>
         <Group gap="xs" wrap="nowrap">
           {status[saveState] && (
-            <Text size="sm" c={saveState === 'error' ? 'red' : 'dimmed'} role="status">
+            <Text size="sm" c="dimmed" role="status">
               {status[saveState]}
             </Text>
-          )}
-          {saveState === 'error' && (
-            <Button size="xs" variant="light" onClick={autosave.retry}>
-              {t('maps.retry')}
-            </Button>
           )}
           <SplitToggle />
           {/* Ticket 84 Decision 8: the same Actions menu as every map page. */}
@@ -160,6 +157,9 @@ function MentionMapEditor({
           />
         </Group>
       </Group>
+      {saveState === 'error' && (
+        <SaveErrorLine message={autosave.error?.message || t('maps.saveError')} onRetry={autosave.retry} />
+      )}
       {manage && !wide && (
         <Text size="sm" c="dimmed">
           {t('maps.readOnlyOnPhone')}

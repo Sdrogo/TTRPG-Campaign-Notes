@@ -380,6 +380,31 @@ describe('RelationshipMapPage', () => {
     await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Salvato'));
   });
 
+  // Ticket #486: a long error (the Demo's read-only sentence) gets a line of
+  // its own under the title row; the short states stay in the row.
+  it('puts a save error and its retry on their own line under the title row', async () => {
+    wideScreen();
+    routes.save = () => Promise.reject(new ApiError(403, 'La demo è in sola lettura'));
+    const { user } = render();
+    const titleRow = (await screen.findByRole('heading', { name: 'La Corte' })).parentElement!;
+    await user.click(await screen.findByRole('button', { name: 'change' }));
+    expect(titleRow).toContainElement(screen.getByRole('status'));
+
+    await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('La demo è in sola lettura'), {
+      timeout: 2000,
+    });
+    const status = screen.getByRole('status');
+    expect(titleRow).not.toContainElement(status);
+    expect(titleRow).not.toContainElement(screen.getByRole('button', { name: 'Riprova' }));
+    expect(status.parentElement).toContainElement(screen.getByRole('button', { name: 'Riprova' }));
+
+    routes.save = () => Promise.resolve(rawMapDetail());
+    await user.click(screen.getByRole('button', { name: 'Riprova' }));
+    await vi.waitFor(() => expect(titleRow).toContainElement(screen.getByRole('status')));
+    expect(screen.getByRole('status')).toHaveTextContent('Salvato');
+    expect(screen.queryByRole('button', { name: 'Riprova' })).toBeNull();
+  });
+
   it('falls back to a generic message when a save fails without one', async () => {
     wideScreen();
     routes.save = () => Promise.reject(new ApiError(500, ''));
@@ -388,6 +413,7 @@ describe('RelationshipMapPage', () => {
     await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Riprova' })).toBeInTheDocument(), {
       timeout: 2000,
     });
+    expect(screen.getByRole('status')).toHaveTextContent('Non salvato');
   });
 
   it('changes the map settings', async () => {
