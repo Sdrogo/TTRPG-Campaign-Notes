@@ -275,14 +275,14 @@ async def _render(manual: Manual, options: PdfOptions, media_dir: Path) -> bytes
             time.monotonic() - decided,
         )
         return result
-    result = await _run_in_child(render_manual_pdf, args)
+    serial: bytes = await _run_in_child(render_manual_pdf, args)
     logger.info(
         "Room PDF render: serial (%d chapters, %d processes allowed) in %.1f s",
         len(parts),
         processes,
         time.monotonic() - started,
     )
-    return result
+    return serial
 
 
 async def _decide_in_children(

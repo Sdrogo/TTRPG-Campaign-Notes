@@ -96,9 +96,10 @@ async def start_images(session: AsyncSession, job_id: uuid.UUID, progress: dict[
 async def _locked_progress(session: AsyncSession, job_id: uuid.UUID) -> dict[str, Any] | None:
     """The job's progress without its work list, its row locked until the
     caller's transaction ends."""
-    return await session.scalar(
+    progress: dict[str, Any] | None = await session.scalar(
         select(ImportJobRow.progress).where(ImportJobRow.id == job_id).with_for_update()
     )
+    return progress
 
 
 async def _save_progress(
