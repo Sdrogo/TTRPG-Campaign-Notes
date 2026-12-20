@@ -83,6 +83,7 @@ function SessionZeroContent({ roomId }: { roomId: string }) {
   const shown =
     board.data && shownModule(board.data, viewed?.current === board.data.currentModuleId ? viewed.id : null);
 
+  const crumbs = room.data && [{ label: room.data.name, to: `/rooms/${roomId}` }];
   const context: BoardContextValue | null = board.data
     ? {
         board: viewOf(board.data, shown),
@@ -114,11 +115,8 @@ function SessionZeroContent({ roomId }: { roomId: string }) {
       showIndex
       index={{ current: 'page_session_zero' }}
     >
-      {/* Ticket 84 Decision 6: the same heading as every Room page, started or not. */}
-      <PageHeading
-        crumbs={room.data && [{ label: room.data.name, to: `/rooms/${roomId}` }]}
-        title={t('sessionZero.title')}
-      />
+      {/* Ticket 84 Decision 6: the same heading as every Room page; once started it holds the controls (ticket 490). */}
+      {!context?.board.started && <PageHeading crumbs={crumbs} title={t('sessionZero.title')} />}
       {board.isPending && <SectionLoader />}
       {board.isError && <Text c="red">{t('sessionZero.loadError')}</Text>}
       {context && !context.board.started && (
@@ -135,9 +133,15 @@ function SessionZeroContent({ roomId }: { roomId: string }) {
       )}
       {context?.board.started && (
         <BoardContext.Provider value={context}>
-          <SessionZeroHeader readAtMs={board.dataUpdatedAt} onPick={pickRound} />
-          <ModuleStepper
-            onView={(id) => setViewed(id === null ? null : { id, current: context.board.currentModuleId })}
+          <SessionZeroHeader
+            crumbs={crumbs}
+            readAtMs={board.dataUpdatedAt}
+            onPick={pickRound}
+            steps={
+              <ModuleStepper
+                onView={(id) => setViewed(id === null ? null : { id, current: context.board.currentModuleId })}
+              />
+            }
           />
           <BoardDnd>
             {shown?.kind === 'ddi' ? (

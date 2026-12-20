@@ -26,7 +26,8 @@ export function SessionPicker({ onPick }: SessionPickerProps) {
       <Select
         aria-label={t('sessionZero.rounds.pick')}
         className="sz-session-picker"
-        w={220}
+        // Beside the page title (ticket 490): narrower on a phone.
+        w={{ base: 160, xs: 220 }}
         allowDeselect={false}
         comboboxProps={{ width: 280, position: 'bottom-start' }}
         value={board.roundId}

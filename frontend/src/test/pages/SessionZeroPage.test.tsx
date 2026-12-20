@@ -245,7 +245,26 @@ describe('SessionZeroPage', () => {
     expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/session-zero', { method: 'DELETE', json: undefined });
     expect(await screen.findByText(/non è ancora iniziata/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Sessione 0' })).toBeInTheDocument();
+    // Ticket 490: not started, the heading is the title alone.
+    const heading = document.querySelector('.page-heading') as HTMLElement;
+    expect(within(heading).queryByRole('combobox')).not.toBeInTheDocument();
+    expect(within(heading).queryByRole('button')).not.toBeInTheDocument();
+    expect(heading.querySelector('.page-heading-below')).toBeNull();
   });
+
+  // Ticket 490: a started Session 0 has one heading, the steps as its second row.
+  it('puts the controls and the steps in the one page heading', async () => {
+    board = () => Promise.resolve(rawSessionZero({ can_manage: true }));
+    render();
+    const steps = await screen.findByRole('navigation', { name: 'Tappe' });
+    expect(document.querySelectorAll('.page-heading')).toHaveLength(1);
+    const heading = document.querySelector('.page-heading') as HTMLElement;
+    expect(heading).toContainElement(screen.getByRole('heading', { level: 1, name: 'Sessione 0' }));
+    expect(heading.querySelector('.page-heading-below')).toContainElement(steps);
+    expect(within(steps).getByRole('button', { name: 'Modifica tappe' })).toBeInTheDocument();
+    expect(within(heading).getByRole('button', { name: 'Azioni della Sessione 0' })).toBeInTheDocument();
+  });
+
   // Spec 47 Decision 2: the Master composes the first session's chain.
   it('lets the Master compose the chain when starting', async () => {
     board = () =>

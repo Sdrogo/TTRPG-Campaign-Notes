@@ -161,7 +161,8 @@ other icon set.
 - **Page building blocks** (spec 57c, 2026-11-02): every page starts with
   `PageHeading` (optional uppercase kicker, the `h1` at the h2 size, an
   optional dimmed description, the page's actions on the right that wrap
-  under the title on a phone, a fine rule underneath). On a Room's pages the
+  under the title on a phone, an optional full-width second row `below`
+  used only by Session 0's steps (#490), a fine rule underneath). On a Room's pages the
   kicker is the Room's name and the title the page (Documents, Maps, setup,
   a Section); the Room's home is titled with the Room's name over a "Home"
   kicker. Data loading inside a drawn page shows `SectionLoader` (centered,

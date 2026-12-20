@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   Button,
   Group,
@@ -12,6 +12,8 @@ import {
 import { PaperPlaneTiltIcon, TimerIcon, TrashIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { ActionsMenu } from '../ActionsMenu';
+import { PageHeading, type Crumb } from '../PageHeading';
+import type { SessionZero } from '../../types/sessionZero';
 import {
   MAX_CARDS_PER_BOARD,
   TIMER_MAX_MIN,
@@ -33,49 +35,71 @@ interface TimerChipProps {
 interface SessionZeroHeaderProps extends TimerChipProps {
   /** Shows another session on the Retro board; null is the open one. */
   onPick: (roundId: string | null) => void;
+  /** The way up to the Room, as on every Room page. */
+  crumbs?: Crumb[];
+  /** The steps row (`ModuleStepper`), the heading's second row. */
+  steps?: ReactNode;
 }
 
 /**
- * Everything above the boards on one line (spec 46d Decision 4): the session
- * selector, which names the page, the timer chip, "Publish drafts (N)" while
- * the viewer has some and, on the right for the Master, "New session" and a
- * the Actions menu to delete the Session 0 (ticket 84). Wraps on a phone. The
- * page's `h1` is the page heading above (ticket 84 Decision 6).
+ * The started Session 0's page heading (ticket 490), the one heading of the
+ * page (ticket 84 Decision 6): the title with the session selector and the
+ * timer chip beside it (spec 46d Decision 4); as its actions "Publish drafts
+ * (N)" while the viewer has some and, for the Master, "New session" and the
+ * Actions menu to delete the Session 0 (ticket 84 Decision 8); the steps as
+ * its second row, above the rule. The actions wrap under the title on a phone.
  */
-export function SessionZeroHeader({ readAtMs, onPick }: SessionZeroHeaderProps) {
+export function SessionZeroHeader({ readAtMs, onPick, crumbs, steps }: SessionZeroHeaderProps) {
   const { t } = useTranslation();
   const { board, act, busy, writable } = useBoard();
   const [deleting, setDeleting] = useState(false);
   const manage = writable && board.canManage;
   const open = board.rounds.find((round) => round.id === board.roundId)?.closedAt === null;
+  const drafts = countDrafts(board);
+  const publish = writable && open && drafts.drafts > 0;
   return (
-    <Group gap="xs" className="sz-header" data-tour="session-zero">
-      <SessionPicker onPick={onPick} />
-      <TimerChip readAtMs={readAtMs} />
-      {writable && open && <PublishAll />}
-      {manage && (
-        <Group gap="xs" wrap="nowrap" ml="auto">
-          {open && <NewSession />}
-          {/* Ticket 84 Decision 8: the grouped Actions menu of every page. */}
-          <ActionsMenu
-            aria-label={t('sessionZero.actions')}
-            groups={[
-              {
-                key: 'danger',
-                items: [
-                  {
-                    key: 'delete',
-                    label: t('sessionZero.delete.action'),
-                    icon: <TrashIcon size={18} />,
-                    onClick: () => setDeleting(true),
-                    danger: true,
-                  },
-                ],
-              },
-            ]}
-          />
-        </Group>
-      )}
+    <>
+      <PageHeading
+        crumbs={crumbs}
+        // Short: kept on one line, the picker wraps beside it on a phone.
+        title={<span style={{ whiteSpace: 'nowrap' }}>{t('sessionZero.title')}</span>}
+        data-tour="session-zero"
+        titleAfter={
+          <Group gap="xs" className="sz-header">
+            <SessionPicker onPick={onPick} />
+            <TimerChip readAtMs={readAtMs} />
+          </Group>
+        }
+        actions={
+          (publish || manage) && (
+            <>
+              {publish && <PublishAll {...drafts} />}
+              {manage && open && <NewSession />}
+              {/* Ticket 84 Decision 8: the grouped Actions menu of every page. */}
+              {manage && (
+                <ActionsMenu
+                  aria-label={t('sessionZero.actions')}
+                  groups={[
+                    {
+                      key: 'danger',
+                      items: [
+                        {
+                          key: 'delete',
+                          label: t('sessionZero.delete.action'),
+                          icon: <TrashIcon size={18} />,
+                          onClick: () => setDeleting(true),
+                          danger: true,
+                        },
+                      ],
+                    },
+                  ]}
+                />
+              )}
+            </>
+          )
+        }
+        below={steps}
+      />
       {deleting && (
         <Modal opened onClose={() => setDeleting(false)} title={t('sessionZero.delete.title')} centered>
           <Stack>
@@ -95,21 +119,18 @@ export function SessionZeroHeader({ readAtMs, onPick }: SessionZeroHeaderProps) 
           </Stack>
         </Modal>
       )}
-    </Group>
+    </>
   );
 }
 
-/**
- * "Publish drafts (N)" while the viewer has drafts in the open session (spec
- * 46c Decision 8), in any of its steps (spec 47), in the header so nothing
- * below moves when it comes and goes (spec 46d Decision 4): one dialog, one
- * signed or anonymous choice for all of them. Drafts past a board's limit
- * stay drafts, and the dialog says how many.
- */
-function PublishAll() {
-  const { t } = useTranslation();
-  const { board, act, busy } = useBoard();
-  const [asking, setAsking] = useState(false);
+interface DraftCount {
+  /** The viewer's drafts in the shown session, in every step. */
+  drafts: number;
+  /** Those past their board's limit, which stay drafts. */
+  staying: number;
+}
+
+function countDrafts(board: SessionZero): DraftCount {
   let drafts = 0;
   let staying = 0;
   for (const module of board.modules) {
@@ -119,7 +140,20 @@ function PublishAll() {
     drafts += mine;
     staying += Math.max(0, mine - Math.max(0, room));
   }
-  if (drafts === 0) return null;
+  return { drafts, staying };
+}
+
+/**
+ * "Publish drafts (N)" while the viewer has drafts in the open session (spec
+ * 46c Decision 8), in any of its steps (spec 47), in the header so nothing
+ * below moves when it comes and goes (spec 46d Decision 4): one dialog, one
+ * signed or anonymous choice for all of them. Drafts past a board's limit
+ * stay drafts, and the dialog says how many.
+ */
+function PublishAll({ drafts, staying }: DraftCount) {
+  const { t } = useTranslation();
+  const { act, busy } = useBoard();
+  const [asking, setAsking] = useState(false);
   return (
     <>
       <Button size="compact-sm" leftSection={<PaperPlaneTiltIcon size={16} />} onClick={() => setAsking(true)}>
