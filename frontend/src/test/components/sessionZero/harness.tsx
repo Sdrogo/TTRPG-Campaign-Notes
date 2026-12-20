@@ -93,3 +93,11 @@ export function renderBoard(ui: ReactElement, { board = {}, writable = true, bus
   );
   return { act, user: userEvent.setup() };
 }
+
+/** A clearable Select's 44px "x" as Mantine writes it inline, `rem(44)` (ticket #476 AC9). */
+export const CLEAR_44 = 'calc(2.75rem * var(--mantine-scale))';
+
+/** The size Mantine writes on the "x" of the clearable Select `combobox`. */
+export function clearButtonSize(combobox: HTMLElement): string | undefined {
+  return combobox.closest('.mantine-Input-wrapper')?.querySelector<HTMLElement>('.mantine-InputClearButton-root')?.style.getPropertyValue('--cb-size');
+}

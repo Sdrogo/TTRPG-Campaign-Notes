@@ -11,6 +11,7 @@ import type { DdiStep, SessionZeroModule } from '../../types/sessionZero';
 import { useBoard } from './boardContext';
 import { EmptyStep, SettingRow, StepFinish, StepFrame } from './StepFrame';
 import { TableStrip, type StripEntry } from './TableStrip';
+import { useTouchClearable } from './touchClearable';
 
 /**
  * A DDI step (spec 47 Decisions 8 and 8a, layout ticket #476): one Document
@@ -50,9 +51,11 @@ function DdiControls({ roomId, module, step, editable }: StepProps) {
   const { act, busy } = useBoard();
   const documents = useDocuments(roomId, editable);
   const options = (documents.data ?? []).map((document) => ({ value: document.id, label: document.name }));
+  const touchClear = useTouchClearable();
   const select = (labelProps: Record<string, string>) => (
     <Select
       {...labelProps}
+      {...touchClear(step.documentId)}
       w={240}
       maw="100%"
       placeholder={t('sessionZero.ddi.pick')}

@@ -1432,7 +1432,8 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   (`pointer: coarse`) every control of a step, its Settings and its editors
   is at least 44px to tap (QA on PR #482): buttons, text inputs and selects
   (44px tall), a clearable select's "x" (44px, the right section widened
-  to 64px for it and the chevron), a switch's whole row (44px), the icon
+  to 72px for it and the chevron; set on the elements by
+  `useTouchClearable`, since Mantine writes the button's size inline), a switch's whole row (44px), the icon
   buttons (Move up / Move down, "Remove the choice") and the editor's close
   (44px); the poll editor's number input drops its steppers there
   (`hideControls`, numeric keyboard). Scoped to `.sz-step` and

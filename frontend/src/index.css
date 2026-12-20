@@ -2959,16 +2959,8 @@ html body[data-scroll-locked] {
     --input-height-sm: 44px;
     --input-height-md: 44px;
   }
-  /* A clearable Select: its "x" is 44px, the right section wide enough for it and the chevron. */
-  :is(.sz-step, .sz-editor-modal) .mantine-InputClearButton-root {
-    --cb-size: 44px;
-  }
-  :is(.sz-step, .sz-editor-modal) .mantine-Input-section[data-position='right']:has([data-combined-clear-section]) {
-    --section-size: 64px;
-  }
-  :is(.sz-step, .sz-editor-modal) .mantine-Input-wrapper:has([data-combined-clear-section]) {
-    --input-padding-inline-end: 64px;
-  }
+  /* A clearable Select's 44px "x" is set on the element by useTouchClearable
+     (Mantine writes its size inline, out of a stylesheet's reach). */
   /* A switch: its whole row, label included, takes the tap (the input covers the root). */
   :is(.sz-step, .sz-editor-modal) .mantine-Switch-body {
     min-width: 44px;

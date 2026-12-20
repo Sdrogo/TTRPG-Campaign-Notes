@@ -9,7 +9,8 @@ import { boardWrites, shownModule, toSessionZero, viewOf, type RawSessionZero } 
 import { rawSessionZero } from '../../fixtures';
 import { renderWithProviders } from '../../utils';
 import type { Tag } from '../../../types/tag';
-import { members, mockPhone, renderBoard } from './harness';
+import { matchMediaQueries } from '../../media';
+import { CLEAR_44, clearButtonSize, members, mockPhone, renderBoard } from './harness';
 
 const tags: Tag[] = [
   { id: 'tag-pc', name: 'PC', category: null, mainPosition: null },
@@ -118,6 +119,18 @@ describe('QuestionsBoard for the Master', () => {
     expect(act).toHaveBeenLastCalledWith(boardWrites.setCreationBypass('m-q', false));
     await user.click(settings);
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+  });
+
+  // AC9 (QA #482): on a touch screen the Tag's "x" is 44px, written on the button itself.
+  it('gives the Tag a 44px "x" on a touch screen', async () => {
+    const restore = matchMediaQueries(['(pointer: coarse)']);
+    try {
+      const { user } = renderQuestions({ board: master() });
+      await user.click(screen.getByRole('button', { name: 'Impostazioni' }));
+      expect(clearButtonSize(screen.getByRole('combobox', { name: 'Tag dei Documenti dei Player' }))).toBe(CLEAR_44);
+    } finally {
+      restore();
+    }
   });
 
   // AC3: how many answered everything, at a glance; each Player's state one click away.
@@ -313,6 +326,18 @@ describe('Edit questions', () => {
       expect.any(Function),
     );
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  // AC9 (QA #482): on a touch screen the new Document's Tag has a 44px "x".
+  it('gives the new Document\'s Tag a 44px "x" on a touch screen', async () => {
+    const restore = matchMediaQueries(['(pointer: coarse)']);
+    try {
+      const { user, dialog } = await openEditor({ questions: questions.slice(4) });
+      await user.click(rowToggle(dialog, 1, 'Un PNG legato a te\\?'));
+      expect(clearButtonSize(within(dialog).getByRole('combobox', { name: 'Tag del nuovo Documento' }))).toBe(CLEAR_44);
+    } finally {
+      restore();
+    }
   });
 
   // Design 06: on a phone Move up / Move down live inside the open row.

@@ -4,7 +4,8 @@ import { DdiBoard } from '../../../components/sessionZero/DdiModule';
 import { ApiError, apiFetch } from '../../../lib/apiClient';
 import { boardWrites } from '../../../lib/sessionZero';
 import { rawDocument, rawNote } from '../../fixtures';
-import { members, renderBoard } from './harness';
+import { matchMediaQueries } from '../../media';
+import { CLEAR_44, clearButtonSize, members, renderBoard } from './harness';
 
 vi.mock('../../../lib/apiClient', async (original) => ({
   ...(await original<typeof import('../../../lib/apiClient')>()),
@@ -99,6 +100,18 @@ describe('DdiBoard for the Master', () => {
     expect(act).toHaveBeenLastCalledWith(boardWrites.setDdiDocument('m-ddi', 'doc-2'));
     await user.click(screen.getByRole('button', { name: 'Crea dal modello' }));
     expect(act).toHaveBeenLastCalledWith(boardWrites.createDdiFromTemplate('m-ddi'), expect.any(Function));
+  });
+
+  // AC9 (QA #482): on a touch screen the Document's "x" is 44px, written on the button itself.
+  it('gives the Document a 44px "x" on a touch screen', async () => {
+    const restore = matchMediaQueries(['(pointer: coarse)']);
+    try {
+      const { user } = renderBoard(<DdiBoard roomId="room-1" />, { board: master() });
+      await user.click(screen.getByRole('button', { name: 'Impostazioni' }));
+      expect(clearButtonSize(screen.getByRole('combobox', { name: 'Documento della DDI' }))).toBe(CLEAR_44);
+    } finally {
+      restore();
+    }
   });
 
   // AC3: how many accepted, without opening anything; each Player's state one click away.

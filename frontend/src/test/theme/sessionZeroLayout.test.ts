@@ -34,14 +34,10 @@ describe('Session 0 steps on a touch screen (AC9)', () => {
     expect(wrapper).toMatch(/--input-height-xs:\s*44px/);
   });
 
-  it('gives a clearable select a 44px "x" and room for it beside the chevron', () => {
-    expect(declarations(touch, `${scope} .mantine-InputClearButton-root`)).toMatch(/--cb-size:\s*44px/);
-    expect(
-      declarations(touch, `${scope} .mantine-Input-section[data-position='right']:has([data-combined-clear-section])`),
-    ).toMatch(/--section-size:\s*64px/);
-    expect(declarations(touch, `${scope} .mantine-Input-wrapper:has([data-combined-clear-section])`)).toMatch(
-      /--input-padding-inline-end:\s*64px/,
-    );
+  // A clearable select's 44px "x" can't come from here: Mantine writes its size
+  // inline (QA #482). useTouchClearable sets it, see touchClearable.test.tsx.
+  it('leaves the clear button to the markup', () => {
+    expect(touch).not.toContain('.mantine-InputClearButton-root');
   });
 
   it('lets a switch take the tap on a 44px row', () => {

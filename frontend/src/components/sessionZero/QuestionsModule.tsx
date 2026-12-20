@@ -53,6 +53,7 @@ import { useBoard } from './boardContext';
 import { EditorFooter, EditorRow, MoveButtons } from './StepEditor';
 import { EmptyStep, SaveState, SettingRow, StepFinish, StepFrame, type SaveStatus } from './StepFrame';
 import { TableStrip, type StripEntry } from './TableStrip';
+import { useTouchClearable } from './touchClearable';
 
 /** How long typing pauses before the answers are saved (Decision 10). */
 export const ANSWER_SAVE_DELAY_MS = 800;
@@ -118,6 +119,7 @@ function MasterQuestions({ roomId, tags, module, step, editable }: StepProps & {
   const { t } = useTranslation();
   const { act, busy, members, writable } = useBoard();
   const [editing, setEditing] = useState(false);
+  const touchClear = useTouchClearable();
   const players = members.filter((member) => member.role === 'player');
   // Spec 70 Decisions 11-13: the Players' own Documents need a Name question; "New Document" ones don't.
   const hasName = step.questions.some((question) => question.target === 'name');
@@ -163,6 +165,7 @@ function MasterQuestions({ roomId, tags, module, step, editable }: StepProps & {
               w={200}
               placeholder={t('sessionZero.questions.noTag')}
               clearable
+              {...touchClear(step.tagId)}
               data={tagOptions}
               value={step.tagId}
               disabled={busy}
@@ -789,6 +792,7 @@ function QuestionsEditor({
   const phone = useMediaQuery('(max-width: 48em)', false, {
     getInitialValueInEffect: false,
   });
+  const touchClear = useTouchClearable();
   const problem = questionsProblem(rows);
   // Unsaved questions are only dropped once the Master says so.
   const close = () => (draftSignature(rows) === initial ? onClose() : setLeaving(true));
@@ -878,6 +882,7 @@ function QuestionsEditor({
                       label={t('sessionZero.questions.documentTag')}
                       placeholder={t('sessionZero.questions.noTag')}
                       clearable
+                      {...touchClear(row.tagId)}
                       data={tagOptions}
                       value={row.tagId}
                       onChange={(value) => update(row.key, { tagId: value })}
