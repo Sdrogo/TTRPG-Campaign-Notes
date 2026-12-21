@@ -3074,8 +3074,82 @@ html body[data-scroll-locked] {
   color: var(--text-primary);
 }
 
-.name-generator-culture > span:first-child {
+/* Ticket #496 (direction A): the nationality list, grouped by area. A group's header
+   stays at the top while its group scrolls; the count sits on the right. */
+.name-generator-group-label {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-xs);
+  padding: 6px var(--mantine-spacing-xs);
+  background: var(--bg-raised);
+  border-bottom: 1px solid var(--border-default);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.name-generator-group-label::after {
+  display: none;
+}
+
+.name-generator-group-count {
+  font-weight: 400;
+}
+
+.name-generator-option {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  font-size: 15px;
+}
+
+/* The label wraps; the culture's own name gives way before it, the script tag never. */
+.name-generator-culture-label {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name-generator-native {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.name-generator-script {
+  flex-shrink: 0;
+  padding: 0 4px;
+  border: 1px solid var(--border-default);
+  border-radius: 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.name-generator-match {
+  color: var(--accent-primary);
+  font-weight: 700;
+}
+
+/* On the highlighted option (accent background) everything takes its text colour. */
+.name-generator-option[data-combobox-selected] .name-generator-native,
+.name-generator-option[data-combobox-selected] .name-generator-script,
+.name-generator-option[data-combobox-selected] .name-generator-match,
+.name-generator-option[data-combobox-selected] .name-generator-culture-label {
+  color: inherit;
+  border-color: currentColor;
+}
+
+/* The chosen nationality, in "Recently used". */
+.name-generator-option[data-current] .name-generator-culture-label,
+.name-generator-culture[data-current] .name-generator-culture-label {
+  color: var(--accent-primary);
 }
 
 .name-generator-title:focus {

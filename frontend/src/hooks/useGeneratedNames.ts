@@ -12,15 +12,21 @@ interface RawGeneratedNames {
  * names"). Not retried and not kept once closed: every batch is new, and a retry would
  * only spend the throttle (429, 60 a minute per user).
  */
-export function useGeneratedNames(roomId: string, choices: NameChoices, enabled: boolean) {
+export function useGeneratedNames(
+  roomId: string,
+  choices: Pick<NameChoices, 'culture' | 'gender' | 'full' | 'latin'>,
+  enabled: boolean,
+) {
+  // Not the whole choices: "Recently used" doesn't change the names.
+  const { culture, gender, full, latin } = choices;
   return useQuery({
-    queryKey: ['rooms', roomId, 'name-generator', choices],
+    queryKey: ['rooms', roomId, 'name-generator', { culture, gender, full, latin }],
     queryFn: async () => {
       const params = new URLSearchParams({
-        culture: choices.culture,
-        gender: choices.gender,
-        full: String(choices.full),
-        latin: String(choices.latin),
+        culture,
+        gender,
+        full: String(full),
+        latin: String(latin),
       });
       const raw = await apiFetch<RawGeneratedNames>(`/rooms/${roomId}/name-generator?${params}`);
       return raw.names;

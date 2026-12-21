@@ -498,6 +498,18 @@ describe('demoFetch', () => {
       expect((await get('/rooms/demo/name-generator/more?culture=italian')).status).toBe(404);
     });
 
+    // Ticket #496, AC9 and AC11: the new nationalities answer with no backend, and the
+    // romanized Japanese and Chinese full names put the family name first.
+    it('answers for the new nationalities, the family name first in Latin letters', async () => {
+      const georgian = await get(path('culture=georgian&gender=female&full=true&latin=false'));
+      expect(georgian.body.names.every((name: string) => DEMO_NAMES.georgian.original!.fullFemale.includes(name))).toBe(true);
+      const latin = await get(path('culture=georgian&gender=female'));
+      expect(latin.body.names.every((name: string) => /^[A-Za-z -]+$/.test(name))).toBe(true);
+      expect((await get(path('culture=new_zealander'))).body.names).toHaveLength(6);
+      expect(DEMO_NAMES.japanese.names.fullFemale[0]).toBe('Yamada Mikako');
+      expect(DEMO_NAMES.chinese.names.fullMale.every((name) => !name.includes(' ') || name.split(' ').length === 2)).toBe(true);
+    });
+
     it('has a sample for every culture of the picker', () => {
       for (const culture of NAME_CULTURES) {
         const entry = DEMO_NAMES[culture.id];
