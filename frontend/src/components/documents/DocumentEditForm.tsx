@@ -297,6 +297,7 @@ export function DocumentEditForm({
           canCreateTag={canManageTags}
           onTagCreatePendingChange={setTagCreatePending}
           inlineMeta
+          withNameGenerator
         />
 
         <Stack gap="xs" mt="sm" className="document-edit-notes">

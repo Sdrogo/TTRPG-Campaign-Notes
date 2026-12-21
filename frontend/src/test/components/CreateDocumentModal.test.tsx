@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '../../lib/apiClient';
@@ -6,7 +6,10 @@ import { rawDocument } from '../fixtures';
 import { renderWithProviders } from '../utils';
 import { CreateDocumentModal } from '../../components/CreateDocumentModal';
 
-vi.mock('../../lib/apiClient', () => ({ apiFetch: vi.fn() }));
+vi.mock('../../lib/apiClient', async (original) => ({
+  ...(await original<typeof import('../../lib/apiClient')>()),
+  apiFetch: vi.fn(),
+}));
 
 const fetchMock = vi.mocked(apiFetch);
 
@@ -39,6 +42,7 @@ beforeEach(() => {
   routes.createDocument = rawDocument();
   fetchMock.mockReset();
   fetchMock.mockImplementation((path: string, init?: { method?: string }) => {
+    if (path.includes('/name-generator?')) return Promise.resolve({ names: ['Chiara Gualtieri', 'Giulia Rossi'] });
     if (path.endsWith('/tags')) {
       return init?.method === 'POST'
         ? Promise.resolve(routes.createTag)
@@ -80,6 +84,26 @@ describe('CreateDocumentModal', () => {
           selective_user_ids: undefined,
         },
       }),
+    );
+  });
+
+  // AC1 (ticket #494): Italian, female, full name; the name picked is the one created.
+  it('names the Document with the name generator', async () => {
+    const { user } = render();
+    await tagsLoaded();
+
+    const [dice] = screen.getAllByRole('button', { name: 'Genera un nome' });
+    await user.click(dice);
+    const generator = await screen.findByRole('dialog', { name: 'Genera un nome' });
+    await user.click(within(generator).getByText('Femminile'));
+    await user.click(await within(generator).findByRole('button', { name: 'Giulia Rossi' }));
+    await user.click(submit());
+
+    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/name-generator?culture=italian&gender=female&full=true&latin=true');
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/documents', expect.objectContaining({
+        json: expect.objectContaining({ name: 'Giulia Rossi' }),
+      })),
     );
   });
 

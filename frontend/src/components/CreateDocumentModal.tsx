@@ -77,6 +77,7 @@ export function CreateDocumentModal({
             roomId={roomId}
             canCreateTag={canManageTags}
             onTagCreatePendingChange={setTagCreatePending}
+            withNameGenerator
             autoFocus
           />
           {createDocument.isError && (

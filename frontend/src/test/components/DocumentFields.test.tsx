@@ -1,10 +1,16 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { apiFetch } from '../../lib/apiClient';
 import { renderWithProviders } from '../utils';
 import { DocumentFields } from '../../components/DocumentFields';
 import type { DocumentFormValues } from '../../types/document';
 import type { Tag } from '../../types/tag';
+
+vi.mock('../../lib/apiClient', async (original) => ({
+  ...(await original<typeof import('../../lib/apiClient')>()),
+  apiFetch: vi.fn(),
+}));
 
 const tags: Tag[] = [
   { id: 'tag-1', name: 'Luoghi', category: null, mainPosition: null },
@@ -13,7 +19,7 @@ const tags: Tag[] = [
 
 function render(
   overrides: Partial<DocumentFormValues> = {},
-  props: { inlineMeta?: boolean; canCreateTag?: boolean } = {},
+  props: { inlineMeta?: boolean; canCreateTag?: boolean; withNameGenerator?: boolean } = {},
 ) {
   const onChange = vi.fn();
   renderWithProviders(
@@ -31,12 +37,57 @@ function render(
       roomId="room-1"
       canCreateTag={props.canCreateTag ?? false}
       inlineMeta={props.inlineMeta}
+      withNameGenerator={props.withNameGenerator}
     />,
   );
   return { onChange, user: userEvent.setup() };
 }
 
 describe('DocumentFields', () => {
+  // Ticket #494: only the create dialog and edit mode ask for the generator.
+  it('has no name generator unless asked for', () => {
+    render();
+    expect(screen.queryByRole('button', { name: 'Genera un nome' })).not.toBeInTheDocument();
+  });
+
+  // AC1: the dice sits in the Name field and in the description's toolbar; a name
+  // picked there replaces the field's text (design decision 2).
+  it('puts a generated name in the Name field', async () => {
+    vi.mocked(apiFetch).mockResolvedValue({ names: ['Chiara Gualtieri', 'Giulia Rossi'] });
+    const { onChange, user } = render({ name: 'Bozza', description: 'testo' }, { withNameGenerator: true });
+    const name = screen.getByRole('textbox', { name: /Nome/ });
+    const [inField, inToolbar] = screen.getAllByRole('button', { name: 'Genera un nome' });
+    expect(name.parentElement!.contains(inField)).toBe(true);
+    expect(within(screen.getByRole('toolbar', { name: 'Formattazione' })).getByRole('button', { name: 'Genera un nome' })).toBe(inToolbar);
+
+    await user.click(inField);
+    await user.click(await screen.findByRole('button', { name: 'Giulia Rossi' }));
+
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'Giulia Rossi', description: 'testo' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(name).toHaveFocus();
+  });
+
+  // Typed in through the browser where it can, so Ctrl+Z undoes it.
+  it('types the name in through the browser when it can', async () => {
+    vi.mocked(apiFetch).mockResolvedValue({ names: ['Giulia Rossi'] });
+    const execCommand = vi.fn(() => true);
+    Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true });
+    try {
+      const { onChange, user } = render({ name: 'Bozza' }, { withNameGenerator: true });
+      const name = screen.getByRole('textbox', { name: /Nome/ }) as HTMLInputElement;
+      await user.click(screen.getAllByRole('button', { name: 'Genera un nome' })[0]);
+      onChange.mockClear();
+      await user.click(await screen.findByRole('button', { name: 'Giulia Rossi' }));
+
+      expect(execCommand).toHaveBeenCalledWith('insertText', false, 'Giulia Rossi');
+      expect([name.selectionStart, name.selectionEnd]).toEqual([0, 5]);
+      expect(onChange).not.toHaveBeenCalled();
+    } finally {
+      delete (document as { execCommand?: unknown }).execCommand;
+    }
+  });
+
   // The Document edit form puts Visibility, Tags and New tag on one row.
   it.each([true, false])('keeps every field with inlineMeta (canCreateTag %s)', (canCreateTag) => {
     render({}, { inlineMeta: true, canCreateTag });

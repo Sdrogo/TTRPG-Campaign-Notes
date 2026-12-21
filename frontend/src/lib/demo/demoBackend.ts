@@ -1,5 +1,7 @@
 import i18n, { currentLanguage } from '../../i18n';
 import { DEMO_ROOM_ID } from './demoMode';
+import { DEMO_NAMES } from './demoNames';
+import { nameCulture } from '../nameCultures';
 import { MASTER_ID, demoData, type DemoBookmark, type DemoComment, type DemoData, type DemoDocument, type Visibility } from './demoData';
 
 // The Demo's backend (spec 45_2): answers `apiClient`'s requests in the
@@ -541,6 +543,29 @@ function spotlightPlayers(data: DemoData, sees: (player: Viewer) => boolean) {
 
 type Answer = { status: number; body: unknown };
 
+/**
+ * `GET .../name-generator` (ticket #494, AC10): six names from the fixed sample, picked
+ * at random so "More names" gives a new batch; an unknown culture or gender is the
+ * API's 422. Nothing reaches the backend.
+ */
+function generatedNames(params: URLSearchParams): Answer {
+  const culture = nameCulture(params.get('culture') ?? '');
+  const gender = params.get('gender') ?? 'any';
+  if (!culture || !['any', 'female', 'male'].includes(gender)) return { status: 422, body: { detail: 'Unprocessable' } };
+  const entry = DEMO_NAMES[culture.id];
+  const sample = params.get('latin') === 'false' && entry.original ? entry.original : entry.names;
+  const full = params.get('full') !== 'false';
+  const female = full ? sample.fullFemale : sample.female;
+  const male = full ? sample.fullMale : sample.male;
+  const pool = [...new Set(gender === 'female' ? female : gender === 'male' ? male : [...female, ...male])];
+  const names = pool
+    .map((name) => ({ name, order: Math.random() }))
+    .sort((a, b) => a.order - b.order)
+    .slice(0, 6)
+    .map(({ name }) => name);
+  return { status: 200, body: { names } };
+}
+
 const NOT_FOUND: Answer = { status: 404, body: { detail: 'Not found' } };
 
 /** Only the Master spotlights (AC6): a Player's preview gets the API's 403. */
@@ -640,6 +665,8 @@ function answer(path: string, viewer: Viewer): Answer {
       return rest.length === 1 ? ok(data.clockRules) : NOT_FOUND;
     case 'clock-groups':
       return rest.length === 1 ? ok(data.clockGroups) : NOT_FOUND;
+    case 'name-generator':
+      return rest.length === 1 ? generatedNames(url.searchParams) : NOT_FOUND;
     case 'map-legend-presets':
       // The sample Room has no presets (spec 68).
       return rest.length === 1 ? ok([]) : NOT_FOUND;

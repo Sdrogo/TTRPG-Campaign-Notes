@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Anchor, Box, Group, Input, Popover, SegmentedControl, Table, Text } from '@mantine/core';
+import { Anchor, Box, Divider, Group, Input, Popover, SegmentedControl, Table, Text } from '@mantine/core';
 import {
   LinkSimpleIcon,
   ListBulletsIcon,
@@ -11,6 +11,7 @@ import {
 } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { LabeledActionIcon } from '../LabeledActionIcon';
+import { NameGeneratorPopover } from '../nameGenerator/NameGeneratorPopover';
 import { MarkdownText } from './MarkdownText';
 import { MentionTextarea, type MentionTextareaControl } from './MentionTextarea';
 import { markdownEdit, markdownShortcut, type MarkdownAction } from '../../lib/markdownEditing';
@@ -23,6 +24,11 @@ interface MarkdownEditorProps {
   minRows?: number;
   autosize?: boolean;
   autoFocus?: boolean;
+  /**
+   * The Room whose members may generate names into the text (ticket #494): the toolbar
+   * then ends with the generator's dice. Only a Document's description passes it.
+   */
+  nameGeneratorRoomId?: string;
 }
 
 const ACTIONS: { action: MarkdownAction; icon: ReactNode }[] = [
@@ -99,6 +105,7 @@ export function MarkdownEditor({
   description,
   value,
   onChange,
+  nameGeneratorRoomId,
   ...textareaProps
 }: MarkdownEditorProps) {
   const { t } = useTranslation();
@@ -112,6 +119,14 @@ export function MarkdownEditor({
     const textarea = current.textarea()!;
     const edit = markdownEdit(action, textarea.value, textarea.selectionStart, textarea.selectionEnd);
     current.insert(edit.insertions, edit.selection);
+  };
+
+  // A generated name goes in at the cursor, the rest of the text untouched (AC2), and the
+  // cursor ends right after it.
+  const insertName = (name: string) => {
+    const current = control.current!;
+    const at = current.textarea()!.selectionStart;
+    current.insert([{ at, text: name }], [at + name.length, at + name.length]);
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -152,6 +167,12 @@ export function MarkdownEditor({
                 {icon}
               </LabeledActionIcon>
             ))}
+            {nameGeneratorRoomId && (
+              <>
+                <Divider orientation="vertical" mx={4} className="markdown-toolbar-separator" />
+                <NameGeneratorPopover roomId={nameGeneratorRoomId} mode="text" onPick={insertName} keepSelection />
+              </>
+            )}
           </Group>
         )}
         <SegmentedControl
