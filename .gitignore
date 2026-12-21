@@ -55,3 +55,6 @@ backend/dist/
 # deploy/dev/ (local dev environment)
 deploy/dev/.run/
 deploy/dev/garage.env
+
+# Design mockups live in private Claude artifacts, not in the repository (#492)
+/design/

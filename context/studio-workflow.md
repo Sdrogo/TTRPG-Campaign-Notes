@@ -11,7 +11,7 @@ is all the next role knows, so handoffs follow the formats below.
 | Role | Agent file | Command | Where it runs | Changes code? |
 |---|---|---|---|---|
 | Product Owner | `.claude/agents/product-owner.md` | `/ticket` | main session, talks with the product owner | no |
-| UI/UX Designer | `.claude/agents/ux-designer.md` | `/design <n>` | main session, shows mockups | only `design/` |
+| UI/UX Designer | `.claude/agents/ux-designer.md` | `/design <n>` | main session, shows mockups | no (mockups are a private artifact; changes no files) |
 | Developer | `.claude/agents/developer.md` | `/implement <n>` | subagent | yes |
 | Tester | `.claude/agents/tester.md` | `/qa <n>` | subagent | no |
 | Security reviewer | `.claude/agents/security-reviewer.md` | `/security <n>` | subagent | no |
@@ -100,9 +100,10 @@ Each is a comment starting with its heading, so the next role (and any
 tool reading the issue) can find it.
 
 - **Ticket**: the issue body, from `.github/ISSUE_TEMPLATE/ticket.md`.
-- `## Design handoff` (issue): chosen version and path in
-  `design/<n>-<slug>/`, decisions with the product owner, states covered,
-  new components or tokens, open points.
+- `## Design handoff` (issue): link to the ticket's private design
+  artifact (`#<n> <slug> - design`) and the label of the chosen version,
+  decisions with the product owner, states covered, new components or
+  tokens, open points.
 - `## Dev handoff` (issue): PR link, deviations, what the Tester must
   know (the PR body has the rest).
 - `## QA report` (PR): one row per acceptance criterion with evidence, other
@@ -159,9 +160,10 @@ security checks (`.github/workflows/ci.yml`). No agent repeats them.
 - New tickets are GitHub issues and are called by their number (`#95`).
   `context/feature/` keeps tickets 01-89 as an archive; spec IDs and
   `requirements.md` are unchanged.
-- One branch per ticket, `ticket/<n>-<slug>`, cut from `origin/staging`;
-  the Designer's `design/` commits and the Developer's code share it, and
-  the PR targets `staging` (`code-standards.md` -> Branches and Pull
+- One branch per ticket, `ticket/<n>-<slug>`, cut from `origin/staging`
+  by the Developer; it holds only the Developer's code (the mockups live
+  in the design artifact, not in the repository), and the PR targets
+  `staging` (`code-standards.md` -> Branches and Pull
   Requests).
 - PRs into `staging` don't close issues by themselves: the Product Owner
   agent closes merged ones when it starts.
