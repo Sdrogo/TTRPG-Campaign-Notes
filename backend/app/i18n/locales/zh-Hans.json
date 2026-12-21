@@ -204,6 +204,10 @@
       "alreadyRunning": "你在此房间中已有一个导入正在运行",
       "notFound": "未找到导入"
     },
+    "nameGenerator": {
+      "throttled": "你在短时间内请求了太多名字。请几秒钟后重试。",
+      "unknownCulture": "名字生成器不支持此国籍"
+    },
     "imageSearch": {
       "emptyQuery": "请输入要搜索的内容",
       "throttled": "搜索过于频繁：请等待一分钟后再试",

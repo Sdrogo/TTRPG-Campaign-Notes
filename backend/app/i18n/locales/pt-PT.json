@@ -204,6 +204,10 @@
       "alreadyRunning": "Já tens uma importação em curso nesta Sala",
       "notFound": "Importação não encontrada"
     },
+    "nameGenerator": {
+      "throttled": "Pediste muitos nomes em pouco tempo. Tenta novamente daqui a alguns segundos.",
+      "unknownCulture": "Nacionalidade desconhecida para o gerador de nomes"
+    },
     "imageSearch": {
       "emptyQuery": "Escreve algo para pesquisar",
       "throttled": "Demasiadas pesquisas: aguarda um minuto e tenta novamente",

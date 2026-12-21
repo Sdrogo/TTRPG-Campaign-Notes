@@ -204,6 +204,10 @@
       "alreadyRunning": "Tu as déjà un import en cours dans cette Salle",
       "notFound": "Import introuvable"
     },
+    "nameGenerator": {
+      "throttled": "Vous avez demandé beaucoup de noms en peu de temps. Réessayez dans quelques secondes.",
+      "unknownCulture": "Nationalité inconnue pour le générateur de noms"
+    },
     "imageSearch": {
       "emptyQuery": "Écris quelque chose à rechercher",
       "throttled": "Trop de recherches : attends une minute et réessaie",

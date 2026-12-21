@@ -25,6 +25,7 @@ dependencies = [
     # Markdown in Document descriptions and Notes (spec 48): read for the PDF
     # and for plain search excerpts; HTML in the text is never passed through.
     "markdown-it-py>=4.4.0",
+    "faker>=40.83.0",
 ]
 
 [project.optional-dependencies]
