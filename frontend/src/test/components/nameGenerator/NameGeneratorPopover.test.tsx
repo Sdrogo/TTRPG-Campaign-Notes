@@ -215,9 +215,38 @@ describe('NameGeneratorPopover', () => {
     await waitFor(() => expect(lastQuery().get('latin')).toBe('false'));
   });
 
+  // #496 AC5: the new cultures written both ways have the switch too.
+  it.each(['georgian', 'thai', 'taiwanese'])('offers the script switch for %s', async (culture) => {
+    window.localStorage.setItem('ttrpg.nameGenerator', JSON.stringify({ culture }));
+    const { user } = render();
+    const dialog = await open(user);
+    expect(within(dialog).getByText('Lettere latine')).toBeInTheDocument();
+  });
+
+  // #496 answer: Thai in Latin letters has no female/male names; its script has.
+  it('hides the gender for Thai in Latin letters and brings it back with the script', async () => {
+    window.localStorage.setItem('ttrpg.nameGenerator', JSON.stringify({ culture: 'thai', gender: 'female' }));
+    const { user } = render();
+    const dialog = await open(user);
+    expect(within(dialog).getByText('Nomi non divisi per genere')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Femminile')).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByText('Scrittura originale'));
+
+    await waitFor(() => expect(lastQuery().get('latin')).toBe('false'));
+    expect(within(dialog).queryByText('Nomi non divisi per genere')).not.toBeInTheDocument();
+    // The remembered gender is still the one chosen.
+    expect(within(dialog).getByRole('radio', { name: 'Femminile' })).toBeChecked();
+    expect(lastQuery().get('gender')).toBe('female');
+  });
+
+  // #496 AC6: the cultures written only in their script say which one.
   it.each([
     ['korean', 'Solo in hangul'],
     ['arabic', 'Solo in alfabeto arabo'],
+    ['hindi', 'Solo in devanagari'],
+    ['israeli', 'Solo in alfabeto ebraico'],
+    ['sinhalese', 'Solo in alfabeto singalese'],
     ['italian', null],
   ])('shows no script switch for %s', async (culture, note) => {
     window.localStorage.setItem('ttrpg.nameGenerator', JSON.stringify({ culture }));
@@ -263,6 +292,74 @@ describe('NameGeneratorPopover', () => {
     await user.keyboard('{Escape}');
 
     expect(screen.getByRole('dialog', { name: 'Genera un nome' })).toBeInTheDocument();
+  });
+
+  // #496 design, direction A: grouped by area with counts; the match in bold, also in
+  // the culture's own name; non-Latin rows show their script.
+  it('groups the nationalities by area and finds one by its own name', async () => {
+    const { user } = render();
+    const dialog = await open(user);
+    const select = within(dialog).getByRole('combobox', { name: 'Nazionalità' });
+    await user.click(select);
+    const list = await screen.findByRole('listbox');
+    const groups = within(list).getAllByRole('group');
+    expect(groups.map((group) => group.textContent!.match(/^\D+\d+/)![0])).toEqual([
+      'Le lingue di Ex Libris 13',
+      'Europa 28',
+      'Caucaso e Asia centrale 4',
+      'Medio Oriente e Nord Africa 8',
+      'Asia meridionale 9',
+      'Asia orientale e sud-orientale 4',
+      'Africa subsahariana 8',
+      'Americhe e Oceania 7',
+    ]);
+    expect(within(list).getByRole('group', { name: 'Europa 28' })).toBeInTheDocument();
+    expect(within(list).getAllByRole('option')).toHaveLength(81);
+
+    await user.clear(select);
+    await user.type(select, 'ქართ');
+    const georgian = await screen.findByRole('option', { name: /Georgiana/ });
+    expect(georgian).toHaveTextContent('Georgianaქართულიgeorgiano');
+    expect(georgian.querySelector('.name-generator-match')).toHaveTextContent('ქართ');
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(lastQuery().get('culture')).toBe('georgian'));
+  });
+
+  // #496 design decision 2: the last nationalities chosen, on top, once there is one.
+  it('lists the recently used nationalities on top', async () => {
+    const { user } = render();
+    const dialog = await open(user);
+    const select = within(dialog).getByRole('combobox', { name: 'Nazionalità' });
+    await user.click(select);
+    expect(within(await screen.findByRole('listbox')).queryByRole('group', { name: 'Usate di recente' })).toBeNull();
+
+    await user.clear(select);
+    await user.type(select, 'zulu{Enter}');
+    await waitFor(() => expect(lastQuery().get('culture')).toBe('zulu'));
+    await user.click(select);
+    const recent = within(await screen.findByRole('listbox')).getByRole('group', { name: 'Usate di recente' });
+    const options = within(recent).getAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual(['Zulu', 'Italiana']);
+    expect(options[0]).toHaveAttribute('data-current');
+    expect(JSON.parse(window.localStorage.getItem('ttrpg.nameGenerator')!).recent).toEqual(['zulu', 'italian']);
+
+    await user.click(options[1]);
+    await waitFor(() => expect(lastQuery().get('culture')).toBe('italian'));
+  });
+
+  it('closes the list when the field loses focus, showing the nationality again', async () => {
+    const { user } = render();
+    const dialog = await open(user);
+    const select = within(dialog).getByRole('combobox', { name: 'Nazionalità' });
+    await user.click(select);
+    await user.type(select, 'zu');
+    expect(await screen.findByRole('listbox')).toBeInTheDocument();
+
+    await user.tab();
+
+    await waitFor(() => expect(select).toHaveAttribute('aria-expanded', 'false'));
+    expect(select).toHaveValue('Italiana');
   });
 
   it('says when no nationality matches', async () => {
@@ -321,14 +418,42 @@ describe('NameGeneratorPopover', () => {
 
     await user.click(within(sheet).getByRole('button', { name: /Nazionalità/ }));
     const list = await screen.findByRole('dialog', { name: 'Nazionalità' });
-    await user.type(within(list).getByRole('textbox', { name: 'Cerca una nazionalità' }), 'gre');
-    expect(within(list).queryByRole('button', { name: /Italiana/ })).not.toBeInTheDocument();
-    await user.click(within(list).getByRole('button', { name: /Greca/ }));
+    // Grouped as on a computer, with the counts.
+    expect(within(list).getByRole('group', { name: 'Americhe e Oceania 7' })).toBeInTheDocument();
+    await user.type(within(list).getByRole('combobox', { name: 'Cerca una nazionalità' }), 'gre');
+    expect(within(list).queryByRole('option', { name: /Italiana/ })).not.toBeInTheDocument();
+    expect(within(list).getByRole('group', { name: 'Europa 1' })).toBeInTheDocument();
+    await user.click(within(list).getByRole('option', { name: /Greca/ }));
 
     await waitFor(() => expect(lastQuery().get('culture')).toBe('greek'));
     expect(within(sheet).getByText('Latino')).toBeInTheDocument();
     await user.click(await within(sheet).findByRole('button', { name: ITALIAN[2] }));
     expect(onPick).toHaveBeenCalledWith(ITALIAN[2]);
+  });
+
+  // #496 fix round: on a phone too the first match is highlighted and Enter picks it.
+  it('picks the first match with Enter on a phone, and moves with the arrows', async () => {
+    restoreMedia = matchMediaQueries(['(max-width: 48em)']);
+    const { user } = render();
+    await user.click(dice());
+    const sheet = await screen.findByRole('dialog', { name: 'Genera un nome' });
+    await user.click(within(sheet).getByRole('button', { name: /Nazionalità/ }));
+    const list = await screen.findByRole('dialog', { name: 'Nazionalità' });
+    const search = within(list).getByRole('combobox', { name: 'Cerca una nazionalità' });
+
+    await user.type(search, 'tedesca');
+    const options = within(list).getAllByRole('option');
+    await waitFor(() => expect(options[0]).toHaveAttribute('data-combobox-selected'));
+    await user.keyboard('{ArrowDown}');
+    expect(options[1]).toHaveAttribute('data-combobox-selected');
+    expect(search).toHaveAttribute('aria-activedescendant', options[1].id);
+    expect(options[1]).toHaveTextContent('Tedesca (Austria)');
+    await user.keyboard('{ArrowUp}');
+    await user.clear(search);
+    await user.type(search, 'Arm{Enter}');
+
+    await waitFor(() => expect(lastQuery().get('culture')).toBe('armenian'));
+    expect(screen.queryByRole('dialog', { name: 'Nazionalità' })).not.toBeInTheDocument();
   });
 
   it('says on a phone when no nationality matches, and closes the list', async () => {
@@ -339,7 +464,7 @@ describe('NameGeneratorPopover', () => {
     expect(await within(sheet).findByText('Tocca un nome per inserirlo nel testo')).toBeInTheDocument();
     await user.click(within(sheet).getByRole('button', { name: /Nazionalità/ }));
     const list = await screen.findByRole('dialog', { name: 'Nazionalità' });
-    await user.type(within(list).getByRole('textbox', { name: 'Cerca una nazionalità' }), 'zzz');
+    await user.type(within(list).getByRole('combobox', { name: 'Cerca una nazionalità' }), 'zzz');
     expect(within(list).getByText('Nessuna nazionalità con "zzz".')).toBeInTheDocument();
     await user.click(within(list).getByRole('button', { name: 'Chiudi' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nazionalità' })).not.toBeInTheDocument());

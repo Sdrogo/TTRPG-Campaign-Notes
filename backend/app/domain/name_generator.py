@@ -1,7 +1,8 @@
 """Random realistic names for a Document (ticket #494, D-55, FR-D18): the
-closed list of cultures, how each one builds a first or a full name from the
-open-source Faker library, the transliteration of Russian and Greek names into
-Latin letters, and the per-user throttle. Nothing is stored and no third party
+closed list of cultures (81 since ticket #496), how each one builds a first or
+a full name from the open-source Faker library, the transliteration of
+Cyrillic, Greek, Armenian and Georgian names into Latin letters, and the
+per-user throttle. Nothing is stored and no third party
 is called: Faker's data ships inside the backend."""
 
 import random
@@ -9,7 +10,7 @@ import re
 import time
 import unicodedata
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from functools import cache
 from typing import Protocol
@@ -46,9 +47,15 @@ class Gender(StrEnum):
 class Latin(StrEnum):
     """How a culture written in another script gets Latin letters."""
 
-    FAKER = "faker"  # Faker's own romanized names (Japanese, Chinese)
-    RUSSIAN = "russian"  # our Cyrillic table
+    FAKER = "faker"  # Faker's own romanized names (Japanese, Chinese, Taiwanese)
+    LOCALE = "locale"  # another Faker locale already in Latin letters (Thai)
+    RUSSIAN = "russian"  # our Cyrillic tables, one per language
+    UKRAINIAN = "ukrainian"
+    BULGARIAN = "bulgarian"
+    MACEDONIAN = "macedonian"
     GREEK = "greek"  # our Greek table
+    ARMENIAN = "armenian"
+    GEORGIAN = "georgian"
 
 
 @dataclass(frozen=True)
@@ -56,7 +63,12 @@ class Culture:
     """One nationality of the picker. `family_first` and `separator` give the
     order a full name is written in that culture; `surnames` is 2 where a
     full name carries two (Spain, Mexico). `latin` is None for a culture
-    already in Latin letters or shown only in its script (`original_only`)."""
+    already in Latin letters or shown only in its script (`original_only`);
+    `latin_locale` is the Faker locale of the Latin names when `latin` is
+    `LOCALE`. `recase` capitalizes each part of a hyphenated name (Faker's
+    Bulgarian list has "Божидара-силвестра", "ЛЕА-МАРИЯ"). `lithuanian` marks
+    the one locale whose first names aren't split by gender and whose
+    surnames are only the male forms (see `_lithuanian_first`)."""
 
     locale: str
     family_first: bool = False
@@ -64,6 +76,9 @@ class Culture:
     surnames: int = 1
     latin: Latin | None = None
     original_only: bool = False
+    latin_locale: str | None = None
+    recase: bool = False
+    lithuanian: bool = False
 
     @property
     def has_latin_option(self) -> bool:
@@ -76,9 +91,12 @@ class Culture:
         return self.original_only
 
 
-# The closed list (Decisions 2), in the picker's order: the 13 cultures of
-# the 12 UI languages, then the others. Ids are part of the API: the
-# frontend's list (`frontend/src/lib/nameCultures.ts`) uses the same ones.
+# The closed list (Decisions 2 of #494, then #496): the 13 cultures of the 12
+# UI languages, the other 13 of #494, then the 55 of #496 by area
+# (Pakistani `en_PK` left out: Faker's list holds only boys' names). Thai in
+# Latin letters (`en_TH`) has one list for both genders: gender is ignored. Ids are
+# part of the API: the frontend's list (`frontend/src/lib/nameCultures.ts`)
+# uses the same ones and groups them by area.
 CULTURES: dict[str, Culture] = {
     "american": Culture("en_US"),
     "british": Culture("en_GB"),
@@ -109,6 +127,69 @@ CULTURES: dict[str, Culture] = {
     "indian": Culture("en_IN"),
     "mexican": Culture("es_MX", surnames=2),
     "brazilian": Culture("pt_BR"),
+    # Ticket #496. Europe.
+    "austrian": Culture("de_AT"),
+    "swiss_german": Culture("de_CH"),
+    "liechtensteiner": Culture("de_LI"),
+    "luxembourgish": Culture("de_LU"),
+    "belgian_french": Culture("fr_BE"),
+    "swiss_french": Culture("fr_CH"),
+    "flemish": Culture("nl_BE"),
+    "irish_english": Culture("en_IE"),
+    "catalan": Culture("es_CA", surnames=2),
+    # Patronymics: Faker's female surnames end in -dóttir, the male in -son.
+    "icelandic": Culture("is_IS"),
+    "estonian": Culture("et_EE"),
+    "latvian": Culture("lv_LV"),
+    "lithuanian": Culture("lt_LT", lithuanian=True),
+    "slovak": Culture("sk_SK"),
+    "slovenian": Culture("sl_SI"),
+    "croatian": Culture("hr_HR"),
+    "romanian": Culture("ro_RO"),
+    "bulgarian": Culture("bg_BG", latin=Latin.BULGARIAN, recase=True),
+    "macedonian": Culture("mk_MK", latin=Latin.MACEDONIAN),
+    "ukrainian": Culture("uk_UA", latin=Latin.UKRAINIAN),
+    # Caucasus and Central Asia.
+    "armenian": Culture("hy_AM", latin=Latin.ARMENIAN),
+    "georgian": Culture("ka_GE", latin=Latin.GEORGIAN),
+    "azerbaijani": Culture("az_AZ"),
+    "uzbek": Culture("uz_UZ"),
+    # Middle East and North Africa.
+    "algerian_arabic": Culture("ar_DZ", original_only=True),
+    "algerian_french": Culture("fr_DZ"),
+    "palestinian": Culture("ar_PS", original_only=True),
+    "saudi": Culture("ar_SA", original_only=True),
+    "persian": Culture("fa_IR", original_only=True),
+    "israeli": Culture("he_IL", original_only=True),
+    # South Asia.
+    "hindi": Culture("hi_IN", original_only=True),
+    "marathi": Culture("mr_IN", original_only=True),
+    "gujarati": Culture("gu_IN", original_only=True),
+    "odia": Culture("or_IN", original_only=True),
+    "tamil": Culture("ta_IN", original_only=True),
+    "nepali": Culture("ne_NP", original_only=True),
+    "sinhalese": Culture("si_LK", original_only=True),
+    "bangladeshi": Culture("bn_BD", original_only=True),
+    # East and Southeast Asia.
+    "taiwanese": Culture("zh_TW", family_first=True, separator="", latin=Latin.FAKER),
+    "thai": Culture("th_TH", latin=Latin.LOCALE, latin_locale="en_TH"),
+    "vietnamese": Culture("vi_VN", family_first=True),
+    "indonesian": Culture("id_ID"),
+    # Sub-Saharan Africa.
+    "kenyan": Culture("en_KE"),
+    "nigerian": Culture("en_NG"),
+    "hausa": Culture("ha_NG"),
+    "igbo": Culture("ig_NG"),
+    "yoruba": Culture("yo_NG"),
+    "ghanaian": Culture("tw_GH"),
+    "swahili": Culture("sw"),
+    "zulu": Culture("zu_ZA"),
+    # Americas and Oceania.
+    "canadian_french": Culture("fr_CA"),
+    "argentinian": Culture("es_AR"),
+    "chilean": Culture("es_CL", surnames=2),
+    "colombian": Culture("es_CO", surnames=2),
+    "new_zealander": Culture("en_NZ"),
 }
 
 
@@ -134,29 +215,139 @@ def faker_for(locale: str) -> Faker:
 _BRACKETS = re.compile(r"\s*\([^)]*\)")
 
 
-def _clean(name: str) -> str:
+def _clean(name: str, recase: bool = False) -> str:
     """A name as Faker gives it, without the variant some lists add in
     brackets (`ar_AA`: "عجرمة (العجارمة)") and with single spaces (`es_MX`
-    has "Alta  Gracia")."""
-    return " ".join(_BRACKETS.sub("", name).split())
+    has "Alta  Gracia"). A name that is only brackets (`ne_NP`: "(अमात्य)")
+    keeps what is inside. A comma is an index form: a particle after it goes
+    back in front (`nl_NL`: "Werl-Arnsberg, van" -> "van Werl-Arnsberg"),
+    anything else after it is dropped (`ta_IN`: "அகுல்,", "ஆதர்ஷ்,ஆதேஷ்").
+    `recase` writes each hyphenated part capitalized."""
+    stripped = _BRACKETS.sub("", name)
+    if not stripped.strip():
+        stripped = name.replace("(", " ").replace(")", " ")
+    head, comma, tail = stripped.partition(",")
+    if comma:
+        tail = tail.strip()
+        stripped = f"{tail} {head}" if tail.islower() else head
+    cleaned = " ".join(stripped.split())
+    if recase:
+        cleaned = " ".join(
+            "-".join(part[:1].upper() + part[1:].lower() for part in word.split("-"))
+            for word in cleaned.split(" ")
+        )
+    return cleaned
 
 
-def _draw(culture: Culture, female: bool, full: bool, latin: bool, faker: PersonNames) -> str:
+# Words some Faker lists carry as a name that are titles (Thai "นาย" Mr,
+# Nepali "डा." Dr, "श्रीमती" Mrs): a name holding one of the locale's
+# prefixes, or of these, is drawn again (#496 AC8). Not titles: Vietnamese
+# "Anh" is also a common given name, French "Le", "de", "du" are particles.
+_EXTRA_HONORIFICS = frozenset({"डा."})
+_NOT_HONORIFICS = frozenset({"Anh", "Le", "de", "du"})
+
+
+@cache
+def honorifics(locale: str) -> frozenset[str]:
+    """The titles of a locale that may never appear in a generated name:
+    Faker's prefixes for it ("Ông", "пан", "Dr.") and `_EXTRA_HONORIFICS`."""
+    person = faker_for(locale).provider("faker.providers.person")
+    titles: set[str] = set(_EXTRA_HONORIFICS)
+    for attribute in ("prefixes", "prefixes_female", "prefixes_male"):
+        titles.update(getattr(person, attribute, ()))
+    return frozenset(titles - _NOT_HONORIFICS)
+
+
+def _acceptable(name: str, culture: Culture, titles: frozenset[str]) -> bool:
+    """Whether a drawn name may be shown: no title among its words, and no
+    Latin letter in a culture written only in its own script (`ta_IN` has
+    "வருண்குமாH")."""
+    if any(word in titles for word in name.split()):
+        return False
+    return not (culture.original_only and re.search(r"[A-Za-z]", name))
+
+
+# A Greek letter Faker's Twi list has in place of the Latin open e ("Akyerεko").
+_LOOKALIKES = str.maketrans({"ε": "ɛ"})
+
+
+@cache
+def _person_list(locale: str, attribute: str) -> tuple[str, ...]:
+    """One of Faker's name lists of a locale, as it ships."""
+    return tuple(getattr(faker_for(locale).provider("faker.providers.person"), attribute))
+
+
+@cache
+def _lithuanian_first_names(female: bool) -> tuple[str, ...]:
+    """Faker's `lt_LT` first names of one gender, split once: the list is one
+    for both, and in Lithuanian female names end in -a or -ė, male ones in -s."""
+    names = _person_list("lt_LT", "first_names")
+    return tuple(n for n in names if n.endswith(("a", "ė")) == female)
+
+
+def _lithuanian_first(faker: PersonNames, female: bool) -> str:
+    """A Lithuanian first name of the gender."""
+    return faker.random.choice(_lithuanian_first_names(female))
+
+
+# Male surname ending -> (maiden form, married form) of the female surname,
+# longest ending first: Kazlauskas -> Kazlauskaitė / Kazlauskienė, Pocius ->
+# Pociūtė / Pocienė, Kairys -> Kairytė / Kairienė, Nausėda -> Nausėdaitė.
+_LITHUANIAN_FEMALE = (
+    ("ius", "iūtė", "ienė"),
+    ("as", "aitė", "ienė"),
+    ("is", "ytė", "ienė"),
+    ("ys", "ytė", "ienė"),
+    ("us", "utė", "ienė"),
+    ("a", "aitė", "ienė"),
+)
+
+
+def lithuanian_female_surname(male: str, married: bool) -> str:
+    """The female form of a Lithuanian surname, as a daughter's (maiden)
+    or a wife's (married) name; one with another ending is kept."""
+    for ending, maiden, wife in _LITHUANIAN_FEMALE:
+        if male.endswith(ending):
+            return male[: -len(ending)] + (wife if married else maiden)
+    return male
+
+
+def _draw(
+    culture: Culture, female: bool, full: bool, latin: bool, faker: PersonNames
+) -> str | None:
     """One name of `culture`, female or male, in Latin letters when `latin`
-    and the culture has them."""
-    romanized = latin and culture.latin is Latin.FAKER
-    if romanized:
-        # Faker's romanized names are given name first ("Mai Sato").
+    and the culture has them; None for a full name whose first name is also
+    its surname (Vietnamese "Hoàng Hoàng"), to draw again."""
+    if latin and culture.latin is Latin.FAKER:
+        # The family name first, as in the original script ("Sato Mai", #496
+        # AC11). `zh_TW` writes them in capitals ("CHEN MEI-LING"): written
+        # as in prose, "Chen Mei-ling".
         given = getattr(faker, f"first_romanized_name_{'female' if female else 'male'}", None)
-        first = given() if callable(given) else faker.first_romanized_name()  # type: ignore[attr-defined]
-        last = faker.last_romanized_name() if full else ""  # type: ignore[attr-defined]
-        return f"{first} {last}".strip()
-    first = faker.first_name_female() if female else faker.first_name_male()
+        first: str = given() if callable(given) else faker.first_romanized_name()  # type: ignore[attr-defined]
+        if not full:
+            return first.capitalize()
+        last: str = faker.last_romanized_name()  # type: ignore[attr-defined]
+        parts = [last, first] if culture.family_first else [first, last]
+        return " ".join(part.capitalize() for part in parts)
+    if culture.lithuanian:
+        first = _lithuanian_first(faker, female)
+    else:
+        first = faker.first_name_female() if female else faker.first_name_male()
+    first = _clean(first, culture.recase)
     if not full:
-        return _clean(first)
-    surname = faker.last_name_female if female else faker.last_name_male
-    family = " ".join(_clean(surname()) for _ in range(culture.surnames))
-    parts = [family, _clean(first)] if culture.family_first else [_clean(first), family]
+        return first
+    if culture.lithuanian:
+        male = faker.last_name_male()
+        married = faker.random.random() < 0.5
+        surnames = [lithuanian_female_surname(male, married) if female else male]
+    else:
+        surname = faker.last_name_female if female else faker.last_name_male
+        surnames = [surname() for _ in range(culture.surnames)]
+    cleaned = [_clean(name, culture.recase) for name in surnames]
+    if first in cleaned:
+        return None
+    family = " ".join(cleaned)
+    parts = [family, first] if culture.family_first else [first, family]
     return culture.separator.join(parts)
 
 
@@ -176,15 +367,22 @@ def generate(
     culture = CULTURES.get(culture_id)
     if culture is None:
         raise NameGeneratorError("errors.nameGenerator.unknownCulture")
-    faker = fakers(culture.locale)
+    locale = culture.locale
+    if latin and culture.latin is Latin.LOCALE and culture.latin_locale:
+        locale = culture.latin_locale
+    faker = fakers(locale)
+    convert = TRANSLITERATIONS.get(culture.latin) if latin and culture.latin else None
+    titles = honorifics(locale)
     names: list[str] = []
     for _ in range(MAX_DRAWS):
         female = faker.random.random() < 0.5 if gender is Gender.ANY else gender is Gender.FEMALE
         name = _draw(culture, female, full, latin, faker)
-        if latin and culture.latin is Latin.RUSSIAN:
-            name = transliterate_russian(name)
-        elif latin and culture.latin is Latin.GREEK:
-            name = transliterate_greek(name)
+        if name is None or not _acceptable(name, culture, titles):
+            continue
+        if convert:
+            name = convert(name)
+        elif culture.latin is None and not culture.original_only:
+            name = name.translate(_LOOKALIKES)
         if name not in names:
             names.append(name)
             if len(names) == count:
@@ -285,6 +483,159 @@ def transliterate_greek(text: str) -> str:
         out.append(text[i] if latin is None else _cased(latin, upper))
         i += 1
     return "".join(out)
+
+
+@dataclass(frozen=True)
+class _Scheme:
+    """A letter-by-letter transliteration: `letters` for each lowercase
+    letter; `initial` where a letter reads otherwise at the start of a word;
+    `after_vowel` after one of `vowels`; `pairs` for two letters read as one
+    sound; `final_pairs` for two letters at the end of a word. `capitalize`
+    writes each word capitalized, for a script with no capitals (Georgian)."""
+
+    letters: dict[str, str]
+    initial: dict[str, str] = field(default_factory=dict)
+    after_vowel: dict[str, str] = field(default_factory=dict)
+    vowels: frozenset[str] = frozenset()
+    pairs: dict[str, str] = field(default_factory=dict)
+    final_pairs: dict[str, str] = field(default_factory=dict)
+    capitalize: bool = False
+
+
+# An apostrophe inside a word (Ukrainian "Демʼян") isn't written in Latin
+# letters and doesn't start a new word.
+_APOSTROPHES = "'’ʼ"
+
+
+def _transliterate(text: str, scheme: _Scheme) -> str:
+    """`text` in Latin letters after `scheme`; characters outside it
+    (spaces, hyphens) pass through."""
+    lower = [char.lower() for char in text]
+    out: list[str] = []
+    i = 0
+    while i < len(text):
+        previous = lower[i - 1] if i else ""
+        start = i == 0 or (not previous.isalpha() and previous not in _APOSTROPHES)
+        upper = text[i] != lower[i] or (scheme.capitalize and start)
+        pair = lower[i] + lower[i + 1] if i + 1 < len(text) else ""
+        ends = i + 2 >= len(text) or not lower[i + 2].isalpha()
+        if pair and ends and pair in scheme.final_pairs:
+            out.append(_cased(scheme.final_pairs[pair], upper))
+            i += 2
+            continue
+        if pair in scheme.pairs:
+            out.append(_cased(scheme.pairs[pair], upper))
+            i += 2
+            continue
+        if start and lower[i] in scheme.initial:
+            latin: str | None = scheme.initial[lower[i]]
+        elif previous in scheme.vowels and lower[i] in scheme.after_vowel:
+            latin = scheme.after_vowel[lower[i]]
+        else:
+            latin = scheme.letters.get(lower[i])
+        out.append(text[i] if latin is None else _cased(latin, upper))
+        i += 1
+    return "".join(out)
+
+
+_NO_APOSTROPHE = dict.fromkeys(_APOSTROPHES, "")
+
+# Ukrainian, the national system of 2010 (Cabinet of Ministers resolution
+# 55), as Ukrainian passports use it: є ї й ю я are ye yi y yu ya at the
+# start of a word and ie i i iu ia elsewhere; зг is zgh.
+UKRAINIAN = _Scheme(
+    letters={
+        **_RUSSIAN, **_NO_APOSTROPHE,
+        "г": "h", "ґ": "g", "е": "e", "є": "ie", "и": "y", "і": "i", "ї": "i",
+        "й": "i", "ю": "iu", "я": "ia", "ь": "",
+    },
+    initial={"є": "ye", "ї": "yi", "й": "y", "ю": "yu", "я": "ya"},
+    pairs={"зг": "zgh"},
+)  # fmt: skip
+
+# Bulgarian, the Streamlined System of the Transliteration Act (2009): щ is
+# sht, ъ is a, and -ия at the end of a word is -ia ("София" -> "Sofia").
+BULGARIAN = _Scheme(
+    letters={**_RUSSIAN, "е": "e", "х": "h", "щ": "sht", "ъ": "a", "ь": "y"},
+    final_pairs={"ия": "ia"},
+)
+
+# Macedonian, the government's romanization (2008) as passports use it, the
+# Russian table with ѓ gj, ѕ dz, ј j, љ lj, њ nj, ќ kj, џ dj, ц c, х h.
+MACEDONIAN = _Scheme(
+    letters={
+        **_RUSSIAN, "е": "e", "ѓ": "gj", "ѕ": "dz", "ј": "j", "љ": "lj", "њ": "nj",
+        "ќ": "kj", "џ": "dj", "ц": "c", "х": "h",
+    },
+)  # fmt: skip
+
+# Eastern Armenian, BGN/PCGN (1981) without the apostrophes of the
+# aspirated letters, as Armenian passports write names: ե is ye and ո vo at
+# the start of a word, ու is u, և is yev / ev.
+ARMENIAN = _Scheme(
+    letters={
+        "ա": "a", "բ": "b", "գ": "g", "դ": "d", "ե": "e", "զ": "z", "է": "e",
+        "ը": "y", "թ": "t", "ժ": "zh", "ի": "i", "լ": "l", "խ": "kh", "ծ": "ts",
+        "կ": "k", "հ": "h", "ձ": "dz", "ղ": "gh", "ճ": "ch", "մ": "m", "յ": "y",
+        "ն": "n", "շ": "sh", "ո": "o", "չ": "ch", "պ": "p", "ջ": "j", "ռ": "r",
+        "ս": "s", "վ": "v", "տ": "t", "ր": "r", "ց": "ts", "ւ": "v", "փ": "p",
+        "ք": "k", "օ": "o", "ֆ": "f", "և": "ev",
+    },
+    initial={"ե": "ye", "ո": "vo", "և": "yev"},
+    after_vowel={"ե": "ye"},
+    vowels=frozenset("աեէըիոօւ"),
+    pairs={"ու": "u"},
+)  # fmt: skip
+
+# Georgian, the national system (2002) without the optional apostrophes of
+# the ejectives, as Georgian passports write names.
+GEORGIAN = _Scheme(
+    letters={
+        "ა": "a", "ბ": "b", "გ": "g", "დ": "d", "ე": "e", "ვ": "v", "ზ": "z",
+        "თ": "t", "ი": "i", "კ": "k", "ლ": "l", "მ": "m", "ნ": "n", "ო": "o",
+        "პ": "p", "ჟ": "zh", "რ": "r", "ს": "s", "ტ": "t", "უ": "u", "ფ": "p",
+        "ქ": "k", "ღ": "gh", "ყ": "q", "შ": "sh", "ჩ": "ch", "ც": "ts", "ძ": "dz",
+        "წ": "ts", "ჭ": "ch", "ხ": "kh", "ჯ": "j", "ჰ": "h",
+    },
+    capitalize=True,
+)  # fmt: skip
+
+
+def transliterate_ukrainian(text: str) -> str:
+    """A Ukrainian name in Latin letters ("Юрій Гоща" -> "Yurii Hoshcha")."""
+    return _transliterate(text, UKRAINIAN)
+
+
+def transliterate_bulgarian(text: str) -> str:
+    """A Bulgarian name in Latin letters ("Юлия Щерева" -> "Yulia Shtereva")."""
+    return _transliterate(text, BULGARIAN)
+
+
+def transliterate_macedonian(text: str) -> str:
+    """A Macedonian name in Latin letters ("Ѓорѓе" -> "Gjorgje")."""
+    return _transliterate(text, MACEDONIAN)
+
+
+def transliterate_armenian(text: str) -> str:
+    """An Armenian name in Latin letters ("Հովհաննես" -> "Hovhannes")."""
+    return _transliterate(text, ARMENIAN)
+
+
+def transliterate_georgian(text: str) -> str:
+    """A Georgian name in Latin letters ("ნესტან" -> "Nestan")."""
+    return _transliterate(text, GEORGIAN)
+
+
+# How each culture with our own table gets Latin letters.
+TRANSLITERATIONS: dict[Latin, Callable[[str], str]] = {
+    Latin.RUSSIAN: transliterate_russian,
+    Latin.UKRAINIAN: transliterate_ukrainian,
+    Latin.BULGARIAN: transliterate_bulgarian,
+    Latin.MACEDONIAN: transliterate_macedonian,
+    Latin.GREEK: transliterate_greek,
+    Latin.ARMENIAN: transliterate_armenian,
+    Latin.GEORGIAN: transliterate_georgian,
+}
 
 
 class Throttle(throttle.Throttle):

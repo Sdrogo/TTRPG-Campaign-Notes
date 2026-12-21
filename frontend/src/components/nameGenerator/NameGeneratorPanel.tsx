@@ -19,7 +19,7 @@ import { CulturePicker } from './CulturePicker';
 import { useGeneratedNames } from '../../hooks/useGeneratedNames';
 import { ApiError } from '../../lib/apiClient';
 import { useNameChoices } from '../../lib/nameGeneratorChoices';
-import { nameCulture } from '../../lib/nameCultures';
+import { nameCulture, type NameOnlyWriting } from '../../lib/nameCultures';
 import { NAMES_PER_BATCH } from './nameGeneratorMode';
 import type { NameGeneratorMode } from './nameGeneratorMode';
 
@@ -47,7 +47,10 @@ export function NameGeneratorPanel({ roomId, mode, phone, onPick }: NameGenerato
   const [copyFailed, setCopyFailed] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const script = nameCulture(choices.culture)!.script;
+  const { script, writing, latinUngendered } = nameCulture(choices.culture)!;
+  // Thai in Latin letters has no female/male lists: the remembered gender stays for the
+  // Thai script and every other culture.
+  const genderless = latinUngendered && choices.latin;
   const loading = names.isFetching;
 
   // The browser may refuse the clipboard (no permission, an insecure page without
@@ -90,23 +93,34 @@ export function NameGeneratorPanel({ roomId, mode, phone, onPick }: NameGenerato
 
   return (
     <Stack gap="sm" className="name-generator" data-phone={phone || undefined}>
-      <CulturePicker value={choices.culture} onChange={(culture) => update({ culture })} phone={phone} />
-      {/* The caption is for the eye; the control keeps its own name for screen readers. */}
-      <Input.Wrapper label={t('nameGenerator.gender')} labelElement="div" labelProps={{ 'aria-hidden': true }}>
-        <SegmentedControl
-          fullWidth
-          size={phone ? 'md' : 'sm'}
-          classNames={{ label: 'name-generator-gender' }}
-          aria-label={t('nameGenerator.gender')}
-          value={choices.gender}
-          onChange={(gender) => update({ gender: gender as typeof choices.gender })}
-          data={[
-            { value: 'any', label: t('nameGenerator.genderAny') },
-            { value: 'female', label: t('nameGenerator.genderFemale') },
-            { value: 'male', label: t('nameGenerator.genderMale') },
-          ]}
-        />
-      </Input.Wrapper>
+      <CulturePicker
+        value={choices.culture}
+        onChange={(culture) => update({ culture })}
+        recent={choices.recent}
+        phone={phone}
+      />
+      {genderless ? (
+        <Text size="xs" c="dimmed">
+          {t('nameGenerator.genderNotSplit')}
+        </Text>
+      ) : (
+        // The caption is for the eye; the control keeps its own name for screen readers.
+        <Input.Wrapper label={t('nameGenerator.gender')} labelElement="div" labelProps={{ 'aria-hidden': true }}>
+          <SegmentedControl
+            fullWidth
+            size={phone ? 'md' : 'sm'}
+            classNames={{ label: 'name-generator-gender' }}
+            aria-label={t('nameGenerator.gender')}
+            value={choices.gender}
+            onChange={(gender) => update({ gender: gender as typeof choices.gender })}
+            data={[
+              { value: 'any', label: t('nameGenerator.genderAny') },
+              { value: 'female', label: t('nameGenerator.genderFemale') },
+              { value: 'male', label: t('nameGenerator.genderMale') },
+            ]}
+          />
+        </Input.Wrapper>
+      )}
       {/* The script switch goes to its own line when it doesn't fit beside the surname's
           (long labels, some languages): every label stays whole. */}
       <Group justify="space-between" gap="xs" wrap="wrap" className="name-generator-options">
@@ -129,14 +143,9 @@ export function NameGeneratorPanel({ roomId, mode, phone, onPick }: NameGenerato
             ]}
           />
         )}
-        {script === 'hangul' && (
+        {script === 'only' && (
           <Text size="xs" c="dimmed">
-            {t('nameGenerator.onlyHangul')}
-          </Text>
-        )}
-        {script === 'arabic' && (
-          <Text size="xs" c="dimmed">
-            {t('nameGenerator.onlyArabic')}
+            {t(`nameGenerator.only.${writing as NameOnlyWriting}`)}
           </Text>
         )}
       </Group>
