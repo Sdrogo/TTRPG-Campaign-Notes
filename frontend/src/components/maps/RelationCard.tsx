@@ -135,7 +135,8 @@ export function RelationCard({
   const control = touch ? 44 : undefined;
   const caption = { fontWeight: 400, color: 'var(--text-muted)' };
   const colors = expanded ? MAP_COLORS : MAP_COLORS.slice(0, MAP_COLORS_VISIBLE);
-  const swatch = touch ? 30 : 22;
+  // A color is a disc in its target: 44 px to touch (AC16), the disc itself with a mouse.
+  const swatch = touch ? { target: 44, disc: 32 } : { target: 22, disc: 22 };
 
   const labelField = (which: LabelEdit['which']) => {
     const typedOnMap = labelEdit?.which === which;
@@ -298,7 +299,7 @@ export function RelationCard({
           <Text size="xs" c="dimmed" mb={3}>
             {t('maps.color')}
           </Text>
-          <Group gap={touch ? 12 : 7} align="center" role="radiogroup" aria-label={t('maps.color')}>
+          <Group gap={touch ? 2 : 7} align="center" role="radiogroup" aria-label={t('maps.color')}>
             {colors.map((option: MapColor) => (
               <UnstyledButton
                 key={option}
@@ -307,17 +308,21 @@ export function RelationCard({
                 aria-label={t(`maps.colors.${option}`)}
                 title={meanings?.[option] ? `${t(`maps.colors.${option}`)}: ${meanings[option]}` : undefined}
                 onClick={() => onChange({ color: option })}
-                style={{
-                  width: swatch,
-                  height: swatch,
-                  borderRadius: '50%',
-                  background: colorValue(option),
-                  boxShadow:
-                    arrow.color === option
-                      ? '0 0 0 2px var(--bg-raised), 0 0 0 4px var(--text-primary)'
-                      : undefined,
-                }}
-              />
+                style={{ width: swatch.target, height: swatch.target, display: 'grid', placeItems: 'center' }}
+              >
+                <span
+                  style={{
+                    width: swatch.disc,
+                    height: swatch.disc,
+                    borderRadius: '50%',
+                    background: colorValue(option),
+                    boxShadow:
+                      arrow.color === option
+                        ? '0 0 0 2px var(--bg-raised), 0 0 0 4px var(--text-primary)'
+                        : undefined,
+                  }}
+                />
+              </UnstyledButton>
             ))}
             <Anchor component="button" type="button" size="xs" mih={control} onClick={() => setExpanded((e) => !e)}>
               {expanded ? t('maps.arrow.colorsLess') : t('maps.arrow.colorsMore')}

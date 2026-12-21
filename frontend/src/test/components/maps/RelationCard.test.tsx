@@ -267,7 +267,15 @@ describe('RelationCard (ticket #499)', () => {
       const { card } = renderCard({ meanings: {} }, { ...arrow, direction: 'both' });
       expect(card.style.width).toContain('20.25rem');
       for (const button of within(group('Tratto')).getAllByRole('button')) expect(button.style.height).toBe('44px');
-      expect(screen.getByRole('radio', { name: 'Rosso' }).style.width).toBe('30px');
+      // Every color is a 44 px target around its disc, the six in view and the unfolded ones.
+      const sizes = () =>
+        within(screen.getByRole('radiogroup', { name: 'Colore' }))
+          .getAllByRole('radio')
+          .map((radio) => [radio.style.width, radio.style.height, (radio.firstElementChild as HTMLElement).style.width]);
+      expect(sizes()).toEqual(Array.from({ length: 6 }, () => ['44px', '44px', '32px']));
+      fireEvent.click(screen.getByRole('button', { name: 'Altri' }));
+      expect(sizes()).toEqual(Array.from({ length: 17 }, () => ['44px', '44px', '32px']));
+      expect(screen.getByRole('button', { name: 'Meno' }).style.minHeight).toContain('2.75rem');
       expect(screen.getByRole('textbox', { name: 'Etichetta verso Padre Anselmo' }).style.minHeight).toBe('44px');
       expect(screen.getByRole('button', { name: 'Elimina la relazione' }).style.minHeight).toContain('2.75rem');
     } finally {
@@ -279,5 +287,11 @@ describe('RelationCard (ticket #499)', () => {
     const { card } = renderCard();
     expect(card.style.width).toContain('18.25rem');
     expect(within(group('Tratto')).getAllByRole('button')[0].style.height).toBe('38px');
+    const red = screen.getByRole('radio', { name: 'Rosso' });
+    expect([red.style.width, red.style.height, (red.firstElementChild as HTMLElement).style.width]).toEqual([
+      '22px',
+      '22px',
+      '22px',
+    ]);
   });
 });

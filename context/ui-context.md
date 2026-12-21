@@ -982,7 +982,8 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   (`lib/relationCard.ts`), dragged by its header and never out of the
   board. Every choice is in view and applies at once, with no Save: the
   two ends, direction (`SegmentedControl`), label (two fields "Etichetta
-  verso <card>" when two-way), color (6 swatches + "Altri", the legend's
+  verso <card>" when two-way), color (6 swatches + "Altri"; 22 px discs, on touch 32 px discs in 44 px
+  targets, six to a row; the legend's
   meaning under them), "Tratto" and "Punta" as rows of three 38 px buttons
   with a drawn sample (44 px on touch; one "Punta verso <card>" row per
   arrowhead, none for a plain line), the Master-only `Switch` (Master
