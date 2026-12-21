@@ -205,7 +205,7 @@
       "notFound": "Import introuvable"
     },
     "nameGenerator": {
-      "throttled": "Vous avez demandé beaucoup de noms en peu de temps. Réessayez dans quelques secondes.",
+      "throttled": "Tu as demandé beaucoup de noms en peu de temps. Réessaie dans quelques secondes.",
       "unknownCulture": "Nationalité inconnue pour le générateur de noms"
     },
     "imageSearch": {

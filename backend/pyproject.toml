@@ -25,6 +25,8 @@ dependencies = [
     # Markdown in Document descriptions and Notes (spec 48): read for the PDF
     # and for plain search excerpts; HTML in the text is never passed through.
     "markdown-it-py>=4.4.0",
+    # Random names for the Document editor (ticket #494): Faker's person
+    # data, used inside the backend only, no third-party call.
     "faker>=40.83.0",
 ]
 
