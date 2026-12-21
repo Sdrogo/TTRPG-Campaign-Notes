@@ -18,12 +18,14 @@ from app.domain.relationship_maps import (
     MAX_MAPS_PER_ROOM,
     ArrowDirection,
     ArrowEnd,
+    ArrowHead,
     Board,
     BoardDocumentNotFoundError,
     BoardImageNotFoundError,
     BoardPlan,
     CardSize,
     InvalidBoardError,
+    LineStyle,
     MapArrow,
     MapCard,
     MapColor,
@@ -620,6 +622,38 @@ def test_an_arrows_bend_is_kept_within_the_limit_and_refused_beyond_it() -> None
         arrow = _arrow(_card_end(a), _card_end(b), None, bend=bend)
         with pytest.raises(InvalidBoardError):
             _plan(Board(), Board(cards=[a, b], arrows=[arrow]))
+
+
+def test_an_arrows_line_style_and_heads_default_and_are_kept() -> None:
+    # Ticket #499: a relation is solid with filled arrowheads unless chosen
+    # otherwise, and the choice of each end survives a save whatever the
+    # direction (the direction says which heads are drawn).
+    a, b = _text_card(), _text_card()
+    plain = _arrow(_card_end(a), _card_end(b), None)
+    styled = _arrow(
+        _card_end(b),
+        _card_end(a),
+        None,
+        direction=ArrowDirection.NONE,
+        line_style=LineStyle.DOTTED,
+        head=ArrowHead.OPEN,
+        reverse_head=ArrowHead.DOT,
+    )
+
+    plan = _plan(Board(), Board(cards=[a, b], arrows=[plain, styled]))
+
+    assert (plan.arrows[0].line_style, plan.arrows[0].head, plan.arrows[0].reverse_head) == (
+        LineStyle.SOLID,
+        ArrowHead.FILLED,
+        ArrowHead.FILLED,
+    )
+    assert (plan.arrows[1].line_style, plan.arrows[1].head, plan.arrows[1].reverse_head) == (
+        LineStyle.DOTTED,
+        ArrowHead.OPEN,
+        ArrowHead.DOT,
+    )
+    assert {style.value for style in LineStyle} == {"solid", "dashed", "dotted"}
+    assert {head.value for head in ArrowHead} == {"filled", "open", "dot"}
 
 
 def test_a_label_farther_than_the_board_allows_is_refused() -> None:

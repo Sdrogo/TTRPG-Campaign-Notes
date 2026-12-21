@@ -118,6 +118,24 @@ class ArrowDirection(StrEnum):
     NONE = "none"
 
 
+class LineStyle(StrEnum):
+    """How an arrow's line is drawn (ticket #499): a look only, with no
+    meaning of its own (a dashed line no longer says "Master only")."""
+
+    SOLID = "solid"
+    DASHED = "dashed"
+    DOTTED = "dotted"
+
+
+class ArrowHead(StrEnum):
+    """The shape of an arrowhead (ticket #499): a filled arrow, an open one
+    or a dot."""
+
+    FILLED = "filled"
+    OPEN = "open"
+    DOT = "dot"
+
+
 class MapNameRequiredError(DomainError):
     """The map's name is empty once trimmed."""
 
@@ -262,7 +280,10 @@ class MapArrow:
     (negative to the other side); they only exist with a position. `bend` is how
     far the curve's middle leaves the straight line, to the right of the way the
     arrow goes (negative to the left), or None for the automatic curve
-    (spec 67)."""
+    (spec 67). `line_style` is how the line is drawn, `head` the shape of the
+    arrowhead at `to_end` and `reverse_head` of the one at `from_end` (ticket
+    #499); the direction alone says which ends have an arrowhead, so a shape
+    is kept, undrawn, for an end that has none."""
 
     id: uuid.UUID
     from_end: ArrowEnd
@@ -277,6 +298,9 @@ class MapArrow:
     label_offset: float | None = None
     reverse_label_offset: float | None = None
     bend: float | None = None
+    line_style: LineStyle = LineStyle.SOLID
+    head: ArrowHead = ArrowHead.FILLED
+    reverse_head: ArrowHead = ArrowHead.FILLED
 
 
 @dataclass(frozen=True)
@@ -622,6 +646,9 @@ def _clean_arrow(arrow: MapArrow) -> MapArrow:
         label_offset=clean_label_offset(arrow.label_offset, label_position),
         reverse_label_offset=clean_label_offset(arrow.reverse_label_offset, reverse_label_position),
         bend=clean_bend(arrow.bend),
+        line_style=arrow.line_style,
+        head=arrow.head,
+        reverse_head=arrow.reverse_head,
     )
 
 
