@@ -119,6 +119,8 @@ async def test_without_a_token_is_refused(client: AsyncClient) -> None:
     "params",
     [
         {"culture": "klingon"},
+        # Ticket #496: left out of the list.
+        {"culture": "pakistani"},
         {"culture": "Italian"},
         {"culture": ""},
         {"culture": "x" * 41},

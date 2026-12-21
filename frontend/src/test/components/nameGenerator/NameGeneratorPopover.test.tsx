@@ -223,6 +223,23 @@ describe('NameGeneratorPopover', () => {
     expect(within(dialog).getByText('Lettere latine')).toBeInTheDocument();
   });
 
+  // #496 answer: Thai in Latin letters has no female/male names; its script has.
+  it('hides the gender for Thai in Latin letters and brings it back with the script', async () => {
+    window.localStorage.setItem('ttrpg.nameGenerator', JSON.stringify({ culture: 'thai', gender: 'female' }));
+    const { user } = render();
+    const dialog = await open(user);
+    expect(within(dialog).getByText('Nomi non divisi per genere')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Femminile')).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByText('Scrittura originale'));
+
+    await waitFor(() => expect(lastQuery().get('latin')).toBe('false'));
+    expect(within(dialog).queryByText('Nomi non divisi per genere')).not.toBeInTheDocument();
+    // The remembered gender is still the one chosen.
+    expect(within(dialog).getByRole('radio', { name: 'Femminile' })).toBeChecked();
+    expect(lastQuery().get('gender')).toBe('female');
+  });
+
   // #496 AC6: the cultures written only in their script say which one.
   it.each([
     ['korean', 'Solo in hangul'],
@@ -291,13 +308,13 @@ describe('NameGeneratorPopover', () => {
       'Europa 28',
       'Caucaso e Asia centrale 4',
       'Medio Oriente e Nord Africa 8',
-      'Asia meridionale 10',
+      'Asia meridionale 9',
       'Asia orientale e sud-orientale 4',
       'Africa subsahariana 8',
       'Americhe e Oceania 7',
     ]);
     expect(within(list).getByRole('group', { name: 'Europa 28' })).toBeInTheDocument();
-    expect(within(list).getAllByRole('option')).toHaveLength(82);
+    expect(within(list).getAllByRole('option')).toHaveLength(81);
 
     await user.clear(select);
     await user.type(select, 'ქართ');

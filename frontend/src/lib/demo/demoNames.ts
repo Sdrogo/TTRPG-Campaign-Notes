@@ -584,14 +584,6 @@ export const DEMO_NAMES: Record<NameCultureId, { names: DemoNameSample; original
       fullMale: ["আজাদ আবদুল্লাহ", "অশোক আওয়াল", "এনামুল রাও", "মুশফিক মিঞা", "সৌমিক চন্দ্র", "অজিত মজুমদার", "মনোজ যাদব", "আসাদ বোস"],
     },
   },
-  pakistani: {
-    names: {
-      female: ["Wahab", "Ubayd", "Yahya", "Baber", "Awlya", "Baashir", "Yar", "Raamiz"],
-      male: ["Jahdami", "Pervaiz", "Jahm", "Naasir", "Naeem", "El-Amin", "Nadhir", "Nabeel"],
-      fullFemale: ["Yawar Tawkeel", "Sabbir Yar", "Qawee Awadil", "Zahaar Umar", "Mahbub Rabah", "Maheen Qaim", "Baha Udeen Omair", "Lutfi Badr Udeen"],
-      fullMale: ["Aayan Jahdari", "Rafee Damurah", "Majd Udeen Aabid", "Qutb Umair", "Taanish Zaahid", "Jameel Jad", "Yergha Awamil", "Umair Raheel"],
-    },
-  },
   taiwanese: {
     names: {
       female: ["Pao-chu", "Hsiu-yun", "I-ting", "Hui-chen", "Shu-fen", "Pin-yen", "Li-ling", "Ya-hui"],

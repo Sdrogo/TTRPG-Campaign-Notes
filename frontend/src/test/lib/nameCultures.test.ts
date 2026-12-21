@@ -30,18 +30,18 @@ describe('nameCultures', () => {
       'macedonian', 'ukrainian', 'armenian', 'georgian', 'azerbaijani', 'uzbek',
       'algerian_arabic', 'algerian_french', 'palestinian', 'saudi', 'persian', 'israeli',
       'hindi', 'marathi', 'gujarati', 'odia', 'tamil', 'nepali', 'sinhalese', 'bangladeshi',
-      'pakistani', 'taiwanese', 'thai', 'vietnamese', 'indonesian', 'kenyan', 'nigerian',
+      'taiwanese', 'thai', 'vietnamese', 'indonesian', 'kenyan', 'nigerian',
       'hausa', 'igbo', 'yoruba', 'ghanaian', 'swahili', 'zulu', 'canadian_french',
       'argentinian', 'chilean', 'colombian', 'new_zealander',
     ]);
-    expect(NAME_CULTURES).toHaveLength(82);
+    expect(NAME_CULTURES).toHaveLength(81);
   });
 
   // AC2: "Ex Libris's languages" first, then the seven areas, each alphabetical.
   it('puts the UI languages first, then the areas, each alphabetical in the UI language', () => {
     const groups = nameCultureGroups(label);
     expect(groups.map((entry) => entry.group)).toEqual(NAME_AREAS);
-    expect(groups.map((entry) => entry.cultures.length)).toEqual([13, 28, 4, 8, 10, 4, 8, 7]);
+    expect(groups.map((entry) => entry.cultures.length)).toEqual([13, 28, 4, 8, 9, 4, 8, 7]);
     expect(groups[0].cultures.map((entry) => entry.label)).toEqual([
       'Americana', 'Britannica', 'Cinese', 'Coreana', 'Francese', 'Giapponese', 'Italiana',
       'Olandese', 'Polacca', 'Portoghese', 'Russa', 'Spagnola', 'Tedesca',
@@ -49,8 +49,8 @@ describe('nameCultures', () => {
     expect(groups[2].cultures.map((entry) => entry.label)).toEqual(['Armena', 'Azera', 'Georgiana', 'Uzbeka']);
     // Every culture in exactly one group.
     const listed = groups.flatMap((entry) => entry.cultures.map((c) => c.culture.id));
-    expect(new Set(listed).size).toBe(82);
-    expect(listed).toHaveLength(82);
+    expect(new Set(listed).size).toBe(81);
+    expect(listed).toHaveLength(81);
   });
 
   // AC2: the 13 former "Others" are each in their area.

@@ -63,6 +63,11 @@ export interface NameCulture {
    * ("日本", "ქართ"), and a culture not written in Latin letters shows it on its row.
    */
   native: string;
+  /**
+   * Faker has one list of first names for both genders in Latin letters (Thai, `en_TH`;
+   * #496 answer): there the picker shows no gender control.
+   */
+  latinUngendered?: boolean;
 }
 
 function culture(
@@ -145,9 +150,8 @@ export const NAME_CULTURES: readonly NameCulture[] = [
   culture('nepali', 'southAsia', 'नेपाली', 'only', 'devanagari'),
   culture('sinhalese', 'southAsia', 'සිංහල', 'only', 'sinhala'),
   culture('bangladeshi', 'southAsia', 'বাংলা', 'only', 'bengali'),
-  culture('pakistani', 'southAsia', 'پاکستانی'),
   culture('taiwanese', 'eastAsia', '臺灣', 'both', 'chinese'),
-  culture('thai', 'eastAsia', 'ไทย', 'both', 'thai'),
+  { ...culture('thai', 'eastAsia', 'ไทย', 'both', 'thai'), latinUngendered: true },
   culture('vietnamese', 'eastAsia', 'Tiếng Việt'),
   culture('indonesian', 'eastAsia', 'Bahasa Indonesia'),
   culture('kenyan', 'africa', 'Kenyan'),

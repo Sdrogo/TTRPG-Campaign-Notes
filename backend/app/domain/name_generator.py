@@ -1,5 +1,5 @@
 """Random realistic names for a Document (ticket #494, D-55, FR-D18): the
-closed list of cultures (82 since ticket #496), how each one builds a first or
+closed list of cultures (81 since ticket #496), how each one builds a first or
 a full name from the open-source Faker library, the transliteration of
 Cyrillic, Greek, Armenian and Georgian names into Latin letters, and the
 per-user throttle. Nothing is stored and no third party
@@ -92,7 +92,9 @@ class Culture:
 
 
 # The closed list (Decisions 2 of #494, then #496): the 13 cultures of the 12
-# UI languages, the other 13 of #494, then the 56 of #496 by area. Ids are
+# UI languages, the other 13 of #494, then the 55 of #496 by area
+# (Pakistani `en_PK` left out: Faker's list holds only boys' names). Thai in
+# Latin letters (`en_TH`) has one list for both genders: gender is ignored. Ids are
 # part of the API: the frontend's list (`frontend/src/lib/nameCultures.ts`)
 # uses the same ones and groups them by area.
 CULTURES: dict[str, Culture] = {
@@ -168,7 +170,6 @@ CULTURES: dict[str, Culture] = {
     "nepali": Culture("ne_NP", original_only=True),
     "sinhalese": Culture("si_LK", original_only=True),
     "bangladeshi": Culture("bn_BD", original_only=True),
-    "pakistani": Culture("en_PK"),
     # East and Southeast Asia.
     "taiwanese": Culture("zh_TW", family_first=True, separator="", latin=Latin.FAKER),
     "thai": Culture("th_TH", latin=Latin.LOCALE, latin_locale="en_TH"),

@@ -79,7 +79,8 @@ EXPECTED_IDS = [
     "brazilian",
 ]
 
-# Ticket #496: the 56 new nationalities from 57 Faker locales, by area.
+# Ticket #496: the 55 new nationalities from 56 Faker locales, by area
+# (Pakistani, `en_PK`, left out: its list holds only boys' names).
 NEW_LOCALES = {
     "austrian": "de_AT",
     "swiss_german": "de_CH",
@@ -119,7 +120,6 @@ NEW_LOCALES = {
     "nepali": "ne_NP",
     "sinhalese": "si_LK",
     "bangladeshi": "bn_BD",
-    "pakistani": "en_PK",
     "taiwanese": "zh_TW",
     "thai": "th_TH",
     "vietnamese": "vi_VN",
@@ -183,15 +183,15 @@ def _has_latin(name: str) -> bool:
 
 
 def test_the_closed_list_of_cultures() -> None:
-    # AC1: 82, and the three left out (es, fr_QC, en) are not offered.
+    # AC1: 81, and the four left out (es, fr_QC, en, en_PK) are not offered.
     assert list(CULTURES) == ALL_IDS
-    assert len(CULTURES) == 82
+    assert len(CULTURES) == 81
     assert CULTURES["indian"].locale == "en_IN"
     assert CULTURES["italian"].locale == "it_IT"
     assert {cid: CULTURES[cid].locale for cid in NEW_LOCALES} == NEW_LOCALES
     assert CULTURES["thai"].latin_locale == "en_TH"
     locales = {c.locale for c in CULTURES.values()} | {"en_TH"}
-    assert not locales & {"es", "fr_QC", "en"}
+    assert not locales & {"es", "fr_QC", "en", "en_PK"}
 
 
 @pytest.mark.parametrize("culture_id", ALL_IDS)
@@ -232,9 +232,10 @@ def test_which_cultures_have_a_latin_option_or_only_their_script() -> None:
     assert family_first == FAMILY_FIRST
 
 
-def test_unknown_culture_is_refused() -> None:
+@pytest.mark.parametrize("culture_id", ["klingon", "pakistani"])
+def test_unknown_culture_is_refused(culture_id: str) -> None:
     with pytest.raises(NameGeneratorError, match="errors.nameGenerator.unknownCulture"):
-        generate("klingon", Gender.ANY, full=True, latin=True)
+        generate(culture_id, Gender.ANY, full=True, latin=True)
 
 
 def test_italian_female_full_names_have_a_female_first_name_and_a_surname() -> None:
@@ -369,6 +370,17 @@ def test_thai_takes_latin_names_from_en_th_and_its_script_from_th_th() -> None:
     original = generate("thai", Gender.FEMALE, full=True, latin=False, fakers=_seeded())
     females = _list("th_TH", "first_names_female")
     assert all(name.split(" ")[0] in females for name in original)
+
+
+def test_thai_in_latin_letters_ignores_the_gender() -> None:
+    # #496 answer: `en_TH` has one list for both, so female and male draw the
+    # same names (the picker hides the gender there); the Thai script keeps it.
+    female = generate("thai", Gender.FEMALE, full=False, latin=True, fakers=_seeded())
+    male = generate("thai", Gender.MALE, full=False, latin=True, fakers=_seeded())
+    assert female == male
+    assert set(female) <= _list("en_TH", "first_names")
+    original = generate("thai", Gender.MALE, full=False, latin=False, fakers=_seeded())
+    assert set(original) <= _list("th_TH", "first_names_male")
 
 
 def test_catalan_chilean_and_colombian_full_names_carry_two_surnames() -> None:

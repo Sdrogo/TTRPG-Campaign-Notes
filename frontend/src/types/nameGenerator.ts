@@ -67,7 +67,6 @@ export type NameCultureId =
   | 'nepali'
   | 'sinhalese'
   | 'bangladeshi'
-  | 'pakistani'
   | 'taiwanese'
   | 'thai'
   | 'vietnamese'
