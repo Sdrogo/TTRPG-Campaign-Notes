@@ -2783,6 +2783,7 @@
     "names": "Erzeugte Namen",
     "copy": "{{name}} kopieren",
     "copied": "Kopiert",
+    "copyFailed": "Der Name konnte nicht kopiert werden: Der Browser hat es nicht erlaubt. Versuch es erneut.",
     "hintField": "Klicke auf einen Namen, um ihn zu verwenden",
     "hintText": "Klicke, um ihn in den Text einzufügen",
     "hintFieldTouch": "Tippe auf einen Namen, um ihn zu verwenden",

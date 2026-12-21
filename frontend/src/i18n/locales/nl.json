@@ -2783,6 +2783,7 @@
     "names": "Gegenereerde namen",
     "copy": "{{name}} kopiëren",
     "copied": "Gekopieerd",
+    "copyFailed": "De naam kon niet worden gekopieerd: de browser stond het niet toe. Probeer het opnieuw.",
     "hintField": "Klik op een naam om hem te gebruiken",
     "hintText": "Klik om hem in de tekst in te voegen",
     "hintFieldTouch": "Tik op een naam om hem te gebruiken",

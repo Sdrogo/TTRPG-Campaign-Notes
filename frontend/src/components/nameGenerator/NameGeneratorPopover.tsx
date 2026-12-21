@@ -99,6 +99,9 @@ export function NameGeneratorPopover({ roomId, mode, onPick, keepSelection = fal
       onChange={setOpened}
       position="bottom-end"
       width={360}
+      // Flips above the dice when there is more room there, else slides up into the
+      // window (over the dice if need be): the footer is always on screen.
+      middlewares={{ flip: true, shift: { crossAxis: true, padding: 8 } }}
       shadow="md"
       trapFocus
       returnFocus={false}

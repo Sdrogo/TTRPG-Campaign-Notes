@@ -70,6 +70,9 @@ describe('NameGeneratorPopover', () => {
     const list = within(dialog).getByRole('group', { name: 'Nomi generati' });
     expect(within(list).getAllByRole('button', { name: /^Copia / })).toHaveLength(6);
     expect(within(dialog).getByText('Clic su un nome per usarlo')).toBeInTheDocument();
+    // The design's caption above the gender, and the refresh icon of "Altri nomi".
+    expect(within(dialog).getByText('Genere')).toBeInTheDocument();
+    expect(within(dialog).getByRole('radiogroup', { name: 'Genere' })).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: 'Giulia Rossi' }));
 
@@ -125,6 +128,40 @@ describe('NameGeneratorPopover', () => {
     expect(onPick).not.toHaveBeenCalled();
     expect(await within(dialog).findByRole('status')).toHaveTextContent('Copiato');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  // Fix round: a refused clipboard is said on screen and to a screen reader.
+  it('says when the browser refuses to copy', async () => {
+    const { user } = render('text');
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new DOMException('Denied', 'NotAllowedError'));
+    const dialog = await open(user);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Copia Elena Neri' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      "Non è stato possibile copiare il nome: il browser non l'ha permesso. Riprova.",
+    );
+    expect(within(dialog).getByRole('status')).toHaveTextContent('');
+  });
+
+  it('says so on a page with no clipboard, and forgets it once a copy works', async () => {
+    const { user } = render('text');
+    const clipboard = navigator.clipboard;
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    try {
+      const dialog = await open(user);
+      await user.click(within(dialog).getByRole('button', { name: 'Copia Elena Neri' }));
+      expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(navigator, 'clipboard', { value: clipboard, configurable: true });
+    }
+    vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    const dialog = screen.getByRole('dialog', { name: 'Genera un nome' });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Copia Elena Neri' }));
+
+    expect(await within(dialog).findByRole('status')).toHaveTextContent('Copiato');
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('forgets the check mark after a moment', async () => {
@@ -203,6 +240,18 @@ describe('NameGeneratorPopover', () => {
     await waitFor(() => expect(lastQuery().get('culture')).toBe('japanese'));
     // The choice is remembered (AC7).
     expect(JSON.parse(window.localStorage.getItem('ttrpg.nameGenerator')!).culture).toBe('japanese');
+  });
+
+  // Fix round: Enter takes the first match, no arrow key needed.
+  it('picks the first match with Enter right after typing', async () => {
+    const { user } = render();
+    const dialog = await open(user);
+
+    const select = within(dialog).getByRole('combobox', { name: 'Nazionalità' });
+    await user.clear(select);
+    await user.type(select, 'turk{Enter}');
+
+    await waitFor(() => expect(lastQuery().get('culture')).toBe('turkish'));
   });
 
   it('closes only the nationality list on Escape while it is open', async () => {

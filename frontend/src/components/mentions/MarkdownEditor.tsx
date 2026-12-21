@@ -129,6 +129,21 @@ export function MarkdownEditor({
     current.insert([{ at, text: name }], [at + name.length, at + name.length]);
   };
 
+  const actionButton = ({ action, icon }: (typeof ACTIONS)[number]) => (
+    <LabeledActionIcon
+      key={action}
+      variant="subtle"
+      color="gray"
+      size="md"
+      aria-label={t(`markdown.actions.${action}`)}
+      // Keeps the selection in the textarea.
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => apply(action)}
+    >
+      {icon}
+    </LabeledActionIcon>
+  );
+
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     const action = markdownShortcut(event);
     if (action) {
@@ -153,26 +168,18 @@ export function MarkdownEditor({
         {/* Not while previewing: there is no selection to act on. */}
         {!preview && (
           <Group gap={2} role="toolbar" aria-label={t('markdown.toolbar')}>
-            {ACTIONS.map(({ action, icon }) => (
-              <LabeledActionIcon
-                key={action}
-                variant="subtle"
-                color="gray"
-                size="md"
-                aria-label={t(`markdown.actions.${action}`)}
-                // Keeps the selection in the textarea.
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => apply(action)}
-              >
-                {icon}
-              </LabeledActionIcon>
-            ))}
-            {nameGeneratorRoomId && (
-              <>
-                <Divider orientation="vertical" mx={4} className="markdown-toolbar-separator" />
-                <NameGeneratorPopover roomId={nameGeneratorRoomId} mode="text" onPick={insertName} keepSelection />
-              </>
-            )}
+            {ACTIONS.slice(0, -2).map(actionButton)}
+            {/* The last two actions, the line and the dice wrap together on a narrow
+                screen (a phone has 40px buttons): the dice is never alone on a row. */}
+            <Group gap={2} wrap="nowrap">
+              {ACTIONS.slice(-2).map(actionButton)}
+              {nameGeneratorRoomId && (
+                <>
+                  <Divider orientation="vertical" mx={4} className="markdown-toolbar-separator" />
+                  <NameGeneratorPopover roomId={nameGeneratorRoomId} mode="text" onPick={insertName} keepSelection />
+                </>
+              )}
+            </Group>
           </Group>
         )}
         <SegmentedControl

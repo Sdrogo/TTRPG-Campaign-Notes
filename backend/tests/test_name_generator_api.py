@@ -179,6 +179,37 @@ async def test_the_61st_request_in_a_minute_is_429(
     assert other.status_code == 200
 
 
+async def test_view_as_spends_the_masters_throttle_not_the_members(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    master = make_token(str(uuid.uuid4()))
+    room_id = (await client.post("/rooms", json={"name": "Barovia"}, headers=_auth(master))).json()[
+        "id"
+    ]
+    invite = (
+        await client.post(
+            f"/rooms/{room_id}/invitations", json={"role": "player"}, headers=_auth(master)
+        )
+    ).json()
+    player_id = str(uuid.uuid4())
+    player = make_token(player_id)
+    await client.post(f"/invitations/{invite['code']}/accept", headers=_auth(player))
+    viewing_as = {**_auth(master), "X-View-As": player_id}
+    for _ in range(60):
+        ok = await client.get(_path(room_id), params={"culture": "irish"}, headers=viewing_as)
+        assert ok.status_code == 200
+
+    master_again = await client.get(
+        _path(room_id), params={"culture": "irish"}, headers=_auth(master)
+    )
+    player_own = await client.get(
+        _path(room_id), params={"culture": "irish"}, headers=_auth(player)
+    )
+
+    assert master_again.status_code == 429
+    assert player_own.status_code == 200
+
+
 async def test_each_request_gives_a_new_batch(
     db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
 ) -> None:

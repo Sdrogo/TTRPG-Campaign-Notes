@@ -3,6 +3,7 @@ import {
   Alert,
   Button,
   Group,
+  Input,
   SegmentedControl,
   Skeleton,
   Stack,
@@ -11,7 +12,7 @@ import {
   UnstyledButton,
   VisuallyHidden,
 } from '@mantine/core';
-import { CheckIcon, CopyIcon } from '@phosphor-icons/react';
+import { ArrowsClockwiseIcon, CheckIcon, CopyIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { LabeledActionIcon } from '../LabeledActionIcon';
 import { CulturePicker } from './CulturePicker';
@@ -43,17 +44,29 @@ export function NameGeneratorPanel({ roomId, mode, phone, onPick }: NameGenerato
   const [choices, update] = useNameChoices();
   const names = useGeneratedNames(roomId, choices, true);
   const [copied, setCopied] = useState<string | null>(null);
+  const [copyFailed, setCopyFailed] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const script = nameCulture(choices.culture)!.script;
   const loading = names.isFetching;
 
+  // The browser may refuse the clipboard (no permission, an insecure page without
+  // `navigator.clipboard`): the member is told, on screen and to a screen reader.
   const copy = (name: string) => {
-    void navigator.clipboard.writeText(name).then(() => {
-      setCopied(name);
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => setCopied(null), COPIED_MS);
-    });
+    clearTimeout(timer.current);
+    Promise.resolve()
+      .then(() => navigator.clipboard.writeText(name))
+      .then(
+        () => {
+          setCopyFailed(false);
+          setCopied(name);
+          timer.current = setTimeout(() => setCopied(null), COPIED_MS);
+        },
+        () => {
+          setCopied(null);
+          setCopyFailed(true);
+        },
+      );
   };
 
   // Up and down move between the names, wrapping round; the copy buttons stay on Tab.
@@ -78,20 +91,27 @@ export function NameGeneratorPanel({ roomId, mode, phone, onPick }: NameGenerato
   return (
     <Stack gap="sm" className="name-generator" data-phone={phone || undefined}>
       <CulturePicker value={choices.culture} onChange={(culture) => update({ culture })} phone={phone} />
-      <SegmentedControl
-        fullWidth
-        size={phone ? 'md' : 'sm'}
-        aria-label={t('nameGenerator.gender')}
-        value={choices.gender}
-        onChange={(gender) => update({ gender: gender as typeof choices.gender })}
-        data={[
-          { value: 'any', label: t('nameGenerator.genderAny') },
-          { value: 'female', label: t('nameGenerator.genderFemale') },
-          { value: 'male', label: t('nameGenerator.genderMale') },
-        ]}
-      />
-      <Group justify="space-between" gap="xs" wrap="nowrap">
+      {/* The caption is for the eye; the control keeps its own name for screen readers. */}
+      <Input.Wrapper label={t('nameGenerator.gender')} labelElement="div" labelProps={{ 'aria-hidden': true }}>
+        <SegmentedControl
+          fullWidth
+          size={phone ? 'md' : 'sm'}
+          classNames={{ label: 'name-generator-gender' }}
+          aria-label={t('nameGenerator.gender')}
+          value={choices.gender}
+          onChange={(gender) => update({ gender: gender as typeof choices.gender })}
+          data={[
+            { value: 'any', label: t('nameGenerator.genderAny') },
+            { value: 'female', label: t('nameGenerator.genderFemale') },
+            { value: 'male', label: t('nameGenerator.genderMale') },
+          ]}
+        />
+      </Input.Wrapper>
+      {/* The script switch goes to its own line when it doesn't fit beside the surname's
+          (long labels, some languages): every label stays whole. */}
+      <Group justify="space-between" gap="xs" wrap="wrap" className="name-generator-options">
         <Switch
+          classNames={{ label: 'name-generator-surname' }}
           label={t('nameGenerator.withSurname')}
           checked={choices.full}
           onChange={(event) => update({ full: event.currentTarget.checked })}
@@ -168,11 +188,24 @@ export function NameGeneratorPanel({ roomId, mode, phone, onPick }: NameGenerato
       <VisuallyHidden role="status" aria-live="polite">
         {copied ? t('nameGenerator.copied') : ''}
       </VisuallyHidden>
+      {copyFailed && (
+        <Text size="xs" c="danger" role="alert">
+          {t('nameGenerator.copyFailed')}
+        </Text>
+      )}
       <Group justify="space-between" gap="xs" wrap="nowrap">
-        <Text size="xs" c="dimmed">
+        <Text size="xs" c="dimmed" className="name-generator-hint">
           {hint}
         </Text>
-        <Button variant="default" size={phone ? 'sm' : 'compact-sm'} disabled={loading} onClick={() => void names.refetch()}>
+        {/* Never shrinks: the hint wraps instead, so the label stays whole. */}
+        <Button
+          variant="default"
+          size={phone ? 'sm' : 'compact-sm'}
+          className="name-generator-more"
+          leftSection={<ArrowsClockwiseIcon size={14} aria-hidden="true" />}
+          disabled={loading}
+          onClick={() => void names.refetch()}
+        >
           {t('nameGenerator.more')}
         </Button>
       </Group>

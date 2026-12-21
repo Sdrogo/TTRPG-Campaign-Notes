@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from app.api.access import require_membership
 from app.api.errors import translated_error
-from app.auth.dependencies import CurrentUserDep
+from app.auth.dependencies import CurrentUserDep, TokenUserDep
 from app.db.session import SessionDep
 from app.domain.name_generator import Gender, NameGeneratorError, Throttle, generate
 from app.i18n.dependencies import LocaleDep
@@ -34,6 +34,7 @@ class GeneratedNamesResponse(BaseModel):
 async def generate_names(
     room_id: uuid.UUID,
     current_user: CurrentUserDep,
+    caller: TokenUserDep,
     session: SessionDep,
     locale: LocaleDep,
     culture: Annotated[str, Query(max_length=MAX_CULTURE_LENGTH)],
@@ -46,11 +47,12 @@ async def generate_names(
     else. `gender` is `any`, `female` or `male`; `full` adds the surname;
     `latin` asks for Latin letters where a culture has both scripts and is
     ignored elsewhere. 422 for an unknown culture or gender, 429 past 60
-    batches a minute per user."""
+    batches a minute per user. In "View as" the route runs as the viewed
+    member, but the batches count against the Master who sends them."""
     requester_id = uuid.UUID(current_user.id)
     await require_membership(session, room_id, requester_id, locale)
     try:
-        throttle.check(requester_id)
+        throttle.check(uuid.UUID(caller.id))
     except NameGeneratorError as exc:
         raise translated_error(status.HTTP_429_TOO_MANY_REQUESTS, exc, locale) from exc
     try:

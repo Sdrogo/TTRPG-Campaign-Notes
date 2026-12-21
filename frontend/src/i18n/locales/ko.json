@@ -2715,6 +2715,7 @@
     "names": "생성된 이름",
     "copy": "{{name}} 복사",
     "copied": "복사됨",
+    "copyFailed": "이름을 복사하지 못했습니다. 브라우저에서 허용하지 않았습니다. 다시 시도하세요.",
     "hintField": "이름을 클릭해 사용",
     "hintText": "클릭해 텍스트에 삽입",
     "hintFieldTouch": "이름을 탭해 사용",

@@ -3081,3 +3081,34 @@ html body[data-scroll-locked] {
 .name-generator-title:focus {
   outline: none;
 }
+
+/* Fix round of #494: labels whole in every language. "With surname" stays on one line;
+   the script control moves under it when the row is too narrow. */
+.name-generator-surname {
+  white-space: nowrap;
+}
+
+.name-generator-options > * {
+  flex-shrink: 0;
+}
+
+/* Three long genders ("Willekeurig / Vrouwelijk / Mannelijk") fit a phone's width. */
+.name-generator-gender {
+  padding-inline: 6px;
+}
+
+.name-generator-hint {
+  flex: 1;
+  min-width: 0;
+}
+
+.name-generator-more {
+  flex-shrink: 0;
+}
+
+/* The popover never runs past the window (a short window, the editor near the
+   bottom): Floating UI flips or shifts it, and past the window's height it scrolls. */
+.name-generator-dropdown {
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+}

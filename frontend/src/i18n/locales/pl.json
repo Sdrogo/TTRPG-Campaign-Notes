@@ -2919,6 +2919,7 @@
     "names": "Wygenerowane imiona",
     "copy": "Kopiuj {{name}}",
     "copied": "Skopiowano",
+    "copyFailed": "Nie udało się skopiować imienia: przeglądarka na to nie pozwoliła. Spróbuj ponownie.",
     "hintField": "Kliknij imię, aby go użyć",
     "hintText": "Kliknij, aby wstawić je do tekstu",
     "hintFieldTouch": "Dotknij imienia, aby go użyć",

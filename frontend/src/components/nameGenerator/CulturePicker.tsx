@@ -162,6 +162,8 @@ export function CulturePicker({ value, onChange, phone }: CulturePickerProps) {
       searchValue={search}
       onSearchChange={setSearch}
       filter={filter}
+      // Typing highlights the first match, so Enter picks it with no arrow key.
+      selectFirstOptionOnChange
       nothingFoundMessage={nothingFound}
       maxDropdownHeight={280}
       // Inside the popover: a portal would read as a click outside it.

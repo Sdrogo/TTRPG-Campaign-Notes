@@ -2785,6 +2785,7 @@
     "names": "Nomes gerados",
     "copy": "Copiar {{name}}",
     "copied": "Copiado",
+    "copyFailed": "Não foi possível copiar o nome: o navegador não o permitiu. Tenta novamente.",
     "hintField": "Clica num nome para o usar",
     "hintText": "Clica para o inserir no texto",
     "hintFieldTouch": "Toca num nome para o usar",

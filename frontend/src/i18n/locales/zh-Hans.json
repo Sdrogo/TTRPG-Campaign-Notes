@@ -2715,6 +2715,7 @@
     "names": "生成的名字",
     "copy": "复制 {{name}}",
     "copied": "已复制",
+    "copyFailed": "无法复制该名字：浏览器不允许。请重试。",
     "hintField": "点击名字即可使用",
     "hintText": "点击即可插入文本",
     "hintFieldTouch": "轻触名字即可使用",
