@@ -957,7 +957,9 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   curve, arrowheads follow it, labels ride it (dragging one finds the
   nearest point of the curve), and the click area follows the curve.
   **Adjustable arc** (spec 67): the selected arrow shows a round handle
-  (14 px, 20 px in a 44 px touch area on a touch screen) on its curve, at
+  (14 px, 20 px in a 44 px touch area on a touch screen; the pressable
+  areas of the handle and of the line keep their size on screen whatever
+  the zoom) on its curve, at
   the middle or just past a label or the Master-only mark sitting there;
   dragging it bends the curve through the pointer (either side, 0 is
   straight), double-click or the card's "Reimposta arco" gives the
@@ -980,10 +982,11 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   radius, shadow; not a `Modal`, the board behind stays usable), under the
   middle of the arrow when there is room, else above, else beside it
   (`lib/relationCard.ts`), dragged by its header and never out of the
-  board. Every choice is in view and applies at once, with no Save: the
+  board. Taller than the board it scrolls, and grows by the scrollbar's
+  width so nothing is cut. Every choice is in view and applies at once, with no Save: the
   two ends, direction (`SegmentedControl`), label (two fields "Etichetta
   verso <card>" when two-way), color (6 swatches + "Altri"; 22 px discs, on touch 32 px discs in 44 px
-  targets, six to a row; the legend's
+  targets, six to a row, "Altri" / "Meno" 44 px wide too; the legend's
   meaning under them), "Tratto" and "Punta" as rows of three 38 px buttons
   with a drawn sample (44 px on touch; one "Punta verso <card>" row per
   arrowhead, none for a plain line), the Master-only `Switch` (Master

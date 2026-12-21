@@ -514,8 +514,39 @@ describe('MapArrow', () => {
         renderArrow(noLabel, true, vi.fn(), vi.fn(), { selected: true });
         expect(handle().style.width).toBe('44px');
         expect((handle().firstElementChild as HTMLElement).style.width).toBe('20px');
+        expect(screen.getByTestId('path-arrow-1')).toHaveAttribute('data-interaction-width', '32');
       } finally {
         window.matchMedia = original;
+      }
+    });
+
+    it('keeps the touch areas of the handle and of the line at their size on screen whatever the zoom', () => {
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        ...original(query),
+        matches: query === '(pointer: coarse)',
+      })) as typeof original;
+      flow.zoom = 0.5;
+      try {
+        renderArrow(noLabel, true, vi.fn(), vi.fn(), { selected: true });
+        // 44 px on screen is 88 board units at half the zoom; the dot is drawn in board units.
+        expect([handle().style.width, handle().style.height]).toEqual(['88px', '88px']);
+        expect((handle().firstElementChild as HTMLElement).style.width).toBe('20px');
+        expect(screen.getByTestId('path-arrow-1')).toHaveAttribute('data-interaction-width', '64');
+      } finally {
+        window.matchMedia = original;
+        flow.zoom = 1;
+      }
+    });
+
+    it('keeps the pointer areas at their size on screen with a mouse too', () => {
+      flow.zoom = 2;
+      try {
+        renderArrow(noLabel, true, vi.fn(), vi.fn(), { selected: true });
+        expect(handle().style.width).toBe('14px');
+        expect(screen.getByTestId('path-arrow-1')).toHaveAttribute('data-interaction-width', '8');
+      } finally {
+        flow.zoom = 1;
       }
     });
 

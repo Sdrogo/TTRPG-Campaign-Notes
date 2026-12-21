@@ -239,6 +239,8 @@ describe('RelationCard (ticket #499)', () => {
     const size = { width: 292, height: 300 };
     const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => size.width);
     const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => size.height);
+    // No scrollbar: the inside is the card less its two 1 px borders.
+    const inner = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => size.width - 2);
     try {
       const { card, user } = renderCard({
         locate: () => ({ ...place, middle: { x: 500, y: 350 }, points: [{ x: 500, y: 350 }] }),
@@ -254,7 +256,39 @@ describe('RelationCard (ticket #499)', () => {
     } finally {
       width.mockRestore();
       height.mockRestore();
+      inner.mockRestore();
     }
+  });
+
+  it('grows by the width of its scrollbar, so nothing is cut when it scrolls', async () => {
+    const bar = { width: 0 };
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => 292);
+    const inner = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => 290 - bar.width);
+    try {
+      const { card, user } = renderCard();
+      expect(card.style.width).toContain('18.25rem');
+      // Taller than the board: a 15 px scrollbar shows.
+      bar.width = 15;
+      await user.click(screen.getByRole('button', { name: 'Altri' }));
+      expect(card.style.width).toContain(`${(292 + 15) / 16}rem`);
+      bar.width = 0;
+      await user.click(screen.getByRole('button', { name: 'Meno' }));
+      expect(card.style.width).toContain('18.25rem');
+    } finally {
+      width.mockRestore();
+      inner.mockRestore();
+    }
+  });
+
+  it('does not select the page text while it is dragged by its header', () => {
+    renderCard();
+    const header = screen.getByTestId('relation-card-header');
+    expect(header.style.userSelect).toBe('none');
+    // `fireEvent` answers false when the default was prevented.
+    expect(fireEvent.pointerDown(header, { button: 0, pointerId: 1, clientX: 510, clientY: 240 })).toBe(false);
+    fireEvent.pointerUp(header, { pointerId: 1 });
+    // A press on the close button is the button's own.
+    expect(fireEvent.pointerDown(screen.getByRole('button', { name: 'Chiudi' }), { button: 0, pointerId: 1 })).toBe(true);
   });
 
   it('is wider with controls 44 px high on a touch screen (AC16)', () => {
@@ -275,7 +309,13 @@ describe('RelationCard (ticket #499)', () => {
       expect(sizes()).toEqual(Array.from({ length: 6 }, () => ['44px', '44px', '32px']));
       fireEvent.click(screen.getByRole('button', { name: 'Altri' }));
       expect(sizes()).toEqual(Array.from({ length: 17 }, () => ['44px', '44px', '32px']));
-      expect(screen.getByRole('button', { name: 'Meno' }).style.minHeight).toContain('2.75rem');
+      const less = screen.getByRole('button', { name: 'Meno' });
+      expect([less.style.minHeight, less.style.minWidth]).toEqual([
+        'calc(2.75rem * var(--mantine-scale))',
+        'calc(2.75rem * var(--mantine-scale))',
+      ]);
+      fireEvent.click(less);
+      expect(screen.getByRole('button', { name: 'Altri' }).style.minWidth).toBe('calc(2.75rem * var(--mantine-scale))');
       expect(screen.getByRole('textbox', { name: 'Etichetta verso Padre Anselmo' }).style.minHeight).toBe('44px');
       expect(screen.getByRole('button', { name: 'Elimina la relazione' }).style.minHeight).toContain('2.75rem');
     } finally {
@@ -287,6 +327,7 @@ describe('RelationCard (ticket #499)', () => {
     const { card } = renderCard();
     expect(card.style.width).toContain('18.25rem');
     expect(within(group('Tratto')).getAllByRole('button')[0].style.height).toBe('38px');
+    expect(screen.getByRole('button', { name: 'Altri' }).style.minWidth).toBe('');
     const red = screen.getByRole('radio', { name: 'Rosso' });
     expect([red.style.width, red.style.height, (red.firstElementChild as HTMLElement).style.width]).toEqual([
       '22px',

@@ -36,11 +36,14 @@ export const flow = {
   measured: {} as Record<string, { width?: number; height?: number }>,
   /** Whether an arrow is being drawn (`useConnection`). */
   connecting: false,
+  /** The zoom of the view (`useViewportStore`'s `transform[2]`). */
+  zoom: 1,
   reset() {
     this.props = { nodes: [], edges: [] };
     this.internal = {};
     this.measured = {};
     this.connecting = false;
+    this.zoom = 1;
   },
 };
 
@@ -96,9 +99,24 @@ export const xyflowMock = {
       resize
     </button>
   ),
-  BaseEdge: ({ id, path, style }: { id: string; path: string; style: { strokeDasharray?: string } }) => (
+  BaseEdge: ({
+    id,
+    path,
+    style,
+    interactionWidth,
+  }: {
+    id: string;
+    path: string;
+    style: { strokeDasharray?: string };
+    interactionWidth?: number;
+  }) => (
     <svg>
-      <path data-testid={`path-${id}`} d={path} strokeDasharray={style.strokeDasharray} />
+      <path
+        data-testid={`path-${id}`}
+        d={path}
+        strokeDasharray={style.strokeDasharray}
+        data-interaction-width={interactionWidth}
+      />
     </svg>
   ),
   EdgeLabelRenderer: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -108,6 +126,8 @@ export const xyflowMock = {
       : { internals: { positionAbsolute: { x: 0, y: 0 } }, measured: { width: 100, height: 50 } },
   useConnection: (select: (connection: { inProgress: boolean }) => unknown) =>
     select({ inProgress: flow.connecting }),
+  useViewportStore: (select: (state: { transform: [number, number, number] }) => unknown) =>
+    select({ transform: [0, 0, flow.zoom] }),
   useReactFlow: () => ({
     screenToFlowPosition: (point: { x: number; y: number }) => point,
     flowToScreenPosition: (point: { x: number; y: number }) => point,

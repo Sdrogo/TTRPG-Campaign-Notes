@@ -38,6 +38,9 @@ export interface LabelEdit {
   text: string;
 }
 
+/** The card's border, in px. */
+const CARD_BORDER = 1;
+
 export interface RelationCardProps {
   arrow: MapArrow;
   /** The names of the two ends, so labels and arrowheads say which way they read. */
@@ -109,6 +112,7 @@ export function RelationCard({
   const [board, setBoard] = useState({ width: 0, height: 0 });
   // The pointer's offset inside the card while its header drags it.
   const grab = useRef<Point | null>(null);
+  const [scrollbar, setScrollbar] = useState(0);
   const [expanded, setExpanded] = useState(MAP_COLORS.indexOf(arrow.color) >= MAP_COLORS_VISIBLE);
   const [label, typeLabel] = useLabelText(arrow.label);
   const [reverseLabel, typeReverseLabel] = useLabelText(arrow.reverseLabel);
@@ -126,6 +130,10 @@ export function RelationCard({
       setPosition(placeRelationCard(card, place));
       return;
     }
+    // A scrollbar (the card is taller than the board) takes its width from
+    // the content: the card grows by it, so nothing is cut on the right.
+    const bar = Math.max(0, card.width - paper.current!.clientWidth - 2 * CARD_BORDER);
+    if (bar !== scrollbar) setScrollbar(bar);
     const inside = keepInside(position, card, board);
     if (inside.x !== position.x || inside.y !== position.y) setPosition(inside);
   });
@@ -224,7 +232,7 @@ export function RelationCard({
       shadow="md"
       radius="md"
       p="sm"
-      w={touch ? 324 : 292}
+      w={(touch ? 324 : 292) + scrollbar}
       style={{
         position: 'absolute',
         left: position?.x ?? 0,
@@ -234,7 +242,7 @@ export function RelationCard({
         maxHeight: 'calc(100% - 16px)',
         overflowY: 'auto',
         background: 'var(--bg-raised)',
-        border: '1px solid var(--mantine-color-dark-4)',
+        border: `${CARD_BORDER}px solid var(--mantine-color-dark-4)`,
         zIndex: 6,
       }}
     >
@@ -243,9 +251,11 @@ export function RelationCard({
           gap={8}
           wrap="nowrap"
           data-testid="relation-card-header"
-          style={{ cursor: 'grab', touchAction: 'none' }}
+          style={{ cursor: 'grab', touchAction: 'none', userSelect: 'none' }}
           onPointerDown={(event: React.PointerEvent<HTMLDivElement>) => {
             if (event.button !== 0 || (event.target as Element).closest('button')) return;
+            // A drag of the card must not select the page's text on its way.
+            event.preventDefault();
             event.currentTarget.setPointerCapture?.(event.pointerId);
             grab.current = { x: event.clientX - position!.x, y: event.clientY - position!.y };
           }}
@@ -324,7 +334,14 @@ export function RelationCard({
                 />
               </UnstyledButton>
             ))}
-            <Anchor component="button" type="button" size="xs" mih={control} onClick={() => setExpanded((e) => !e)}>
+            <Anchor
+              component="button"
+              type="button"
+              size="xs"
+              mih={control}
+              miw={control}
+              onClick={() => setExpanded((e) => !e)}
+            >
               {expanded ? t('maps.arrow.colorsLess') : t('maps.arrow.colorsMore')}
             </Anchor>
           </Group>
