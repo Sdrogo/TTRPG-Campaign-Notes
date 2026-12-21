@@ -1,5 +1,7 @@
 import i18n, { currentLanguage } from '../../i18n';
 import { DEMO_ROOM_ID } from './demoMode';
+import { DEMO_NAMES } from './demoNames';
+import { nameCulture } from '../nameCultures';
 import { MASTER_ID, demoData, type DemoBookmark, type DemoComment, type DemoData, type DemoDocument, type Visibility } from './demoData';
 
 // The Demo's backend (spec 45_2): answers `apiClient`'s requests in the
@@ -416,14 +418,41 @@ function viewerPoll(viewer: Viewer, poll: Record<string, unknown>, options: Demo
   return { ...poll, my_option_ids: options.filter((option) => option.voters.includes(viewer.id)).map((option) => option.id) };
 }
 
+/** A Player's own rows of a list the Master reads whole, marked as theirs. */
+function ownRows<T extends { user_id: string }>(viewer: Viewer, rows: T[]): (T & { mine: boolean })[] {
+  return rows.filter((row) => row.user_id === viewer.id).map((row) => ({ ...row, mine: true }));
+}
+
+/**
+ * The sample Questions step as the viewer reads it (ticket #476): the Master
+ * every answer; a Player only their own, since the answers aren't revealed
+ * (spec 47 Decision 10), and "Create my Document" until they have one.
+ */
+function viewerQuestions(viewer: Viewer, questions: DemoData['sessionZero']['questions']) {
+  if (viewer.isMaster) return questions;
+  const answers = ownRows(viewer, questions.answers);
+  const documents = ownRows(viewer, questions.documents);
+  return { ...questions, answers, documents, can_create: answers.length > 0 && documents.length === 0, creatable: 0 };
+}
+
+/** The sample DDI step as the viewer reads it: a Player gets only their own acceptance (spec 47 Decision 8). */
+function viewerDdi(viewer: Viewer, ddi: DemoData['sessionZero']['ddi']) {
+  if (viewer.isMaster) return ddi;
+  const acceptances = ownRows(viewer, ddi.acceptances);
+  return { ...ddi, acceptances, can_accept: acceptances.length === 0 };
+}
+
 /** `GET .../session-zero`: the sample Session 0, already played; every write is refused. */
 function sessionZero(viewer: Viewer) {
   const sample = viewer.data.sessionZero;
-  const modules = sample.modules.map((module) =>
-    module.polls
-      ? { ...module, polls: (module.polls as Record<string, unknown>[]).map((poll) => viewerPoll(viewer, poll, sample.poll.options)) }
-      : module,
-  );
+  const modules = sample.modules.map((module) => {
+    if (module.polls) {
+      return { ...module, polls: (module.polls as Record<string, unknown>[]).map((poll) => viewerPoll(viewer, poll, sample.poll.options)) };
+    }
+    if (module.questions) return { ...module, questions: viewerQuestions(viewer, sample.questions) };
+    if (module.ddi) return { ...module, ddi: viewerDdi(viewer, sample.ddi) };
+    return module;
+  });
   return {
     started: true,
     revision: 1,
@@ -513,6 +542,29 @@ function spotlightPlayers(data: DemoData, sees: (player: Viewer) => boolean) {
 }
 
 type Answer = { status: number; body: unknown };
+
+/**
+ * `GET .../name-generator` (ticket #494, AC10): six names from the fixed sample, picked
+ * at random so "More names" gives a new batch; an unknown culture or gender is the
+ * API's 422. Nothing reaches the backend.
+ */
+function generatedNames(params: URLSearchParams): Answer {
+  const culture = nameCulture(params.get('culture') ?? '');
+  const gender = params.get('gender') ?? 'any';
+  if (!culture || !['any', 'female', 'male'].includes(gender)) return { status: 422, body: { detail: 'Unprocessable' } };
+  const entry = DEMO_NAMES[culture.id];
+  const sample = params.get('latin') === 'false' && entry.original ? entry.original : entry.names;
+  const full = params.get('full') !== 'false';
+  const female = full ? sample.fullFemale : sample.female;
+  const male = full ? sample.fullMale : sample.male;
+  const pool = [...new Set(gender === 'female' ? female : gender === 'male' ? male : [...female, ...male])];
+  const names = pool
+    .map((name) => ({ name, order: Math.random() }))
+    .sort((a, b) => a.order - b.order)
+    .slice(0, 6)
+    .map(({ name }) => name);
+  return { status: 200, body: { names } };
+}
 
 const NOT_FOUND: Answer = { status: 404, body: { detail: 'Not found' } };
 
@@ -613,6 +665,8 @@ function answer(path: string, viewer: Viewer): Answer {
       return rest.length === 1 ? ok(data.clockRules) : NOT_FOUND;
     case 'clock-groups':
       return rest.length === 1 ? ok(data.clockGroups) : NOT_FOUND;
+    case 'name-generator':
+      return rest.length === 1 ? generatedNames(url.searchParams) : NOT_FOUND;
     case 'map-legend-presets':
       // The sample Room has no presets (spec 68).
       return rest.length === 1 ? ok([]) : NOT_FOUND;

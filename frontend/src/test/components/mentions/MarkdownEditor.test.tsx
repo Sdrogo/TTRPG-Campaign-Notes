@@ -1,11 +1,17 @@
 import { useState } from 'react';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { apiFetch } from '../../../lib/apiClient';
 import { DocumentMentionsContext, type DocumentMentionsValue } from '../../../hooks/useDocumentMentions';
 import { renderWithProviders } from '../../utils';
 import { MarkdownEditor } from '../../../components/mentions/MarkdownEditor';
 import type { Document } from '../../../types/document';
+
+vi.mock('../../../lib/apiClient', async (original) => ({
+  ...(await original<typeof import('../../../lib/apiClient')>()),
+  apiFetch: vi.fn(),
+}));
 
 const CANCELLO = '11111111-1111-4111-8111-111111111111';
 const cancello = `#[Il Cancello](doc:${CANCELLO})`;
@@ -39,12 +45,21 @@ const mentions: DocumentMentionsValue = {
   },
 };
 
-function Harness({ initial, onValue }: { initial: string; onValue: (value: string) => void }) {
+function Harness({
+  initial,
+  onValue,
+  roomId,
+}: {
+  initial: string;
+  onValue: (value: string) => void;
+  roomId?: string;
+}) {
   const [value, setValue] = useState(initial);
   return (
     <DocumentMentionsContext value={mentions}>
       <MarkdownEditor
         label="Descrizione"
+        nameGeneratorRoomId={roomId}
         value={value}
         onChange={(next) => {
           setValue(next);
@@ -55,15 +70,51 @@ function Harness({ initial, onValue }: { initial: string; onValue: (value: strin
   );
 }
 
-function render(initial = '') {
+function render(initial = '', roomId?: string) {
   const values: string[] = [];
-  const result = renderWithProviders(<Harness initial={initial} onValue={(value) => values.push(value)} />);
+  const result = renderWithProviders(
+    <Harness initial={initial} roomId={roomId} onValue={(value) => values.push(value)} />,
+  );
   return { ...result, values, user: userEvent.setup() };
 }
 
 const field = () => screen.getByRole('combobox', { name: 'Descrizione' });
 
 describe('MarkdownEditor', () => {
+  // Ticket #494: the name generator is the toolbar's last icon, only for a description.
+  it('has no name generator unless a Room is given', () => {
+    render('testo');
+    expect(screen.queryByRole('button', { name: 'Genera un nome' })).not.toBeInTheDocument();
+  });
+
+  // AC2: a generated name goes in at the cursor, the rest untouched, the cursor after it.
+  it('inserts a generated name at the cursor', async () => {
+    vi.mocked(apiFetch).mockResolvedValue({ names: ['Giulia Rossi', 'Marta Bianchi'] });
+    const { user, values } = render(`Vai al ${cancello} con  stasera`, 'room-1');
+    const textarea = field() as HTMLTextAreaElement;
+    // What the textarea shows: `Vai al #Il Cancello con  stasera`; the cursor after "con ".
+    textarea.focus();
+    textarea.setSelectionRange(24, 24);
+    const toolbar = screen.getByRole('toolbar', { name: 'Formattazione' });
+    const dice = within(toolbar).getByRole('button', { name: 'Genera un nome' });
+
+    await user.click(dice);
+    await user.click(await screen.findByRole('button', { name: 'Marta Bianchi' }));
+
+    expect(values.at(-1)).toBe(`Vai al ${cancello} con Marta Bianchi stasera`);
+    expect(vi.mocked(apiFetch)).toHaveBeenCalledWith(expect.stringMatching(/^\/rooms\/room-1\/name-generator\?/));
+    await waitFor(() => expect(textarea.value).toBe('Vai al #Il Cancello con Marta Bianchi stasera'));
+    await waitFor(() => expect(textarea.selectionStart).toBe(37));
+    expect(textarea).toHaveFocus();
+  });
+
+  it('hides the generator with the toolbar while previewing', async () => {
+    const { user } = render('testo', 'room-1');
+    expect(screen.getByRole('button', { name: 'Genera un nome' })).toBeInTheDocument();
+    await user.click(screen.getByText('Anteprima'));
+    expect(screen.queryByRole('button', { name: 'Genera un nome' })).not.toBeInTheDocument();
+  });
+
   it('wraps the selection in bold and keeps a mention token inside it', async () => {
     const { user, values } = render(`Vai al ${cancello} ora`);
     const textarea = field() as HTMLTextAreaElement;

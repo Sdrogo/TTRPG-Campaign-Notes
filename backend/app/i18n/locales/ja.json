@@ -204,6 +204,10 @@
       "alreadyRunning": "このルームでは、すでにあなたのインポートを実行中です",
       "notFound": "インポートが見つかりません"
     },
+    "nameGenerator": {
+      "throttled": "短時間に多くの名前をリクエストしました。数秒後にもう一度お試しください。",
+      "unknownCulture": "名前ジェネレーターで不明な国籍です"
+    },
     "imageSearch": {
       "emptyQuery": "検索する言葉を入力してください",
       "throttled": "検索が多すぎます。1分ほど待ってからもう一度お試しください",

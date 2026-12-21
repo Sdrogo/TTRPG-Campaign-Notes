@@ -84,25 +84,46 @@ describe('DocumentCardNode', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/rooms/room-1/documents/doc-1');
   });
 
-  it('stays on the page on a plain click on the name while a split pane follows the selection, but Ctrl-click still opens', async () => {
+  it('makes the name plain text, draggable and without a tooltip while a split pane follows the selection', async () => {
+    const onSelect = vi.fn();
     renderWithProviders(
       <>
         <DocumentCardNode
           {...nodeProps<ComponentProps<typeof DocumentCardNode>>('card-1', {
             card: documentCard,
             roomId: 'room-1',
-            editable: false,
+            editable: true,
             onEdit: vi.fn(),
-            onSelect: vi.fn(),
+            onSelect,
           })}
         />
         <Where />
       </>,
     );
-    const link = screen.getByRole('link', { name: 'Hoshino Mirai' });
-    await userEvent.setup().click(link);
+    // The card's own click (MapBoard onNodeClick) opens the split pane: the name adds nothing.
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    const name = screen.getByText('Hoshino Mirai');
+    expect(name.closest('.nodrag')).toBeNull();
+    const user = userEvent.setup();
+    await user.hover(name);
+    await user.click(name);
+    fireEvent.click(name, { ctrlKey: true });
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    expect(screen.queryByText('Apri in anteprima')).not.toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent('/');
     expect(screen.getByTestId('where')).not.toHaveTextContent('/rooms/room-1/documents/doc-1');
-    expect(fireEvent.click(link, { ctrlKey: true })).toBe(true);
+  });
+
+  it('keeps the name and caption clear of the grip and the pencil while editing, and full width otherwise', () => {
+    const { unmount } = renderWithProviders(
+      <DocumentCardNode {...nodeProps<ComponentProps<typeof DocumentCardNode>>('card-1', { card: documentCard, roomId: 'room-1', editable: true, onEdit: vi.fn(), onSelect: vi.fn() })} />,
+    );
+    expect(screen.getByText('Hoshino Mirai').parentElement).toHaveStyle({ paddingLeft: '28px', paddingRight: '28px' });
+    unmount();
+    renderWithProviders(
+      <DocumentCardNode {...nodeProps<ComponentProps<typeof DocumentCardNode>>('card-1', { card: documentCard, roomId: 'room-1', editable: false, onEdit: vi.fn(), onSelect: vi.fn() })} />,
+    );
+    expect(screen.getByText('Hoshino Mirai').parentElement).toHaveStyle({ paddingLeft: '8px', paddingRight: '8px' });
   });
 
   it('shows the name linking to the Document and the subtitle as caption', () => {

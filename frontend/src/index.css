@@ -1993,6 +1993,10 @@ html body[data-scroll-locked] {
   grid-area: 1 / 1;
   position: relative;
   min-width: 0;
+  min-height: 52px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   padding: 12px 14px 12px 20px;
   border: 1px solid var(--border-default);
   border-radius: var(--mantine-radius-md);
@@ -2042,7 +2046,7 @@ html body[data-scroll-locked] {
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
-/* The description folds away as the card turns, so the back is only as tall as its title. */
+/* Ticket #476 v2: the description stays on both faces, so the results keep each choice's details. */
 .sz-poll-description {
   display: grid;
   grid-template-rows: 1fr;
@@ -2053,9 +2057,6 @@ html body[data-scroll-locked] {
 }
 .sz-poll-card[data-flipped] .sz-poll-card-inner {
   transform: rotateY(180deg);
-}
-.sz-poll-card[data-flipped] .sz-poll-description {
-  grid-template-rows: 0fr;
 }
 .sz-poll-card[data-flipped] .sz-poll-front,
 .sz-poll-card:not([data-flipped]) .sz-poll-back {
@@ -2731,4 +2732,383 @@ html body[data-scroll-locked] {
 .spotlight-group-name {
   color: var(--accent-spotlight);
   font-weight: 600;
+}
+
+/* Ticket #476: the frame the Questions, DDI and Poll steps share (design 01). */
+.sz-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+}
+.sz-settings {
+  background: var(--bg-raised);
+}
+.sz-setting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+  padding-block: 10px;
+}
+.sz-setting-row + .sz-setting-row {
+  border-top: 1px solid var(--border-default);
+}
+.sz-step-empty {
+  border: 1px dashed var(--border-default);
+  background: transparent;
+}
+
+/* The table strip: avatars ringed by their state, "N su M", a meter, "Details". */
+.sz-strip {
+  container-type: inline-size;
+  border: 1px solid var(--border-default);
+  border-radius: var(--mantine-radius-md);
+  background: var(--bg-surface);
+}
+.sz-strip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 12px;
+}
+.sz-strip.sz-strip-empty {
+  padding: 8px 12px;
+  color: var(--text-muted);
+}
+.sz-strip-meter {
+  flex: 0 1 220px;
+  min-width: 80px;
+}
+.sz-strip-toggle {
+  margin-left: auto;
+}
+/* The rule is about the column the strip sits in (a Section's), not the screen. */
+@container (max-width: 480px) {
+  .sz-strip-meter {
+    display: none;
+  }
+}
+.sz-strip-details {
+  border-top: 1px solid var(--border-default);
+}
+.sz-strip-detail {
+  padding: 8px 12px;
+}
+.sz-strip-detail + .sz-strip-detail {
+  border-top: 1px solid var(--border-default);
+}
+.sz-strip-avatar {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--border-default);
+}
+.sz-strip-avatar[data-state='done'] {
+  box-shadow: 0 0 0 2px var(--state-success);
+}
+.sz-strip-avatar[data-state='partial'] {
+  box-shadow: none;
+  outline: 2px dashed var(--state-success);
+}
+.sz-strip-avatar[data-state='again'] {
+  box-shadow: 0 0 0 2px var(--state-warning);
+}
+.sz-strip-avatar[data-state='pending'] {
+  opacity: 0.5;
+}
+.sz-strip-mark {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  color: var(--bg-base);
+  background: var(--state-success);
+}
+.sz-strip-avatar[data-state='again'] .sz-strip-mark {
+  background: var(--state-warning);
+}
+
+/* The box with the viewer's last action; green once done. */
+.sz-step-finish {
+  background: var(--bg-raised);
+}
+.sz-step-finish[data-done] {
+  border-color: color-mix(in srgb, var(--state-success) 55%, var(--border-default));
+  background: color-mix(in srgb, var(--state-success) 10%, var(--bg-raised));
+}
+.sz-finish-status {
+  margin-top: 4px;
+}
+.sz-save-state {
+  color: var(--text-muted);
+}
+.sz-save-state[data-saved] {
+  color: var(--state-success);
+}
+
+/* Questions. */
+.sz-readers {
+  padding: 2px 8px;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--bg-raised);
+  color: var(--text-muted);
+}
+.sz-question-line {
+  padding-block: 8px;
+}
+.sz-question-line + .sz-question-line {
+  border-top: 1px solid var(--border-default);
+}
+.sz-q-number {
+  margin-right: 8px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+}
+.sz-q-where,
+.sz-q-hint {
+  display: block;
+}
+.sz-private-toggle {
+  align-self: flex-start;
+}
+
+/* Polls. */
+.sz-poll-rules {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sz-poll-actions {
+  padding-top: var(--mantine-spacing-xs);
+  border-top: 1px solid var(--border-default);
+}
+.sz-ddi-document {
+  max-width: 48rem;
+}
+
+/* Editors: one folded row per question or poll, the open one in the accent. */
+.sz-editor-row[data-open] {
+  border-color: var(--accent-primary);
+}
+.sz-editor-toggle {
+  flex: 1;
+  min-width: 0;
+  padding-block: 6px;
+  border-radius: var(--mantine-radius-sm);
+}
+.sz-editor-rules .sz-editor-toggle {
+  display: block;
+  width: 100%;
+}
+/* A folded row keeps at least half its width for the text; a long summary
+   ("Nuovo Documento · Luogo") is cut first (QA #482). */
+.sz-editor-row-text {
+  flex: 1 1 auto;
+  min-width: 50%;
+}
+.sz-editor-row-summary {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.sz-editor-row-summary .mantine-Badge-root {
+  max-width: 100%;
+}
+
+/* A phone: no sideways scroll, the last action in a bar at the bottom (variant A). */
+@media (max-width: 48em) {
+  .sz-hide-phone {
+    display: none;
+  }
+  .sz-setting-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sz-step-finish {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    box-shadow: 0 -6px 16px color-mix(in srgb, var(--bg-base) 80%, transparent);
+  }
+  .sz-step-finish:has(.sz-finish-action) .sz-finish-text {
+    display: none;
+  }
+  .sz-step-finish:has(.sz-finish-action) .sz-finish-status {
+    margin-top: 0;
+  }
+}
+/* AC9: on a touch screen every control of a step, its Settings and its
+   editors is at least 44px to tap (QA #482). Scoped to the steps and their
+   editors: the Session 0 header and step bar keep their size. The number
+   inputs drop their steppers there (PollModule `hideControls`): the keyboard
+   does the job. */
+@media (pointer: coarse) {
+  .sz-step .mantine-Button-root,
+  .sz-editor-modal .mantine-Button-root,
+  .sz-editor-toggle {
+    min-height: 44px;
+  }
+  :is(.sz-step, .sz-editor-modal) .mantine-Input-wrapper {
+    --input-height-xs: 44px;
+    --input-height-sm: 44px;
+    --input-height-md: 44px;
+  }
+  /* A clearable Select's 44px "x" is set on the element by useTouchClearable
+     (Mantine writes its size inline, out of a stylesheet's reach). */
+  /* A switch: its whole row, label included, takes the tap (the input covers the root). */
+  :is(.sz-step, .sz-editor-modal) .mantine-Switch-body {
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+  }
+  :is(.sz-step, .sz-editor-modal) .mantine-ActionIcon-root:not(.mantine-Input-section *):not(.compact-touch-target) {
+    --ai-size-xs: 44px;
+    --ai-size-sm: 44px;
+    --ai-size-md: 44px;
+  }
+  .sz-editor-modal .mantine-Modal-close {
+    --cb-size: 44px;
+  }
+}
+
+/* Ticket #494: the name generator (design v1). A popover on --bg-raised, six
+   rows of 36px (48px on a phone, in the bottom sheet), hover tinted with the
+   dark-5 hover colour and the name in the accent; the copy button shows on
+   hover or focus, always on a phone or a touch screen. */
+.name-generator-dropdown {
+  background: var(--bg-raised);
+}
+
+.name-generator-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.name-generator-row {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.name-generator[data-phone] .name-generator-row {
+  height: 48px;
+}
+
+/* A skeleton row keeps the height of a name row: no jump when names arrive. */
+.name-generator-row[data-skeleton] {
+  height: 28px;
+  margin: 4px 0;
+}
+
+.name-generator[data-phone] .name-generator-row[data-skeleton] {
+  height: 40px;
+}
+
+.name-generator-name {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--mantine-spacing-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+.name-generator-row:hover,
+.name-generator-row:focus-within {
+  background: var(--mantine-color-dark-5);
+}
+
+.name-generator-row:hover .name-generator-name,
+.name-generator-name:focus-visible {
+  color: var(--accent-primary);
+}
+
+.name-generator-copy {
+  opacity: 0;
+}
+
+.name-generator-row:hover .name-generator-copy,
+.name-generator-row:focus-within .name-generator-copy,
+.name-generator[data-phone] .name-generator-copy {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .name-generator-copy {
+    opacity: 1;
+  }
+}
+
+/* The 1px line before the dice in the description's toolbar. */
+.markdown-toolbar-separator {
+  align-self: stretch;
+  border-color: var(--border-default);
+}
+
+/* The phone's full-screen nationality list. */
+.name-generator-search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.name-generator-culture {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--mantine-spacing-xs);
+  color: var(--text-primary);
+}
+
+.name-generator-culture > span:first-child {
+  flex: 1;
+}
+
+.name-generator-title:focus {
+  outline: none;
+}
+
+/* Fix round of #494: labels whole in every language. "With surname" stays on one line;
+   the script control moves under it when the row is too narrow. */
+.name-generator-surname {
+  white-space: nowrap;
+}
+
+.name-generator-options > * {
+  flex-shrink: 0;
+}
+
+/* Three long genders ("Willekeurig / Vrouwelijk / Mannelijk") fit a phone's width. */
+.name-generator-gender {
+  padding-inline: 6px;
+}
+
+.name-generator-hint {
+  flex: 1;
+  min-width: 0;
+}
+
+.name-generator-more {
+  flex-shrink: 0;
+}
+
+/* The popover never runs past the window (a short window, the editor near the
+   bottom): Floating UI flips or shifts it, and past the window's height it scrolls. */
+.name-generator-dropdown {
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
 }

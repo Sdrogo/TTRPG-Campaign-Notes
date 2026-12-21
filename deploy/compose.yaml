@@ -58,7 +58,7 @@ services:
   caddy:
     # Every image by tag and digest (ticket 76), so a re-pushed tag can't
     # change what runs; Dependabot proposes new digests.
-    image: caddy:2.11@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    image: caddy:2.11@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
     ports:
       - "80:80"
       - "443:443"
@@ -159,7 +159,7 @@ services:
   # why only Dozzle (its network) and the host's loopback reach it. Published on 127.0.0.1 for the Beszel agent, which runs in
   # the host's network.
   docker-proxy:
-    image: tecnativa/docker-socket-proxy:3.4@sha256:027f9fa5ee70be5836eeaa10ce889d7a83f34a8db16a7f412818b92997e0beab
+    image: tecnativa/docker-socket-proxy:3.4@sha256:0467aabfeed03217eda01a041ac7b207d764370658c6f3e1d48a08cbe2d8204d
     profiles: [monitoring]
     environment:
       CONTAINERS: "1"
@@ -202,7 +202,7 @@ services:
   # The log viewer: every container's logs, live and searchable, through
   # docker-proxy. Actions and shell are off (watch only).
   dozzle:
-    image: amir20/dozzle:v11.6.1@sha256:9acf3d1fbaa75807432d9c88a66f237b276e587cf02d6b0bcb7cfa8df569f56d
+    image: amir20/dozzle:v11.6.3@sha256:c72706ef053551396484a067536a9784a1815e80f061c7e57aecdb366932a712
     profiles: [monitoring]
     environment:
       DOZZLE_REMOTE_HOST: tcp://docker-proxy:2375|${MONITOR_NAME:-server}

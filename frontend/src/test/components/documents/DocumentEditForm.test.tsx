@@ -315,6 +315,10 @@ describe('saving', () => {
     expect(
       await screen.findByText('Connessione persa, nuovo tentativo…', {}, { timeout: 3000 }),
     ).toBeInTheDocument();
+    // Wait for the retry itself: a mutation's retry outlives the unmount, and
+    // fired later it would land in another test's `fetchMock` (CI flake).
+    // The second attempt never answers, so nothing follows it.
+    await waitFor(() => expect(calls).toBe(2), { timeout: 3000 });
   });
 
   it('cancels without saving', async () => {

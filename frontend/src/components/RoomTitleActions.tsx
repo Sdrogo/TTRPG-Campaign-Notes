@@ -8,6 +8,7 @@ import {
   EyeIcon,
   GearIcon,
   MagicWandIcon,
+  PlusIcon,
   SignOutIcon,
   UploadSimpleIcon,
   UserPlusIcon,
@@ -43,6 +44,12 @@ interface RoomTitleActionsProps {
    * offered under "View as". Absent for everyone else.
    */
   viewAsMembers?: Member[];
+  /**
+   * The page's create actions (a custom Section's "Crea Documento" and "Nuova
+   * mappa", ticket #488): filled buttons before the others on a wide screen,
+   * at the top of the menu on a phone. Pass only those the viewer may use.
+   */
+  createActions?: { key: string; label: string; onClick: () => void }[];
 }
 
 /**
@@ -53,7 +60,7 @@ interface RoomTitleActionsProps {
  * 23), generated mentions (spec 39), the setup (Administrator or Master),
  * Duplicate (the Master, spec 33) and Leave, and "All tools" at the bottom
  * (the Tools page, Decision 9). On a phone the two buttons move to the top of
- * the menu.
+ * the menu, under the page's create actions when it has some (ticket #488).
  */
 export function RoomTitleActions({
   roomId,
@@ -64,6 +71,7 @@ export function RoomTitleActions({
   currentUserId,
   onLeft,
   viewAsMembers,
+  createActions = [],
 }: RoomTitleActionsProps) {
   const { t } = useTranslation();
   const backState = useBackState();
@@ -80,6 +88,12 @@ export function RoomTitleActions({
 
   return (
     <Group gap="xs" wrap="nowrap">
+      {wide &&
+        createActions.map((action) => (
+          <Button key={action.key} leftSection={<PlusIcon size={18} />} onClick={action.onClick}>
+            {action.label}
+          </Button>
+        ))}
       {wide && viewAs.length > 0 && (
         <Menu position="bottom-end" shadow="md">
           <Menu.Target>
@@ -106,6 +120,16 @@ export function RoomTitleActions({
         aria-label={t('rooms.actions', { name: roomName })}
         footer={{ label: t('common.allTools'), to: `/rooms/${roomId}/tools`, state: backState }}
         groups={[
+          {
+            key: 'create',
+            items: createActions.map((action) => ({
+              key: action.key,
+              label: action.label,
+              icon: <PlusIcon size={18} />,
+              onClick: action.onClick,
+              hidden: wide,
+            })),
+          },
           {
             key: 'share',
             label: t('actions.groups.share'),

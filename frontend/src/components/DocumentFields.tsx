@@ -1,7 +1,9 @@
+import { useRef } from 'react';
 import { Grid, MultiSelect, Stack, TextInput } from '@mantine/core';
 import { VisibilitySelect } from './VisibilitySelect';
 import { MarkdownEditor } from './mentions/MarkdownEditor';
 import { TagCreateInline } from './TagCreateInline';
+import { NameGeneratorPopover } from './nameGenerator/NameGeneratorPopover';
 import type { DocumentFormValues } from '../types/document';
 import type { Tag } from '../types/tag';
 import { useTranslation } from 'react-i18next';
@@ -24,6 +26,12 @@ interface DocumentFieldsProps {
    *  (stacked below it) - the Document edit form uses it, the modals that
    *  share these fields are too narrow for it. */
   inlineMeta?: boolean;
+  /**
+   * Offers the name generator in the Name field and the description's toolbar (ticket
+   * #494): the "New Document" dialog and a Document's edit mode, where the member may
+   * already edit it.
+   */
+  withNameGenerator?: boolean;
 }
 
 /** The backend's limit on a subtitle (spec 28_0 S1). */
@@ -39,9 +47,22 @@ export function DocumentFields({
   onTagCreatePendingChange,
   autoFocus,
   inlineMeta = false,
+  withNameGenerator = false,
 }: DocumentFieldsProps) {
   const { t } = useTranslation();
   const set = (patch: Partial<DocumentFormValues>) => onChange({ ...values, ...patch });
+  const nameInput = useRef<HTMLInputElement>(null);
+
+  // A generated name replaces the Name field's text (design decision 2). Typed in through
+  // the browser where it can, so Ctrl+Z brings the old name back; set directly otherwise.
+  const replaceName = (name: string) => {
+    const input = nameInput.current!;
+    input.focus();
+    input.select();
+    if (!(typeof document.execCommand === 'function' && document.execCommand('insertText', false, name))) {
+      set({ name });
+    }
+  };
 
   const visibilityField = (
     <VisibilitySelect
@@ -77,12 +98,17 @@ export function DocumentFields({
   return (
     <Stack gap="sm">
       <TextInput
+        ref={nameInput}
         spellCheck
         label={t('common.name')}
         value={values.name}
         onChange={(event) => set({ name: event.currentTarget.value })}
         required
         autoFocus={autoFocus}
+        rightSectionPointerEvents="all"
+        rightSection={
+          withNameGenerator ? <NameGeneratorPopover roomId={roomId} mode="field" onPick={replaceName} /> : undefined
+        }
       />
       {/* Spec 28_0: one line under the name, like "La Idol". */}
       <TextInput
@@ -98,6 +124,7 @@ export function DocumentFields({
         description={t('documents.fields.descriptionHint')}
         value={values.description}
         onChange={(description) => set({ description })}
+        nameGeneratorRoomId={withNameGenerator ? roomId : undefined}
         minRows={3}
         autosize
       />

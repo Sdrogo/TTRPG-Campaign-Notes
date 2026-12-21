@@ -56,7 +56,9 @@ files: a problem goes in your report, and the Developer fixes it.
    when visibility is involved, Italian plus English only when strings
    change, the Demo if the ticket says so. No language or width matrix;
    screenshots for failures and the key states only.
-4. Compare the screens with the mockups in `design/<n>-<slug>/`.
+4. Compare the screens with the mockups in the private design artifact
+   linked in the `## Design handoff` (the version it names), read-only:
+   open it with the claude-artifacts tools, never change it.
 5. Stop the dev servers you started, by their process id.
 
 ## Re-check after a fix round

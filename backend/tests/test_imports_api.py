@@ -831,6 +831,7 @@ async def test_the_images_arrive_in_blocks_saved_as_they_go(
                 )
             )
         ).one()
+        assert work is not None and progress is not None
         assert len(work) == 4 and "work" not in progress
         seen.append((done, job.json()["progress"]["stored"], job.json()["status"]))
         await original(session, job_id, done, skipped)

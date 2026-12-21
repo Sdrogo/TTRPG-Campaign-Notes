@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
 import { demoFetch } from '../../lib/demo/demoBackend';
+import { DEMO_NAMES } from '../../lib/demo/demoNames';
+import { NAME_CULTURES } from '../../lib/nameCultures';
 import { GIULIA_ID, MARCO_ID, MASTER_ID, demoData } from '../../lib/demo/demoData';
 
 const uid = (n: number) => `d3e0c0de-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -74,7 +76,7 @@ describe('demoFetch', () => {
   it('answers the Session 0 as a played snapshot, manageable by the Master only', async () => {
     const master = (await get('/rooms/demo/session-zero')).body;
     expect(master).toMatchObject({ started: true, can_manage: true, timer: null, hidden_modules: 0 });
-    expect(master.modules.map((module: { kind: string }) => module.kind)).toEqual(['lines_veils', 'stars_wishes', 'poll']);
+    expect(master.modules.map((module: { kind: string }) => module.kind)).toEqual(['lines_veils', 'stars_wishes', 'questions', 'ddi', 'poll']);
     expect(master.lines_veils.map((column: { kind: string }) => column.kind)).toEqual(['must', 'veils', 'lines']);
     expect((await get('/rooms/demo/session-zero', MARCO_ID)).body.can_manage).toBe(false);
     expect((await get('/rooms/demo/session-zero/events')).status).toBe(404);
@@ -82,7 +84,7 @@ describe('demoFetch', () => {
 
   it('shows each viewer their own poll choice and the Session 0 at a glance', async () => {
     const pollOf = async (viewer: string | null) =>
-      (await get('/rooms/demo/session-zero', viewer)).body.modules[2].polls[0];
+      (await get('/rooms/demo/session-zero', viewer)).body.modules[4].polls[0];
     expect((await pollOf(MARCO_ID)).my_option_ids).toEqual([uid(752)]);
     expect((await pollOf(GIULIA_ID)).my_option_ids).toEqual([uid(751)]);
     expect((await pollOf(null)).options.find((option: { winner: boolean }) => option.winner)).toMatchObject({ count: 2 });
@@ -91,9 +93,37 @@ describe('demoFetch', () => {
     expect(overview.rounds[0].steps.map((step: { kind: string; cards: number }) => [step.kind, step.cards])).toEqual([
       ['lines_veils', 0],
       ['stars_wishes', 4],
+      ['questions', 0],
+      ['ddi', 0],
       ['poll', 0],
     ]);
-    expect(overview.rounds[0].steps[2].polls).toHaveLength(1);
+    expect(overview.rounds[0].steps[4].polls).toHaveLength(1);
+  });
+
+  // Ticket #476 AC13: a Questions and a DDI step; a Player reads only their own answers and acceptance.
+  it('answers the Questions and DDI steps as each viewer reads them', async () => {
+    const steps = async (viewer: string | null) => {
+      const modules = (await get('/rooms/demo/session-zero', viewer)).body.modules;
+      return { questions: modules[2].questions, ddi: modules[3].ddi };
+    };
+    const master = await steps(null);
+    expect(new Set(master.questions.answers.map((answer: { user_id: string }) => answer.user_id))).toEqual(new Set([GIULIA_ID, MARCO_ID]));
+    expect(master.questions.answers.some((answer: { note_private: boolean }) => answer.note_private)).toBe(true);
+    expect(master.questions).toMatchObject({ answers_revealed: false, creatable: 1 });
+    expect(master.ddi.acceptances).toEqual([expect.objectContaining({ user_id: GIULIA_ID, outdated: false })]);
+    expect((await get(`/rooms/demo/documents/${master.ddi.document_id}`)).status).toBe(200);
+
+    const marco = await steps(MARCO_ID);
+    expect(marco.questions.answers).toHaveLength(2);
+    expect(marco.questions.answers.every((answer: { user_id: string; mine: boolean }) => answer.user_id === MARCO_ID && answer.mine)).toBe(true);
+    expect(marco.questions).toMatchObject({ documents: [], can_create: true, creatable: 0 });
+    expect(marco.ddi).toMatchObject({ acceptances: [], can_accept: true });
+    expect((await get(`/rooms/demo/documents/${marco.ddi.document_id}`, MARCO_ID)).status).toBe(200);
+
+    const giulia = await steps(GIULIA_ID);
+    expect(giulia.questions.answers).toHaveLength(4);
+    expect(giulia.questions).toMatchObject({ can_create: false, documents: [expect.objectContaining({ mine: true })] });
+    expect(giulia.ddi).toMatchObject({ can_accept: false, acceptances: [expect.objectContaining({ mine: true })] });
   });
 
   // Specs 55, 60, 61, 64: the sample Room's landing, which the visitor can't edit.
@@ -427,6 +457,53 @@ describe('demoFetch', () => {
       expect((await get(`/rooms/demo/documents/${MIRAI}/spotlight`, MARCO_ID)).status).toBe(403);
       expect((await get(`/rooms/demo/documents/${MIRAI}/spotlight/more`)).status).toBe(404);
       expect((await get('/rooms/demo/bookmarks/more')).status).toBe(404);
+    });
+  });
+
+  // Ticket #494, AC10: the name generator answers from a fixed sample, no backend call.
+  describe('name generator', () => {
+    const path = (query: string) => `/rooms/demo/name-generator?${query}`;
+
+    it('gives six distinct names of the chosen culture, gender and form', async () => {
+      const { status, body } = await get(path('culture=italian&gender=female&full=true&latin=true'));
+      expect(status).toBe(200);
+      expect(body.names).toHaveLength(6);
+      expect(new Set(body.names).size).toBe(6);
+      expect(body.names.every((name: string) => DEMO_NAMES.italian.names.fullFemale.includes(name))).toBe(true);
+
+      const first = await get(path('culture=german&gender=male&full=false'));
+      expect(first.body.names.every((name: string) => DEMO_NAMES.german.names.male.includes(name))).toBe(true);
+    });
+
+    it('mixes female and male names for any gender, also to Players', async () => {
+      const { body } = await get(path('culture=french&gender=any&full=false'), MARCO_ID);
+      const sample = DEMO_NAMES.french.names;
+      expect(body.names.every((name: string) => [...sample.female, ...sample.male].includes(name))).toBe(true);
+    });
+
+    it('answers in the original script when asked, Latin letters by default', async () => {
+      const original = await get(path('culture=japanese&gender=female&full=true&latin=false'));
+      expect(original.body.names.every((name: string) => DEMO_NAMES.japanese.original!.fullFemale.includes(name))).toBe(true);
+      const latin = await get(path('culture=russian'));
+      expect(latin.body.names.every((name: string) => /^[A-Za-z' -]+$/.test(name))).toBe(true);
+      // Korean has one script only: `latin=false` changes nothing.
+      const korean = await get(path('culture=korean&latin=false&full=false'));
+      expect(korean.body.names.every((name: string) => [...DEMO_NAMES.korean.names.female, ...DEMO_NAMES.korean.names.male].includes(name))).toBe(true);
+    });
+
+    it('refuses a value outside the closed lists, as the API does', async () => {
+      expect((await get(path('culture=klingon'))).status).toBe(422);
+      expect((await get(path('gender=female'))).status).toBe(422);
+      expect((await get(path('culture=italian&gender=other'))).status).toBe(422);
+      expect((await get('/rooms/demo/name-generator/more?culture=italian')).status).toBe(404);
+    });
+
+    it('has a sample for every culture of the picker', () => {
+      for (const culture of NAME_CULTURES) {
+        const entry = DEMO_NAMES[culture.id];
+        expect(entry.names.fullFemale.length).toBeGreaterThanOrEqual(6);
+        expect(entry.original !== undefined).toBe(culture.script === 'both');
+      }
     });
   });
 

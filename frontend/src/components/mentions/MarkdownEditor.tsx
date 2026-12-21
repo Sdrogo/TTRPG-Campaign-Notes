@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Anchor, Box, Group, Input, Popover, SegmentedControl, Table, Text } from '@mantine/core';
+import { Anchor, Box, Divider, Group, Input, Popover, SegmentedControl, Table, Text } from '@mantine/core';
 import {
   LinkSimpleIcon,
   ListBulletsIcon,
@@ -11,6 +11,7 @@ import {
 } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { LabeledActionIcon } from '../LabeledActionIcon';
+import { NameGeneratorPopover } from '../nameGenerator/NameGeneratorPopover';
 import { MarkdownText } from './MarkdownText';
 import { MentionTextarea, type MentionTextareaControl } from './MentionTextarea';
 import { markdownEdit, markdownShortcut, type MarkdownAction } from '../../lib/markdownEditing';
@@ -23,6 +24,11 @@ interface MarkdownEditorProps {
   minRows?: number;
   autosize?: boolean;
   autoFocus?: boolean;
+  /**
+   * The Room whose members may generate names into the text (ticket #494): the toolbar
+   * then ends with the generator's dice. Only a Document's description passes it.
+   */
+  nameGeneratorRoomId?: string;
 }
 
 const ACTIONS: { action: MarkdownAction; icon: ReactNode }[] = [
@@ -99,6 +105,7 @@ export function MarkdownEditor({
   description,
   value,
   onChange,
+  nameGeneratorRoomId,
   ...textareaProps
 }: MarkdownEditorProps) {
   const { t } = useTranslation();
@@ -113,6 +120,29 @@ export function MarkdownEditor({
     const edit = markdownEdit(action, textarea.value, textarea.selectionStart, textarea.selectionEnd);
     current.insert(edit.insertions, edit.selection);
   };
+
+  // A generated name goes in at the cursor, the rest of the text untouched (AC2), and the
+  // cursor ends right after it.
+  const insertName = (name: string) => {
+    const current = control.current!;
+    const at = current.textarea()!.selectionStart;
+    current.insert([{ at, text: name }], [at + name.length, at + name.length]);
+  };
+
+  const actionButton = ({ action, icon }: (typeof ACTIONS)[number]) => (
+    <LabeledActionIcon
+      key={action}
+      variant="subtle"
+      color="gray"
+      size="md"
+      aria-label={t(`markdown.actions.${action}`)}
+      // Keeps the selection in the textarea.
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => apply(action)}
+    >
+      {icon}
+    </LabeledActionIcon>
+  );
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     const action = markdownShortcut(event);
@@ -138,20 +168,18 @@ export function MarkdownEditor({
         {/* Not while previewing: there is no selection to act on. */}
         {!preview && (
           <Group gap={2} role="toolbar" aria-label={t('markdown.toolbar')}>
-            {ACTIONS.map(({ action, icon }) => (
-              <LabeledActionIcon
-                key={action}
-                variant="subtle"
-                color="gray"
-                size="md"
-                aria-label={t(`markdown.actions.${action}`)}
-                // Keeps the selection in the textarea.
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => apply(action)}
-              >
-                {icon}
-              </LabeledActionIcon>
-            ))}
+            {ACTIONS.slice(0, -2).map(actionButton)}
+            {/* The last two actions, the line and the dice wrap together on a narrow
+                screen (a phone has 40px buttons): the dice is never alone on a row. */}
+            <Group gap={2} wrap="nowrap">
+              {ACTIONS.slice(-2).map(actionButton)}
+              {nameGeneratorRoomId && (
+                <>
+                  <Divider orientation="vertical" mx={4} className="markdown-toolbar-separator" />
+                  <NameGeneratorPopover roomId={nameGeneratorRoomId} mode="text" onPick={insertName} keepSelection />
+                </>
+              )}
+            </Group>
           </Group>
         )}
         <SegmentedControl

@@ -19,12 +19,29 @@ afterEach(() => {
 });
 
 describe('SessionZeroHeader', () => {
-  // Ticket 84 Decision 6: the page heading above holds the h1 now.
-  it('leaves the title to the page heading, and shows no timer to a Player while there is none', () => {
+  // Ticket 490: the controls live in the page's one heading, the steps as its second row.
+  it('is the page heading, with the picker beside the title and the steps under it', () => {
+    renderBoard(
+      <SessionZeroHeader
+        readAtMs={NOW}
+        onPick={vi.fn()}
+        crumbs={[{ label: 'La Cripta', to: '/rooms/room-1' }]}
+        steps={<nav aria-label="Tappe" />}
+      />,
+    );
+    const title = screen.getByRole('heading', { level: 1, name: 'Sessione 0' });
+    const heading = title.closest('.page-heading') as HTMLElement;
+    expect(heading).toHaveAttribute('data-tour', 'session-zero');
+    expect(within(heading).getByRole('link', { name: 'La Cripta' })).toHaveAttribute('href', '/rooms/room-1');
+    expect(title.parentElement).toContainElement(screen.getByRole('combobox', { name: 'Sessione da mostrare' }));
+    expect(screen.getByRole('navigation', { name: 'Tappe' }).closest('.page-heading-below')).not.toBeNull();
+  });
+
+  it('shows a Player no timer while there is none, and no actions', () => {
     renderBoard(<SessionZeroHeader readAtMs={NOW} onPick={vi.fn()} />);
-    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
     expect(screen.queryByRole('timer')).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(document.querySelector('.page-heading-actions')).toBeNull();
   });
 
   // Decision 4: the time left counts down here, from the server's end time.
@@ -149,8 +166,8 @@ describe('SessionZeroHeader', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
-  // Spec 46d Decision 4: one line, the Master's actions on the right.
-  it('puts the session, the timer, the drafts and the Master\'s actions on one line', () => {
+  // Spec 46d Decision 4, ticket 490: the session and timer by the title, the drafts and the Master's actions on the right.
+  it('puts the session and the timer by the title, the drafts and the Master\'s actions among the heading\'s actions', () => {
     renderBoard(<SessionZeroHeader readAtMs={NOW} onPick={vi.fn()} />, {
       board: {
         can_manage: true,
@@ -158,10 +175,26 @@ describe('SessionZeroHeader', () => {
         retro: [rawPostItColumn({ cards: [rawPostIt({ draft: true, published_at: null, can_publish: true })] })],
       },
     });
-    expect(screen.getByRole('combobox', { name: 'Sessione da mostrare' })).toHaveValue('Sessione 0');
-    expect(screen.getByRole('timer')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Pubblica bozze (1)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Nuova sessione' })).toBeInTheDocument();
+    const titleRow = screen.getByRole('heading', { level: 1 }).parentElement as HTMLElement;
+    expect(within(titleRow).getByRole('combobox', { name: 'Sessione da mostrare' })).toHaveValue('Sessione 0');
+    expect(within(titleRow).getByRole('timer')).toBeInTheDocument();
+    const actions = document.querySelector('.page-heading-actions') as HTMLElement;
+    expect(within(actions).getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual([
+      'Pubblica bozze (1)',
+      'Nuova sessione',
+      'Azioni della Sessione 0',
+    ]);
+  });
+
+  it('shows a Player their drafts to publish among the heading\'s actions', async () => {
+    const { act, user } = renderBoard(<SessionZeroHeader readAtMs={NOW} onPick={vi.fn()} />, {
+      board: { retro: [rawPostItColumn({ cards: [rawPostIt({ draft: true, published_at: null, can_publish: true })] })] },
+    });
+    const actions = document.querySelector('.page-heading-actions') as HTMLElement;
+    expect(within(actions).getAllByRole('button').map((button) => button.textContent)).toEqual(['Pubblica bozze (1)']);
+    await user.click(within(actions).getByRole('button', { name: 'Pubblica bozze (1)' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(act).not.toHaveBeenCalled();
   });
 
   it('offers no new session nor drafts to publish on a closed session', () => {

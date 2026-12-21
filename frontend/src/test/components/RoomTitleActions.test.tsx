@@ -21,7 +21,11 @@ vi.mock('../../lib/notify', () => ({ notifyError: vi.fn(), notifySuccess: vi.fn(
 
 const onLeft = vi.fn();
 
-function render(isAdmin = false, canImport = false, extra: { isMaster?: boolean; viewAsMembers?: Member[] } = {}) {
+function render(
+  isAdmin = false,
+  canImport = false,
+  extra: { isMaster?: boolean; viewAsMembers?: Member[]; createActions?: { key: string; label: string; onClick: () => void }[] } = {},
+) {
   renderWithProviders(
     <RoomTitleActions
       roomId="room-1"
@@ -120,6 +124,42 @@ describe('RoomTitleActions', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Marco' }));
 
     expect(navigate).toHaveBeenCalledWith({ search: '?as=u-marco' });
+  });
+
+  // Ticket #488: a custom Section's create actions.
+  it('shows the create actions as filled buttons first on a wide screen, not in the menu', async () => {
+    wideScreen();
+    const onCreate = vi.fn();
+    const { user } = render(true, false, {
+      isMaster: true,
+      viewAsMembers: [marco],
+      createActions: [{ key: 'document', label: 'Crea Documento', onClick: onCreate }],
+    });
+
+    const buttons = screen.getAllByRole('button').map((button) => button.textContent);
+    expect(buttons.slice(0, 3)).toEqual(['Crea Documento', 'Vedi come un membro', 'Invita']);
+    await user.click(screen.getByRole('button', { name: 'Crea Documento' }));
+    expect(onCreate).toHaveBeenCalledOnce();
+
+    await user.click(toggle());
+    expect(screen.queryByRole('menuitem', { name: 'Crea Documento' })).not.toBeInTheDocument();
+  });
+
+  it('puts the create actions at the top of the menu on a phone', async () => {
+    const onCreate = vi.fn();
+    const { user } = render(true, false, {
+      createActions: [
+        { key: 'document', label: 'Crea Documento', onClick: vi.fn() },
+        { key: 'map', label: 'Nuova mappa', onClick: onCreate },
+      ],
+    });
+
+    expect(screen.queryByRole('button', { name: 'Nuova mappa' })).not.toBeInTheDocument();
+    await user.click(toggle());
+    const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
+    expect(items.slice(0, 3)).toEqual(['Crea Documento', 'Nuova mappa', 'Invita']);
+    await user.click(screen.getByRole('menuitem', { name: 'Nuova mappa' }));
+    expect(onCreate).toHaveBeenCalledOnce();
   });
 
   it('lets the Master duplicate the Room', async () => {

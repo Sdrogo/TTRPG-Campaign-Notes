@@ -204,6 +204,10 @@
       "alreadyRunning": "Hai già un'importazione in corso in questa Room",
       "notFound": "Importazione non trovata"
     },
+    "nameGenerator": {
+      "throttled": "Hai chiesto molti nomi in poco tempo. Riprova tra qualche secondo.",
+      "unknownCulture": "Nazionalità sconosciuta per il generatore di nomi"
+    },
     "imageSearch": {
       "emptyQuery": "Scrivi qualcosa da cercare",
       "throttled": "Troppe ricerche: aspetta un minuto e riprova",

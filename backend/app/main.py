@@ -43,6 +43,7 @@ from app.api.mention_maps import linked_router as linked_maps_router
 from app.api.mention_maps import router as mention_maps_router
 from app.api.mention_suggestions import router as mention_suggestions_router
 from app.api.mentions import router as mentions_router
+from app.api.name_generator import router as name_generator_router
 from app.api.notes import router as notes_router
 from app.api.relationship_maps import router as relationship_maps_router
 from app.api.request_metrics import RequestMetricsMiddleware
@@ -155,6 +156,7 @@ app.include_router(mention_suggestions_router)
 app.include_router(friends_router)
 app.include_router(search_router)
 app.include_router(image_search_router)
+app.include_router(name_generator_router)
 app.include_router(export_router)
 app.include_router(export_pdf_router)
 app.include_router(imports_router)

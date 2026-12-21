@@ -204,6 +204,10 @@
       "alreadyRunning": "An import is already running for you in this Room",
       "notFound": "Import not found"
     },
+    "nameGenerator": {
+      "throttled": "You asked for a lot of names in a short time. Try again in a few seconds.",
+      "unknownCulture": "Unknown nationality for the name generator"
+    },
     "imageSearch": {
       "emptyQuery": "Type something to search for",
       "throttled": "Too many searches: wait a minute and try again",

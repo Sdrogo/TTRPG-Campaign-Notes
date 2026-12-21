@@ -204,6 +204,10 @@
       "alreadyRunning": "Import w tym pokoju już trwa",
       "notFound": "Nie znaleziono importu"
     },
+    "nameGenerator": {
+      "throttled": "Poprosiłeś o wiele imion w krótkim czasie. Spróbuj ponownie za kilka sekund.",
+      "unknownCulture": "Nieznana narodowość dla generatora imion"
+    },
     "imageSearch": {
       "emptyQuery": "Wpisz, czego szukać",
       "throttled": "Zbyt wiele wyszukiwań: poczekaj minutę i spróbuj ponownie",
