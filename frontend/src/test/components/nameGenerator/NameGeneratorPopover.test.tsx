@@ -420,15 +420,40 @@ describe('NameGeneratorPopover', () => {
     const list = await screen.findByRole('dialog', { name: 'Nazionalità' });
     // Grouped as on a computer, with the counts.
     expect(within(list).getByRole('group', { name: 'Americhe e Oceania 7' })).toBeInTheDocument();
-    await user.type(within(list).getByRole('textbox', { name: 'Cerca una nazionalità' }), 'gre');
-    expect(within(list).queryByRole('button', { name: /Italiana/ })).not.toBeInTheDocument();
+    await user.type(within(list).getByRole('combobox', { name: 'Cerca una nazionalità' }), 'gre');
+    expect(within(list).queryByRole('option', { name: /Italiana/ })).not.toBeInTheDocument();
     expect(within(list).getByRole('group', { name: 'Europa 1' })).toBeInTheDocument();
-    await user.click(within(list).getByRole('button', { name: /Greca/ }));
+    await user.click(within(list).getByRole('option', { name: /Greca/ }));
 
     await waitFor(() => expect(lastQuery().get('culture')).toBe('greek'));
     expect(within(sheet).getByText('Latino')).toBeInTheDocument();
     await user.click(await within(sheet).findByRole('button', { name: ITALIAN[2] }));
     expect(onPick).toHaveBeenCalledWith(ITALIAN[2]);
+  });
+
+  // #496 fix round: on a phone too the first match is highlighted and Enter picks it.
+  it('picks the first match with Enter on a phone, and moves with the arrows', async () => {
+    restoreMedia = matchMediaQueries(['(max-width: 48em)']);
+    const { user } = render();
+    await user.click(dice());
+    const sheet = await screen.findByRole('dialog', { name: 'Genera un nome' });
+    await user.click(within(sheet).getByRole('button', { name: /Nazionalità/ }));
+    const list = await screen.findByRole('dialog', { name: 'Nazionalità' });
+    const search = within(list).getByRole('combobox', { name: 'Cerca una nazionalità' });
+
+    await user.type(search, 'tedesca');
+    const options = within(list).getAllByRole('option');
+    await waitFor(() => expect(options[0]).toHaveAttribute('data-combobox-selected'));
+    await user.keyboard('{ArrowDown}');
+    expect(options[1]).toHaveAttribute('data-combobox-selected');
+    expect(search).toHaveAttribute('aria-activedescendant', options[1].id);
+    expect(options[1]).toHaveTextContent('Tedesca (Austria)');
+    await user.keyboard('{ArrowUp}');
+    await user.clear(search);
+    await user.type(search, 'Arm{Enter}');
+
+    await waitFor(() => expect(lastQuery().get('culture')).toBe('armenian'));
+    expect(screen.queryByRole('dialog', { name: 'Nazionalità' })).not.toBeInTheDocument();
   });
 
   it('says on a phone when no nationality matches, and closes the list', async () => {
@@ -439,7 +464,7 @@ describe('NameGeneratorPopover', () => {
     expect(await within(sheet).findByText('Tocca un nome per inserirlo nel testo')).toBeInTheDocument();
     await user.click(within(sheet).getByRole('button', { name: /Nazionalità/ }));
     const list = await screen.findByRole('dialog', { name: 'Nazionalità' });
-    await user.type(within(list).getByRole('textbox', { name: 'Cerca una nazionalità' }), 'zzz');
+    await user.type(within(list).getByRole('combobox', { name: 'Cerca una nazionalità' }), 'zzz');
     expect(within(list).getByText('Nessuna nazionalità con "zzz".')).toBeInTheDocument();
     await user.click(within(list).getByRole('button', { name: 'Chiudi' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nazionalità' })).not.toBeInTheDocument());

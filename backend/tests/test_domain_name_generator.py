@@ -519,6 +519,30 @@ def test_a_surname_only_in_brackets_keeps_its_text() -> None:
     assert name_generator._clean("عجرمة (العجارمة)") == "عجرمة"
 
 
+@pytest.mark.parametrize(
+    ("faker", "clean"),
+    [
+        ("Werl-Arnsberg, van", "van Werl-Arnsberg"),
+        ("Bourgondië, van", "van Bourgondië"),
+        ("Bourgondië, van der ", "van der Bourgondië"),
+        ("அகுல்,", "அகுல்"),
+        ("ஆதர்ஷ்,ஆதேஷ்", "ஆதர்ஷ்"),
+        ("Smith, Jr", "Smith"),
+    ],
+)
+def test_a_comma_index_form_is_written_as_a_name(faker: str, clean: str) -> None:
+    # #496 fix round: Faker's nl_NL has "Werl-Arnsberg, van", ta_IN "அகுல்,".
+    assert name_generator._clean(faker) == clean
+
+
+def test_no_generated_name_holds_a_comma() -> None:
+    for culture_id in ("dutch", "tamil"):
+        for seed in range(10):
+            for full in (True, False):
+                names = generate(culture_id, Gender.ANY, full, True, fakers=_seeded(seed))
+                assert not any("," in name for name in names), names
+
+
 def test_bulgarian_hyphenated_names_are_capitalized() -> None:
     assert name_generator._clean("Божидара-силвестра", recase=True) == "Божидара-Силвестра"
     assert name_generator._clean("ЛЕА-МАРИЯ", recase=True) == "Леа-Мария"

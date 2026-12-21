@@ -8,7 +8,6 @@ import {
   ScrollArea,
   Text,
   TextInput,
-  UnstyledButton,
   useCombobox,
 } from '@mantine/core';
 import { CaretDownIcon, CheckIcon, MagnifyingGlassIcon } from '@phosphor-icons/react';
@@ -79,12 +78,15 @@ export function CulturePicker({ value, onChange, recent, phone }: CulturePickerP
   const [search, setSearch] = useState('');
   const [listOpen, setListOpen] = useState(false);
   const combobox = useCombobox({ onDropdownClose: () => setSearch('') });
+  // The phone's full-screen list is always open: the same keyboard model (arrows, Enter on
+  // the highlighted option) and the same roles as the desktop dropdown (#496 fix round).
+  const phoneList = useCombobox({ opened: true });
   const groups = nameCultureGroups(label, search, recent);
   const nothingFound = t('nameGenerator.noNationality', { query: search.trim() });
 
   // Typing highlights the first match, so Enter picks it with no arrow key.
   useEffect(() => {
-    if (search) combobox.selectFirstOption();
+    if (search) (phone ? phoneList : combobox).selectFirstOption();
     // `combobox` is a new object on every render: only a new search moves the highlight.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
@@ -137,45 +139,54 @@ export function CulturePicker({ value, onChange, recent, phone }: CulturePickerP
               closeList();
             }}
           >
-            <Group className="name-generator-search" gap="xs" wrap="nowrap" p="sm">
-              <TextInput
-                data-autofocus
-                style={{ flex: 1 }}
-                leftSection={<MagnifyingGlassIcon size={16} aria-hidden="true" />}
-                aria-label={t('nameGenerator.nationalitySearch')}
-                placeholder={t('nameGenerator.nationalitySearch')}
-                value={search}
-                onChange={(event) => setSearch(event.currentTarget.value)}
-              />
-              <CloseButton aria-label={t('common.close')} onClick={closeList} />
-            </Group>
-            <ScrollArea.Autosize mah="calc(100dvh - 72px)" px="sm" pb="sm">
-              {groups.length === 0 ? (
-                <Text size="sm" c="dimmed" py="md">
-                  {nothingFound}
-                </Text>
-              ) : (
-                groups.map((entry) => (
-                  <div key={entry.group} role="group" aria-labelledby={`name-culture-group-${entry.group}`}>
-                    <div id={`name-culture-group-${entry.group}`} className="name-generator-group-label">
-                      {header(entry)}
-                    </div>
-                    {entry.cultures.map(({ culture, label: text }) => (
-                      <UnstyledButton
-                        key={culture.id}
-                        className="name-generator-culture"
-                        aria-pressed={culture.id === value}
-                        data-current={(entry.group === 'recent' && culture.id === value) || undefined}
-                        onClick={() => choose(culture.id)}
-                      >
-                        <CultureRow id={culture.id} label={text} search={search} />
-                        {culture.id === value && <CheckIcon size={16} aria-hidden="true" />}
-                      </UnstyledButton>
+            <Combobox
+              store={phoneList}
+              withinPortal={false}
+              classNames={{ groupLabel: 'name-generator-group-label', option: 'name-generator-option' }}
+              onOptionSubmit={(option) => choose(option.slice(option.indexOf(':') + 1) as NameCultureId)}
+            >
+              <Group className="name-generator-search" gap="xs" wrap="nowrap" p="sm">
+                <Combobox.EventsTarget withExpandedAttribute>
+                  <TextInput
+                    data-autofocus
+                    style={{ flex: 1 }}
+                    leftSection={<MagnifyingGlassIcon size={16} aria-hidden="true" />}
+                    aria-label={t('nameGenerator.nationalitySearch')}
+                    placeholder={t('nameGenerator.nationalitySearch')}
+                    autoComplete="off"
+                    value={search}
+                    onChange={(event) => setSearch(event.currentTarget.value)}
+                  />
+                </Combobox.EventsTarget>
+                <CloseButton aria-label={t('common.close')} onClick={closeList} />
+              </Group>
+              <ScrollArea.Autosize mah="calc(100dvh - 72px)" px="sm" pb="sm">
+                {groups.length === 0 ? (
+                  <Text size="sm" c="dimmed" py="md">
+                    {nothingFound}
+                  </Text>
+                ) : (
+                  <Combobox.Options>
+                    {groups.map((entry) => (
+                      <Combobox.Group key={entry.group} label={header(entry)}>
+                        {entry.cultures.map(({ culture, label: text }) => (
+                          <Combobox.Option
+                            key={culture.id}
+                            className="name-generator-culture"
+                            value={`${entry.group}:${culture.id}`}
+                            active={culture.id === value}
+                            data-current={(entry.group === 'recent' && culture.id === value) || undefined}
+                          >
+                            <CultureRow id={culture.id} label={text} search={search} />
+                            {culture.id === value && <CheckIcon size={16} aria-hidden="true" />}
+                          </Combobox.Option>
+                        ))}
+                      </Combobox.Group>
                     ))}
-                  </div>
-                ))
-              )}
-            </ScrollArea.Autosize>
+                  </Combobox.Options>
+                )}
+              </ScrollArea.Autosize>
+            </Combobox>
           </div>
         </Modal>
       </>

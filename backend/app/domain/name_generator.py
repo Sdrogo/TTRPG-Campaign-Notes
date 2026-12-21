@@ -219,10 +219,17 @@ def _clean(name: str, recase: bool = False) -> str:
     """A name as Faker gives it, without the variant some lists add in
     brackets (`ar_AA`: "عجرمة (العجارمة)") and with single spaces (`es_MX`
     has "Alta  Gracia"). A name that is only brackets (`ne_NP`: "(अमात्य)")
-    keeps what is inside. `recase` writes each hyphenated part capitalized."""
+    keeps what is inside. A comma is an index form: a particle after it goes
+    back in front (`nl_NL`: "Werl-Arnsberg, van" -> "van Werl-Arnsberg"),
+    anything else after it is dropped (`ta_IN`: "அகுல்,", "ஆதர்ஷ்,ஆதேஷ்").
+    `recase` writes each hyphenated part capitalized."""
     stripped = _BRACKETS.sub("", name)
     if not stripped.strip():
         stripped = name.replace("(", " ").replace(")", " ")
+    head, comma, tail = stripped.partition(",")
+    if comma:
+        tail = tail.strip()
+        stripped = f"{tail} {head}" if tail.islower() else head
     cleaned = " ".join(stripped.split())
     if recase:
         cleaned = " ".join(
@@ -270,11 +277,17 @@ def _person_list(locale: str, attribute: str) -> tuple[str, ...]:
     return tuple(getattr(faker_for(locale).provider("faker.providers.person"), attribute))
 
 
+@cache
+def _lithuanian_first_names(female: bool) -> tuple[str, ...]:
+    """Faker's `lt_LT` first names of one gender, split once: the list is one
+    for both, and in Lithuanian female names end in -a or -ė, male ones in -s."""
+    names = _person_list("lt_LT", "first_names")
+    return tuple(n for n in names if n.endswith(("a", "ė")) == female)
+
+
 def _lithuanian_first(faker: PersonNames, female: bool) -> str:
-    """A Lithuanian first name: Faker's `lt_LT` keeps one list for both, and
-    in Lithuanian female names end in -a or -ė, male ones in -s."""
-    names = [n for n in _person_list("lt_LT", "first_names") if n.endswith(("a", "ė")) == female]
-    return faker.random.choice(names)
+    """A Lithuanian first name of the gender."""
+    return faker.random.choice(_lithuanian_first_names(female))
 
 
 # Male surname ending -> (maiden form, married form) of the female surname,

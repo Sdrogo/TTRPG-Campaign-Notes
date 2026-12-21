@@ -71,7 +71,7 @@ export const DEMO_NAMES: Record<NameCultureId, { names: DemoNameSample; original
       female: ["Maaike", "Lola", "Mette", "Rosalie", "Madelief", "Renske", "Sophia", "Dewi"],
       male: ["Alex", "Ali", "Zakaria", "Tim", "Mustafa", "Leon", "Ibrahim", "Kay"],
       fullFemale: ["Fenna de Pauw", "Jente Mansvelt", "Jennifer de Strigter", "Maria de Vries", "Mirthe van der Laarse", "Juliette van Laarhoven", "Tessa den Teuling", "Bibi van Landen"],
-      fullMale: ["Tristan Zijlemans", "Lex de Beer", "Giel Keltenie", "Xavi Becht", "Samuel Werl-Arnsberg, van", "Rafael van der Leek", "Wessel Jansdr", "Dani van Wessex"],
+      fullMale: ["Tristan Zijlemans", "Lex de Beer", "Giel Keltenie", "Xavi Becht", "Samuel van Werl-Arnsberg", "Rafael van der Leek", "Wessel Jansdr", "Dani van Wessex"],
     },
   },
   polish: {
