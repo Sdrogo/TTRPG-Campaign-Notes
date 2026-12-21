@@ -19,7 +19,7 @@ import { CulturePicker } from './CulturePicker';
 import { useGeneratedNames } from '../../hooks/useGeneratedNames';
 import { ApiError } from '../../lib/apiClient';
 import { useNameChoices } from '../../lib/nameGeneratorChoices';
-import { nameCulture } from '../../lib/nameCultures';
+import { nameCulture, type NameOnlyWriting } from '../../lib/nameCultures';
 import { NAMES_PER_BATCH } from './nameGeneratorMode';
 import type { NameGeneratorMode } from './nameGeneratorMode';
 
@@ -47,7 +47,7 @@ export function NameGeneratorPanel({ roomId, mode, phone, onPick }: NameGenerato
   const [copyFailed, setCopyFailed] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const script = nameCulture(choices.culture)!.script;
+  const { script, writing } = nameCulture(choices.culture)!;
   const loading = names.isFetching;
 
   // The browser may refuse the clipboard (no permission, an insecure page without
@@ -90,7 +90,12 @@ export function NameGeneratorPanel({ roomId, mode, phone, onPick }: NameGenerato
 
   return (
     <Stack gap="sm" className="name-generator" data-phone={phone || undefined}>
-      <CulturePicker value={choices.culture} onChange={(culture) => update({ culture })} phone={phone} />
+      <CulturePicker
+        value={choices.culture}
+        onChange={(culture) => update({ culture })}
+        recent={choices.recent}
+        phone={phone}
+      />
       {/* The caption is for the eye; the control keeps its own name for screen readers. */}
       <Input.Wrapper label={t('nameGenerator.gender')} labelElement="div" labelProps={{ 'aria-hidden': true }}>
         <SegmentedControl
@@ -129,14 +134,9 @@ export function NameGeneratorPanel({ roomId, mode, phone, onPick }: NameGenerato
             ]}
           />
         )}
-        {script === 'hangul' && (
+        {script === 'only' && (
           <Text size="xs" c="dimmed">
-            {t('nameGenerator.onlyHangul')}
-          </Text>
-        )}
-        {script === 'arabic' && (
-          <Text size="xs" c="dimmed">
-            {t('nameGenerator.onlyArabic')}
+            {t(`nameGenerator.only.${writing as NameOnlyWriting}`)}
           </Text>
         )}
       </Group>

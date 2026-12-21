@@ -8,7 +8,7 @@ import type { NameChoices } from '../../types/nameGenerator';
 vi.mock('../../lib/apiClient', () => ({ apiFetch: vi.fn() }));
 
 const fetchMock = vi.mocked(apiFetch);
-const choices: NameChoices = { culture: 'japanese', gender: 'female', full: false, latin: false };
+const choices: NameChoices = { culture: 'japanese', gender: 'female', full: false, latin: false, recent: [] };
 
 beforeEach(() => {
   fetchMock.mockReset();
