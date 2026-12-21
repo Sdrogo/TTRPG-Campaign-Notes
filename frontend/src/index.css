@@ -2976,3 +2976,139 @@ html body[data-scroll-locked] {
     --cb-size: 44px;
   }
 }
+
+/* Ticket #494: the name generator (design v1). A popover on --bg-raised, six
+   rows of 36px (48px on a phone, in the bottom sheet), hover tinted with the
+   dark-5 hover colour and the name in the accent; the copy button shows on
+   hover or focus, always on a phone or a touch screen. */
+.name-generator-dropdown {
+  background: var(--bg-raised);
+}
+
+.name-generator-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.name-generator-row {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.name-generator[data-phone] .name-generator-row {
+  height: 48px;
+}
+
+/* A skeleton row keeps the height of a name row: no jump when names arrive. */
+.name-generator-row[data-skeleton] {
+  height: 28px;
+  margin: 4px 0;
+}
+
+.name-generator[data-phone] .name-generator-row[data-skeleton] {
+  height: 40px;
+}
+
+.name-generator-name {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--mantine-spacing-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+.name-generator-row:hover,
+.name-generator-row:focus-within {
+  background: var(--mantine-color-dark-5);
+}
+
+.name-generator-row:hover .name-generator-name,
+.name-generator-name:focus-visible {
+  color: var(--accent-primary);
+}
+
+.name-generator-copy {
+  opacity: 0;
+}
+
+.name-generator-row:hover .name-generator-copy,
+.name-generator-row:focus-within .name-generator-copy,
+.name-generator[data-phone] .name-generator-copy {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .name-generator-copy {
+    opacity: 1;
+  }
+}
+
+/* The 1px line before the dice in the description's toolbar. */
+.markdown-toolbar-separator {
+  align-self: stretch;
+  border-color: var(--border-default);
+}
+
+/* The phone's full-screen nationality list. */
+.name-generator-search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.name-generator-culture {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--mantine-spacing-xs);
+  color: var(--text-primary);
+}
+
+.name-generator-culture > span:first-child {
+  flex: 1;
+}
+
+.name-generator-title:focus {
+  outline: none;
+}
+
+/* Fix round of #494: labels whole in every language. "With surname" stays on one line;
+   the script control moves under it when the row is too narrow. */
+.name-generator-surname {
+  white-space: nowrap;
+}
+
+.name-generator-options > * {
+  flex-shrink: 0;
+}
+
+/* Three long genders ("Willekeurig / Vrouwelijk / Mannelijk") fit a phone's width. */
+.name-generator-gender {
+  padding-inline: 6px;
+}
+
+.name-generator-hint {
+  flex: 1;
+  min-width: 0;
+}
+
+.name-generator-more {
+  flex-shrink: 0;
+}
+
+/* The popover never runs past the window (a short window, the editor near the
+   bottom): Floating UI flips or shifts it, and past the window's height it scrolls. */
+.name-generator-dropdown {
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+}

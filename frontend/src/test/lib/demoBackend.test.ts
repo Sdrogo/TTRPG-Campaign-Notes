@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
 import { demoFetch } from '../../lib/demo/demoBackend';
+import { DEMO_NAMES } from '../../lib/demo/demoNames';
+import { NAME_CULTURES } from '../../lib/nameCultures';
 import { GIULIA_ID, MARCO_ID, MASTER_ID, demoData } from '../../lib/demo/demoData';
 
 const uid = (n: number) => `d3e0c0de-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -455,6 +457,53 @@ describe('demoFetch', () => {
       expect((await get(`/rooms/demo/documents/${MIRAI}/spotlight`, MARCO_ID)).status).toBe(403);
       expect((await get(`/rooms/demo/documents/${MIRAI}/spotlight/more`)).status).toBe(404);
       expect((await get('/rooms/demo/bookmarks/more')).status).toBe(404);
+    });
+  });
+
+  // Ticket #494, AC10: the name generator answers from a fixed sample, no backend call.
+  describe('name generator', () => {
+    const path = (query: string) => `/rooms/demo/name-generator?${query}`;
+
+    it('gives six distinct names of the chosen culture, gender and form', async () => {
+      const { status, body } = await get(path('culture=italian&gender=female&full=true&latin=true'));
+      expect(status).toBe(200);
+      expect(body.names).toHaveLength(6);
+      expect(new Set(body.names).size).toBe(6);
+      expect(body.names.every((name: string) => DEMO_NAMES.italian.names.fullFemale.includes(name))).toBe(true);
+
+      const first = await get(path('culture=german&gender=male&full=false'));
+      expect(first.body.names.every((name: string) => DEMO_NAMES.german.names.male.includes(name))).toBe(true);
+    });
+
+    it('mixes female and male names for any gender, also to Players', async () => {
+      const { body } = await get(path('culture=french&gender=any&full=false'), MARCO_ID);
+      const sample = DEMO_NAMES.french.names;
+      expect(body.names.every((name: string) => [...sample.female, ...sample.male].includes(name))).toBe(true);
+    });
+
+    it('answers in the original script when asked, Latin letters by default', async () => {
+      const original = await get(path('culture=japanese&gender=female&full=true&latin=false'));
+      expect(original.body.names.every((name: string) => DEMO_NAMES.japanese.original!.fullFemale.includes(name))).toBe(true);
+      const latin = await get(path('culture=russian'));
+      expect(latin.body.names.every((name: string) => /^[A-Za-z' -]+$/.test(name))).toBe(true);
+      // Korean has one script only: `latin=false` changes nothing.
+      const korean = await get(path('culture=korean&latin=false&full=false'));
+      expect(korean.body.names.every((name: string) => [...DEMO_NAMES.korean.names.female, ...DEMO_NAMES.korean.names.male].includes(name))).toBe(true);
+    });
+
+    it('refuses a value outside the closed lists, as the API does', async () => {
+      expect((await get(path('culture=klingon'))).status).toBe(422);
+      expect((await get(path('gender=female'))).status).toBe(422);
+      expect((await get(path('culture=italian&gender=other'))).status).toBe(422);
+      expect((await get('/rooms/demo/name-generator/more?culture=italian')).status).toBe(404);
+    });
+
+    it('has a sample for every culture of the picker', () => {
+      for (const culture of NAME_CULTURES) {
+        const entry = DEMO_NAMES[culture.id];
+        expect(entry.names.fullFemale.length).toBeGreaterThanOrEqual(6);
+        expect(entry.original !== undefined).toBe(culture.script === 'both');
+      }
     });
   });
 

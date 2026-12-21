@@ -204,6 +204,10 @@
       "alreadyRunning": "Je hebt al een import bezig in deze Kamer",
       "notFound": "Import niet gevonden"
     },
+    "nameGenerator": {
+      "throttled": "Je hebt in korte tijd veel namen gevraagd. Probeer het over een paar seconden opnieuw.",
+      "unknownCulture": "Onbekende nationaliteit voor de naamgenerator"
+    },
     "imageSearch": {
       "emptyQuery": "Typ iets om naar te zoeken",
       "throttled": "Te veel zoekopdrachten: wacht een minuut en probeer het opnieuw",

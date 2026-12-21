@@ -145,3 +145,17 @@ async def get_current_user(
 
 
 CurrentUserDep = Annotated[CurrentUser, Depends(get_current_user)]
+
+
+def token_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)],
+    locale: LocaleDep,
+) -> CurrentUser:
+    """The caller from the bearer token, ignoring `X-View-As` (401 like
+    `get_current_user`): for what must be charged to whoever really sends the
+    request, such as a throttle, while the route itself runs as the viewed
+    member through `CurrentUserDep`."""
+    return authenticated_user(credentials, locale)
+
+
+TokenUserDep = Annotated[CurrentUser, Depends(token_user)]
