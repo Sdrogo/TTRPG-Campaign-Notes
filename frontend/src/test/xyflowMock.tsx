@@ -96,9 +96,9 @@ export const xyflowMock = {
       resize
     </button>
   ),
-  BaseEdge: ({ id, path, style }: { id: string; path: string; style: { strokeDasharray?: string; opacity?: number } }) => (
+  BaseEdge: ({ id, path, style }: { id: string; path: string; style: { strokeDasharray?: string } }) => (
     <svg>
-      <path data-testid={`path-${id}`} d={path} strokeDasharray={style.strokeDasharray} opacity={style.opacity} />
+      <path data-testid={`path-${id}`} d={path} strokeDasharray={style.strokeDasharray} />
     </svg>
   ),
   EdgeLabelRenderer: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -110,6 +110,11 @@ export const xyflowMock = {
     select({ inProgress: flow.connecting }),
   useReactFlow: () => ({
     screenToFlowPosition: (point: { x: number; y: number }) => point,
+    flowToScreenPosition: (point: { x: number; y: number }) => point,
     getNode: (id: string) => (id in flow.measured ? { measured: flow.measured[id] } : undefined),
+    getInternalNode: (id: string) =>
+      id in flow.internal
+        ? flow.internal[id]
+        : { internals: { positionAbsolute: { x: 0, y: 0 } }, measured: { width: 100, height: 50 } },
   }),
 };

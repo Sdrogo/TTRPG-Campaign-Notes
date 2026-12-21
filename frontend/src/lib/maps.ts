@@ -4,10 +4,12 @@ import type { RawImage, StoredImage } from '../types/image';
 import type {
   ArrowDirection,
   ArrowEnd,
+  ArrowHead,
   Board,
   CardSize,
   ColorMeanings,
   LegendPresetRef,
+  LineStyle,
   MapArrow,
   MapCard,
   MapColor,
@@ -96,6 +98,10 @@ export interface RawMapArrow {
   label_offset: number | null;
   reverse_label_offset: number | null;
   bend: number | null;
+  /** Absent from a response cached before ticket #499: solid, filled heads. */
+  line_style?: LineStyle;
+  head?: ArrowHead;
+  reverse_head?: ArrowHead;
   color: MapColor;
   master_only: boolean;
 }
@@ -172,6 +178,9 @@ function toArrow(arrow: RawMapArrow): MapArrow {
     labelOffset: arrow.label_offset,
     reverseLabelOffset: arrow.reverse_label_offset,
     bend: arrow.bend,
+    lineStyle: arrow.line_style ?? 'solid',
+    head: arrow.head ?? 'filled',
+    reverseHead: arrow.reverse_head ?? 'filled',
     color: arrow.color,
     masterOnly: arrow.master_only,
   };
@@ -359,6 +368,9 @@ export function toBoardBody(board: Board, baseRevision?: number) {
       reverse_label_offset:
         arrow.direction === 'both' && arrow.reverseLabel ? arrow.reverseLabelOffset : null,
       bend: arrow.bend,
+      line_style: arrow.lineStyle,
+      head: arrow.head,
+      reverse_head: arrow.reverseHead,
       color: arrow.color,
       master_only: arrow.masterOnly,
     })),
@@ -635,6 +647,9 @@ export function addArrow(board: Board, from: ArrowEnd, to: ArrowEnd): [Board, st
     labelOffset: null,
     reverseLabelOffset: null,
     bend: null,
+    lineStyle: 'solid',
+    head: 'filled',
+    reverseHead: 'filled',
     color: 'default',
     masterOnly: false,
   };
@@ -647,6 +662,46 @@ export function updateArrow(board: Board, arrowId: string, patch: Partial<MapArr
     ...board,
     arrows: board.arrows.map((arrow) => (arrow.id === arrowId ? { ...arrow, ...patch } : arrow)),
   };
+}
+
+/**
+ * What changes on an arrow when one of its labels takes a new text (`label`,
+ * or `reverse` for a two-way arrow's second one). Trimmed; an emptied label
+ * is removed (ticket #499 AC4) and gives up the place it was dragged to.
+ */
+export function arrowLabelPatch(which: 'label' | 'reverse', text: string | null): Partial<MapArrow> {
+  const cleaned = text?.trim() || null;
+  if (which === 'label') {
+    return cleaned === null ? { label: null, labelPosition: null, labelOffset: null } : { label: cleaned };
+  }
+  return cleaned === null
+    ? { reverseLabel: null, reverseLabelPosition: null, reverseLabelOffset: null }
+    : { reverseLabel: cleaned };
+}
+
+/** What changes on an arrow with a new direction: only a two-way arrow keeps its second label (spec 28 Decision 5). */
+export function arrowDirectionPatch(direction: ArrowDirection): Partial<MapArrow> {
+  return direction === 'both'
+    ? { direction }
+    : { direction, reverseLabel: null, reverseLabelPosition: null, reverseLabelOffset: null };
+}
+
+/**
+ * The curve an arrow of the board is drawn on between the boxes of its two
+ * ends: with its own bend (spec 67) or on its slot of the fan (spec 62), on
+ * its lane when it is a line of a bundle.
+ */
+export function boardArrowCurve(arrows: MapArrow[], arrow: MapArrow, source: Rect, target: Rect): Curve {
+  const fan = arrowFan(arrows, arrow);
+  const bend = ownBend(arrows, arrow);
+  const length = Math.hypot(
+    target.x + target.width / 2 - (source.x + source.width / 2),
+    target.y + target.height / 2 - (source.y + source.height / 2),
+  );
+  return shiftCurve(
+    arrowCurve(source, target, bend !== null ? fan.side * bend : fanBend(fan, length)),
+    parallelShift(arrows, arrow),
+  );
 }
 
 /** Takes an arrow off the board. */
@@ -865,6 +920,130 @@ export function bendThrough(from: Point, to: Point, p: Point): number {
   if (length === 0) return 0;
   const offset = ((p.x - from.x) * -dy + (p.y - from.y) * dx) / length;
   return Math.max(-MAX_BEND, Math.min(MAX_BEND, Math.round(offset)));
+}
+
+/**
+ * The bend that puts the point `t` along a curve at `p` (ticket #499: the bend
+ * handle leaves the middle when a label or the Master-only mark sits there).
+ * A curve's point at `t` is `4t(1 - t)` times its bend to the side of the
+ * straight line, plus the `shift` of a line in a bundle (see `parallelShift`).
+ * Rounded and within the limit, like `bendThrough`, which is this at 0.5.
+ */
+export function bendThroughAt(from: Point, to: Point, p: Point, t: number, shift = 0): number {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const length = Math.hypot(dx, dy);
+  if (length === 0) return 0;
+  const offset = ((p.x - from.x) * -dy + (p.y - from.y) * dx) / length;
+  const share = 4 * t * (1 - t);
+  if (share <= 0) return 0;
+  return Math.max(-MAX_BEND, Math.min(MAX_BEND, Math.round((offset - shift) / share)));
+}
+
+// --- A relation's look (ticket #499) -----------------------------------------
+
+/** The longest label an arrow takes (the backend's limit). */
+export const MAX_ARROW_LABEL_LENGTH = 60;
+
+/** The line styles a relation takes, in the order they are offered. */
+export const LINE_STYLES: LineStyle[] = ['solid', 'dashed', 'dotted'];
+/** The arrowhead shapes, in the order they are offered. */
+export const ARROW_HEADS: ArrowHead[] = ['filled', 'open', 'dot'];
+
+/** How thick every relation is drawn, in pixels (thickness is not a choice). */
+export const ARROW_STROKE = 2;
+/** How long an arrowhead is, in pixels. */
+export const HEAD_LENGTH = 15;
+/** The radius of a dot arrowhead, in pixels. */
+export const HEAD_DOT_RADIUS = 5.5;
+
+/**
+ * How much of the line an arrowhead hides at its end, in pixels: the line
+ * stops inside a filled arrow so its round cap doesn't blunt the tip, and
+ * runs to the tip of an open arrow and under a dot.
+ */
+export function headCover(head: ArrowHead | null): number {
+  return head === 'filled' ? 6 : 0;
+}
+
+/**
+ * The SVG dash pattern of a line style, for a 2 px line with round caps:
+ * none when solid, 9 px dashes 6 px apart, or round dots every 6.5 px (a
+ * dash of almost nothing, which the round caps turn into a dot).
+ */
+export function lineDash(style: LineStyle): string | undefined {
+  if (style === 'dashed') return '9 6';
+  if (style === 'dotted') return '0.1 6.5';
+  return undefined;
+}
+
+/**
+ * The arrowheads an arrow draws: the one at `to` unless it is a plain line,
+ * the one at `from` only when it goes both ways (spec 28 Decision 5); each
+ * in the shape chosen for that end.
+ */
+export function arrowHeads(
+  arrow: Pick<MapArrow, 'direction' | 'head' | 'reverseHead'>,
+): { to: ArrowHead | null; from: ArrowHead | null } {
+  return {
+    to: arrow.direction === 'none' ? null : arrow.head,
+    from: arrow.direction === 'both' ? arrow.reverseHead : null,
+  };
+}
+
+/** The way a curve arrives at one of its ends, in degrees (0 pointing right, 90 down). */
+export function headAngle(curve: Curve, end: 'from' | 'to'): number {
+  const at = curve[end];
+  // A straight line's control point may sit on an end: then the other end says the way.
+  const before =
+    at.x === curve.control.x && at.y === curve.control.y ? curve[end === 'to' ? 'from' : 'to'] : curve.control;
+  return (Math.atan2(at.y - before.y, at.x - before.x) * 180) / Math.PI;
+}
+
+/**
+ * The curve cut short by about `fromBy` pixels at its start and `toBy` at
+ * its end, so a line stops inside a filled arrowhead instead of blunting its
+ * tip. Never more than a quarter of the curve at either end.
+ */
+export function trimCurve(curve: Curve, fromBy: number, toBy: number): Curve {
+  const { from, control, to } = curve;
+  // A quadratic curve leaves an end at twice the distance to its control point per unit of `t`.
+  const share = (by: number, speed: number) => (by > 0 && speed > 0 ? Math.min(0.25, by / speed) : 0);
+  const start = share(fromBy, 2 * Math.hypot(control.x - from.x, control.y - from.y));
+  const end = 1 - share(toBy, 2 * Math.hypot(to.x - control.x, to.y - control.y));
+  if (start === 0 && end === 1) return curve;
+  return {
+    from: pointOnCurve(curve, start),
+    control: pointAlong(pointAlong(from, control, start), pointAlong(control, to, start), end),
+    to: pointOnCurve(curve, end),
+  };
+}
+
+/** The square of side `size` centered on `at`. */
+export function squareAt(at: Point, size: number): Rect {
+  return { x: at.x - size / 2, y: at.y - size / 2, width: size, height: size };
+}
+
+/**
+ * How far along the curve something `clearance` pixels wide either way finds
+ * room, starting from the middle and stepping toward the end (`toward` 1)
+ * or the start (-1) while it would touch one of `taken`. The Master-only
+ * mark steps toward the start, the bend handle toward the end (ticket #499).
+ * Never past a tenth of the curve from an end: with no room at all, there.
+ */
+export function clearSpot(curve: Curve, taken: Rect[], clearance: number, toward: 1 | -1): number {
+  const STEP = 0.01;
+  const touches = (at: Point) =>
+    taken.some(
+      (rect) =>
+        at.x > rect.x - clearance &&
+        at.x < rect.x + rect.width + clearance &&
+        at.y > rect.y - clearance &&
+        at.y < rect.y + rect.height + clearance,
+    );
+  let t = 0.5;
+  for (let i = 0; i < 40 && touches(pointOnCurve(curve, t)); i += 1) t = 0.5 + toward * STEP * (i + 1);
+  return Math.round(t * 100) / 100;
 }
 
 /** How far an arrow of `length` in `fan` bends (see `linkCurve`). */

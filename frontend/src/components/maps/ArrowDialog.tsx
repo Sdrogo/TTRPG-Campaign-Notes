@@ -1,13 +1,11 @@
 import { useState } from 'react';
-import { Button, Checkbox, Group, Modal, SegmentedControl, Stack, Input, Text, TextInput } from '@mantine/core';
+import { Button, Checkbox, Group, Modal, SegmentedControl, Stack, Input, TextInput } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
-import type { ArrowDirection, ColorMeanings, MapArrow } from '../../types/map';
+import { MAX_ARROW_LABEL_LENGTH } from '../../lib/maps';
+import type { ArrowDirection, MapArrow } from '../../types/map';
 import { MapColorPicker } from './MapColorPicker';
 
-/** The longest label an arrow takes (the backend's limit). */
-const MAX_LABEL_LENGTH = 60;
-
-/** What the dialog edits: a free map's arrow, or a geographic map's link (spec 38 Decision 5). */
+/** What the dialog edits: a geographic map's link (spec 38 Decision 5), which looks like a free map's arrow. */
 type ArrowLook = Pick<MapArrow, 'direction' | 'label' | 'reverseLabel' | 'color' | 'masterOnly'>;
 
 interface ArrowDialogProps {
@@ -20,16 +18,14 @@ interface ArrowDialogProps {
   onSave: (patch: Partial<ArrowLook>) => void;
   onDelete: () => void;
   onClose: () => void;
-  /** Closes the dialog and shows the arrow's bend handle (spec 67); only on a free map. */
-  onAdjust?: () => void;
-  /** What a free map's colors mean (spec 68 Decision 6): the chosen one's meaning shows under the colors. */
-  meanings?: ColorMeanings;
 }
 
 /**
- * Edits an arrow (spec 28 Decision 5; labels aren't suggested): its direction, its label (one per
- * direction on a two-way arrow), color and, for the Master, whether only
- * Masters see it. Mounted per arrow, so it starts from the arrow's values.
+ * Edits a geographic map's link (labels aren't suggested): its direction, its
+ * label (one per direction on a two-way link), color and, for the Master,
+ * whether only Masters see it. Mounted per link, so it starts from its
+ * values. A free map's arrow had this dialog too until ticket #499 gave it
+ * the `RelationCard` beside the arrow.
  */
 export function ArrowDialog({
   arrow,
@@ -39,8 +35,6 @@ export function ArrowDialog({
   onSave,
   onDelete,
   onClose,
-  onAdjust,
-  meanings,
 }: ArrowDialogProps) {
   const { t } = useTranslation();
   const [direction, setDirection] = useState<ArrowDirection>(arrow.direction);
@@ -82,7 +76,7 @@ export function ArrowDialog({
             label={direction === 'both' ? t('maps.arrow.labelTowards', { name: toName }) : t('maps.arrow.label')}
             value={label}
             onChange={(event) => setLabel(event.currentTarget.value)}
-            maxLength={MAX_LABEL_LENGTH}
+            maxLength={MAX_ARROW_LABEL_LENGTH}
             data-autofocus
           />
           {direction === 'both' && (
@@ -90,22 +84,10 @@ export function ArrowDialog({
               label={t('maps.arrow.labelTowards', { name: fromName })}
               value={reverseLabel}
               onChange={(event) => setReverseLabel(event.currentTarget.value)}
-              maxLength={MAX_LABEL_LENGTH}
+              maxLength={MAX_ARROW_LABEL_LENGTH}
             />
           )}
-          <MapColorPicker value={color} onChange={setColor} meanings={meanings} />
-          {meanings && (
-            <Text size="sm" c="dimmed" mt={-4}>
-              {meanings[color]
-                ? t('maps.legend.colorMeans', { meaning: meanings[color] })
-                : t('maps.legend.colorMeansNothing')}
-            </Text>
-          )}
-          {onAdjust && (
-            <Button variant="default" onClick={onAdjust}>
-              {t('maps.arrow.adjust')}
-            </Button>
-          )}
+          <MapColorPicker value={color} onChange={setColor} />
           {isMaster && (
             <Checkbox
               label={t('maps.masterOnlyArrow')}

@@ -1454,11 +1454,27 @@
       "label": "레이블",
       "labelTowards": "{{name}} 쪽 레이블",
       "delete": "관계 삭제",
-      "adjust": "호 조정",
-      "bendHint": "화살표의 점을 끌어 휘게 하세요. 더블클릭하면 자동 호로 돌아갑니다.",
       "resetBend": "호 초기화",
-      "bendDone": "완료",
-      "bendHandle": "화살표 휘기"
+      "bendHandle": "화살표 휘기",
+      "lineStyle": "선 종류",
+      "lineStyles": {
+        "solid": "실선",
+        "dashed": "파선",
+        "dotted": "점선"
+      },
+      "head": "화살촉",
+      "headTowards": "{{name}} 쪽 화살촉",
+      "heads": {
+        "filled": "채운 화살표",
+        "open": "열린 화살표",
+        "dot": "점"
+      },
+      "colorsMore": "더 보기",
+      "colorsLess": "줄이기",
+      "editHint": "<key>Enter</key> 저장 · <key>Esc</key> 취소",
+      "endsForward": "{{from}} → {{to}}",
+      "endsBoth": "{{from}} ↔ {{to}}",
+      "endsNone": "{{from}} — {{to}}"
     },
     "mention": {
       "button": "언급 지도",

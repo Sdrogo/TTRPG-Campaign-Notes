@@ -55,6 +55,21 @@ import {
   updateGroup,
   type RawMapDetail,
 } from '../../lib/maps';
+import {
+  ARROW_HEADS,
+  LINE_STYLES,
+  arrowDirectionPatch,
+  arrowHeads,
+  arrowLabelPatch,
+  bendThroughAt,
+  boardArrowCurve,
+  clearSpot,
+  headAngle,
+  headCover,
+  lineDash,
+  squareAt,
+  trimCurve,
+} from '../../lib/maps';
 import type { Board, MapArrow, MapCard, MapGroup } from '../../types/map';
 import type { Document } from '../../types/document';
 import { rawMap, rawMapDetail } from '../fixtures';
@@ -105,6 +120,9 @@ function arrow(id: string, from: string, to: string, overrides: Partial<MapArrow
     labelOffset: null,
     reverseLabelOffset: null,
     bend: null,
+    lineStyle: 'solid',
+    head: 'filled',
+    reverseHead: 'filled',
     color: 'default',
     masterOnly: false,
     ...overrides,
@@ -174,9 +192,29 @@ describe('the wire shape', () => {
       labelOffset: null,
       reverseLabelOffset: null,
       bend: null,
+      lineStyle: 'dashed',
+      head: 'open',
+      reverseHead: 'dot',
       color: 'green',
       masterOnly: false,
     });
+  });
+
+  it("carries a relation's line style and arrowhead shapes both ways (ticket #499)", () => {
+    const raw = rawMapDetail();
+    const detail = toMapDetail(raw as unknown as RawMapDetail);
+    expect(toBoardBody(detail).arrows[0]).toMatchObject({
+      line_style: 'dashed',
+      head: 'open',
+      reverse_head: 'dot',
+    });
+    // A response cached before the ticket has none of the three.
+    const { line_style: _style, head: _head, reverse_head: _reverse, ...old } = raw.arrows[0];
+    const [plain] = toMapDetail({ ...raw, arrows: [old] } as unknown as RawMapDetail).arrows;
+    expect([plain.lineStyle, plain.head, plain.reverseHead]).toEqual(['solid', 'filled', 'filled']);
+    // A new relation is solid with filled arrowheads (AC7).
+    const [board] = addArrow({ groups: [], cards: [], arrows: [] }, { cardId: 'a', groupId: null }, { cardId: 'b', groupId: null });
+    expect(board.arrows[0]).toMatchObject({ lineStyle: 'solid', head: 'filled', reverseHead: 'filled' });
   });
 
   it('writes the board back without the Documents and drops a one-way reverse label', () => {
@@ -778,5 +816,105 @@ describe('the color legend (spec 68)', () => {
   it('counts the meanings a preset would change', () => {
     expect(replacedMeanings({ red: 'A', green: 'B' }, { red: 'A', blue: 'C' })).toBe(1);
     expect(cleanMeanings({ red: ' A ', green: '  ' })).toEqual({ red: 'A' });
+  });
+});
+
+describe("a relation's look (ticket #499)", () => {
+  const curve = { from: { x: 0, y: 0 }, control: { x: 100, y: 100 }, to: { x: 200, y: 0 } };
+
+  it('draws solid, dashed and dotted lines', () => {
+    expect(LINE_STYLES).toEqual(['solid', 'dashed', 'dotted']);
+    expect(ARROW_HEADS).toEqual(['filled', 'open', 'dot']);
+    expect(lineDash('solid')).toBeUndefined();
+    expect(lineDash('dashed')).toBe('9 6');
+    expect(lineDash('dotted')).toBe('0.1 6.5');
+  });
+
+  it('gives an arrowhead to the ends the direction says, each in its own shape (AC8)', () => {
+    const look = { head: 'open', reverseHead: 'dot' } as const;
+    expect(arrowHeads({ ...look, direction: 'forward' })).toEqual({ to: 'open', from: null });
+    expect(arrowHeads({ ...look, direction: 'both' })).toEqual({ to: 'open', from: 'dot' });
+    expect(arrowHeads({ ...look, direction: 'none' })).toEqual({ to: null, from: null });
+  });
+
+  it('points each arrowhead the way the curve arrives', () => {
+    expect(headAngle(curve, 'to')).toBeCloseTo(-45);
+    expect(headAngle(curve, 'from')).toBeCloseTo(-135);
+    // A straight line whose control point sits on an end still has a way.
+    const straight = { from: { x: 0, y: 0 }, control: { x: 50, y: 0 }, to: { x: 50, y: 0 } };
+    expect(headAngle(straight, 'to')).toBeCloseTo(0);
+    expect(headAngle({ ...straight, control: straight.from }, 'from')).toBeCloseTo(180);
+  });
+
+  it('stops the line inside a filled arrowhead only', () => {
+    expect([headCover('filled'), headCover('open'), headCover('dot'), headCover(null)]).toEqual([6, 0, 0, 0]);
+    expect(trimCurve(curve, 0, 0)).toBe(curve);
+    const cut = trimCurve(curve, 0, 6);
+    expect(cut.from).toEqual(curve.from);
+    // About 6 px short of the end, still on the curve.
+    expect(Math.hypot(cut.to.x - 200, cut.to.y - 0)).toBeGreaterThan(5);
+    expect(Math.hypot(cut.to.x - 200, cut.to.y - 0)).toBeLessThan(7);
+    const both = trimCurve(curve, 6, 6);
+    expect(both.from.x).toBeGreaterThan(3);
+    expect(both.control.x).toBeCloseTo(100);
+    // Never more than a quarter of a short curve, and nothing of a curve with no length.
+    const short = { from: { x: 0, y: 0 }, control: { x: 2, y: 0 }, to: { x: 4, y: 0 } };
+    expect(trimCurve(short, 0, 50).to.x).toBeCloseTo(3);
+    const still = { from: { x: 1, y: 1 }, control: { x: 1, y: 1 }, to: { x: 1, y: 1 } };
+    expect(trimCurve(still, 6, 6)).toBe(still);
+  });
+
+  it('finds room on the curve past what sits on its middle', () => {
+    expect(squareAt({ x: 10, y: 10 }, 4)).toEqual({ x: 8, y: 8, width: 4, height: 4 });
+    expect(clearSpot(curve, [], 10, 1)).toBe(0.5);
+    // A label on the middle (100, 50): the handle goes toward the end, the mark toward the start.
+    const label = { x: 80, y: 40, width: 40, height: 20 };
+    const after = clearSpot(curve, [label], 5, 1);
+    const before = clearSpot(curve, [label], 5, -1);
+    expect(after).toBeGreaterThan(0.5);
+    expect(before).toBeLessThan(0.5);
+    expect(after).toBeCloseTo(1 - before);
+    // Nowhere to go: it stops a tenth from the end.
+    expect(clearSpot(curve, [{ x: -500, y: -500, width: 1000, height: 1000 }], 0, 1)).toBe(0.9);
+  });
+
+  it('bends a curve through the handle wherever on the curve it is picked up', () => {
+    const from = { x: 0, y: 0 };
+    const to = { x: 100, y: 0 };
+    // At the middle it is `bendThrough`; at a quarter the curve is 3/4 of its bend away.
+    expect(bendThroughAt(from, to, { x: 50, y: 30 }, 0.5)).toBe(bendThrough(from, to, { x: 50, y: 30 }));
+    expect(bendThroughAt(from, to, { x: 25, y: 30 }, 0.25)).toBe(40);
+    // A lane's shift is not bend.
+    expect(bendThroughAt(from, to, { x: 50, y: 37 }, 0.5, 7)).toBe(30);
+    expect(bendThroughAt(from, to, { x: 50, y: 99999 }, 0.5)).toBe(MAX_BEND);
+    expect(bendThroughAt(from, from, { x: 5, y: 5 }, 0.5)).toBe(0);
+    expect(bendThroughAt(from, to, { x: 0, y: 30 }, 0)).toBe(0);
+  });
+
+  it('removes an emptied label with its place, and the second label of an arrow no longer two-way', () => {
+    expect(arrowLabelPatch('label', '  teme ')).toEqual({ label: 'teme' });
+    expect(arrowLabelPatch('reverse', 'serve')).toEqual({ reverseLabel: 'serve' });
+    expect(arrowLabelPatch('label', '   ')).toEqual({ label: null, labelPosition: null, labelOffset: null });
+    expect(arrowLabelPatch('reverse', null)).toEqual({
+      reverseLabel: null,
+      reverseLabelPosition: null,
+      reverseLabelOffset: null,
+    });
+    expect(arrowDirectionPatch('both')).toEqual({ direction: 'both' });
+    expect(arrowDirectionPatch('none')).toEqual({
+      direction: 'none',
+      reverseLabel: null,
+      reverseLabelPosition: null,
+      reverseLabelOffset: null,
+    });
+  });
+
+  it('knows the curve an arrow of the board is drawn on', () => {
+    const a = { x: 0, y: 0, width: 100, height: 50 };
+    const b = { x: 300, y: 0, width: 100, height: 50 };
+    const automatic = arrow('x', 'a', 'b');
+    const bent = arrow('y', 'a', 'b', { bend: 60 });
+    expect(boardArrowCurve([automatic], automatic, a, b)).toEqual(arrowCurve(a, b, 300 * DEFAULT_BEND_RATIO));
+    expect(boardArrowCurve([bent], bent, a, b)).toEqual(arrowCurve(a, b, 60));
   });
 });
