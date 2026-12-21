@@ -1,4 +1,5 @@
 import random
+import unicodedata
 from collections.abc import Callable
 
 import pytest
@@ -13,8 +14,15 @@ from app.domain.name_generator import (
     NameGeneratorError,
     Throttle,
     generate,
+    honorifics,
+    lithuanian_female_surname,
+    transliterate_armenian,
+    transliterate_bulgarian,
+    transliterate_georgian,
     transliterate_greek,
+    transliterate_macedonian,
     transliterate_russian,
+    transliterate_ukrainian,
 )
 
 
@@ -71,31 +79,157 @@ EXPECTED_IDS = [
     "brazilian",
 ]
 
+# Ticket #496: the 56 new nationalities from 57 Faker locales, by area.
+NEW_LOCALES = {
+    "austrian": "de_AT",
+    "swiss_german": "de_CH",
+    "liechtensteiner": "de_LI",
+    "luxembourgish": "de_LU",
+    "belgian_french": "fr_BE",
+    "swiss_french": "fr_CH",
+    "flemish": "nl_BE",
+    "irish_english": "en_IE",
+    "catalan": "es_CA",
+    "icelandic": "is_IS",
+    "estonian": "et_EE",
+    "latvian": "lv_LV",
+    "lithuanian": "lt_LT",
+    "slovak": "sk_SK",
+    "slovenian": "sl_SI",
+    "croatian": "hr_HR",
+    "romanian": "ro_RO",
+    "bulgarian": "bg_BG",
+    "macedonian": "mk_MK",
+    "ukrainian": "uk_UA",
+    "armenian": "hy_AM",
+    "georgian": "ka_GE",
+    "azerbaijani": "az_AZ",
+    "uzbek": "uz_UZ",
+    "algerian_arabic": "ar_DZ",
+    "algerian_french": "fr_DZ",
+    "palestinian": "ar_PS",
+    "saudi": "ar_SA",
+    "persian": "fa_IR",
+    "israeli": "he_IL",
+    "hindi": "hi_IN",
+    "marathi": "mr_IN",
+    "gujarati": "gu_IN",
+    "odia": "or_IN",
+    "tamil": "ta_IN",
+    "nepali": "ne_NP",
+    "sinhalese": "si_LK",
+    "bangladeshi": "bn_BD",
+    "pakistani": "en_PK",
+    "taiwanese": "zh_TW",
+    "thai": "th_TH",
+    "vietnamese": "vi_VN",
+    "indonesian": "id_ID",
+    "kenyan": "en_KE",
+    "nigerian": "en_NG",
+    "hausa": "ha_NG",
+    "igbo": "ig_NG",
+    "yoruba": "yo_NG",
+    "ghanaian": "tw_GH",
+    "swahili": "sw",
+    "zulu": "zu_ZA",
+    "canadian_french": "fr_CA",
+    "argentinian": "es_AR",
+    "chilean": "es_CL",
+    "colombian": "es_CO",
+    "new_zealander": "en_NZ",
+}
+ALL_IDS = EXPECTED_IDS + list(NEW_LOCALES)
+
+WITH_BOTH_SCRIPTS = {
+    "japanese",
+    "chinese",
+    "russian",
+    "greek",
+    "bulgarian",
+    "ukrainian",
+    "macedonian",
+    "armenian",
+    "georgian",
+    "taiwanese",
+    "thai",
+}
+ORIGINAL_ONLY = {
+    "korean",
+    "arabic",
+    "algerian_arabic",
+    "palestinian",
+    "saudi",
+    "persian",
+    "israeli",
+    "hindi",
+    "marathi",
+    "gujarati",
+    "odia",
+    "tamil",
+    "nepali",
+    "sinhalese",
+    "bangladeshi",
+}
+FAMILY_FIRST = {"japanese", "chinese", "korean", "hungarian", "taiwanese", "vietnamese"}
+
+
+def _is_latin(name: str) -> bool:
+    """Every letter of `name` is a Latin one."""
+    return all(unicodedata.name(c).startswith("LATIN") for c in name if c.isalpha())
+
+
+def _has_latin(name: str) -> bool:
+    return any(unicodedata.name(c).startswith("LATIN") for c in name if c.isalpha())
+
 
 def test_the_closed_list_of_cultures() -> None:
-    assert list(CULTURES) == EXPECTED_IDS
+    # AC1: 82, and the three left out (es, fr_QC, en) are not offered.
+    assert list(CULTURES) == ALL_IDS
+    assert len(CULTURES) == 82
     assert CULTURES["indian"].locale == "en_IN"
     assert CULTURES["italian"].locale == "it_IT"
+    assert {cid: CULTURES[cid].locale for cid in NEW_LOCALES} == NEW_LOCALES
+    assert CULTURES["thai"].latin_locale == "en_TH"
+    locales = {c.locale for c in CULTURES.values()} | {"en_TH"}
+    assert not locales & {"es", "fr_QC", "en"}
 
 
-@pytest.mark.parametrize("culture_id", EXPECTED_IDS)
+@pytest.mark.parametrize("culture_id", ALL_IDS)
 def test_every_culture_builds_and_gives_six_distinct_names(culture_id: str) -> None:
-    # Each locale must have its own person data, not Faker's en_US fallback.
+    # AC4: each locale has its own person data, not Faker's en_US fallback,
+    # and gives 6 distinct names with and without surname, for every gender,
+    # in the scripts it declares (AC5: no letter of the original script in
+    # Latin letters), without a title (AC8) or Faker's brackets.
     culture = CULTURES[culture_id]
-    provider = name_generator.faker_for(culture.locale).provider("faker.providers.person")
-    assert type(provider).__module__ == f"faker.providers.person.{culture.locale}"
+    locales = [culture.locale] + ([culture.latin_locale] if culture.latin_locale else [])
+    for locale in locales:
+        provider = name_generator.faker_for(locale).provider("faker.providers.person")
+        assert type(provider).__module__ == f"faker.providers.person.{locale}"
+    titles = honorifics(culture.locale) | honorifics(locales[-1]) | {"Ông", "Chị", "пан"}
     for latin in (True, False):
-        names = generate(culture_id, Gender.ANY, full=True, latin=latin, fakers=_seeded())
-        assert len(names) == NAMES_PER_BATCH
-        assert len(set(names)) == NAMES_PER_BATCH
-        assert all(name.strip() == name and name for name in names)
+        for gender in Gender:
+            for full in (True, False):
+                names = generate(culture_id, gender, full=full, latin=latin, fakers=_seeded())
+                assert len(set(names)) == len(names) == NAMES_PER_BATCH, (gender, full, latin)
+                for name in names:
+                    assert name and name.strip() == name and "  " not in name
+                    assert "(" not in name and ")" not in name
+                    assert not titles & set(name.split()), name
+                    if culture.original_only:
+                        assert not _has_latin(name), name
+                    elif latin or not culture.latin:
+                        assert _is_latin(name), name
+                    else:
+                        assert not _is_latin(name), name
 
 
-def test_only_japanese_chinese_russian_and_greek_have_a_latin_option() -> None:
+def test_which_cultures_have_a_latin_option_or_only_their_script() -> None:
     with_option = {cid for cid, c in CULTURES.items() if c.has_latin_option}
-    assert with_option == {"japanese", "chinese", "russian", "greek"}
+    assert with_option == WITH_BOTH_SCRIPTS
     original_only = {cid for cid, c in CULTURES.items() if c.original_script_only}
-    assert original_only == {"korean", "arabic"}
+    assert original_only == ORIGINAL_ONLY
+    family_first = {cid for cid, c in CULTURES.items() if c.family_first}
+    assert family_first == FAMILY_FIRST
 
 
 def test_unknown_culture_is_refused() -> None:
@@ -153,14 +287,15 @@ def test_spanish_and_mexican_full_names_carry_two_surnames() -> None:
         assert all(len(name.split(" ")) >= 3 for name in names)
 
 
-def test_japanese_in_latin_letters_is_given_name_then_surname() -> None:
+def test_japanese_in_latin_letters_is_surname_then_given_name() -> None:
+    # AC11 (fix of #494): "Sato Mai", as in the original script.
     names = generate("japanese", Gender.FEMALE, full=True, latin=True, fakers=_seeded())
     given = _list("ja_JP", "first_romanized_names_female")
     surnames = _list("ja_JP", "last_romanized_names")
     for name in names:
-        first, last = name.split(" ")
-        assert first in given
+        last, first = name.split(" ")
         assert last in surnames
+        assert first in given
 
 
 def test_japanese_in_original_script_is_surname_then_given_name() -> None:
@@ -179,9 +314,202 @@ def test_chinese_and_korean_original_names_have_no_space() -> None:
         assert all(" " not in name and not name.isascii() for name in names)
 
 
-def test_chinese_in_latin_letters() -> None:
+def test_chinese_in_latin_letters_is_surname_then_given_name() -> None:
+    # AC11: "Qiu Qiang".
     names = generate("chinese", Gender.ANY, full=True, latin=True, fakers=_seeded())
-    assert all(name.isascii() and len(name.split(" ")) == 2 for name in names)
+    surnames = _list("zh_CN", "last_romanized_names")
+    given = _list("zh_CN", "first_romanized_names")
+    for name in names:
+        assert name.isascii()
+        last, first = name.split(" ")
+        assert last in surnames
+        assert first in given
+
+
+@pytest.mark.parametrize("culture_id", sorted(FAMILY_FIRST))
+def test_family_first_cultures_start_with_the_surname_in_both_scripts(culture_id: str) -> None:
+    # AC7 and AC11: Japanese, Chinese, Korean, Hungarian, Taiwanese and
+    # Vietnamese write the family name first, in Latin letters too.
+    culture = CULTURES[culture_id]
+    person = _person(culture.locale)
+    for latin in (True, False):
+        roman = latin and culture.latin is not None
+        surnames = {
+            s.capitalize() if roman else s
+            for s in getattr(person, "last_romanized_names" if roman else "last_names")
+        }
+        names = generate(culture_id, Gender.ANY, full=True, latin=latin, fakers=_seeded())
+        for name in names:
+            if roman or culture.separator:
+                assert name.split(" ")[0] in surnames, name
+            else:
+                assert any(name.startswith(s) for s in surnames), name
+
+
+def test_first_names_alone_are_unchanged_in_latin_letters() -> None:
+    # AC11: a first name alone is the given name only.
+    names = generate("japanese", Gender.MALE, full=False, latin=True, fakers=_seeded())
+    given = _list("ja_JP", "first_romanized_names_male")
+    assert all(name in given for name in names)
+
+
+def test_taiwanese_latin_names_are_written_as_in_prose() -> None:
+    # Faker's zh_TW romanized names are in capitals ("CHEN MEI-LING").
+    names = generate("taiwanese", Gender.FEMALE, full=True, latin=True, fakers=_seeded())
+    for name in names:
+        last, first = name.split(" ")
+        assert last == last.capitalize() and first == first.capitalize(), name
+    assert "Lin Mei-lan" in generate("taiwanese", Gender.FEMALE, True, True, fakers=_seeded(1))
+
+
+def test_thai_takes_latin_names_from_en_th_and_its_script_from_th_th() -> None:
+    latin = generate("thai", Gender.ANY, full=True, latin=True, fakers=_seeded())
+    first_names = _list("en_TH", "first_names")
+    assert all(name.split(" ")[0] in first_names for name in latin)
+    original = generate("thai", Gender.FEMALE, full=True, latin=False, fakers=_seeded())
+    females = _list("th_TH", "first_names_female")
+    assert all(name.split(" ")[0] in females for name in original)
+
+
+def test_catalan_chilean_and_colombian_full_names_carry_two_surnames() -> None:
+    # AC7, as Spanish and Mexican; Argentinian keeps one.
+    for culture_id in ("catalan", "chilean", "colombian"):
+        surnames = _list(CULTURES[culture_id].locale, "last_names")
+        for name in generate(culture_id, Gender.ANY, full=True, latin=True, fakers=_seeded()):
+            words = name.split(" ")
+            assert words[-1] in surnames and words[-2] in surnames, name
+    assert CULTURES["argentinian"].surnames == 1
+
+
+def test_icelandic_surnames_are_patronymics_of_the_gender() -> None:
+    # AC7: -dóttir for a woman, -son for a man.
+    female = generate("icelandic", Gender.FEMALE, full=True, latin=True, fakers=_seeded())
+    male = generate("icelandic", Gender.MALE, full=True, latin=True, fakers=_seeded())
+    assert all(name.endswith("dóttir") for name in female)
+    assert all(name.endswith("son") for name in male)
+
+
+@pytest.mark.parametrize(
+    "culture_id",
+    ["latvian", "slovak", "bulgarian", "macedonian", "ukrainian", "azerbaijani"],
+)
+def test_gendered_surnames_of_the_new_cultures(culture_id: str) -> None:
+    # Where Faker keeps female and male surnames apart, each follows the name.
+    locale = CULTURES[culture_id].locale
+    # Azerbaijani also has surnames for both ("Nəzərli").
+    unisex = set(getattr(_person(locale), "last_names_unisex", ()))
+    females = {s.capitalize() for s in _list(locale, "last_names_female") | unisex}
+    males = {s.capitalize() for s in _list(locale, "last_names_male") | unisex}
+    female = generate(culture_id, Gender.FEMALE, full=True, latin=False, fakers=_seeded())
+    male = generate(culture_id, Gender.MALE, full=True, latin=False, fakers=_seeded())
+    assert all(name.split(" ")[-1].capitalize() in females for name in female)
+    assert all(name.split(" ")[-1].capitalize() in males for name in male)
+
+
+def test_lithuanian_names_follow_the_gender() -> None:
+    # Faker's lt_LT has one list of first names and male surnames only: a
+    # woman's first name ends in -a or -ė, her surname is a female form.
+    female = generate("lithuanian", Gender.FEMALE, full=True, latin=True, fakers=_seeded())
+    male = generate("lithuanian", Gender.MALE, full=True, latin=True, fakers=_seeded())
+    surnames = _list("lt_LT", "last_names")
+    for name in female:
+        first, last = name.split(" ")
+        assert first.endswith(("a", "ė")), name
+        assert last.endswith(("aitė", "ytė", "utė", "iūtė", "ienė")), name
+    for name in male:
+        first, last = name.split(" ")
+        assert first.endswith("s"), name
+        assert last in surnames
+    alone = generate("lithuanian", Gender.FEMALE, full=False, latin=True, fakers=_seeded())
+    assert all(name.endswith(("a", "ė")) for name in alone)
+
+
+@pytest.mark.parametrize(
+    ("male", "maiden", "married"),
+    [
+        ("Kazlauskas", "Kazlauskaitė", "Kazlauskienė"),
+        ("Pocius", "Pociūtė", "Pocienė"),
+        ("Butkus", "Butkutė", "Butkienė"),
+        ("Akelis", "Akelytė", "Akelienė"),
+        ("Kairys", "Kairytė", "Kairienė"),
+        ("Nausėda", "Nausėdaitė", "Nausėdienė"),
+        ("Smith", "Smith", "Smith"),
+    ],
+)
+def test_lithuanian_female_surnames(male: str, maiden: str, married: str) -> None:
+    assert lithuanian_female_surname(male, married=False) == maiden
+    assert lithuanian_female_surname(male, married=True) == married
+
+
+def test_titles_are_never_part_of_a_name() -> None:
+    # AC8: Faker's Thai, Nepali, Odia and Hindi lists carry a few titles as
+    # first names ("นาย", "डा.", "श्रीमती"); Vietnamese "Anh" stays a name.
+    assert {"นาย"} <= honorifics("th_TH")
+    assert {"डा.", "श्रीमती"} <= honorifics("ne_NP")
+    assert {"Ông", "Chị"} <= honorifics("vi_VN")
+    assert "пан" in honorifics("uk_UA")
+    assert "Anh" not in honorifics("vi_VN")
+    for seed in range(5):
+        for culture_id in ("thai", "nepali", "odia", "hindi"):
+            names = generate(culture_id, Gender.ANY, False, False, fakers=_seeded(seed))
+            assert not {"นาย", "डा.", "श्रीमती", "ଶ୍ରୀମତୀ", "श्री"} & set(names)
+
+
+class _Drawn:
+    """A stand-in giving these first names in turn."""
+
+    def __init__(self, *first: str) -> None:
+        self.random = random.Random(1)
+        self.first = iter(first)
+
+    def first_name_male(self) -> str:
+        return next(self.first)
+
+
+def test_a_title_is_drawn_again() -> None:
+    thai = _Drawn("นาย", "สมชาย")
+    names = generate("thai", Gender.MALE, False, False, count=1, fakers=lambda _: thai)  # type: ignore[arg-type,return-value]
+    assert names == ["สมชาย"]
+
+
+def test_a_latin_letter_in_a_script_only_culture_is_drawn_again() -> None:
+    tamil = _Drawn("வருண்குமாH", "வருண்")
+    names = generate("tamil", Gender.MALE, False, False, count=1, fakers=lambda _: tamil)  # type: ignore[arg-type,return-value]
+    assert names == ["வருண்"]
+
+
+def test_a_greek_epsilon_in_a_latin_name_is_the_latin_open_e() -> None:
+    twi = _Drawn("Akyerεko")
+    names = generate("ghanaian", Gender.MALE, False, True, count=1, fakers=lambda _: twi)  # type: ignore[arg-type,return-value]
+    assert names == ["Akyerɛko"]
+
+
+def test_a_first_name_that_is_also_the_surname_is_drawn_again() -> None:
+    class Same:
+        """A Vietnamese stand-in drawing "Hoàng" twice, then "Lan"."""
+
+        random = random.Random(1)
+        first = iter(["Hoàng", "Lan"])
+
+        def first_name_female(self) -> str:
+            return next(self.first)
+
+        def last_name_female(self) -> str:
+            return "Hoàng"
+
+    names = generate("vietnamese", Gender.FEMALE, True, True, count=1, fakers=lambda _: Same())  # type: ignore[arg-type,return-value]
+    assert names == ["Hoàng Lan"]
+
+
+def test_a_surname_only_in_brackets_keeps_its_text() -> None:
+    # ne_NP lists "(अमात्य)" as a surname.
+    assert name_generator._clean("(अमात्य)") == "अमात्य"
+    assert name_generator._clean("عجرمة (العجارمة)") == "عجرمة"
+
+
+def test_bulgarian_hyphenated_names_are_capitalized() -> None:
+    assert name_generator._clean("Божидара-силвестра", recase=True) == "Божидара-Силвестра"
+    assert name_generator._clean("ЛЕА-МАРИЯ", recase=True) == "Леа-Мария"
 
 
 def test_hungarian_puts_the_surname_first() -> None:
@@ -190,20 +518,30 @@ def test_hungarian_puts_the_surname_first() -> None:
     assert all(name.split(" ")[0] in surnames for name in names)
 
 
-def test_russian_and_greek_latin_names_are_transliterated() -> None:
-    for culture_id in ("russian", "greek"):
-        latin = generate(culture_id, Gender.ANY, full=True, latin=True, fakers=_seeded(3))
-        original = generate(culture_id, Gender.ANY, full=True, latin=False, fakers=_seeded(3))
-        assert all(name.isascii() for name in latin)
-        assert not any(name.isascii() for name in original)
-        convert = transliterate_russian if culture_id == "russian" else transliterate_greek
-        assert latin == [convert(name) for name in original]
+TABLES: dict[str, Callable[[str], str]] = {
+    "russian": transliterate_russian,
+    "greek": transliterate_greek,
+    "ukrainian": transliterate_ukrainian,
+    "bulgarian": transliterate_bulgarian,
+    "macedonian": transliterate_macedonian,
+    "armenian": transliterate_armenian,
+    "georgian": transliterate_georgian,
+}
 
 
-def test_korean_and_arabic_ignore_the_latin_switch() -> None:
-    for culture_id in ("korean", "arabic"):
-        names = generate(culture_id, Gender.ANY, full=True, latin=True, fakers=_seeded())
-        assert not any(name.isascii() for name in names)
+@pytest.mark.parametrize("culture_id", list(TABLES))
+def test_latin_names_are_transliterated_with_our_tables(culture_id: str) -> None:
+    latin = generate(culture_id, Gender.ANY, full=True, latin=True, fakers=_seeded(3))
+    original = generate(culture_id, Gender.ANY, full=True, latin=False, fakers=_seeded(3))
+    assert all(name.isascii() for name in latin)
+    assert not any(name.isascii() for name in original)
+    assert latin == [TABLES[culture_id](name) for name in original]
+
+
+@pytest.mark.parametrize("culture_id", sorted(ORIGINAL_ONLY))
+def test_original_script_only_cultures_ignore_the_latin_switch(culture_id: str) -> None:
+    names = generate(culture_id, Gender.ANY, full=True, latin=True, fakers=_seeded())
+    assert not any(_has_latin(name) for name in names)
 
 
 def test_latin_script_cultures_ignore_the_switch() -> None:
@@ -289,26 +627,130 @@ def test_greek_transliteration(greek: str, latin: str) -> None:
     assert transliterate_greek(greek) == latin
 
 
-def test_every_name_is_transliterable() -> None:
+@pytest.mark.parametrize("culture_id", list(TABLES))
+def test_every_name_is_transliterable(culture_id: str) -> None:
     # Nothing outside the tables may slip through as a non-Latin letter.
-    ru = _person("ru_RU")
+    person = _person(CULTURES[culture_id].locale)
     for attribute in (
         "first_names_female",
         "first_names_male",
+        "last_names",
         "last_names_female",
         "last_names_male",
     ):
-        for name in getattr(ru, attribute):
-            assert transliterate_russian(name).isascii(), name
-    el = _person("el_GR")
-    for attribute in (
-        "first_names_female",
-        "first_names_male",
-        "last_names_female",
-        "last_names_male",
-    ):
-        for name in getattr(el, attribute):
-            assert transliterate_greek(name).isascii(), name
+        for name in getattr(person, attribute, ()):
+            assert TABLES[culture_id](name).isascii(), name
+
+
+# Pairs from each standard's own examples where it gives them.
+@pytest.mark.parametrize(
+    ("ukrainian", "latin"),
+    [
+        ("Згорани", "Zghorany"),
+        ("Розгон", "Rozghon"),
+        ("Єнакієве", "Yenakiieve"),
+        ("Гаєвич", "Haievych"),
+        ("Короп'є", "Koropie"),
+        ("Їжакевич", "Yizhakevych"),
+        ("Кадиївка", "Kadyivka"),
+        ("Йосипівка", "Yosypivka"),
+        ("Стрий", "Stryi"),
+        ("Олексій", "Oleksii"),
+        ("Юрій", "Yurii"),
+        ("Корюківка", "Koriukivka"),
+        ("Яготин", "Yahotyn"),
+        ("Костянтин", "Kostiantyn"),
+        ("Знам'янка", "Znamianka"),
+        ("Феодосія", "Feodosiia"),
+        ("Щербухи", "Shcherbukhy"),
+        ("Гоща", "Hoshcha"),
+        ("Ґалаґан", "Galagan"),
+        ("Демʼян Харків", "Demian Kharkiv"),
+        ("Гоголь-Яновська", "Hohol-Yanovska"),
+    ],
+)
+def test_ukrainian_transliteration(ukrainian: str, latin: str) -> None:
+    assert transliterate_ukrainian(ukrainian) == latin
+
+
+@pytest.mark.parametrize(
+    ("bulgarian", "latin"),
+    [
+        ("София", "Sofia"),
+        ("Юлия", "Yulia"),
+        ("Мария Илиева", "Maria Ilieva"),
+        ("Тодор Живков", "Todor Zhivkov"),
+        ("Щастливец", "Shtastlivets"),
+        ("Ъглен", "Aglen"),
+        ("Йордан", "Yordan"),
+        ("Христо Ботев", "Hristo Botev"),
+        ("Ючбунар", "Yuchbunar"),
+        ("Кесьов", "Kesyov"),
+        ("Евгени", "Evgeni"),
+    ],
+)
+def test_bulgarian_transliteration(bulgarian: str, latin: str) -> None:
+    assert transliterate_bulgarian(bulgarian) == latin
+
+
+@pytest.mark.parametrize(
+    ("macedonian", "latin"),
+    [
+        ("Ѓорѓе Иванов", "Gjorgje Ivanov"),
+        ("Ќиро", "Kjiro"),
+        ("Бранко Црвенковски", "Branko Crvenkovski"),
+        ("Љубица", "Ljubica"),
+        ("Њего", "Njego"),
+        ("Џемаил", "Djemail"),
+        ("Ѕвездан", "Dzvezdan"),
+        ("Јован Христов", "Jovan Hristov"),
+        ("Чучуков Шишков", "Chuchukov Shishkov"),
+        ("Елена", "Elena"),
+    ],
+)
+def test_macedonian_transliteration(macedonian: str, latin: str) -> None:
+    assert transliterate_macedonian(macedonian) == latin
+
+
+@pytest.mark.parametrize(
+    ("armenian", "latin"),
+    [
+        ("Հովհաննես", "Hovhannes"),
+        ("Երևան", "Yerevan"),
+        ("Ոսկան", "Voskan"),
+        ("Ուրարտու", "Urartu"),
+        ("Տեր-Գևորգյան", "Ter-Gevorgyan"),
+        ("Ղազարյան", "Ghazaryan"),
+        ("Խաչատրյան", "Khachatryan"),
+        ("Ծատուրյան", "Tsaturyan"),
+        ("Ժաննա Ջհանգիրյան", "Zhanna Jhangiryan"),
+        ("Թադևոս", "Tadevos"),
+        ("Մարիետա", "Mariyeta"),
+        ("Շահնազարյան", "Shahnazaryan"),
+        ("Ռուբեն Ֆարմանյան", "Ruben Farmanyan"),
+    ],
+)
+def test_armenian_transliteration(armenian: str, latin: str) -> None:
+    assert transliterate_armenian(armenian) == latin
+
+
+@pytest.mark.parametrize(
+    ("georgian", "latin"),
+    [
+        ("თბილისი", "Tbilisi"),
+        ("ნესტან მგელაძე", "Nestan Mgeladze"),
+        ("წერეთელი", "Tsereteli"),
+        ("ჭავჭავაძე", "Chavchavadze"),
+        ("ყაზბეგი", "Qazbegi"),
+        ("ჟორჟოლიანი", "Zhorzholiani"),
+        ("ხიმშიაშვილი", "Khimshiashvili"),
+        ("ღვინიაშვილი", "Ghviniashvili"),
+        ("ფიქრია ქობულაძე", "Pikria Kobuladze"),
+        ("ჯაბა-ძიძიგური", "Jaba-Dzidziguri"),
+    ],
+)
+def test_georgian_transliteration(georgian: str, latin: str) -> None:
+    assert transliterate_georgian(georgian) == latin
 
 
 def test_throttle_refuses_the_61st_request_in_a_minute() -> None:
