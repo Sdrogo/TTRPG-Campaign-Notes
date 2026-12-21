@@ -87,15 +87,28 @@ export const xyflowMock = {
   Background: () => null,
   Controls: () => null,
   Panel: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  ViewportPortal: ({ children }: { children: ReactNode }) => <div data-testid="viewport-portal">{children}</div>,
   Handle: ({ type, style }: { type: string; style?: CSSProperties }) => (
     <div data-handle={type} style={style} />
   ),
   NodeResizer: ({
+    nodeId,
+    handleStyle,
+    lineStyle,
     onResizeEnd,
   }: {
+    nodeId?: string;
+    handleStyle?: CSSProperties;
+    lineStyle?: CSSProperties;
     onResizeEnd: (event: unknown, frame: { x: number; y: number; width: number; height: number }) => void;
   }) => (
-    <button type="button" onClick={() => onResizeEnd(null, { x: 5, y: 6, width: 400, height: 300 })}>
+    <button
+      type="button"
+      data-resizes={nodeId}
+      data-line-pointer-events={lineStyle?.pointerEvents}
+      style={handleStyle}
+      onClick={() => onResizeEnd(null, { x: 5, y: 6, width: 400, height: 300 })}
+    >
       resize
     </button>
   ),

@@ -258,6 +258,45 @@ describe('GroupNode', () => {
     expect(onEdit).toHaveBeenCalledWith('group-1');
   });
 
+  // The group's box is under the relations (`zIndex: -1`), and nothing inside
+  // it can be raised over them. This proves where the controls are put (in
+  // the viewport's portal, over the group's box, above the relations'
+  // z-index); that a click really reaches them is seen in the browser only.
+  it('keeps its pencil and resize controls over the relations, in a frame on its box', () => {
+    flow.internal['group-1'] = { internals: { positionAbsolute: { x: 40, y: 60 } }, measured: { width: 320, height: 200 } };
+    renderWithProviders(
+      <GroupNode
+        {...nodeProps<ComponentProps<typeof GroupNode>>('group-1', { group, editable: true, onEdit: vi.fn(), onResized: vi.fn() }, true)}
+      />,
+    );
+    const frame = screen.getByTestId('group-controls-group-1');
+    expect(screen.getByTestId('viewport-portal')).toContainElement(frame);
+    expect(frame.style.transform).toBe('translate(40px, 60px)');
+    expect([frame.style.width, frame.style.height]).toEqual(['320px', '200px']);
+    // The frame lets the clicks through to the cards and relations under it; its controls take theirs.
+    expect(frame.style.pointerEvents).toBe('none');
+    expect(Number(frame.style.zIndex)).toBeGreaterThan(1001);
+    const pencil = screen.getByRole('button', { name: 'Modifica il gruppo' });
+    expect(frame).toContainElement(pencil);
+    expect(pencil.style.pointerEvents).toBe('all');
+    expect(frame).toContainElement(screen.getByRole('button', { name: 'resize' }));
+    const resize = screen.getByRole('button', { name: 'resize' });
+    expect(resize).toHaveAttribute('data-resizes', 'group-1');
+    expect(resize.style.pointerEvents).toBe('all');
+    expect(resize).toHaveAttribute('data-line-pointer-events', 'all');
+  });
+
+  it('has no controls until React Flow knows where it is', () => {
+    flow.internal['group-1'] = undefined;
+    renderWithProviders(
+      <GroupNode
+        {...nodeProps<ComponentProps<typeof GroupNode>>('group-1', { group, editable: true, onEdit: vi.fn(), onResized: vi.fn() })}
+      />,
+    );
+    expect(screen.getByText('Avversari e nemici')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
   it('shows an untitled colored group without controls when read-only', () => {
     renderWithProviders(
       <GroupNode
@@ -706,6 +745,36 @@ describe('MapArrow', () => {
       expect(mark()!.style.opacity).toBe('0.2');
       expect(screen.getByRole('button', { name: 'Modifica la relazione: teme' }).style.opacity).toBe('0.2');
     });
+  });
+
+  // React Flow raises a relation whose end is in a selected group (or is
+  // selected) to that end's z-index, over the labels' layer. This proves the
+  // labels, the mark and the handle take the same z-index; that they then
+  // paint over the line (they come later in the page) is seen in the browser.
+  it('raises its labels, mark and handle with the line when an end is raised', () => {
+    flow.internal.a = { internals: { positionAbsolute: { x: 0, y: 0 }, z: 1001 }, measured: { width: 100, height: 50 } };
+    flow.internal.b = { internals: { positionAbsolute: { x: 300, y: 0 }, z: 0 }, measured: { width: 100, height: 50 } };
+    renderArrow({ ...arrow, direction: 'forward', reverseLabel: null }, true, vi.fn(), vi.fn(), {
+      selected: true,
+      labelEdit: null,
+    });
+    expect(screen.getByRole('button', { name: 'Modifica la relazione: alleata' }).style.zIndex).toBe('1001');
+    expect(screen.getByRole('img', { name: 'Visibile solo ai Master' }).style.zIndex).toBe('1001');
+    expect(screen.getByRole('button', { name: 'Piega la relazione' }).style.zIndex).toBe('1001');
+  });
+
+  it('keeps the field of a label being typed over the other labels, raised or not', () => {
+    flow.internal.a = { internals: { positionAbsolute: { x: 0, y: 0 }, z: 1001 }, measured: { width: 100, height: 50 } };
+    renderArrow({ ...arrow, direction: 'forward', reverseLabel: null }, true, vi.fn(), vi.fn(), {
+      labelEdit: { which: 'label', text: 'alleata' },
+    });
+    const field = screen.getByRole('textbox', { name: 'Etichetta' });
+    expect((field.closest('.nodrag') as HTMLElement).style.zIndex).toBe('1002');
+  });
+
+  it('leaves its labels in their own layer when no end is raised', () => {
+    renderArrow({ ...arrow, direction: 'forward', reverseLabel: null });
+    expect(screen.getByRole('button', { name: 'Modifica la relazione: alleata' }).style.zIndex).toBe('0');
   });
 
   describe('typing a label on the map (ticket #499 AC4)', () => {

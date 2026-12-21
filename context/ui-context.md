@@ -947,7 +947,13 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   under the board says so. On a touch screen (`pointer: coarse`) and on a
   read-only board a plain drag pans, and there is no selection box nor hint.
 - **Groups**: a tinted frame with an optional title, resizable while
-  editing; dragging a card into a group puts it in that group.
+  editing; dragging a card into a group puts it in that group. The frame is
+  drawn under the cards and the relations (`zIndex: -1`); its pencil and
+  resize handles are in a frame of their own in React Flow's
+  `ViewportPortal`, above everything, so a relation passing by (its click
+  area is wide, and constant on screen) never takes their clicks. What an
+  arrow draws in the labels' layer (labels, mark, handle) takes the z-index
+  React Flow gives the line when an end is selected or in a selected group.
 - **Arrows**: gentle curves edge to edge between cards or groups (spec 62,
   the geographic map's curve: the middle 12% of the length to the right of
   the arrow's way), drawn by dragging from a card's handle and dropping

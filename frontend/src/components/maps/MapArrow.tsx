@@ -86,10 +86,16 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
   // area) keeps its size on screen whatever the zoom, as the geographic
   // board's handles do: 44 px to touch stay 44 px on a board zoomed out.
   const zoom = useViewportStore((state) => state.transform[2]);
-  const sourceRect = rectOf(useInternalNode(source));
-  const targetRect = rectOf(useInternalNode(target));
+  const sourceNode = useInternalNode(source);
+  const targetNode = useInternalNode(target);
+  const sourceRect = rectOf(sourceNode);
+  const targetRect = rectOf(targetNode);
   if (!sourceRect || !targetRect || !data) return null;
   const { arrow, shift, fan, bend, selected, faded, editable, labelEdit, onEdit, onBend, onMoveLabel } = data;
+  // React Flow raises the line to the z-index of an end that is selected or in
+  // a selected group, over the layer of the labels: what the arrow draws there
+  // (labels, mark, handle) goes up with it, or the line would take their clicks.
+  const raised = Math.max(sourceNode?.internals.z ?? 0, targetNode?.internals.z ?? 0, 0);
   const opacity = faded ? 0.2 : undefined;
   const sourceCenter = { x: sourceRect.x + sourceRect.width / 2, y: sourceRect.y + sourceRect.height / 2 };
   const targetCenter = { x: targetRect.x + targetRect.width / 2, y: targetRect.y + targetRect.height / 2 };
@@ -275,6 +281,7 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
                 position: 'absolute',
                 transform: `translate(-50%, -50%) translate(${markAt.x}px, ${markAt.y}px)`,
                 pointerEvents: 'all',
+                zIndex: raised,
                 width: MARK_SIZE,
                 height: MARK_SIZE,
                 borderRadius: '50%',
@@ -309,6 +316,7 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
               position: 'absolute',
               transform: `translate(-50%, -50%) translate(${handleAt.x}px, ${handleAt.y}px)`,
               pointerEvents: 'all',
+              zIndex: raised,
               width: handleSize,
               height: handleSize,
               borderRadius: '50%',
@@ -341,7 +349,7 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
                 position: 'absolute',
                 transform: `translate(-50%, -50%) translate(${label.at.x}px, ${label.at.y}px)`,
                 pointerEvents: 'all',
-                zIndex: 1,
+                zIndex: raised + 1,
               }}
             >
               <TextInput
@@ -425,6 +433,7 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
                 position: 'absolute',
                 transform: `translate(-50%, -50%) translate(${label.at.x}px, ${label.at.y}px)`,
                 pointerEvents: 'all',
+                zIndex: raised,
                 background: 'var(--bg-base)',
                 border: `1px solid ${color}`,
                 borderRadius: 'var(--mantine-radius-sm)',
