@@ -1,0 +1,391 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import {
+  Anchor,
+  Box,
+  Button,
+  CloseButton,
+  Group,
+  Paper,
+  SegmentedControl,
+  SimpleGrid,
+  Stack,
+  Switch,
+  Text,
+  TextInput,
+  UnstyledButton,
+} from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
+import { DotsSixVerticalIcon } from '@phosphor-icons/react';
+import { useTranslation } from 'react-i18next';
+import {
+  ARROW_HEADS,
+  LINE_STYLES,
+  MAP_COLORS,
+  MAP_COLORS_VISIBLE,
+  MAX_ARROW_LABEL_LENGTH,
+  arrowDirectionPatch,
+  arrowLabelPatch,
+  colorValue,
+  type Point,
+} from '../../lib/maps';
+import { keepInside, placeRelationCard, type RelationPlace } from '../../lib/relationCard';
+import type { ArrowDirection, ArrowHead, ColorMeanings, MapArrow, MapColor } from '../../types/map';
+import { ArrowHeadSample, LineStyleSample } from './ArrowLook';
+
+/** A label of the arrow being typed on the map: the card's matching field follows it. */
+export interface LabelEdit {
+  which: 'label' | 'reverse';
+  text: string;
+}
+
+/** The card's border, in px. */
+const CARD_BORDER = 1;
+
+export interface RelationCardProps {
+  arrow: MapArrow;
+  /** The names of the two ends, so labels and arrowheads say which way they read. */
+  fromName: string;
+  toName: string;
+  /** Only the Master marks an arrow Master only. */
+  isMaster: boolean;
+  /** What the map's colors mean (spec 68 Decision 6): the chosen one's meaning shows under the colors. */
+  meanings?: ColorMeanings;
+  /** Whether the arrow has a bend of its own to give up (spec 67). */
+  bent: boolean;
+  /** The label being typed on the map, if one of this arrow's is. */
+  labelEdit: LabelEdit | null;
+  /** Puts the cursor in the label field on opening: an arrow just drawn. */
+  focusLabel?: boolean;
+  /** Where the relation is on the board, read once when the card opens. */
+  locate: () => RelationPlace;
+  /** Every choice goes to the board at once; there is no Save. */
+  onChange: (patch: Partial<MapArrow>) => void;
+  onLabelEditChange: (text: string) => void;
+  onResetBend: () => void;
+  onDelete: () => void;
+  onClose: () => void;
+}
+
+/** A field's text as typed, kept apart from the trimmed label the board stores. */
+function useLabelText(stored: string | null): [string, (text: string) => string | null] {
+  const [draft, setDraft] = useState({ text: stored ?? '', stored });
+  // The label changed elsewhere (typed on the map, or by another member): follow it.
+  if (draft.stored !== stored) setDraft({ text: stored ?? '', stored });
+  const type = (text: string) => {
+    const cleaned = text.trim() || null;
+    setDraft({ text, stored: cleaned });
+    return cleaned;
+  };
+  return [draft.stored !== stored ? (stored ?? '') : draft.text, type];
+}
+
+/**
+ * The card that edits a free map's relation, floating beside it (ticket #499,
+ * design v2 "variant B"): direction, label or labels, color with its legend
+ * meaning, line style, one arrowhead shape per end that has one, Master only
+ * for the Master, back to the automatic curve, delete. Not a modal: the board
+ * stays usable, each choice changes it at once and the page saves by itself.
+ * It opens beside the relation (`placeRelationCard`), is dragged by its
+ * header and stays inside the board, scrolling when it is taller. Mounted
+ * per arrow, so the next opening is beside the relation again.
+ */
+export function RelationCard({
+  arrow,
+  fromName,
+  toName,
+  isMaster,
+  meanings,
+  bent,
+  labelEdit,
+  focusLabel = false,
+  locate,
+  onChange,
+  onLabelEditChange,
+  onResetBend,
+  onDelete,
+  onClose,
+}: RelationCardProps) {
+  const { t } = useTranslation();
+  const touch = useMediaQuery('(pointer: coarse)');
+  const paper = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<Point | null>(null);
+  const [board, setBoard] = useState({ width: 0, height: 0 });
+  // The pointer's offset inside the card while its header drags it.
+  const grab = useRef<Point | null>(null);
+  const [scrollbar, setScrollbar] = useState(0);
+  const [expanded, setExpanded] = useState(MAP_COLORS.indexOf(arrow.color) >= MAP_COLORS_VISIBLE);
+  const [label, typeLabel] = useLabelText(arrow.label);
+  const [reverseLabel, typeReverseLabel] = useLabelText(arrow.reverseLabel);
+
+  // Placed once it can be measured, then kept inside the board as it grows
+  // (more colors, a second label): both need the card's size on screen, so
+  // they run after every render and set the position only when it changes.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const card = { width: paper.current!.offsetWidth, height: paper.current!.offsetHeight };
+    if (position === null) {
+      const place = locate();
+      // oxlint-disable-next-line react/set-state-in-effect
+      setBoard(place.board);
+      setPosition(placeRelationCard(card, place));
+      return;
+    }
+    // A scrollbar (the card is taller than the board) takes its width from
+    // the content: the card grows by it, so nothing is cut on the right.
+    const bar = Math.max(0, card.width - paper.current!.clientWidth - 2 * CARD_BORDER);
+    if (bar !== scrollbar) setScrollbar(bar);
+    const inside = keepInside(position, card, board);
+    if (inside.x !== position.x || inside.y !== position.y) setPosition(inside);
+  });
+
+  const color = colorValue(arrow.color);
+  const both = arrow.direction === 'both';
+  const control = touch ? 44 : undefined;
+  const caption = { fontWeight: 400, color: 'var(--text-muted)' };
+  const colors = expanded ? MAP_COLORS : MAP_COLORS.slice(0, MAP_COLORS_VISIBLE);
+  // A color is a disc in its target: 44 px to touch (AC16), the disc itself with a mouse.
+  const swatch = touch ? { target: 44, disc: 32 } : { target: 22, disc: 22 };
+
+  const labelField = (which: LabelEdit['which']) => {
+    const typedOnMap = labelEdit?.which === which;
+    const towards = which === 'label' ? toName : fromName;
+    return (
+      <TextInput
+        spellCheck
+        size={touch ? 'md' : 'xs'}
+        label={both ? t('maps.arrow.labelTowards', { name: towards }) : t('maps.arrow.label')}
+        value={typedOnMap ? labelEdit.text : which === 'label' ? label : reverseLabel}
+        maxLength={MAX_ARROW_LABEL_LENGTH}
+        autoFocus={focusLabel && which === 'label'}
+        onChange={(event) => {
+          const text = event.currentTarget.value;
+          if (typedOnMap) return onLabelEditChange(text);
+          onChange(
+            which === 'label'
+              ? arrowLabelPatch('label', typeLabel(text))
+              : arrowLabelPatch('reverse', typeReverseLabel(text)),
+          );
+        }}
+        styles={{
+          label: caption,
+          input: {
+            minHeight: control,
+            borderColor: typedOnMap ? 'var(--accent-primary)' : undefined,
+          },
+        }}
+      />
+    );
+  };
+
+  const choices = <Value extends string>(
+    name: string,
+    values: Value[],
+    chosen: Value,
+    nameOf: (value: Value) => string,
+    sample: (value: Value) => React.ReactNode,
+    onPick: (value: Value) => void,
+  ) => (
+    <Box role="group" aria-label={name}>
+      <Text size="xs" c="dimmed" mb={3}>
+        {name}
+      </Text>
+      <SimpleGrid cols={3} spacing={6}>
+        {values.map((value) => (
+          <UnstyledButton
+            key={value}
+            aria-label={nameOf(value)}
+            aria-pressed={value === chosen}
+            title={nameOf(value)}
+            onClick={() => onPick(value)}
+            style={{
+              height: touch ? 44 : 38,
+              display: 'grid',
+              placeItems: 'center',
+              borderRadius: 'var(--mantine-radius-sm)',
+              border: `1px solid ${value === chosen ? 'var(--text-primary)' : 'var(--mantine-color-dark-4)'}`,
+              background: value === chosen ? 'var(--mantine-color-default-hover)' : 'var(--bg-base)',
+            }}
+          >
+            {sample(value)}
+          </UnstyledButton>
+        ))}
+      </SimpleGrid>
+    </Box>
+  );
+
+  const headChoices = (name: string, chosen: ArrowHead, field: 'head' | 'reverseHead') =>
+    choices(
+      name,
+      ARROW_HEADS,
+      chosen,
+      (head) => t(`maps.arrow.heads.${head}`),
+      (head) => <ArrowHeadSample shape={head} color={color} />,
+      (head) => onChange({ [field]: head }),
+    );
+
+  return (
+    <Paper
+      ref={paper}
+      role="dialog"
+      aria-label={t('maps.arrow.title')}
+      className="nodrag nopan nowheel"
+      shadow="md"
+      radius="md"
+      p="sm"
+      w={(touch ? 324 : 292) + scrollbar}
+      style={{
+        position: 'absolute',
+        left: position?.x ?? 0,
+        top: position?.y ?? 0,
+        // Unseen for the one frame before it is measured and placed.
+        visibility: position ? undefined : 'hidden',
+        maxHeight: 'calc(100% - 16px)',
+        overflowY: 'auto',
+        background: 'var(--bg-raised)',
+        border: `${CARD_BORDER}px solid var(--mantine-color-dark-4)`,
+        zIndex: 6,
+      }}
+    >
+      <Stack gap="xs">
+        <Group
+          gap={8}
+          wrap="nowrap"
+          data-testid="relation-card-header"
+          style={{ cursor: 'grab', touchAction: 'none', userSelect: 'none' }}
+          onPointerDown={(event: React.PointerEvent<HTMLDivElement>) => {
+            if (event.button !== 0 || (event.target as Element).closest('button')) return;
+            // A drag of the card must not select the page's text on its way.
+            event.preventDefault();
+            event.currentTarget.setPointerCapture?.(event.pointerId);
+            grab.current = { x: event.clientX - position!.x, y: event.clientY - position!.y };
+          }}
+          onPointerMove={(event) => {
+            if (!grab.current) return;
+            const card = { width: paper.current!.offsetWidth, height: paper.current!.offsetHeight };
+            setPosition(
+              keepInside({ x: event.clientX - grab.current.x, y: event.clientY - grab.current.y }, card, board),
+            );
+          }}
+          onPointerUp={() => {
+            grab.current = null;
+          }}
+          onPointerCancel={() => {
+            grab.current = null;
+          }}
+        >
+          <DotsSixVerticalIcon size={16} color="var(--text-muted)" aria-hidden />
+          <Text ff="var(--font-display)" size="lg" fw={600} lh={1.2} style={{ flex: 1 }}>
+            {t('maps.arrow.title')}
+          </Text>
+          <CloseButton aria-label={t('common.close')} size={touch ? 44 : 'sm'} onClick={onClose} />
+        </Group>
+        <Text size="xs" c="dimmed" mt={-6}>
+          {t(
+            both ? 'maps.arrow.endsBoth' : arrow.direction === 'none' ? 'maps.arrow.endsNone' : 'maps.arrow.endsForward',
+            { from: fromName, to: toName },
+          )}
+        </Text>
+        <Box>
+          <Text size="xs" c="dimmed" mb={3}>
+            {t('maps.arrow.direction')}
+          </Text>
+          <SegmentedControl
+            fullWidth
+            size="xs"
+            aria-label={t('maps.arrow.direction')}
+            value={arrow.direction}
+            onChange={(value) => onChange(arrowDirectionPatch(value as ArrowDirection))}
+            data={[
+              { value: 'forward', label: t('maps.arrow.forward') },
+              { value: 'both', label: t('maps.arrow.both') },
+              { value: 'none', label: t('maps.arrow.none') },
+            ]}
+            styles={{ label: { minHeight: control, display: 'grid', placeItems: 'center' } }}
+          />
+        </Box>
+        {labelField('label')}
+        {both && labelField('reverse')}
+        <Box>
+          <Text size="xs" c="dimmed" mb={3}>
+            {t('maps.color')}
+          </Text>
+          <Group gap={touch ? 2 : 7} align="center" role="radiogroup" aria-label={t('maps.color')}>
+            {colors.map((option: MapColor) => (
+              <UnstyledButton
+                key={option}
+                role="radio"
+                aria-checked={arrow.color === option}
+                aria-label={t(`maps.colors.${option}`)}
+                title={meanings?.[option] ? `${t(`maps.colors.${option}`)}: ${meanings[option]}` : undefined}
+                onClick={() => onChange({ color: option })}
+                style={{ width: swatch.target, height: swatch.target, display: 'grid', placeItems: 'center' }}
+              >
+                <span
+                  style={{
+                    width: swatch.disc,
+                    height: swatch.disc,
+                    borderRadius: '50%',
+                    background: colorValue(option),
+                    boxShadow:
+                      arrow.color === option
+                        ? '0 0 0 2px var(--bg-raised), 0 0 0 4px var(--text-primary)'
+                        : undefined,
+                  }}
+                />
+              </UnstyledButton>
+            ))}
+            <Anchor
+              component="button"
+              type="button"
+              size="xs"
+              mih={control}
+              miw={control}
+              onClick={() => setExpanded((e) => !e)}
+            >
+              {expanded ? t('maps.arrow.colorsLess') : t('maps.arrow.colorsMore')}
+            </Anchor>
+          </Group>
+          {meanings && (
+            <Text size="xs" c="dimmed" mt={6}>
+              {meanings[arrow.color]
+                ? t('maps.legend.colorMeans', { meaning: meanings[arrow.color] })
+                : t('maps.legend.colorMeansNothing')}
+            </Text>
+          )}
+        </Box>
+        {choices(
+          t('maps.arrow.lineStyle'),
+          LINE_STYLES,
+          arrow.lineStyle,
+          (style) => t(`maps.arrow.lineStyles.${style}`),
+          (style) => <LineStyleSample style={style} color={color} />,
+          (style) => onChange({ lineStyle: style }),
+        )}
+        {arrow.direction === 'forward' && headChoices(t('maps.arrow.head'), arrow.head, 'head')}
+        {both && headChoices(t('maps.arrow.headTowards', { name: toName }), arrow.head, 'head')}
+        {both && headChoices(t('maps.arrow.headTowards', { name: fromName }), arrow.reverseHead, 'reverseHead')}
+        {isMaster && (
+          <Switch
+            label={t('maps.masterOnlyArrow')}
+            checked={arrow.masterOnly}
+            onChange={(event) => onChange({ masterOnly: event.currentTarget.checked })}
+            styles={{ body: { minHeight: control, alignItems: 'center' } }}
+          />
+        )}
+        <Group
+          justify="space-between"
+          gap={4}
+          pt={8}
+          style={{ borderTop: '1px solid var(--border-default)' }}
+        >
+          <Button variant="subtle" color="gray" size="compact-sm" mih={control} disabled={!bent} onClick={onResetBend}>
+            {t('maps.arrow.resetBend')}
+          </Button>
+          <Button variant="subtle" color="danger" size="compact-sm" mih={control} onClick={onDelete}>
+            {t('maps.arrow.delete')}
+          </Button>
+        </Group>
+      </Stack>
+    </Paper>
+  );
+}

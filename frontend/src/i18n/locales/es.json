@@ -1488,11 +1488,27 @@
       "label": "Etiqueta",
       "labelTowards": "Etiqueta hacia {{name}}",
       "delete": "Eliminar la relación",
-      "adjust": "Ajustar el arco",
-      "bendHint": "Arrastra el punto de la flecha para curvarla. Doble clic para volver al arco automático.",
       "resetBend": "Restablecer arco",
-      "bendDone": "Hecho",
-      "bendHandle": "Curvar la flecha"
+      "bendHandle": "Curvar la flecha",
+      "lineStyle": "Trazo",
+      "lineStyles": {
+        "solid": "Continuo",
+        "dashed": "Discontinuo",
+        "dotted": "Punteado"
+      },
+      "head": "Punta",
+      "headTowards": "Punta hacia {{name}}",
+      "heads": {
+        "filled": "Flecha rellena",
+        "open": "Flecha abierta",
+        "dot": "Punto"
+      },
+      "colorsMore": "Más",
+      "colorsLess": "Menos",
+      "editHint": "<key>Intro</key> guarda · <key>Esc</key> cancela",
+      "endsForward": "{{from}} → {{to}}",
+      "endsBoth": "{{from}} ↔ {{to}}",
+      "endsNone": "{{from}} — {{to}}"
     },
     "mention": {
       "button": "Mapa de menciones",

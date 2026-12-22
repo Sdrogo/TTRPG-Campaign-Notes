@@ -542,12 +542,13 @@ Valgono quelle della Stanza, nella pagina Lines & Veils.`,
       { ...card(516, 'neon', 0, 420), document_id: null, text: t('Who took the book?', 'Chi ha preso il libro?') },
     ],
     // Two arrows between Mirai and the Ledger, one each way: they bend apart (spec 62).
+    // Two relations show the looks of ticket #499: a dashed line and a dot for an arrowhead.
     arrows: [
       arrow(521, uid(512), uid(511), t('wants it back', 'lo rivuole')),
       arrow(525, uid(511), uid(512), t('owes her', 'le deve'), { color: 'blue' }),
-      arrow(522, uid(512), uid(513), t('trusts', 'si fida di'), { color: 'green' }),
+      arrow(522, uid(512), uid(513), t('trusts', 'si fida di'), { color: 'green', line_style: 'dashed' }),
       arrow(523, uid(514), uid(511), t('holds it', 'lo tiene'), { color: 'red', master_only: true }),
-      arrow(524, uid(515), uid(511), t('sold the secret', 'ha venduto il segreto')),
+      arrow(524, uid(515), uid(511), t('sold the secret', 'ha venduto il segreto'), { head: 'dot' }),
     ],
     // What the relation colors mean (spec 68): the legend shows the ones in use.
     color_legend: {

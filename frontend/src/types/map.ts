@@ -27,6 +27,12 @@ export type CardSize = 'normal' | 'large' | 'title';
 /** Which way an arrow points (Decision 5): one way, both ways or neither. */
 export type ArrowDirection = 'forward' | 'both' | 'none';
 
+/** How a relation's line is drawn (ticket #499); a look only, it says nothing about who sees it. */
+export type LineStyle = 'solid' | 'dashed' | 'dotted';
+
+/** The shape of an arrowhead (ticket #499): a filled arrow, an open one or a dot. */
+export type ArrowHead = 'filled' | 'open' | 'dot';
+
 /**
  * A free board of cards (spec 28) or a geographic map of areas and pins on a
  * plane (spec 38). A map's kind never changes.
@@ -139,6 +145,15 @@ export interface MapArrow {
    * the right of the arrow's way (spec 67); null for the automatic curve.
    */
   bend: number | null;
+  /** How the line is drawn (ticket #499). */
+  lineStyle: LineStyle;
+  /**
+   * The shape of the arrowhead at `to`, and of the one at `from` on a two-way
+   * arrow (ticket #499). The direction says which ends have one: the shape of
+   * an end without an arrowhead is kept but not drawn.
+   */
+  head: ArrowHead;
+  reverseHead: ArrowHead;
   color: MapColor;
   masterOnly: boolean;
 }

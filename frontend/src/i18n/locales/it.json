@@ -1488,11 +1488,27 @@
       "label": "Etichetta",
       "labelTowards": "Etichetta verso {{name}}",
       "delete": "Elimina la relazione",
-      "adjust": "Regola l'arco",
-      "bendHint": "Trascina il punto sulla relazione per piegarla. Doppio clic per tornare all'arco automatico.",
       "resetBend": "Reimposta arco",
-      "bendDone": "Fatto",
-      "bendHandle": "Piega la relazione"
+      "bendHandle": "Piega la relazione",
+      "lineStyle": "Tratto",
+      "lineStyles": {
+        "solid": "Continuo",
+        "dashed": "Tratteggiato",
+        "dotted": "Punteggiato"
+      },
+      "head": "Punta",
+      "headTowards": "Punta verso {{name}}",
+      "heads": {
+        "filled": "Freccia piena",
+        "open": "Freccia aperta",
+        "dot": "Pallino"
+      },
+      "colorsMore": "Altri",
+      "colorsLess": "Meno",
+      "editHint": "<key>Invio</key> salva · <key>Esc</key> annulla",
+      "endsForward": "{{from}} → {{to}}",
+      "endsBoth": "{{from}} ↔ {{to}}",
+      "endsNone": "{{from}} — {{to}}"
     },
     "mention": {
       "button": "Mappa delle menzioni",

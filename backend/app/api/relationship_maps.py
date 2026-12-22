@@ -58,11 +58,13 @@ from app.domain.relationship_maps import (
     AreaLabels,
     ArrowDirection,
     ArrowEnd,
+    ArrowHead,
     Board,
     BoardDocumentNotFoundError,
     BoardImageNotFoundError,
     CardSize,
     InvalidBoardError,
+    LineStyle,
     MapArrow,
     MapCard,
     MapColor,
@@ -191,7 +193,10 @@ class ArrowBody(BaseModel):
     arrow or a line, the one pointing at `to` on a two-way arrow;
     `reverse_label` the one pointing at `from_end`, two-way only. The
     positions are where each label sits along the arrow (0 at `from_end`, 1 at
-    `to_end`), or null for the automatic placement."""
+    `to_end`), or null for the automatic placement. `line_style` (`solid`,
+    `dashed`, `dotted`) is how the line is drawn; `head` and `reverse_head`
+    (`filled`, `open`, `dot`) are the shapes of the arrowheads at `to_end`
+    and at `from_end` (ticket #499). An unknown value is 422."""
 
     id: uuid.UUID
     from_end: ArrowEndBody
@@ -206,6 +211,9 @@ class ArrowBody(BaseModel):
         default=None, ge=-MAX_LABEL_OFFSET, le=MAX_LABEL_OFFSET
     )
     bend: float | None = Field(default=None, ge=-MAX_BEND, le=MAX_BEND)
+    line_style: LineStyle = LineStyle.SOLID
+    head: ArrowHead = ArrowHead.FILLED
+    reverse_head: ArrowHead = ArrowHead.FILLED
     color: MapColor = MapColor.DEFAULT
     master_only: bool = False
 
@@ -467,6 +475,9 @@ def arrow_body(arrow: MapArrow) -> ArrowBody:
         label_offset=arrow.label_offset,
         reverse_label_offset=arrow.reverse_label_offset,
         bend=arrow.bend,
+        line_style=arrow.line_style,
+        head=arrow.head,
+        reverse_head=arrow.reverse_head,
         color=arrow.color,
         master_only=arrow.master_only,
     )
@@ -884,6 +895,9 @@ def _submitted_board(body: BoardRequest | BoardChangesRequest) -> Board:
                 label_offset=arrow.label_offset,
                 reverse_label_offset=arrow.reverse_label_offset,
                 bend=arrow.bend,
+                line_style=arrow.line_style,
+                head=arrow.head,
+                reverse_head=arrow.reverse_head,
                 color=arrow.color,
                 master_only=arrow.master_only,
             )

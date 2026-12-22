@@ -258,6 +258,45 @@ describe('GroupNode', () => {
     expect(onEdit).toHaveBeenCalledWith('group-1');
   });
 
+  // The group's box is under the relations (`zIndex: -1`), and nothing inside
+  // it can be raised over them. This proves where the controls are put (in
+  // the viewport's portal, over the group's box, above the relations'
+  // z-index); that a click really reaches them is seen in the browser only.
+  it('keeps its pencil and resize controls over the relations, in a frame on its box', () => {
+    flow.internal['group-1'] = { internals: { positionAbsolute: { x: 40, y: 60 } }, measured: { width: 320, height: 200 } };
+    renderWithProviders(
+      <GroupNode
+        {...nodeProps<ComponentProps<typeof GroupNode>>('group-1', { group, editable: true, onEdit: vi.fn(), onResized: vi.fn() }, true)}
+      />,
+    );
+    const frame = screen.getByTestId('group-controls-group-1');
+    expect(screen.getByTestId('viewport-portal')).toContainElement(frame);
+    expect(frame.style.transform).toBe('translate(40px, 60px)');
+    expect([frame.style.width, frame.style.height]).toEqual(['320px', '200px']);
+    // The frame lets the clicks through to the cards and relations under it; its controls take theirs.
+    expect(frame.style.pointerEvents).toBe('none');
+    expect(Number(frame.style.zIndex)).toBeGreaterThan(1001);
+    const pencil = screen.getByRole('button', { name: 'Modifica il gruppo' });
+    expect(frame).toContainElement(pencil);
+    expect(pencil.style.pointerEvents).toBe('all');
+    expect(frame).toContainElement(screen.getByRole('button', { name: 'resize' }));
+    const resize = screen.getByRole('button', { name: 'resize' });
+    expect(resize).toHaveAttribute('data-resizes', 'group-1');
+    expect(resize.style.pointerEvents).toBe('all');
+    expect(resize).toHaveAttribute('data-line-pointer-events', 'all');
+  });
+
+  it('has no controls until React Flow knows where it is', () => {
+    flow.internal['group-1'] = undefined;
+    renderWithProviders(
+      <GroupNode
+        {...nodeProps<ComponentProps<typeof GroupNode>>('group-1', { group, editable: true, onEdit: vi.fn(), onResized: vi.fn() })}
+      />,
+    );
+    expect(screen.getByText('Avversari e nemici')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
   it('shows an untitled colored group without controls when read-only', () => {
     renderWithProviders(
       <GroupNode
@@ -297,6 +336,9 @@ describe('MapArrow', () => {
     labelOffset: null,
     reverseLabelOffset: null,
     bend: null,
+    lineStyle: 'solid',
+    head: 'filled',
+    reverseHead: 'filled',
     color: 'green',
     masterOnly: true,
   };
@@ -325,11 +367,14 @@ describe('MapArrow', () => {
         shift: 0,
         fan: { slot: 0, side: 1 },
         bend: null,
-        bending: false,
+        selected: false,
         editable,
         onEdit,
         onBend: vi.fn(),
         onMoveLabel,
+        onLabelEdit: vi.fn(),
+        onLabelEditChange: vi.fn(),
+        onLabelEditEnd: vi.fn(),
         ...extra,
       },
     };
@@ -345,9 +390,11 @@ describe('MapArrow', () => {
   const labelButton = (name: string) => screen.getByRole('button', { name: `Modifica la relazione: ${name}` });
 
   it('draws a two-way arrow as a curve edge to edge with a label near each end', async () => {
-    const onEdit = renderArrow(arrow);
+    // Open arrowheads: the line runs to both tips (a filled one hides its last pixels).
+    const onEdit = renderArrow({ ...arrow, head: 'open', reverseHead: 'open' });
     expect(screen.getByTestId('path-arrow-1')).toHaveAttribute('d', 'M 100,49 Q 200,97 300,49');
-    expect(screen.getByTestId('path-arrow-1')).toHaveAttribute('stroke-dasharray', '6 4');
+    // Ticket #499: Master only is no longer a dashed line.
+    expect(screen.getByTestId('path-arrow-1')).not.toHaveAttribute('stroke-dasharray');
     await userEvent.click(screen.getByRole('button', { name: 'Modifica la relazione: alleato' }));
     expect(onEdit).toHaveBeenCalledWith('arrow-1');
     expect(screen.getByText('alleata')).toBeInTheDocument();
@@ -447,13 +494,48 @@ describe('MapArrow', () => {
 
   describe('bend handle (spec 67)', () => {
     const handle = () => screen.getByRole('button', { name: 'Piega la relazione' });
-    const noLabel = { ...arrow, label: null, reverseLabel: null };
+    // Nothing on the middle of the curve, and open arrowheads so the line is the whole curve.
+    const noLabel: Arrow = {
+      ...arrow,
+      label: null,
+      reverseLabel: null,
+      masterOnly: false,
+      head: 'open',
+      reverseHead: 'open',
+    };
 
     it('draws an arrow with its own bend instead of the automatic curve, and the handle sits on its middle', () => {
-      renderArrow(noLabel, true, vi.fn(), vi.fn(), { bend: 60, bending: true });
+      renderArrow(noLabel, true, vi.fn(), vi.fn(), { bend: 60, selected: true });
       // The control point is 120 to the right of the line between the centers (y 25).
       expect(screen.getByTestId('path-arrow-1').getAttribute('d')).toMatch(/Q 200,145 /);
       expect(handle().style.transform).toMatch(/translate\(200px, \d+(\.\d+)?px\)$/);
+    });
+
+    it('moves the handle past a label that sits on the middle, and bends through it there (ticket #499)', () => {
+      const onBend = vi.fn();
+      renderArrow({ ...noLabel, direction: 'forward', label: 'alleata' }, true, vi.fn(), vi.fn(), {
+        selected: true,
+        onBend,
+      });
+      // The label is on the middle (x 200): the handle is on the curve past its right edge.
+      const [, x, y] = handle().style.transform.match(/translate\((\d+(?:\.\d+)?)px, (\d+(?:\.\d+)?)px\)$/)!;
+      expect(Number(x)).toBeGreaterThan(200 + 35);
+      expect(Number(x)).toBeLessThan(290);
+      // Dragged 40 px down, the curve passes under the pointer at the handle's own place.
+      fireEvent.pointerDown(handle(), { button: 0, pointerId: 1, clientX: Number(x), clientY: Number(y) });
+      fireEvent.pointerMove(handle(), { pointerId: 1, buttons: 1, clientX: Number(x), clientY: Number(y) + 40 });
+      const [, movedY] = handle().style.transform.match(/translate\(\d+(?:\.\d+)?px, (\d+(?:\.\d+)?)px\)$/)!;
+      expect(Math.abs(Number(movedY) - (Number(y) + 40))).toBeLessThanOrEqual(2);
+      fireEvent.pointerUp(handle(), { pointerId: 1 });
+      expect(onBend).toHaveBeenCalledTimes(1);
+    });
+
+    it('saves nothing when the handle is pressed and let go without moving', () => {
+      const onBend = vi.fn();
+      renderArrow(noLabel, true, vi.fn(), vi.fn(), { selected: true, onBend });
+      fireEvent.pointerDown(handle(), { button: 0, pointerId: 1, clientX: 200, clientY: 73 });
+      fireEvent.pointerUp(handle(), { pointerId: 1 });
+      expect(onBend).not.toHaveBeenCalled();
     });
 
     it('flips the bend on the fan side of a line drawn the other way round', () => {
@@ -461,19 +543,65 @@ describe('MapArrow', () => {
       expect(screen.getByTestId('path-arrow-1').getAttribute('d')).toMatch(/Q 200,-95 /);
     });
 
-    it('shows the handle only while bending an arrow that can be edited', () => {
+    it('has a bigger handle and a wider line to touch on a touch screen (AC16)', () => {
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        ...original(query),
+        matches: query === '(pointer: coarse)',
+      })) as typeof original;
+      try {
+        renderArrow(noLabel, true, vi.fn(), vi.fn(), { selected: true });
+        expect(handle().style.width).toBe('44px');
+        expect((handle().firstElementChild as HTMLElement).style.width).toBe('20px');
+        expect(screen.getByTestId('path-arrow-1')).toHaveAttribute('data-interaction-width', '32');
+      } finally {
+        window.matchMedia = original;
+      }
+    });
+
+    it('keeps the touch areas of the handle and of the line at their size on screen whatever the zoom', () => {
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        ...original(query),
+        matches: query === '(pointer: coarse)',
+      })) as typeof original;
+      flow.zoom = 0.5;
+      try {
+        renderArrow(noLabel, true, vi.fn(), vi.fn(), { selected: true });
+        // 44 px on screen is 88 board units at half the zoom; the dot is drawn in board units.
+        expect([handle().style.width, handle().style.height]).toEqual(['88px', '88px']);
+        expect((handle().firstElementChild as HTMLElement).style.width).toBe('20px');
+        expect(screen.getByTestId('path-arrow-1')).toHaveAttribute('data-interaction-width', '64');
+      } finally {
+        window.matchMedia = original;
+        flow.zoom = 1;
+      }
+    });
+
+    it('keeps the pointer areas at their size on screen with a mouse too', () => {
+      flow.zoom = 2;
+      try {
+        renderArrow(noLabel, true, vi.fn(), vi.fn(), { selected: true });
+        expect(handle().style.width).toBe('14px');
+        expect(screen.getByTestId('path-arrow-1')).toHaveAttribute('data-interaction-width', '8');
+      } finally {
+        flow.zoom = 1;
+      }
+    });
+
+    it('shows the handle only on the selected arrow', () => {
       renderArrow(noLabel, true);
       expect(screen.queryByRole('button', { name: 'Piega la relazione' })).not.toBeInTheDocument();
     });
 
     it('does not show it on a board that cannot be edited', () => {
-      renderArrow(noLabel, false, vi.fn(), vi.fn(), { bending: true });
+      renderArrow(noLabel, false, vi.fn(), vi.fn(), { selected: true });
       expect(screen.queryByRole('button', { name: 'Piega la relazione' })).not.toBeInTheDocument();
     });
 
     it('follows the pointer while dragged and saves the bend on drop, away from a plain lane', () => {
       const onBend = vi.fn();
-      renderArrow(noLabel, true, vi.fn(), vi.fn(), { bending: true, onBend, shift: 7 });
+      renderArrow(noLabel, true, vi.fn(), vi.fn(), { selected: true, onBend, shift: 7 });
       fireEvent.pointerDown(handle(), { button: 0, pointerId: 1, clientX: 200, clientY: 25 });
       fireEvent.pointerMove(handle(), { pointerId: 1, buttons: 1, clientX: 200, clientY: 85 });
       fireEvent.pointerUp(handle(), { pointerId: 1 });
@@ -489,7 +617,7 @@ describe('MapArrow', () => {
 
     it('ignores moves without a press, other buttons and a cancelled drag', () => {
       const onBend = vi.fn();
-      renderArrow(noLabel, true, vi.fn(), vi.fn(), { bending: true, onBend });
+      renderArrow(noLabel, true, vi.fn(), vi.fn(), { selected: true, onBend });
       fireEvent.pointerMove(handle(), { pointerId: 1, buttons: 0, clientX: 200, clientY: 85 });
       fireEvent.pointerUp(handle(), { pointerId: 1 });
       fireEvent.pointerDown(handle(), { button: 2, pointerId: 1 });
@@ -503,12 +631,203 @@ describe('MapArrow', () => {
     it('gives the automatic curve back on a double click, and a click on it does not edit the arrow', () => {
       const onBend = vi.fn();
       const onEdit = vi.fn();
-      renderArrow(noLabel, true, onEdit, vi.fn(), { bending: true, bend: 40, onBend });
+      renderArrow(noLabel, true, onEdit, vi.fn(), { selected: true, bend: 40, onBend });
       fireEvent.click(handle());
       fireEvent.doubleClick(handle());
       expect(onBend).toHaveBeenCalledWith('arrow-1', null);
       expect(onEdit).not.toHaveBeenCalled();
       expect(edgeClick).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('line styles, arrowheads and the Master-only mark (ticket #499)', () => {
+    const plain: Arrow = { ...arrow, direction: 'forward', label: null, reverseLabel: null, masterOnly: false };
+    const heads = () =>
+      [...document.querySelectorAll('[data-head]')].map((head) => [
+        head.getAttribute('data-end'),
+        head.getAttribute('data-head'),
+      ]);
+    const mark = () => screen.queryByRole('img', { name: 'Visibile solo ai Master' });
+    const place = (element: HTMLElement) => {
+      const [, x, y] = element.style.transform.match(/translate\((-?\d+(?:\.\d+)?)px, (-?\d+(?:\.\d+)?)px\)$/)!;
+      return { x: Number(x), y: Number(y) };
+    };
+
+    it.each([
+      ['solid', null],
+      ['dashed', '9 6'],
+      ['dotted', '0.1 6.5'],
+    ] as const)('draws a %s line (AC7)', (lineStyle, dash) => {
+      renderArrow({ ...plain, lineStyle });
+      const path = screen.getByTestId('path-arrow-1');
+      if (dash) expect(path).toHaveAttribute('stroke-dasharray', dash);
+      else expect(path).not.toHaveAttribute('stroke-dasharray');
+    });
+
+    it('draws one arrowhead per end that has one, each in its own shape (AC8)', () => {
+      renderArrow({ ...plain, head: 'dot', reverseHead: 'open' });
+      expect(heads()).toEqual([['to', 'dot']]);
+    });
+
+    it('draws both arrowheads of a two-way arrow and none on a line', () => {
+      renderArrow({ ...plain, direction: 'both', head: 'open', reverseHead: 'dot' });
+      expect(heads()).toEqual([
+        ['to', 'open'],
+        ['from', 'dot'],
+      ]);
+    });
+
+    it('draws a line with no direction without arrowheads, and a new arrow with a filled one', () => {
+      renderArrow({ ...plain, direction: 'none', head: 'dot' });
+      expect(heads()).toEqual([]);
+      renderArrow(plain);
+      expect(heads()).toEqual([['to', 'filled']]);
+    });
+
+    it('marks a Master-only arrow with the crossed eye on its middle, whatever its line style (AC9)', async () => {
+      const onEdit = renderArrow({ ...plain, masterOnly: true, lineStyle: 'dotted' });
+      expect(place(mark()!).x).toBe(200);
+      expect(screen.getByTestId('path-arrow-1')).toHaveAttribute('stroke-dasharray', '0.1 6.5');
+      await userEvent.hover(mark()!);
+      expect(await screen.findByRole('tooltip', { name: 'Visibile solo ai Master' })).toBeInTheDocument();
+      // A click on the mark selects its relation and nothing else.
+      await userEvent.click(mark()!);
+      expect(onEdit).toHaveBeenCalledWith('arrow-1');
+      expect(edgeClick).not.toHaveBeenCalled();
+    });
+
+    it('never marks an arrow that is not Master only (AC9)', () => {
+      renderArrow({ ...plain, lineStyle: 'dashed' });
+      expect(mark()).not.toBeInTheDocument();
+    });
+
+    it('does not select from the mark on a board that cannot be edited', async () => {
+      const onEdit = renderArrow({ ...plain, masterOnly: true }, false);
+      await userEvent.click(mark()!);
+      expect(onEdit).not.toHaveBeenCalled();
+    });
+
+    it('keeps a label the board places clear of the mark, and moves the mark beside a label dragged onto the middle', () => {
+      // Not Master only: the label of a one-way arrow takes the middle.
+      renderArrow({ ...plain, label: 'teme' });
+      expect(place(screen.getByRole('button', { name: 'Modifica la relazione: teme' })).x).toBe(200);
+    });
+
+    it('keeps the middle for the mark when the board places the label', () => {
+      renderArrow({ ...plain, label: 'teme', masterOnly: true });
+      const label = place(screen.getByRole('button', { name: 'Modifica la relazione: teme' }));
+      expect(place(mark()!).x).toBe(200);
+      // The label (42 px wide) and the mark (22 px) no longer touch.
+      expect(Math.abs(label.x - 200)).toBeGreaterThanOrEqual(21 + 11);
+    });
+
+    it('puts the mark beside a label dragged onto the middle, on the start side', () => {
+      renderArrow({ ...plain, label: 'teme', masterOnly: true, labelPosition: 0.5, labelOffset: 0 });
+      expect(place(screen.getByRole('button', { name: 'Modifica la relazione: teme' })).x).toBe(200);
+      expect(place(mark()!).x).toBeLessThanOrEqual(200 - 21 - 11);
+      expect(place(mark()!).x).toBeGreaterThan(130);
+    });
+
+    it('shows a halo under the selected arrow only', () => {
+      renderArrow(plain, true, vi.fn(), vi.fn(), { selected: true });
+      expect(screen.getByTestId('halo-arrow-1')).toHaveAttribute('stroke-opacity', '0.28');
+      expect(screen.getByTestId('halo-arrow-1')).toHaveAttribute('stroke-width', '9');
+    });
+
+    it('has no halo when not selected, and fades as a whole under the legend highlight (AC15)', () => {
+      renderArrow({ ...plain, label: 'teme', masterOnly: true, head: 'dot' }, true, vi.fn(), vi.fn(), { faded: true });
+      expect(screen.queryByTestId('halo-arrow-1')).not.toBeInTheDocument();
+      const group = screen.getByTestId('relation-arrow-1');
+      expect(group).toHaveAttribute('opacity', '0.2');
+      // The line and its arrowhead fade with the group; the label and the mark on their own.
+      expect(group).toContainElement(screen.getByTestId('path-arrow-1'));
+      expect(group.querySelector('[data-head="dot"]')).not.toBeNull();
+      expect(mark()!.style.opacity).toBe('0.2');
+      expect(screen.getByRole('button', { name: 'Modifica la relazione: teme' }).style.opacity).toBe('0.2');
+    });
+  });
+
+  // React Flow raises a relation whose end is in a selected group (or is
+  // selected) to that end's z-index, over the labels' layer. This proves the
+  // labels, the mark and the handle take the same z-index; that they then
+  // paint over the line (they come later in the page) is seen in the browser.
+  it('raises its labels, mark and handle with the line when an end is raised', () => {
+    flow.internal.a = { internals: { positionAbsolute: { x: 0, y: 0 }, z: 1001 }, measured: { width: 100, height: 50 } };
+    flow.internal.b = { internals: { positionAbsolute: { x: 300, y: 0 }, z: 0 }, measured: { width: 100, height: 50 } };
+    renderArrow({ ...arrow, direction: 'forward', reverseLabel: null }, true, vi.fn(), vi.fn(), {
+      selected: true,
+      labelEdit: null,
+    });
+    expect(screen.getByRole('button', { name: 'Modifica la relazione: alleata' }).style.zIndex).toBe('1001');
+    expect(screen.getByRole('img', { name: 'Visibile solo ai Master' }).style.zIndex).toBe('1001');
+    expect(screen.getByRole('button', { name: 'Piega la relazione' }).style.zIndex).toBe('1001');
+  });
+
+  it('keeps the field of a label being typed over the other labels, raised or not', () => {
+    flow.internal.a = { internals: { positionAbsolute: { x: 0, y: 0 }, z: 1001 }, measured: { width: 100, height: 50 } };
+    renderArrow({ ...arrow, direction: 'forward', reverseLabel: null }, true, vi.fn(), vi.fn(), {
+      labelEdit: { which: 'label', text: 'alleata' },
+    });
+    const field = screen.getByRole('textbox', { name: 'Etichetta' });
+    expect((field.closest('.nodrag') as HTMLElement).style.zIndex).toBe('1002');
+  });
+
+  it('leaves its labels in their own layer when no end is raised', () => {
+    renderArrow({ ...arrow, direction: 'forward', reverseLabel: null });
+    expect(screen.getByRole('button', { name: 'Modifica la relazione: alleata' }).style.zIndex).toBe('0');
+  });
+
+  describe('typing a label on the map (ticket #499 AC4)', () => {
+    const oneWay: Arrow = { ...arrow, direction: 'forward', reverseLabel: null, masterOnly: false };
+
+    it('asks to edit the label that was double-clicked', async () => {
+      const onLabelEdit = vi.fn();
+      renderArrow(arrow, true, vi.fn(), vi.fn(), { onLabelEdit });
+      await userEvent.dblClick(labelButton('alleato'));
+      expect(onLabelEdit).toHaveBeenCalledWith('arrow-1', 'reverse');
+    });
+
+    it('turns the label into a field with the hint, saving on Enter and on a click outside', async () => {
+      const user = userEvent.setup();
+      const onLabelEditChange = vi.fn();
+      const onLabelEditEnd = vi.fn();
+      renderArrow(oneWay, true, vi.fn(), vi.fn(), {
+        labelEdit: { which: 'label', text: 'alleata' },
+        onLabelEditChange,
+        onLabelEditEnd,
+      });
+      const field = screen.getByRole('textbox', { name: 'Etichetta' });
+      expect(field).toHaveValue('alleata');
+      expect(field).toHaveFocus();
+      expect(field).toHaveAttribute('maxlength', '60');
+      expect(screen.queryByRole('button', { name: 'Modifica la relazione: alleata' })).not.toBeInTheDocument();
+      expect(screen.getByText('Invio')).toBeInTheDocument();
+      expect(screen.getByText(/salva ·/)).toBeInTheDocument();
+
+      await user.type(field, 'x');
+      expect(onLabelEditChange).toHaveBeenCalled();
+      await user.keyboard('{Enter}');
+      expect(onLabelEditEnd).toHaveBeenLastCalledWith(true);
+      onLabelEditEnd.mockClear();
+      await user.tab();
+      expect(onLabelEditEnd).toHaveBeenCalledWith(true);
+    });
+
+    it('leaves the label as it was on Escape, without deselecting the relation', async () => {
+      const user = userEvent.setup();
+      const onLabelEditEnd = vi.fn();
+      const onWindowKey = vi.fn();
+      window.addEventListener('keydown', onWindowKey);
+      renderArrow(arrow, true, vi.fn(), vi.fn(), {
+        labelEdit: { which: 'reverse', text: 'alleato' },
+        onLabelEditEnd,
+      });
+      // Only the label being typed is a field.
+      expect(labelButton('alleata')).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+      window.removeEventListener('keydown', onWindowKey);
+      expect(onLabelEditEnd).toHaveBeenCalledWith(false);
+      expect(onWindowKey).not.toHaveBeenCalled();
     });
   });
 

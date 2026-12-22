@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
@@ -20,8 +21,10 @@ from app.domain.models import DocumentVisibility
 from app.domain.relationship_maps import (
     ArrowDirection,
     ArrowEnd,
+    ArrowHead,
     Board,
     CardSize,
+    LineStyle,
     MapArrow,
     MapCard,
     MapColor,
@@ -207,6 +210,49 @@ def test_maps_must_be_a_list_of_objects_and_within_the_cap() -> None:
         validate_files([many])
 
     assert raised.value.key == "errors.import.tooManyMaps"
+
+
+def test_an_arrows_look_survives_export_import_and_room_copy() -> None:
+    # Ticket #499 AC13: line style and one arrowhead shape per end.
+    a, b = _card(text="A"), _card(text="B")
+    styled = replace(
+        _arrow(ArrowEnd(card_id=a.id), ArrowEnd(card_id=b.id)),
+        direction=ArrowDirection.BOTH,
+        line_style=LineStyle.DASHED,
+        head=ArrowHead.DOT,
+        reverse_head=ArrowHead.OPEN,
+    )
+    plain = _arrow(ArrowEnd(card_id=b.id), ArrowEnd(card_id=a.id))
+    board = Board(cards=[a, b], arrows=[styled, plain])
+    exported = map_to_json(_map(), board, GeoBoard(), None, [])
+
+    def looks(arrows: Sequence[MapArrow]) -> list[tuple[str, str, str]]:
+        return [(x.line_style.value, x.head.value, x.reverse_head.value) for x in arrows]
+
+    assert [(x["line_style"], x["head"], x["reverse_head"]) for x in exported["arrows"]] == [
+        ("dashed", "dot", "open"),
+        ("solid", "filled", "filled"),
+    ]
+    assert looks(read_map(exported).board.arrows) == [
+        ("dashed", "dot", "open"),
+        ("solid", "filled", "filled"),
+    ]
+
+    copied = copy_map(SourceMap(_map(), board), uuid.uuid4(), uuid.uuid4(), {}, {})
+    assert sorted(looks(copied.board.arrows)) == [
+        ("dashed", "dot", "open"),
+        ("solid", "filled", "filled"),
+    ]
+
+    # A file from before the ticket has none of the three: the defaults.
+    for arrow in exported["arrows"]:
+        del arrow["line_style"], arrow["head"], arrow["reverse_head"]
+    assert looks(read_map(exported).board.arrows) == [("solid", "filled", "filled")] * 2
+
+    # A value the app doesn't know makes the file unreadable, like a color.
+    exported["arrows"][0]["line_style"] = "wavy"
+    with pytest.raises(UnreadableMapError):
+        read_map(exported)
 
 
 def test_an_arrows_bend_survives_export_and_import_and_is_optional_in_files() -> None:

@@ -1454,11 +1454,27 @@
       "label": "ラベル",
       "labelTowards": "{{name}}向けのラベル",
       "delete": "関係を削除",
-      "adjust": "弧を調整",
-      "bendHint": "矢印上の点をドラッグして曲げます。ダブルクリックで自動の弧に戻ります。",
       "resetBend": "弧をリセット",
-      "bendDone": "完了",
-      "bendHandle": "矢印を曲げる"
+      "bendHandle": "矢印を曲げる",
+      "lineStyle": "線の種類",
+      "lineStyles": {
+        "solid": "実線",
+        "dashed": "破線",
+        "dotted": "点線"
+      },
+      "head": "矢じり",
+      "headTowards": "{{name}}向けの矢じり",
+      "heads": {
+        "filled": "塗りつぶし矢印",
+        "open": "開いた矢印",
+        "dot": "丸"
+      },
+      "colorsMore": "その他",
+      "colorsLess": "減らす",
+      "editHint": "<key>Enter</key> で保存 · <key>Esc</key> でキャンセル",
+      "endsForward": "{{from}} → {{to}}",
+      "endsBoth": "{{from}} ↔ {{to}}",
+      "endsNone": "{{from}} — {{to}}"
     },
     "mention": {
       "button": "言及マップ",

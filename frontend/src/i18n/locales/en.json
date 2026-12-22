@@ -1488,11 +1488,27 @@
       "label": "Label",
       "labelTowards": "Label towards {{name}}",
       "delete": "Delete the relation",
-      "adjust": "Adjust the arc",
-      "bendHint": "Drag the dot on the arrow to bend it. Double-click it to go back to the automatic arc.",
       "resetBend": "Reset arc",
-      "bendDone": "Done",
-      "bendHandle": "Bend the arrow"
+      "bendHandle": "Bend the arrow",
+      "lineStyle": "Line",
+      "lineStyles": {
+        "solid": "Solid",
+        "dashed": "Dashed",
+        "dotted": "Dotted"
+      },
+      "head": "Arrowhead",
+      "headTowards": "Arrowhead towards {{name}}",
+      "heads": {
+        "filled": "Filled arrow",
+        "open": "Open arrow",
+        "dot": "Dot"
+      },
+      "colorsMore": "More",
+      "colorsLess": "Fewer",
+      "editHint": "<key>Enter</key> saves · <key>Esc</key> cancels",
+      "endsForward": "{{from}} → {{to}}",
+      "endsBoth": "{{from}} ↔ {{to}}",
+      "endsNone": "{{from}} — {{to}}"
     },
     "mention": {
       "button": "Mentions map",

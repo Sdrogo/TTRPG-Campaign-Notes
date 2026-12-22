@@ -4,28 +4,43 @@ import {
   EdgeLabelRenderer,
   useInternalNode,
   useReactFlow,
+  useViewportStore,
   type EdgeProps,
 } from '@xyflow/react';
-import { Text, UnstyledButton } from '@mantine/core';
+import { Kbd, Text, TextInput, Tooltip, UnstyledButton } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { useTranslation } from 'react-i18next';
+import { EyeSlashIcon } from '@phosphor-icons/react';
+import { Trans, useTranslation } from 'react-i18next';
 import {
+  ARROW_STROKE,
+  MAX_ARROW_LABEL_LENGTH,
   arrowCurve,
-  bendThrough,
+  arrowHeads,
+  bendThroughAt,
+  clearSpot,
   colorValue,
   curvePath,
   fanBend,
+  headAngle,
+  headCover,
   labelOnCurve,
   labelSize,
+  lineDash,
   offsetFromCurve,
   placeLabel,
   pointOnCurve,
   projectOnCurve,
   shiftCurve,
+  squareAt,
+  trimCurve,
   type Point,
   type Rect,
 } from '../../lib/maps';
 import type { MapEdge } from '../../types/mapNodes';
+import { ArrowHeadShape } from './ArrowLook';
+
+/** The Master-only mark's circle, in pixels (ticket #499). */
+const MARK_SIZE = 22;
 
 function rectOf(node: ReturnType<typeof useInternalNode>): Rect | null {
   if (!node) return null;
@@ -42,10 +57,17 @@ type Which = 'label' | 'reverse';
  * arrows joining the same two. A one-way arrow and a line carry their label in the
  * middle; a two-way arrow carries one label near each end, each naming how
  * the card it points at is seen from the other. Clicking it, or a label,
- * opens it for editing; dragging a label moves it freely, along the arrow
+ * selects it for editing; dragging a label moves it freely, along the arrow
  * and to either side of it, and the place it is dropped at is kept.
+ *
+ * Ticket #499: the line takes the arrow's style and each end its own
+ * arrowhead shape, drawn here instead of React Flow's markers. A Master-only
+ * arrow carries a crossed-eye mark on its middle in place of the dashed line
+ * of before. The selected arrow has a halo and, where it can be edited, its
+ * bend handle (spec 67) at once; a double click on a label types its text on
+ * the map.
  */
-export function MapArrow({ id, source, target, markerEnd, markerStart, data }: EdgeProps<MapEdge>) {
+export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
   const { t } = useTranslation();
   const flow = useReactFlow();
   const [dragging, setDragging] = useState<{ which: Which; position: number; offset: number } | null>(
@@ -54,20 +76,33 @@ export function MapArrow({ id, source, target, markerEnd, markerStart, data }: E
   // The press that may become a drag; a press that never moves is a click.
   const press = useRef<{ which: Which; x: number; y: number; moved: { position: number; offset: number } | null } | null>(null);
   const justDragged = useRef(false);
-  // The bend handle being dragged: the bend it would drop at, in the arrow's own way.
-  const [bendDrag, setBendDrag] = useState<number | null>(null);
+  // The bend the arrow showed when its handle was pressed: a press that never moves saves nothing.
+  const shownBendAtPress = useRef<number | null>(null);
+  // The bend handle being dragged: the bend it would drop at, in the arrow's
+  // own way, and where along the curve the handle was picked up.
+  const [bendDrag, setBendDrag] = useState<{ bend: number; t: number } | null>(null);
   const touch = useMediaQuery('(pointer: coarse)');
-  const sourceRect = rectOf(useInternalNode(source));
-  const targetRect = rectOf(useInternalNode(target));
+  // What is only there to be pressed (the handle's area, the line's click
+  // area) keeps its size on screen whatever the zoom, as the geographic
+  // board's handles do: 44 px to touch stay 44 px on a board zoomed out.
+  const zoom = useViewportStore((state) => state.transform[2]);
+  const sourceNode = useInternalNode(source);
+  const targetNode = useInternalNode(target);
+  const sourceRect = rectOf(sourceNode);
+  const targetRect = rectOf(targetNode);
   if (!sourceRect || !targetRect || !data) return null;
-  const { arrow, shift, fan, bend, bending, faded, editable, onEdit, onBend, onMoveLabel } = data;
+  const { arrow, shift, fan, bend, selected, faded, editable, labelEdit, onEdit, onBend, onMoveLabel } = data;
+  // React Flow raises the line to the z-index of an end that is selected or in
+  // a selected group, over the layer of the labels: what the arrow draws there
+  // (labels, mark, handle) goes up with it, or the line would take their clicks.
+  const raised = Math.max(sourceNode?.internals.z ?? 0, targetNode?.internals.z ?? 0, 0);
   const opacity = faded ? 0.2 : undefined;
   const sourceCenter = { x: sourceRect.x + sourceRect.width / 2, y: sourceRect.y + sourceRect.height / 2 };
   const targetCenter = { x: targetRect.x + targetRect.width / 2, y: targetRect.y + targetRect.height / 2 };
   const length = Math.hypot(targetCenter.x - sourceCenter.x, targetCenter.y - sourceCenter.y);
   // Its own bend (spec 67, stored on the fan's side) or its slot of the fan,
   // or the bend being dragged right now.
-  const shownBend = bendDrag ?? (bend !== null ? fan.side * bend : fanBend(fan, length));
+  const shownBend = bendDrag?.bend ?? (bend !== null ? fan.side * bend : fanBend(fan, length));
   const curve = shiftCurve(arrowCurve(sourceRect, targetRect, shownBend), shift);
   const { from, to } = curve;
   const color = colorValue(arrow.color);
@@ -128,6 +163,8 @@ export function MapArrow({ id, source, target, markerEnd, markerStart, data }: E
     placed.set(which, at);
     reserve(text, at);
   }
+  // The Master-only mark owns the middle: a label placed by the board keeps clear of it.
+  if (arrow.masterOnly) avoid.push(squareAt(middle, MARK_SIZE));
   for (const { which, text, preferred, saved } of wanted) {
     if (spotOf(which, saved) !== null) continue;
     const at = placeLabel(from, to, preferred, labelSize(text), avoid, within, curve.control);
@@ -135,6 +172,17 @@ export function MapArrow({ id, source, target, markerEnd, markerStart, data }: E
     reserve(text, at);
   }
   const labels = wanted.map(({ which, text }) => ({ which, text, at: placed.get(which)! }));
+  const labelBoxes = labels.map(({ text, at }): Rect => {
+    const size = labelSize(text);
+    return { x: at.x - size.width / 2, y: at.y - size.height / 2, ...size };
+  });
+  // A label dragged onto the middle keeps it: the mark then sits beside it, on the start side.
+  const markAt = arrow.masterOnly
+    ? pointOnCurve(curve, clearSpot(curve, labelBoxes, MARK_SIZE / 2 + 4, -1))
+    : null;
+  // The handle sits on the curve just past whatever is on its middle, toward the end.
+  const handleT =
+    bendDrag?.t ?? clearSpot(curve, markAt ? [...labelBoxes, squareAt(markAt, MARK_SIZE)] : labelBoxes, 13, 1);
 
   const move = (event: React.PointerEvent, which: Which) => {
     const start = press.current;
@@ -157,47 +205,107 @@ export function MapArrow({ id, source, target, markerEnd, markerStart, data }: E
   };
 
   const moveBend = (event: React.PointerEvent) => {
-    if (bendDrag === null && !(event.buttons & 1)) return;
+    if (bendDrag === null) return;
     const at = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
-    // The pointer is where the (shifted) curve's middle should be. The ends
-    // are clipped to the cards, which pulls the middle toward the control
-    // point, so one correction puts it back under the pointer.
-    const wanted = bendThrough(sourceCenter, targetCenter, at) - shift;
-    const middleOf = (b: number) =>
-      bendThrough(sourceCenter, targetCenter, pointOnCurve(arrowCurve(sourceRect, targetRect, b), 0.5));
-    setBendDrag(wanted + (wanted - middleOf(wanted)));
+    // The pointer is where the handle's point of the (shifted) curve should
+    // be. The ends are clipped to the cards, which pulls that point toward
+    // the control point, so one correction puts it back under the pointer.
+    const { t: along } = bendDrag;
+    const wanted = bendThroughAt(sourceCenter, targetCenter, at, along, shift);
+    const reached = bendThroughAt(
+      sourceCenter,
+      targetCenter,
+      pointOnCurve(arrowCurve(sourceRect, targetRect, wanted), along),
+      along,
+    );
+    setBendDrag({ bend: wanted + (wanted - reached), t: along });
   };
   const dropBend = () => {
-    if (bendDrag !== null) onBend(arrow.id, bendDrag);
+    if (bendDrag !== null && bendDrag.bend !== shownBendAtPress.current) onBend(arrow.id, bendDrag.bend);
     setBendDrag(null);
   };
-  const handleAt = pointOnCurve(curve, 0.5);
-  const handleSize = touch ? 44 : 28;
+  const handleAt = pointOnCurve(curve, handleT);
+  const handleSize = (touch ? 44 : 28) / zoom;
+  const heads = arrowHeads(arrow);
+  // The line stops inside a filled arrowhead; the heads sit on the curve's own ends.
+  const line = trimCurve(curve, headCover(heads.from), headCover(heads.to));
+  const editingLabel = labelEdit ?? null;
 
   return (
     <>
-      <BaseEdge
-        id={id}
-        path={curvePath(curve)}
-        markerEnd={markerEnd}
-        markerStart={markerStart}
-        interactionWidth={16}
-        style={{
-          stroke: color,
-          strokeWidth: 2,
-          strokeDasharray: arrow.masterOnly ? '6 4' : undefined,
-          opacity,
-        }}
-      />
+      {/* One group, so a faded relation fades as a whole: a head over its line would show twice otherwise. */}
+      <g data-testid={`relation-${id}`} opacity={opacity}>
+        {selected && (
+          <path
+            data-testid={`halo-${id}`}
+            d={curvePath(curve)}
+            fill="none"
+            stroke="var(--text-primary)"
+            strokeOpacity={0.28}
+            strokeWidth={9}
+            strokeLinecap="round"
+            style={{ pointerEvents: 'none' }}
+          />
+        )}
+        <BaseEdge
+          id={id}
+          path={curvePath(line)}
+          interactionWidth={(touch ? 32 : 16) / zoom}
+          style={{
+            stroke: color,
+            strokeWidth: ARROW_STROKE,
+            strokeLinecap: 'round',
+            strokeDasharray: lineDash(arrow.lineStyle),
+          }}
+        />
+        {heads.to && (
+          <ArrowHeadShape shape={heads.to} at={to} angle={headAngle(curve, 'to')} color={color} end="to" />
+        )}
+        {heads.from && (
+          <ArrowHeadShape shape={heads.from} at={from} angle={headAngle(curve, 'from')} color={color} end="from" />
+        )}
+      </g>
       <EdgeLabelRenderer>
-        {bending && editable && (
+        {markAt && (
+          <Tooltip label={t('maps.masterOnlyArrow')}>
+            <span
+              role="img"
+              aria-label={t('maps.masterOnlyArrow')}
+              className="nodrag nopan"
+              onClick={(event) => {
+                // Like a label: the mark decides alone whether the relation is selected.
+                event.stopPropagation();
+                if (editable) onEdit(arrow.id);
+              }}
+              style={{
+                position: 'absolute',
+                transform: `translate(-50%, -50%) translate(${markAt.x}px, ${markAt.y}px)`,
+                pointerEvents: 'all',
+                zIndex: raised,
+                width: MARK_SIZE,
+                height: MARK_SIZE,
+                borderRadius: '50%',
+                background: 'var(--bg-base)',
+                border: `1.5px solid ${color}`,
+                color,
+                display: 'grid',
+                placeItems: 'center',
+                opacity,
+              }}
+            >
+              <EyeSlashIcon size={14} />
+            </span>
+          </Tooltip>
+        )}
+        {selected && editable && (
           <UnstyledButton
             className="nodrag nopan"
             aria-label={t('maps.arrow.bendHandle')}
             onPointerDown={(event: React.PointerEvent<HTMLButtonElement>) => {
               if (event.button !== 0) return;
               event.currentTarget.setPointerCapture?.(event.pointerId);
-              setBendDrag(shownBend);
+              shownBendAtPress.current = shownBend;
+              setBendDrag({ bend: shownBend, t: handleT });
             }}
             onPointerMove={moveBend}
             onPointerUp={dropBend}
@@ -208,6 +316,7 @@ export function MapArrow({ id, source, target, markerEnd, markerStart, data }: E
               position: 'absolute',
               transform: `translate(-50%, -50%) translate(${handleAt.x}px, ${handleAt.y}px)`,
               pointerEvents: 'all',
+              zIndex: raised,
               width: handleSize,
               height: handleSize,
               borderRadius: '50%',
@@ -221,63 +330,125 @@ export function MapArrow({ id, source, target, markerEnd, markerStart, data }: E
           >
             <span
               style={{
-                width: 14,
-                height: 14,
+                width: touch ? 20 : 14,
+                height: touch ? 20 : 14,
                 borderRadius: '50%',
                 background: color,
                 border: '2px solid var(--bg-base)',
+                boxShadow: '0 0 0 1px color-mix(in srgb, var(--text-primary) 50%, transparent)',
               }}
             />
           </UnstyledButton>
         )}
-        {labels.map((label) => (
-          <UnstyledButton
-            key={label.which}
-            className="nodrag nopan"
-            disabled={!editable}
-            onPointerDown={(event: React.PointerEvent<HTMLButtonElement>) => {
-              if (event.button !== 0) return;
-              event.currentTarget.setPointerCapture?.(event.pointerId);
-              justDragged.current = false;
-              press.current = { which: label.which, x: event.clientX, y: event.clientY, moved: null };
-            }}
-            onPointerMove={(event: React.PointerEvent) => move(event, label.which)}
-            onPointerUp={drop}
-            onPointerCancel={() => {
-              press.current = null;
-              justDragged.current = false;
-              setDragging(null);
-            }}
-            onClick={(event) => {
-              // The label lives in a portal, but React still bubbles its click to the
-              // edge's own handler, which opens the relation: the label decides alone.
-              event.stopPropagation();
-              // The click that ends a drag is not a request to edit.
-              if (justDragged.current) {
+        {labels.map((label) =>
+          editingLabel?.which === label.which ? (
+            <div
+              key={label.which}
+              className="nodrag nopan"
+              style={{
+                position: 'absolute',
+                transform: `translate(-50%, -50%) translate(${label.at.x}px, ${label.at.y}px)`,
+                pointerEvents: 'all',
+                zIndex: raised + 1,
+              }}
+            >
+              <TextInput
+                size="xs"
+                aria-label={t('maps.arrow.label')}
+                value={editingLabel.text}
+                maxLength={MAX_ARROW_LABEL_LENGTH}
+                autoFocus
+                onFocus={(event) => event.currentTarget.select()}
+                onChange={(event) => data.onLabelEditChange(event.currentTarget.value)}
+                onBlur={() => data.onLabelEditEnd(true)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') data.onLabelEditEnd(true);
+                  if (event.key === 'Escape') {
+                    // Escape here only gives the label back: the relation stays selected.
+                    event.stopPropagation();
+                    data.onLabelEditEnd(false);
+                  }
+                }}
+                styles={{
+                  input: {
+                    minWidth: 120,
+                    width: `${editingLabel.text.length + 4}ch`,
+                    background: 'var(--bg-raised)',
+                    border: 'none',
+                    boxShadow: '0 0 0 2px var(--accent-primary)',
+                    color: 'var(--text-primary)',
+                    fontWeight: 500,
+                  },
+                }}
+              />
+              <Text
+                size="xs"
+                c="dimmed"
+                style={{
+                  position: 'absolute',
+                  top: '100%',
+                  left: '50%',
+                  transform: 'translate(-50%, 6px)',
+                  background: 'var(--bg-base)',
+                  borderRadius: 'var(--mantine-radius-sm)',
+                  padding: '1px 6px',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Trans i18nKey="maps.arrow.editHint" components={{ key: <Kbd size="xs" /> }} />
+              </Text>
+            </div>
+          ) : (
+            <UnstyledButton
+              key={label.which}
+              className="nodrag nopan"
+              disabled={!editable}
+              onPointerDown={(event: React.PointerEvent<HTMLButtonElement>) => {
+                if (event.button !== 0) return;
+                event.currentTarget.setPointerCapture?.(event.pointerId);
                 justDragged.current = false;
-                return;
-              }
-              onEdit(arrow.id);
-            }}
-            aria-label={editable ? t('maps.editArrow', { label: label.text }) : undefined}
-            style={{
-              position: 'absolute',
-              transform: `translate(-50%, -50%) translate(${label.at.x}px, ${label.at.y}px)`,
-              pointerEvents: 'all',
-              background: 'var(--bg-base)',
-              border: `1px solid ${color}`,
-              borderRadius: 'var(--mantine-radius-sm)',
-              padding: '1px 6px',
-              cursor: editable ? 'grab' : 'default',
-              touchAction: 'none',
-              opacity,
-            }}
-          >
-            <Text size="xs" c={color} fw={500}>
-              {label.text}
-            </Text>
-          </UnstyledButton>
-        ))}
+                press.current = { which: label.which, x: event.clientX, y: event.clientY, moved: null };
+              }}
+              onPointerMove={(event: React.PointerEvent) => move(event, label.which)}
+              onPointerUp={drop}
+              onPointerCancel={() => {
+                press.current = null;
+                justDragged.current = false;
+                setDragging(null);
+              }}
+              onClick={(event) => {
+                // The label lives in a portal, but React still bubbles its click to the
+                // edge's own handler, which opens the relation: the label decides alone.
+                event.stopPropagation();
+                // The click that ends a drag is not a request to edit.
+                if (justDragged.current) {
+                  justDragged.current = false;
+                  return;
+                }
+                onEdit(arrow.id);
+              }}
+              onDoubleClick={() => data.onLabelEdit(arrow.id, label.which)}
+              aria-label={editable ? t('maps.editArrow', { label: label.text }) : undefined}
+              style={{
+                position: 'absolute',
+                transform: `translate(-50%, -50%) translate(${label.at.x}px, ${label.at.y}px)`,
+                pointerEvents: 'all',
+                zIndex: raised,
+                background: 'var(--bg-base)',
+                border: `1px solid ${color}`,
+                borderRadius: 'var(--mantine-radius-sm)',
+                padding: '1px 6px',
+                cursor: editable ? 'grab' : 'default',
+                touchAction: 'none',
+                opacity,
+              }}
+            >
+              <Text size="xs" c={color} fw={500}>
+                {label.text}
+              </Text>
+            </UnstyledButton>
+          ),
+        )}
       </EdgeLabelRenderer>
     </>
   );

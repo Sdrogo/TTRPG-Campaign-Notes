@@ -1490,11 +1490,27 @@
       "label": "Etiqueta",
       "labelTowards": "Etiqueta para {{name}}",
       "delete": "Eliminar a relação",
-      "adjust": "Ajustar o arco",
-      "bendHint": "Arrasta o ponto da seta para a curvar. Duplo clique para voltar ao arco automático.",
       "resetBend": "Repor o arco",
-      "bendDone": "Concluído",
-      "bendHandle": "Curvar a seta"
+      "bendHandle": "Curvar a seta",
+      "lineStyle": "Traço",
+      "lineStyles": {
+        "solid": "Contínuo",
+        "dashed": "Tracejado",
+        "dotted": "Pontilhado"
+      },
+      "head": "Ponta",
+      "headTowards": "Ponta para {{name}}",
+      "heads": {
+        "filled": "Seta cheia",
+        "open": "Seta aberta",
+        "dot": "Ponto"
+      },
+      "colorsMore": "Mais",
+      "colorsLess": "Menos",
+      "editHint": "<key>Enter</key> guarda · <key>Esc</key> cancela",
+      "endsForward": "{{from}} → {{to}}",
+      "endsBoth": "{{from}} ↔ {{to}}",
+      "endsNone": "{{from}} — {{to}}"
     },
     "mention": {
       "button": "Mapa de menções",

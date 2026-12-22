@@ -1268,6 +1268,18 @@ class RelationshipMapArrowRow(Base):
             "bend IS NULL OR (bend >= -5000 AND bend <= 5000)",
             name="ck_relationship_map_arrows_bend",
         ),
+        CheckConstraint(
+            "line_style IN ('solid', 'dashed', 'dotted')",
+            name="ck_relationship_map_arrows_line_style",
+        ),
+        CheckConstraint(
+            "head IN ('filled', 'open', 'dot')",
+            name="ck_relationship_map_arrows_head",
+        ),
+        CheckConstraint(
+            "reverse_head IN ('filled', 'open', 'dot')",
+            name="ck_relationship_map_arrows_reverse_head",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
@@ -1300,6 +1312,12 @@ class RelationshipMapArrowRow(Base):
     # How far the curve's middle leaves the straight line, in board pixels
     # (positive to the right of the arrow's way); null = the automatic curve.
     bend: Mapped[float | None] = mapped_column(Float)
+    # How the line is drawn and the shape of the arrowhead at `to` (`head`)
+    # and at `from` (`reverse_head`), ticket #499. The database fills the
+    # defaults in for a writer that doesn't know the columns.
+    line_style: Mapped[str] = mapped_column(String(10), default="solid", server_default="solid")
+    head: Mapped[str] = mapped_column(String(10), default="filled", server_default="filled")
+    reverse_head: Mapped[str] = mapped_column(String(10), default="filled", server_default="filled")
     color: Mapped[str] = mapped_column(String(10))
     master_only: Mapped[bool] = mapped_column(Boolean, default=False)
 

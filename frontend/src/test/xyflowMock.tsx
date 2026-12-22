@@ -36,11 +36,14 @@ export const flow = {
   measured: {} as Record<string, { width?: number; height?: number }>,
   /** Whether an arrow is being drawn (`useConnection`). */
   connecting: false,
+  /** The zoom of the view (`useViewportStore`'s `transform[2]`). */
+  zoom: 1,
   reset() {
     this.props = { nodes: [], edges: [] };
     this.internal = {};
     this.measured = {};
     this.connecting = false;
+    this.zoom = 1;
   },
 };
 
@@ -84,21 +87,49 @@ export const xyflowMock = {
   Background: () => null,
   Controls: () => null,
   Panel: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  ViewportPortal: ({ children }: { children: ReactNode }) => <div data-testid="viewport-portal">{children}</div>,
   Handle: ({ type, style }: { type: string; style?: CSSProperties }) => (
     <div data-handle={type} style={style} />
   ),
   NodeResizer: ({
+    nodeId,
+    handleStyle,
+    lineStyle,
     onResizeEnd,
   }: {
+    nodeId?: string;
+    handleStyle?: CSSProperties;
+    lineStyle?: CSSProperties;
     onResizeEnd: (event: unknown, frame: { x: number; y: number; width: number; height: number }) => void;
   }) => (
-    <button type="button" onClick={() => onResizeEnd(null, { x: 5, y: 6, width: 400, height: 300 })}>
+    <button
+      type="button"
+      data-resizes={nodeId}
+      data-line-pointer-events={lineStyle?.pointerEvents}
+      style={handleStyle}
+      onClick={() => onResizeEnd(null, { x: 5, y: 6, width: 400, height: 300 })}
+    >
       resize
     </button>
   ),
-  BaseEdge: ({ id, path, style }: { id: string; path: string; style: { strokeDasharray?: string; opacity?: number } }) => (
+  BaseEdge: ({
+    id,
+    path,
+    style,
+    interactionWidth,
+  }: {
+    id: string;
+    path: string;
+    style: { strokeDasharray?: string };
+    interactionWidth?: number;
+  }) => (
     <svg>
-      <path data-testid={`path-${id}`} d={path} strokeDasharray={style.strokeDasharray} opacity={style.opacity} />
+      <path
+        data-testid={`path-${id}`}
+        d={path}
+        strokeDasharray={style.strokeDasharray}
+        data-interaction-width={interactionWidth}
+      />
     </svg>
   ),
   EdgeLabelRenderer: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -108,8 +139,15 @@ export const xyflowMock = {
       : { internals: { positionAbsolute: { x: 0, y: 0 } }, measured: { width: 100, height: 50 } },
   useConnection: (select: (connection: { inProgress: boolean }) => unknown) =>
     select({ inProgress: flow.connecting }),
+  useViewportStore: (select: (state: { transform: [number, number, number] }) => unknown) =>
+    select({ transform: [0, 0, flow.zoom] }),
   useReactFlow: () => ({
     screenToFlowPosition: (point: { x: number; y: number }) => point,
+    flowToScreenPosition: (point: { x: number; y: number }) => point,
     getNode: (id: string) => (id in flow.measured ? { measured: flow.measured[id] } : undefined),
+    getInternalNode: (id: string) =>
+      id in flow.internal
+        ? flow.internal[id]
+        : { internals: { positionAbsolute: { x: 0, y: 0 } }, measured: { width: 100, height: 50 } },
   }),
 };

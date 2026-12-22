@@ -947,7 +947,13 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   under the board says so. On a touch screen (`pointer: coarse`) and on a
   read-only board a plain drag pans, and there is no selection box nor hint.
 - **Groups**: a tinted frame with an optional title, resizable while
-  editing; dragging a card into a group puts it in that group.
+  editing; dragging a card into a group puts it in that group. The frame is
+  drawn under the cards and the relations (`zIndex: -1`); its pencil and
+  resize handles are in a frame of their own in React Flow's
+  `ViewportPortal`, above everything, so a relation passing by (its click
+  area is wide, and constant on screen) never takes their clicks. What an
+  arrow draws in the labels' layer (labels, mark, handle) takes the z-index
+  React Flow gives the line when an end is selected or in a selected group.
 - **Arrows**: gentle curves edge to edge between cards or groups (spec 62,
   the geographic map's curve: the middle 12% of the length to the right of
   the arrow's way), drawn by dragging from a card's handle and dropping
@@ -956,19 +962,50 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   a bundle share one curve as 7 px lanes. Ends leave the cards toward the
   curve, arrowheads follow it, labels ride it (dragging one finds the
   nearest point of the curve), and the click area follows the curve.
-  **Adjustable arc** (spec 67): the arrow's dialog has "Regola l'arco",
-  which closes it and shows a round handle (44 px to touch on a phone) on
-  the middle of the curve; dragging it bends the curve through the pointer
-  (either side, 0 is straight), double-click or the "Reimposta arco" button
-  of the hint bar at the bottom of the board gives the automatic curve back,
-  "Fatto" or a click on the empty board ends. An arrow with its own bend
-  leaves the fan; a bundle of plain lines bends as one. Anyone who may move
-  a card may bend an arrow; mention maps keep the automatic curve.
-  One-way, two-way (a label near each end) or a plain line; Master-only
-  arrows are dashed. A new arrow opens its dialog straight away; its label
-  fields are plain text inputs, with no suggestions of earlier labels.
-- **Editing**: each item has a small pencil button that opens its dialog
-  (card, text, group, arrow). Saving is automatic; the header shows
+  **Adjustable arc** (spec 67): the selected arrow shows a round handle
+  (14 px, 20 px in a 44 px touch area on a touch screen; the pressable
+  areas of the handle and of the line keep their size on screen whatever
+  the zoom) on its curve, at
+  the middle or just past a label or the Master-only mark sitting there;
+  dragging it bends the curve through the pointer (either side, 0 is
+  straight), double-click or the card's "Reimposta arco" gives the
+  automatic curve back. An arrow with its own bend leaves the fan; a bundle
+  of plain lines bends as one. Anyone who may move a card may bend an
+  arrow; mention maps keep the automatic curve.
+  One-way, two-way (a label near each end) or a plain line.
+  **Look** (ticket #499): the line is 2 px with round caps, solid, dashed
+  (`9 6`) or dotted (`0.1 6.5`); each end that has an arrowhead has its
+  own shape, 15 px: filled triangle (default), open chevron or dot. The
+  heads are drawn by `MapArrow` itself (`ArrowLook.tsx`), not React Flow
+  markers. **Master only is a mark, not a line style**: a 22 px round
+  badge with the crossed eye (`EyeSlashIcon`, tooltip "Visibile solo ai
+  Master") on the middle of the arrow, which a label gives room to (and
+  the mark moves beside a label dragged onto the middle). The selected
+  arrow has a 9 px halo under it (`--text-primary` at 28%).
+- **Relation card** (ticket #499, `RelationCard.tsx`): a click on an arrow,
+  its label or its mark selects it and opens a floating card on the board
+  (292 px, 324 px on touch; `--bg-raised`, 1 px `dark.4` border, `md`
+  radius, shadow; not a `Modal`, the board behind stays usable), under the
+  middle of the arrow when there is room, else above, else beside it
+  (`lib/relationCard.ts`), dragged by its header and never out of the
+  board. Taller than the board it scrolls, and grows by the scrollbar's
+  width so nothing is cut. Every choice is in view and applies at once, with no Save: the
+  two ends, direction (`SegmentedControl`), label (two fields "Etichetta
+  verso <card>" when two-way), color (6 swatches + "Altri"; 22 px discs, on touch 32 px discs in 44 px
+  targets, six to a row, "Altri" / "Meno" 44 px wide too; the legend's
+  meaning under them), "Tratto" and "Punta" as rows of three 38 px buttons
+  with a drawn sample (44 px on touch; one "Punta verso <card>" row per
+  arrowhead, none for a plain line), the Master-only `Switch` (Master
+  only), and a footer with "Reimposta arco" and "Elimina la relazione".
+  The close button, Esc and a click on the empty board close it. A new
+  arrow opens its card with the cursor in the label. **Label in place**: a
+  double click on a label turns it into a field on the map (2 px accent
+  ring, hint "Invio salva · Esc annulla"); Enter or a click outside
+  saves, Esc gives the label back, an emptied label is removed. Geographic
+  links still use `ArrowDialog`.
+- **Editing**: cards, texts and groups have a small pencil button that
+  opens their dialog; a relation has its card (above). Saving is
+  automatic; the header shows
   "Modifiche non salvate", "Salvataggio…", "Salvato", or the error with
   "Riprova". Below the `sm` breakpoint the board is read-only with a note.
 - **Color legend** (spec 68): a free map's relation colors can each carry a
