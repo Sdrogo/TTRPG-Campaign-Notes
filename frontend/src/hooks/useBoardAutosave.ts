@@ -58,8 +58,11 @@ function usePointerHeld() {
  * the same revision with other content (a Document renamed or a mention map's
  * cards following the mentions): the editor's own
  * unsaved changes laid over it (`applyChanges`). Rebasing waits while a
- * pointer is down, so nothing moves under a drag; a save sent meanwhile may
- * repeat changes already saved, which the server takes again harmlessly.
+ * pointer is down, so nothing moves under a drag, and while a save is on its
+ * way: until it is answered no board says whether what it holds is there. A
+ * change taken back after it was sent (ticket #501, undo) looks like none from
+ * the board of before, so what changed since it was sent is laid over the
+ * answer too.
  */
 export function useBoardAutosave<B extends BoardShape<B>, S extends { revision: number }>(
   stored: B,
@@ -83,6 +86,8 @@ export function useBoardAutosave<B extends BoardShape<B>, S extends { revision: 
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const inFlight = useRef(false);
   const queued = useRef(false);
+  // The copy as the last save sent it, until its answer is taken in.
+  const sent = useRef<B | null>(null);
   const pointer = usePointerHeld();
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -93,10 +98,14 @@ export function useBoardAutosave<B extends BoardShape<B>, S extends { revision: 
 
   // Rebases the copy on the newest board known, unless a pointer is down.
   const sync = () => {
-    if (pointer.held.current || latest.current.seen <= base.current.seen) return;
+    if (inFlight.current || pointer.held.current) return;
+    const since = sent.current && diffBoard(sent.current, drawn.current, toBody);
+    sent.current = null;
+    if (latest.current.seen <= base.current.seen) return;
     const own = diffBoard(base.current.board, drawn.current, toBody);
     base.current = latest.current;
-    draw(applyChanges(latest.current.board, own));
+    const rebased = applyChanges(latest.current.board, own);
+    draw(since ? applyChanges(rebased, since) : rebased);
   };
 
   const learn = (board: B, revision: number) => {
@@ -109,12 +118,19 @@ export function useBoardAutosave<B extends BoardShape<B>, S extends { revision: 
 
   useEffect(() => {
     learn(stored, storedRevision);
+    // A save that waited for the pointer, or for the answer to be taken in.
+    if (queued.current && !inFlight.current) {
+      queued.current = false;
+      save();
+    }
     // `learn` reads refs only; it runs again when a pointer is released.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [stored, storedRevision, pointer.released]);
 
-  const save = () => {
-    if (inFlight.current) {
+  function save() {
+    // With an answer still to take in (a pointer is down) the board it would
+    // be compared with is the one of before that save.
+    if (inFlight.current || sent.current) {
       queued.current = true;
       return;
     }
@@ -124,6 +140,7 @@ export function useBoardAutosave<B extends BoardShape<B>, S extends { revision: 
       return;
     }
     inFlight.current = true;
+    sent.current = drawn.current;
     setSaveState('saving');
     saver.mutate(
       { changes, baseRevision: latest.current.revision },
@@ -141,11 +158,13 @@ export function useBoardAutosave<B extends BoardShape<B>, S extends { revision: 
         onError: () => {
           inFlight.current = false;
           queued.current = false;
+          sent.current = null;
+          sync();
           setSaveState('error');
         },
       },
     );
-  };
+  }
 
   const change = (next: B) => {
     draw(next);

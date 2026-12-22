@@ -157,6 +157,54 @@ describe('useBoardAutosave (spec 43)', () => {
     expect(result.current.saveState).toBe('pending');
   });
 
+  // Ticket #501: an undo pressed while the change it takes back is being saved.
+  it('keeps a change taken back while it was being saved, and saves it', async () => {
+    let answer: (saved: Saved) => void = () => {};
+    send.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    const { result, store } = setup({ items: [a, b] });
+    act(() => result.current.change({ items: [{ ...a, x: 9 }] }));
+    await settle();
+    act(() => result.current.change({ items: [a, b] }));
+    // The live event of that same save comes before its answer: nothing jumps.
+    store({ items: [{ ...a, x: 9 }] }, 2);
+    expect(result.current.value).toEqual({ items: [a, b] });
+    await act(async () => {
+      answer({ revision: 2, items: [{ ...a, x: 9 }] });
+    });
+    expect(result.current.value).toEqual({ items: [a, b] });
+    await settle();
+    expect(send).toHaveBeenLastCalledWith({
+      changes: { items: { changed: [a, b], createdIds: ['b'], deletedIds: [] } },
+      baseRevision: 2,
+    });
+  });
+
+  it('waits for the pointer to take the answer in, then saves what was taken back', async () => {
+    let answer: (saved: Saved) => void = () => {};
+    send.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    send.mockResolvedValueOnce({ revision: 3, items: [a] });
+    const { result } = setup();
+    act(() => result.current.change({ items: [{ ...a, x: 9 }] }));
+    await settle();
+    act(() => {
+      window.dispatchEvent(new Event('pointerdown'));
+    });
+    act(() => result.current.change({ items: [a] }));
+    await act(async () => {
+      answer({ revision: 2, items: [{ ...a, x: 9 }] });
+    });
+    await settle();
+    expect(send).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      window.dispatchEvent(new Event('pointerup'));
+    });
+    expect(send).toHaveBeenLastCalledWith({
+      changes: { items: { changed: [a], createdIds: [], deletedIds: [] } },
+      baseRevision: 2,
+    });
+    expect(result.current.value).toEqual({ items: [a] });
+  });
+
   it('reports a failed save, retries it, and has nothing to save when nothing changed', async () => {
     send.mockRejectedValueOnce(new Error('Troppe carte'));
     const { result } = setup();
