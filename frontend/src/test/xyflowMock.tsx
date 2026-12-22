@@ -30,7 +30,7 @@ interface FakeEdge {
 export const flow = {
   /** The props the board last passed to `ReactFlow`. */
   props: {} as Record<string, unknown> & { nodes: FakeNode[]; edges: FakeEdge[] },
-  /** What `useInternalNode` answers per node id; absent ids get a 100x50 box at the origin. */
+  /** What `useInternalNode` answers per node id; absent ids get a 100x50 box at the origin. Also the nodes of `useNodesStore`. */
   internal: {} as Record<string, unknown>,
   /** Measured sizes `useReactFlow().getNode` reports. */
   measured: {} as Record<string, { width?: number; height?: number }>,
@@ -139,10 +139,17 @@ export const xyflowMock = {
   EdgeLabelRenderer: ({ children }: { children: ReactNode }) => <>{children}</>,
   useInternalNode: (id: string) =>
     id in flow.internal
-      ? flow.internal[id]
+      ? flow.internal[id] && { id, ...(flow.internal[id] as object) }
       : { internals: { positionAbsolute: { x: 0, y: 0 } }, measured: { width: 100, height: 50 } },
   useConnection: (select: (connection: { inProgress: boolean }) => unknown) =>
     select({ inProgress: flow.connecting }),
+  // The cards and groups a test placed (`flow.internal`), in that order, as React Flow's own lookup.
+  useNodesStore: (select: (state: { nodeLookup: Map<string, unknown> }) => unknown) =>
+    select({
+      nodeLookup: new Map(
+        Object.entries(flow.internal).flatMap(([id, node]) => (node ? [[id, { id, ...(node as object) }] as const] : [])),
+      ),
+    }),
   useViewportStore: (select: (state: { transform: [number, number, number] }) => unknown) =>
     select({ transform: [0, 0, flow.zoom] }),
   useReactFlow: () => ({

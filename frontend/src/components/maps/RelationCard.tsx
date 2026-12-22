@@ -93,8 +93,11 @@ function useLabelText(stored: string | null): [string, (text: string) => string 
  * stays usable, each choice changes it at once and the page saves by itself.
  * It opens beside the relation (`placeRelationCard`), is dragged by its
  * header and stays inside the board, scrolling when it is taller. Mounted
- * per arrow, so the next opening is beside the relation again. For the time
- * of a double click after it opens it takes no press (ticket #500 after QA).
+ * per arrow, so the next opening is beside the relation again. Opened under
+ * the pointer, it takes no press for the time of a double click (ticket #500
+ * after QA, `usePressableSoon`). It is placed as wide as it is seen, touch
+ * width and scrollbar included, and the cursor of a relation just drawn goes
+ * in its label once it is placed.
  */
 export function RelationCard({
   arrow,
@@ -113,16 +116,19 @@ export function RelationCard({
   onClose,
 }: RelationCardProps) {
   const { t } = useTranslation();
-  const touch = useMediaQuery('(pointer: coarse)');
+  // Read at once, not after the first render: the card is measured and placed
+  // in that render, and is wider with a finger.
+  const touch = useMediaQuery('(pointer: coarse)', false, { getInitialValueInEffect: false });
   const paper = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<Point | null>(null);
   const [board, setBoard] = useState({ width: 0, height: 0 });
   // The pointer's offset inside the card while its header drags it.
   const grab = useRef<Point | null>(null);
   const [scrollbar, setScrollbar] = useState(0);
-  // Just opened, it may be under the pointer of a double click on a label:
-  // for that long its presses go through to the board.
-  const pressable = usePressableSoon(true);
+  // Opened under the pointer of a double click on a label, its presses go
+  // through to the board for the time of that double click.
+  const pressable = usePressableSoon(paper, position !== null);
+  const labelInput = useRef<HTMLInputElement>(null);
   const [expanded, setExpanded] = useState(MAP_COLORS.indexOf(arrow.color) >= MAP_COLORS_VISIBLE);
   const [label, typeLabel] = useLabelText(arrow.label);
   const [reverseLabel, typeReverseLabel] = useLabelText(arrow.reverseLabel);
@@ -133,20 +139,33 @@ export function RelationCard({
   // oxlint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const card = { width: paper.current!.offsetWidth, height: paper.current!.offsetHeight };
+    // A scrollbar (the card is taller than the board) takes its width from
+    // the content: the card grows by it, so nothing is cut on the right. Its
+    // width is settled first: the card is placed, and kept inside, as wide as
+    // it will be seen (ticket #500, QA re-check).
+    const bar = Math.max(0, card.width - paper.current!.clientWidth - 2 * CARD_BORDER);
+    if (bar !== scrollbar) {
+      // oxlint-disable-next-line react/set-state-in-effect
+      setScrollbar(bar);
+      return;
+    }
     if (position === null) {
       const place = locate();
-      // oxlint-disable-next-line react/set-state-in-effect
       setBoard(place.board);
       setPosition(placeRelationCard(card, place));
       return;
     }
-    // A scrollbar (the card is taller than the board) takes its width from
-    // the content: the card grows by it, so nothing is cut on the right.
-    const bar = Math.max(0, card.width - paper.current!.clientWidth - 2 * CARD_BORDER);
-    if (bar !== scrollbar) setScrollbar(bar);
     const inside = keepInside(position, card, board);
     if (inside.x !== position.x || inside.y !== position.y) setPosition(inside);
   });
+
+  // The cursor goes in the label of a relation just drawn once the card is
+  // placed and seen: a browser gives no focus to a field it does not show,
+  // which is what `autoFocus` asked for, one render too early.
+  const placed = position !== null;
+  useLayoutEffect(() => {
+    if (placed && focusLabel) labelInput.current!.focus();
+  }, [placed, focusLabel]);
 
   const color = colorValue(arrow.color);
   const both = arrow.direction === 'both';
@@ -210,7 +229,7 @@ export function RelationCard({
         label={both ? t('maps.arrow.labelTowards', { name: towards }) : t('maps.arrow.label')}
         value={typedOnMap ? labelEdit.text : which === 'label' ? label : reverseLabel}
         maxLength={MAX_ARROW_LABEL_LENGTH}
-        autoFocus={focusLabel && which === 'label'}
+        ref={which === 'label' ? labelInput : undefined}
         onChange={(event) => {
           const text = event.currentTarget.value;
           if (typedOnMap) return onLabelEditChange(text);

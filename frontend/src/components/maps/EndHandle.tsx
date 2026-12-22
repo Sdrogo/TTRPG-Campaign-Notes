@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { ViewportPortal, useReactFlow } from '@xyflow/react';
 import { UnstyledButton } from '@mantine/core';
+import { usePressableSoon } from '../../hooks/usePressableSoon';
 import { ARROW_SIDES, sideMiddle, type Point, type Rect } from '../../lib/maps';
 import type { ArrowSide } from '../../types/map';
 
@@ -21,8 +22,6 @@ export interface EndHandleProps {
   touch: boolean;
   /** The z-index of the relation's labels' layer (see `raised` in `MapArrow`). */
   zIndex: number;
-  /** False just after the relation is selected: the press goes to what is under the handle. */
-  pressable: boolean;
   /** The handle is dragged: the pointer is at this point of the board. */
   onDrag: (at: Point) => void;
   /** The drag ended, dropped (`true`) or cancelled. */
@@ -38,14 +37,19 @@ export interface EndHandleProps {
  * point, filled once the end is fixed; a double click on a filled one gives
  * the end back to the board. It only reports the drag: `MapArrow` decides
  * which side the pointer means and draws the relation there meanwhile.
+ * Shown under the pointer by the click that selected the relation, it lets
+ * the presses through for the time of a double click (`usePressableSoon`).
  */
-export function EndHandle({ at, fixed, color, name, area, touch, zIndex, pressable, onDrag, onDragEnd, onReset }: EndHandleProps) {
+export function EndHandle({ at, fixed, color, name, area, touch, zIndex, onDrag, onDragEnd, onReset }: EndHandleProps) {
   const flow = useReactFlow();
   // The press that may become a drag; a press that never moves is a click.
   const press = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const size = touch ? 16 : 12;
+  const button = useRef<HTMLButtonElement>(null);
+  const pressable = usePressableSoon(button, true);
   return (
     <UnstyledButton
+      ref={button}
       className="nodrag nopan"
       aria-label={name}
       data-fixed={fixed}

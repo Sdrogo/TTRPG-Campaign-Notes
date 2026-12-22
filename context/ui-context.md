@@ -975,7 +975,12 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   on the dot and its click area (wide, constant on screen, raised with a
   selected end) took the press. A drag that starts on a dot always draws a
   relation, selected or not, at any zoom; a read-only board and a mention
-  map have neither dot. A resize changes only the frame
+  map have neither dot. **Except under a card** (QA re-check): while
+  another card drawn above lies on the dot (`dotCovered` in `lib/maps.ts`:
+  a higher z-index, or the same and later in the drawing order; touching
+  the dot's 12 px box is enough; a group's frame covers nothing) the second
+  dot is left out, so the card hides the dot and takes the press there,
+  as it hides anything under it. A resize changes only the frame
   (`resizeGroup`): the cards keep their place on the map, also when the
   left or top side moves, and a card whose center the frame no longer holds
   leaves the group as one dragged out of it does (`dropCard`).
@@ -1028,8 +1033,10 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   | --- | --- | --- |
   | End handle over a label or the Master-only mark | the end handle | it is drawn after them in the labels' layer (DOM order, no z-index of its own) |
   | End handle near the card's connection dot | each its own: the handle sits 22 px out on the line, the dot on the card's edge | they never overlap |
-  | Connection dot and a relation ending on it (fixed to the right side), or anything else of the board over it | the dot, on its 12 px | its pressed twin is in a frame above the nodes, the relations and their labels' layer |
-  | Second click of a double click on a label, with a handle or the relation card just shown under the pointer | the label: it is edited | the handles and the card take no press for 500 ms after they appear (`usePressableSoon`) |
+  | Connection dot and a relation ending on it (fixed to the right side) or raised over it | the dot, on its 12 px | its pressed twin is in a frame above the nodes, the relations and their labels' layer |
+  | Connection dot and another card lying on it | the card: the dot is hidden and not pressed there | the twin is left out while a card drawn above covers the dot (`dotCovered`) |
+  | Second click of a double click on a label, with a handle or the relation card just shown under the pointer | the label: it is edited | a handle or card that appears where the board was just pressed (8 px of slack with a mouse, 40 px with a finger) takes no press until 500 ms after that press (`usePressableSoon`; `MapBoard` records every press) |
+  | A handle pressed right after the relation is selected | the handle, unless it came up under the pointer | only what appears under the selecting press waits |
   | Bend handle and end handles on a short relation | the end handles: under 96 px of line on screen the bend handle is left out | three handles do not fit |
   | Side targets over a card while dragging | nothing: they take no press | the drag belongs to the handle |
   | Bend with a fixed end | both: the bend moves the middle of the fixed-side curve, the fan spreads from 0 | a fixed end does not leave the fan |
@@ -1058,10 +1065,15 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   middle, above the whole relation, then the same beside it, the freer
   side first; with no such place, where it covers the fewest controls,
   then the least of the line. Always inside the board, dragged by its
-  header and never out of it. For 500 ms after it opens it takes no press
-  (`usePressableSoon`, like the handles): the second click of a double
-  click on a label goes to the label, never to a control of the card. Taller than the board it scrolls, and grows by the scrollbar's
-  width so nothing is cut. Every choice is in view and applies at once, with no Save: the
+  header and never out of it. Opened under the pointer, it takes no press
+  until 500 ms after the press that opened it (`usePressableSoon`, like
+  the handles): the second click of a double click on a label goes to the
+  label, never to a control of the card; opened anywhere else it is
+  pressed at once. Taller than the board it scrolls, and grows by the
+  scrollbar's width so nothing is cut. It is measured and placed as wide
+  as it is seen: the touch width is read in the first render
+  (`getInitialValueInEffect: false`) and the scrollbar's width is settled
+  before the place is chosen. Every choice is in view and applies at once, with no Save: the
   two ends, direction (`SegmentedControl`), label (two fields "Etichetta
   verso <card>" when two-way), color (6 swatches + "Altri"; 22 px discs, on touch 32 px discs in 44 px
   targets, six to a row, "Altri" / "Meno" 44 px wide too; the legend's
@@ -1077,7 +1089,9 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   `ArrowLook.tsx`: a slanted line with a bar level or along it) turn both
   labels (ticket #500), so the card is no taller.
   The close button, Esc and a click on the empty board close it. A new
-  arrow opens its card with the cursor in the label. **Label in place**: a
+  arrow opens its card with the cursor in the label (set once the card is
+  placed and visible, not with `autoFocus`: a browser gives no focus to a
+  hidden field), so typing goes into the label at once. **Label in place**: a
   double click on a label turns it into a field on the map (2 px accent
   ring, hint "Invio salva · Esc annulla"); Enter or a click outside
   saves, Esc gives the label back, an emptied label is removed. The field

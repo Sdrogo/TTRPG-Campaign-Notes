@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   ARROW_SIDES,
+  dotCovered,
+  type StackedNode,
   arrowSides,
   autoBend,
   curveLength,
@@ -1328,5 +1330,57 @@ describe('an end fixed to a side (ticket #500)', () => {
     const at = placeLabel(high.from, high.to, 0.5, size, [source, target], within, high.control, high.control2);
     expect(at).toEqual(pointOnCurve(high, 0.5));
     expect(at.y).toBeLessThan(-100);
+  });
+});
+
+describe('a connection dot under another card (ticket #500, QA re-check)', () => {
+  const node = (id: string, x: number, y: number, z = 0, type = 'textCard'): StackedNode => ({
+    id,
+    type,
+    internals: { z, positionAbsolute: { x, y } },
+    measured: { width: 160, height: 40 },
+  });
+  // Its dot, 12 px across, is on the middle of its right side: 200, 80.
+  const self = node('self', 40, 60);
+
+  it('is covered by a card drawn after it that lies on the dot', () => {
+    expect(dotCovered(self, [self, node('other', 190, 70)])).toBe(true);
+    // Nowhere near.
+    expect(dotCovered(self, [self, node('other', 400, 70)])).toBe(false);
+    expect(dotCovered(self, [self])).toBe(false);
+  });
+
+  it('is covered as soon as the card touches the dot, on any side of it', () => {
+    // The dot reaches from 194 to 206 and from 74 to 86.
+    expect(dotCovered(self, [self, node('other', 205, 70)])).toBe(true);
+    expect(dotCovered(self, [self, node('other', 206, 70)])).toBe(false);
+    expect(dotCovered(self, [self, node('other', 35, 70)])).toBe(true);
+    expect(dotCovered(self, [self, node('other', 34, 70)])).toBe(false);
+    expect(dotCovered(self, [self, node('other', 190, 85)])).toBe(true);
+    expect(dotCovered(self, [self, node('other', 190, 86)])).toBe(false);
+    expect(dotCovered(self, [self, node('other', 190, 35)])).toBe(true);
+    expect(dotCovered(self, [self, node('other', 190, 34)])).toBe(false);
+  });
+
+  it('is not covered by a card drawn under it: one drawn before it, or with a lower z-index', () => {
+    expect(dotCovered(self, [node('other', 190, 70), self])).toBe(false);
+    const selected = node('self', 40, 60, 1000);
+    expect(dotCovered(selected, [selected, node('other', 190, 70)])).toBe(false);
+  });
+
+  it('is covered by a card with a higher z-index, wherever it is in the drawing order', () => {
+    expect(dotCovered(self, [node('other', 190, 70, 1000), self])).toBe(true);
+  });
+
+  it('is never covered by a group, which holds cards and lies on none', () => {
+    expect(dotCovered(self, [self, node('frame', 0, 0, 999, 'mapGroup')])).toBe(false);
+  });
+
+  it('takes a card not measured yet as covering nothing, and a dot not measured as on its corner', () => {
+    const unmeasured: StackedNode = { ...node('other', 190, 70), measured: {} };
+    expect(dotCovered(self, [self, unmeasured])).toBe(false);
+    const corner: StackedNode = { ...node('self', 40, 60), measured: {} };
+    expect(dotCovered(corner, [corner, node('other', 30, 50)])).toBe(true);
+    expect(dotCovered(corner, [corner, node('other', 190, 70)])).toBe(false);
   });
 });

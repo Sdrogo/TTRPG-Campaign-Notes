@@ -109,11 +109,13 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
   // area) keeps its size on screen whatever the zoom, as the geographic
   // board's handles do.
   const { touch, onScreen } = useOnScreenSize();
-  // The handles the selection brings up take no press for the time of a double
-  // click: the click that selected the relation may be the first of a double
-  // click on a label under one of them, or on the line under the bend handle,
-  // and a double click on a handle gives a fixed end or the bend back.
-  const handlesPressable = usePressableSoon(Boolean(data?.selected && data.editable));
+  // A handle the selection brings up under the pointer takes no press for the
+  // time of a double click: the click that selected the relation may be the
+  // first of a double click on a label under it, or on the line under the bend
+  // handle, and a double click on a handle gives a fixed end or the bend back.
+  // (Each end handle holds itself back the same way.)
+  const bendHandle = useRef<HTMLButtonElement>(null);
+  const bendPressable = usePressableSoon(bendHandle, Boolean(data?.selected && data.editable));
   const sourceNode = useInternalNode(source);
   const targetNode = useInternalNode(target);
   const sourceRect = rectOf(sourceNode);
@@ -298,6 +300,7 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
         )}
         {selected && editable && roomToBend && (
           <UnstyledButton
+            ref={bendHandle}
             className="nodrag nopan"
             aria-label={t('maps.arrow.bendHandle')}
             onPointerDown={(event: React.PointerEvent<HTMLButtonElement>) => {
@@ -314,7 +317,7 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
             style={{
               position: 'absolute',
               transform: `translate(-50%, -50%) translate(${handleAt.x}px, ${handleAt.y}px)`,
-              pointerEvents: handlesPressable ? 'all' : 'none',
+              pointerEvents: bendPressable ? 'all' : 'none',
               zIndex: raised,
               width: handleSize,
               height: handleSize,
@@ -475,7 +478,6 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
               area={handleSize}
               touch={touch}
               zIndex={raised}
-              pressable={handlesPressable}
               onDrag={(at) => setSideDrag({ end, side: nearestSide(box, at, onScreen(SIDE_REACH)) })}
               onDragEnd={dropEnd}
               onReset={() => onSide(arrow.id, end, null)}

@@ -7,7 +7,7 @@ import { DocumentCardNode } from '../../../components/maps/DocumentCardNode';
 import { GroupNode } from '../../../components/maps/GroupNode';
 import { MapArrow } from '../../../components/maps/MapArrow';
 import { MapHandle } from '../../../components/maps/MapHandle';
-import { DOUBLE_CLICK_TIME } from '../../../hooks/usePressableSoon';
+import { DOUBLE_CLICK_TIME, recordPress } from '../../../hooks/usePressableSoon';
 import { arrowCurve, colorValue, pointOnCurve } from '../../../lib/maps';
 import { TextCardNode } from '../../../components/maps/TextCardNode';
 import type { MapArrow as Arrow, MapCard, MapGroup } from '../../../types/map';
@@ -509,6 +509,33 @@ describe('MapHandle', () => {
     expect(frame.children).toHaveLength(1);
   });
 
+  // QA re-check finding 2: above every relation, the second dot was above
+  // every card too, and showed through (and took the press on) a card lying on it.
+  it('leaves the second dot out while another card lies on the dot, and puts it back when the card is gone', () => {
+    const at = (x: number, y: number, z = 0) => ({
+      type: 'textCard',
+      internals: { z, positionAbsolute: { x, y } },
+      measured: { width: 160, height: 35 },
+    });
+    // The dot of card-1 is at 200, 77; card-2, drawn after it, lies on it.
+    flow.internal['card-1'] = at(40, 60);
+    flow.internal['card-2'] = at(190, 70);
+    const { container, rerender } = renderWithProviders(<MapHandle id="card-1" visible />);
+    expect(screen.queryByTestId('dot-frame-card-1')).not.toBeInTheDocument();
+    // The dot React Flow measures is still in the card, under the other one.
+    expect(container.querySelector(':scope > [data-handle="source"]')).toBeVisible();
+
+    flow.internal['card-2'] = at(400, 70);
+    rerender(<MapHandle id="card-1" visible />);
+    expect(screen.getByTestId('dot-frame-card-1')).toBeInTheDocument();
+
+    // Back on the dot, but card-1 is selected and so drawn above it: the dot is card-1's to show.
+    flow.internal['card-1'] = at(40, 60, 1000);
+    flow.internal['card-2'] = at(190, 70);
+    rerender(<MapHandle id="card-1" visible />);
+    expect(screen.getByTestId('dot-frame-card-1')).toBeInTheDocument();
+  });
+
   it('has no second dot where no relation can be drawn, nor before React Flow knows where the card is', () => {
     const { unmount } = renderWithProviders(<MapHandle id="card-1" visible={false} />);
     expect(screen.queryByTestId('dot-frame-card-1')).not.toBeInTheDocument();
@@ -901,19 +928,45 @@ describe('MapArrow', () => {
       expect(screen.queryByTestId('side-target-top')).not.toBeInTheDocument();
     });
 
-    it('takes no press on the handles for the time of a double click after the selection (QA finding B)', () => {
+    // QA finding B, and finding 3 of the re-check: the click that selected the
+    // relation may be the first of a double click on a label under a handle,
+    // so that handle waits; the others are grabbed at once.
+    it('takes no press on a handle shown under the pointer for the time of a double click, and on the others at once', () => {
       vi.useFakeTimers();
+      // Each handle's box on screen: its area around its place on the board.
+      const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        const at = this.style.transform ? placeOf(this) : { x: 0, y: 0 };
+        const side = parseFloat(this.style.width) || 0;
+        return { left: at.x - side / 2, top: at.y - side / 2, width: side, height: side, right: at.x + side / 2, bottom: at.y + side / 2 } as DOMRect;
+      });
       try {
         // A bend, so the line is long enough for the bend handle too.
-        renderArrow(plain, true, vi.fn(), vi.fn(), { selected: true, bend: 60 });
-        const handles = () => [fromHandle(), toHandle(), screen.getByRole('button', { name: 'Piega la relazione' })];
-        // The click that selected the relation may be the first of a double click on a label under a handle.
-        expect(handles().map((handle) => handle.style.pointerEvents)).toEqual(['none', 'none', 'none']);
+        const selected = { selected: true, bend: 60 };
+        const bendHandle = () => screen.getByRole('button', { name: 'Piega la relazione' });
+        const handles = () => [fromHandle(), toHandle(), bendHandle()].map((handle) => handle.style.pointerEvents);
+        renderArrow(plain, true, vi.fn(), vi.fn(), selected);
+        const places = { from: placeOf(fromHandle()), bend: placeOf(bendHandle()) };
+        // Nothing was pressed: every handle is there to be grabbed.
+        expect(handles()).toEqual(['all', 'all', 'all']);
+        cleanup();
+
+        recordPress({ clientX: places.from.x, clientY: places.from.y, pointerType: 'mouse' });
+        renderArrow(plain, true, vi.fn(), vi.fn(), selected);
+        expect(handles()).toEqual(['none', 'all', 'all']);
         act(() => vi.advanceTimersByTime(DOUBLE_CLICK_TIME - 1));
-        expect(handles().map((handle) => handle.style.pointerEvents)).toEqual(['none', 'none', 'none']);
+        expect(handles()).toEqual(['none', 'all', 'all']);
         act(() => vi.advanceTimersByTime(1));
-        expect(handles().map((handle) => handle.style.pointerEvents)).toEqual(['all', 'all', 'all']);
+        expect(handles()).toEqual(['all', 'all', 'all']);
+        cleanup();
+
+        // Selected by a click on the line where the bend handle comes up.
+        recordPress({ clientX: places.bend.x, clientY: places.bend.y, pointerType: 'mouse' });
+        renderArrow(plain, true, vi.fn(), vi.fn(), selected);
+        expect(handles()).toEqual(['all', 'all', 'none']);
+        act(() => vi.advanceTimersByTime(DOUBLE_CLICK_TIME));
+        expect(handles()).toEqual(['all', 'all', 'all']);
       } finally {
+        box.mockRestore();
         vi.useRealTimers();
       }
     });

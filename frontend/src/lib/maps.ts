@@ -458,6 +458,46 @@ export const HANDLE_DOT_SIZE = 12;
  * another 1000.
  */
 export const CONTROLS_Z_INDEX = 5000;
+
+/** A card or group as React Flow stacks it on the board. */
+export interface StackedNode {
+  id: string;
+  type?: string;
+  internals: { z: number; positionAbsolute: Point };
+  measured: { width?: number; height?: number };
+}
+
+/**
+ * Whether a card drawn above `self` lies on `self`'s connection dot (the
+ * middle of its right side): the dot is then that card's to hide, and is not
+ * drawn above everything (ticket #500, QA re-check: a card dragged onto
+ * another's dot showed that dot through itself, and the dot took the press).
+ * `nodes` are the board's cards and groups in the order they are drawn: of
+ * two with the same z-index, the later one is on top. A group's frame covers
+ * no dot: it holds cards, it does not lie on them.
+ */
+export function dotCovered(self: StackedNode, nodes: Iterable<StackedNode>): boolean {
+  const half = HANDLE_DOT_SIZE / 2;
+  const dot = {
+    x: self.internals.positionAbsolute.x + (self.measured.width ?? 0),
+    y: self.internals.positionAbsolute.y + (self.measured.height ?? 0) / 2,
+  };
+  let after = false;
+  for (const node of nodes) {
+    if (node.id === self.id) {
+      after = true;
+      continue;
+    }
+    if (node.type === 'mapGroup') continue;
+    const above = node.internals.z > self.internals.z || (node.internals.z === self.internals.z && after);
+    if (!above) continue;
+    const { x, y } = node.internals.positionAbsolute;
+    const width = node.measured.width ?? 0;
+    const height = node.measured.height ?? 0;
+    if (dot.x + half > x && dot.x - half < x + width && dot.y + half > y && dot.y - half < y + height) return true;
+  }
+  return false;
+}
 /** Room above the cards for a group's title. */
 const GROUP_TITLE_SPACE = 32;
 

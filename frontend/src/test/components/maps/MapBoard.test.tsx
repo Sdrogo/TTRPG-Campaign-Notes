@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { NodeChangeset } from '@xyflow/react';
-import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
+import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MapBoard } from '../../../components/maps/MapBoard';
@@ -191,9 +191,7 @@ function renderBoard({
   }
   renderWithProviders(<Harness />);
   const last = () => changes[changes.length - 1];
-  // A card just opened takes no press for the time of a double click (see
-  // RelationCard.test): these tests press its controls at once, as nobody can.
-  return { changes, last, user: userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never }) };
+  return { changes, last, user: userEvent.setup() };
 }
 
 type Handler = (...args: unknown[]) => unknown;
@@ -446,6 +444,37 @@ describe('MapBoard', () => {
       await user.click(screen.getByRole('button', { name: 'Modifica la relazione: alleato' }));
       expect(card()).toBeInTheDocument();
       expect(edgeData('both').selected).toBe(true);
+    });
+
+    // Ticket #500, QA finding B and finding 3 of the re-check: the board
+    // remembers where it was pressed, and what that press brings up under the
+    // pointer (here everything: jsdom's boxes are made 40 px squares at the
+    // origin) lets the second click of a double click through to the label.
+    it('holds back the card and the handles a press on a label brings up under the pointer, and no others', () => {
+      flow.internal.thorn = { internals: { positionAbsolute: { x: 300, y: 0 } }, measured: { width: 100, height: 50 } };
+      const box = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue({ left: 0, top: 0, width: 40, height: 40, right: 40, bottom: 40 } as DOMRect);
+      try {
+        renderBoard();
+        const label = () => screen.getByRole('button', { name: 'Modifica la relazione: alleato' });
+        const shown = () =>
+          [card(), ...screen.getAllByRole('button', { name: /^Sposta l'estremità/ })].map(
+            (control) => control.style.pointerEvents,
+          );
+        fireEvent.pointerDown(label(), { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 20, clientY: 20 });
+        fireEvent.pointerUp(label(), { pointerId: 1 });
+        fireEvent.click(label());
+        expect(shown()).toEqual(['none', 'none', 'none']);
+
+        call('onPaneClick');
+        fireEvent.pointerDown(label(), { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 300, clientY: 300 });
+        fireEvent.pointerUp(label(), { pointerId: 1 });
+        fireEvent.click(label());
+        expect(shown()).toEqual(['', 'all', 'all']);
+      } finally {
+        box.mockRestore();
+      }
     });
 
     it('opens under the middle of the board for a relation not laid out yet', () => {

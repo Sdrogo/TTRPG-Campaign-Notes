@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
-import { Handle, Position, ViewportPortal, useConnection, useInternalNode } from '@xyflow/react';
-import { CONTROLS_Z_INDEX, HANDLE_DOT_SIZE } from '../../lib/maps';
+import { Handle, Position, ViewportPortal, useConnection, useInternalNode, useNodesStore } from '@xyflow/react';
+import { CONTROLS_Z_INDEX, HANDLE_DOT_SIZE, dotCovered } from '../../lib/maps';
 
 const DOT: CSSProperties = {
   width: HANDLE_DOT_SIZE,
@@ -26,10 +26,16 @@ const DOT: CSSProperties = {
  * every card and relation, as a group's pencil is: a drag that starts on the
  * dot always draws a relation. It starts the same arrow, since React Flow
  * finds the handle by its card's id, which the portal keeps.
+ *
+ * Above every relation, the second dot would be above every card too. So it
+ * is left out while another card lies on the dot (`dotCovered`): the first
+ * dot is then under that card, which hides it and takes the press, as
+ * anything under a card (ticket #500, QA re-check).
  */
 export function MapHandle({ id, visible }: { id: string; visible: boolean }) {
   const drawing = useConnection((connection) => connection.inProgress);
   const node = useInternalNode(id);
+  const covered = useNodesStore((state) => Boolean(node) && dotCovered(node!, state.nodeLookup.values()));
   return (
     <>
       <Handle
@@ -42,7 +48,7 @@ export function MapHandle({ id, visible }: { id: string; visible: boolean }) {
           visibility: visible ? undefined : 'hidden',
         }}
       />
-      {visible && node && (
+      {visible && node && !covered && (
         <ViewportPortal>
           <div
             data-testid={`dot-frame-${id}`}

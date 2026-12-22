@@ -1,9 +1,9 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
-import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { RelationCard, type RelationCardProps } from '../../../components/maps/RelationCard';
-import { DOUBLE_CLICK_TIME } from '../../../hooks/usePressableSoon';
+import { DOUBLE_CLICK_TIME, recordPress } from '../../../hooks/usePressableSoon';
 import { CARD_GAP, CARD_MARGIN } from '../../../lib/relationCard';
 import type { MapArrow } from '../../../types/map';
 import { renderWithProviders } from '../../utils';
@@ -63,9 +63,7 @@ function renderCard(overrides: Partial<RelationCardProps> = {}, start: MapArrow 
   }
   renderWithProviders(<Harness />);
   const card = screen.getByRole('dialog', { name: 'Relazione' });
-  // A card just opened takes no press for the time of a double click (tested on
-  // its own below): these tests press its controls at once, as nobody can.
-  const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+  const user = userEvent.setup();
   return { patches, last: () => patches[patches.length - 1], card, user, ...handlers };
 }
 
@@ -255,9 +253,39 @@ describe('RelationCard (ticket #499)', () => {
     expect(await screen.findByRole('tooltip', { name: 'Etichette lungo la relazione' })).toBeInTheDocument();
   });
 
-  it('puts the cursor in the label of a relation just drawn', () => {
-    renderCard({ focusLabel: true }, { ...arrow, label: null });
+  // QA re-check finding 5 (from ticket #499): the field was focused with
+  // `autoFocus`, in the render before the card is placed, while it is still
+  // `visibility: hidden`, and a browser gives no focus to what it does not
+  // show (jsdom does): typing after drawing a relation went nowhere.
+  it('puts the cursor in the label of a relation just drawn, once the card is seen', async () => {
+    const hiddenAtFocus: boolean[] = [];
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement) {
+      hiddenAtFocus.push(this.closest<HTMLElement>('[role="dialog"]')!.style.visibility === 'hidden');
+    });
+    try {
+      renderCard({ focusLabel: true }, { ...arrow, label: null });
+      expect(focus.mock.contexts).toEqual([screen.getByRole('textbox', { name: 'Etichetta' })]);
+      expect(hiddenAtFocus).toEqual([false]);
+    } finally {
+      focus.mockRestore();
+    }
+  });
+
+  it('takes what is typed right after a relation is drawn', async () => {
+    const { last, user } = renderCard({ focusLabel: true }, { ...arrow, label: null });
     expect(screen.getByRole('textbox', { name: 'Etichetta' })).toHaveFocus();
+    await user.keyboard('teme');
+    expect(last()).toEqual({ label: 'teme' });
+  });
+
+  it('leaves the cursor where it is for a relation that was only selected', () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    try {
+      renderCard();
+      expect(focus).not.toHaveBeenCalled();
+    } finally {
+      focus.mockRestore();
+    }
   });
 
   it('opens beside the relation and is dragged by its header, never out of the board', () => {
@@ -295,9 +323,17 @@ describe('RelationCard (ticket #499)', () => {
   // label landed on a control of the card (an arrowhead changed) instead of
   // editing the label. That the press really goes through to the label is
   // seen in the browser; this proves the card lets it through, and for how long.
-  it('takes no press for the time of a double click after it opens, then takes them all', () => {
+  it('takes no press for the time of a double click when it opens under the pointer, then takes them all', () => {
     vi.useFakeTimers();
+    // The card on screen once placed: 292 by 300 at its corner.
+    const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const left = parseFloat(this.style.left) || 0;
+      const top = parseFloat(this.style.top) || 0;
+      return { left, top, width: 292, height: 300, right: left + 292, bottom: top + 300 } as DOMRect;
+    });
     try {
+      // The board was just pressed where the card opens (500, 234).
+      recordPress({ clientX: 600, clientY: 300, pointerType: 'mouse' });
       const { card } = renderCard();
       expect(DOUBLE_CLICK_TIME).toBe(500);
       expect(card.style.pointerEvents).toBe('none');
@@ -306,8 +342,70 @@ describe('RelationCard (ticket #499)', () => {
       act(() => void vi.advanceTimersByTime(1));
       expect(card.style.pointerEvents).toBe('');
     } finally {
+      box.mockRestore();
       vi.useRealTimers();
     }
+  });
+
+  // QA re-check finding 3: only what opens under the pointer waits.
+  it('takes every press at once when it opens away from the pointer', () => {
+    const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const left = parseFloat(this.style.left) || 0;
+      const top = parseFloat(this.style.top) || 0;
+      return { left, top, width: 292, height: 300, right: left + 292, bottom: top + 300 } as DOMRect;
+    });
+    try {
+      // Pressed on the relation's middle; the card opens 34 px under it. Measured
+      // before it is placed (at 0, 0), the card would be taken as under a press there.
+      recordPress({ clientX: 500, clientY: 200, pointerType: 'mouse' });
+      expect(renderCard().card.style.pointerEvents).toBe('');
+      cleanup();
+      recordPress({ clientX: 100, clientY: 100, pointerType: 'mouse' });
+      expect(renderCard({}, { ...arrow, id: 'arrow-2' }).card.style.pointerEvents).toBe('');
+    } finally {
+      box.mockRestore();
+    }
+  });
+
+  // QA re-check finding 1: the card was measured and placed 292 px wide, then
+  // widened to its touch width (and by its scrollbar) toward the relation.
+  describe('is placed as wide as it will be seen', () => {
+    /** The card's width when the board is asked where the relation is, which is when it is placed. */
+    const widthWhenPlaced = () => {
+      const widths: string[] = [];
+      const locate = vi.fn(() => {
+        // Not seen yet, so not found by its role.
+        widths.push(document.querySelector<HTMLElement>('[role="dialog"]')!.style.width);
+        return place;
+      });
+      renderCard({ locate });
+      expect(locate).toHaveBeenCalledTimes(1);
+      return widths[0];
+    };
+
+    it('its touch width from the first measure', () => {
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        ...original(query),
+        matches: query === '(pointer: coarse)',
+      })) as typeof original;
+      try {
+        expect(widthWhenPlaced()).toContain('20.25rem');
+      } finally {
+        window.matchMedia = original;
+      }
+    });
+
+    it('with its scrollbar, when it opens taller than the board', () => {
+      const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => 292);
+      const inner = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => 290 - 15);
+      try {
+        expect(widthWhenPlaced()).toContain(`${(292 + 15) / 16}rem`);
+      } finally {
+        width.mockRestore();
+        inner.mockRestore();
+      }
+    });
   });
 
   it('opens clear of the controls the board says the relation shows', () => {

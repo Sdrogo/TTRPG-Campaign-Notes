@@ -48,6 +48,7 @@ import {
 import type { RelationPlace } from '../../lib/relationCard';
 import { relationControls } from '../../lib/relationLayout';
 import { useOnScreenSize } from '../../hooks/useOnScreenSize';
+import { recordPress } from '../../hooks/usePressableSoon';
 import type { Document } from '../../types/document';
 import type { Board, MapArrow as Arrow, MapColor } from '../../types/map';
 import type { MapEdge, MapNode } from '../../types/mapNodes';
@@ -425,6 +426,9 @@ function BoardCanvas({
       h={height}
       mih={free ? 420 : undefined}
       pos="relative"
+      // Where the board was last pressed: a control that press brings up under
+      // the pointer lets the second click of a double click through.
+      onPointerDownCapture={recordPress}
       style={{
         border: '1px solid var(--border-default)',
         borderRadius: 'var(--mantine-radius-lg)',
