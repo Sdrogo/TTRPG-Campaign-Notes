@@ -25,6 +25,12 @@ const arrow: MapArrow = {
   labelOffset: null,
   reverseLabelOffset: null,
   bend: null,
+  lineStyle: 'solid',
+  head: 'filled',
+  reverseHead: 'filled',
+  fromSide: null,
+  toSide: null,
+  labelOrientation: 'horizontal',
   color: 'default',
   masterOnly: false,
 };
@@ -44,21 +50,6 @@ const textCard: MapCard = {
   y: 0,
   document: null,
 };
-
-describe('ArrowDialog adjusting the arc (spec 67)', () => {
-  it('offers to adjust the arc only where the board can', async () => {
-    const user = userEvent.setup();
-    const onAdjust = vi.fn();
-    const props = { arrow, fromName: 'A', toName: 'B', isMaster: true, onSave: vi.fn(), onDelete: vi.fn(), onClose: vi.fn() };
-    const { unmount } = renderWithProviders(<ArrowDialog {...props} onAdjust={onAdjust} />);
-    await user.click(screen.getByRole('button', { name: "Regola l'arco" }));
-    expect(onAdjust).toHaveBeenCalledTimes(1);
-    unmount();
-
-    renderWithProviders(<ArrowDialog {...props} />);
-    expect(screen.queryByRole('button', { name: "Regola l'arco" })).not.toBeInTheDocument();
-  });
-});
 
 describe('ArrowDialog', () => {
   it('edits a two-way arrow with a label towards each end', async () => {
@@ -80,6 +71,8 @@ describe('ArrowDialog', () => {
     const towardsMira = screen.getByRole('textbox', {
       name: 'Etichetta verso Mira',
     });
+    // A link of a geographic map keeps its 60 characters (ticket #500 raised only a relation's).
+    expect(towardsMira).toHaveAttribute('maxlength', '60');
     await user.clear(towardsMira);
     await user.type(towardsMira, '  figlia ');
     await user.type(screen.getByRole('textbox', { name: 'Etichetta verso Aldric' }), 'padre');

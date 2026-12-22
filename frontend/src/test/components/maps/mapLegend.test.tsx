@@ -30,6 +30,12 @@ function arrow(id: string, color: MapColor): MapArrow {
     labelOffset: null,
     reverseLabelOffset: null,
     bend: null,
+    lineStyle: 'solid',
+    head: 'filled',
+    reverseHead: 'filled',
+    fromSide: null,
+    toSide: null,
+    labelOrientation: 'horizontal',
     color,
     masterOnly: false,
   };

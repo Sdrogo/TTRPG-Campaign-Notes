@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { NodeChangeset } from '@xyflow/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -100,6 +100,12 @@ const initial: Board = {
       labelOffset: null,
       reverseLabelOffset: null,
       bend: null,
+      lineStyle: 'solid',
+      head: 'filled',
+      reverseHead: 'filled',
+      fromSide: null,
+      toSide: null,
+      labelOrientation: 'horizontal',
       color: 'green',
       masterOnly: false,
     },
@@ -115,6 +121,12 @@ const initial: Board = {
       labelOffset: null,
       reverseLabelOffset: null,
       bend: null,
+      lineStyle: 'solid',
+      head: 'filled',
+      reverseHead: 'filled',
+      fromSide: null,
+      toSide: null,
+      labelOrientation: 'horizontal',
       color: 'default',
       masterOnly: false,
     },
@@ -130,6 +142,12 @@ const initial: Board = {
       labelOffset: null,
       reverseLabelOffset: null,
       bend: null,
+      lineStyle: 'solid',
+      head: 'filled',
+      reverseHead: 'filled',
+      fromSide: null,
+      toSide: null,
+      labelOrientation: 'horizontal',
       color: 'default',
       masterOnly: false,
     },
@@ -199,10 +217,14 @@ describe('MapBoard', () => {
     expect((node('thorn') as unknown as { parentId: string }).parentId).toBe('g');
     expect((node('lost') as unknown as { parentId?: string }).parentId).toBeUndefined();
     const byId = Object.fromEntries(edges.map((edge) => [edge.id, edge]));
-    expect(byId.both.markerStart).toBeDefined();
-    expect(byId.both.markerEnd).toBeDefined();
-    expect(byId.line.markerEnd).toBeUndefined();
-    expect(byId.forward.markerStart).toBeUndefined();
+    // Ticket #499: the arrow draws its own heads, one per end that has one.
+    const heads = (id: string) =>
+      [...screen.getByTestId(`edge-${id}`).querySelectorAll('[data-head]')].map((head) => head.getAttribute('data-end'));
+    expect(heads('both')).toEqual(['to', 'from']);
+    expect(heads('line')).toEqual([]);
+    expect(heads('forward')).toEqual(['to']);
+    expect(byId.both.markerStart).toBeUndefined();
+    expect(byId.both.markerEnd).toBeUndefined();
     expect(byId.forward.source).toBe('g');
     expect(screen.getByRole('button', { name: 'Raggruppa' })).toBeDisabled();
   });
@@ -308,105 +330,308 @@ describe('MapBoard', () => {
     });
   });
 
-  it('draws an arrow between two cards and opens it', async () => {
-    const { last, changes, user } = renderBoard();
-    call('onConnect', { source: 'fire', target: 'fire' });
-    expect(changes).toEqual([]);
-
-    call('onConnect', { source: 'fire', target: 'mira' });
-    const added = last().arrows[3];
-    expect(added).toMatchObject({
-      from: { cardId: 'fire' },
-      to: { cardId: 'mira' },
-      direction: 'forward',
-    });
-    const dialog = screen.getByRole('dialog', { name: 'Relazione' });
-
-    await user.type(within(dialog).getByRole('textbox', { name: 'Etichetta' }), 'teme');
-    await user.click(within(dialog).getByRole('button', { name: 'Salva' }));
-    expect(last().arrows[3].label).toBe('teme');
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
-  it('opens an arrow on click, names both ends and deletes it', async () => {
-    const { last, user } = renderBoard();
-    call('onEdgeClick', null, { id: 'both' });
-    expect(screen.getByRole('textbox', { name: 'Etichetta verso Thorn' })).toHaveValue('alleata');
-    expect(screen.getByRole('textbox', { name: 'Etichetta verso Mira' })).toHaveValue('alleato');
-    await user.click(screen.getByRole('button', { name: 'Elimina la relazione' }));
-    expect(last().arrows.map((a) => a.id)).toEqual(['line', 'forward']);
-  });
-
-  it('names a text card, a titled and an untitled group as arrow ends', async () => {
-    const { user } = renderBoard();
-    call('onEdgeClick', null, { id: 'line' });
-    await user.click(screen.getByText('In entrambi'));
-    expect(
-      screen.getByRole('textbox', {
-        name: 'Etichetta verso Gruppo senza titolo',
-      }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Etichetta verso testo fire' })).toBeInTheDocument();
-    await user.keyboard('{Escape}');
-
-    call('onEdgeClick', null, { id: 'forward' });
-    await user.click(screen.getByText('In entrambi'));
-    expect(screen.getByRole('textbox', { name: 'Etichetta verso Corte' })).toBeInTheDocument();
-  });
-
-  it('opens an arrow from its label', async () => {
-    const { user } = renderBoard();
-    await user.click(screen.getByRole('button', { name: 'Modifica la relazione: alleato' }));
-    expect(screen.getByRole('dialog', { name: 'Relazione' })).toBeInTheDocument();
-  });
-
-  describe('bending an arrow (spec 67)', () => {
+  describe('the relation card (ticket #499)', () => {
+    const card = () => screen.getByRole('dialog', { name: 'Relazione' });
+    const noCard = () => expect(screen.queryByRole('dialog', { name: 'Relazione' })).not.toBeInTheDocument();
     const edgeData = (id: string) =>
       flow.props.edges.find((edge) => edge.id === id)!.data as {
-        bending: boolean;
+        selected: boolean;
         bend: number | null;
+        labelEdit: { which: 'label' | 'reverse'; text: string } | null;
         onBend: (id: string, bend: number | null) => void;
+        onLabelEdit: (id: string, which: 'label' | 'reverse') => void;
+        onLabelEditChange: (text: string) => void;
+        onLabelEditEnd: (save: boolean) => void;
       };
+    const arrowOf = (board: Board, id: string) => board.arrows.find((arrow) => arrow.id === id)!;
 
-    it('opens the bend handle from the arrow\'s dialog, with a hint to reset or finish', async () => {
+    it('draws an arrow between two cards and opens its card with the cursor in the label (AC1)', async () => {
+      const { last, changes, user } = renderBoard();
+      call('onConnect', { source: 'fire', target: 'fire' });
+      expect(changes).toEqual([]);
+
+      call('onConnect', { source: 'fire', target: 'mira' });
+      const added = last().arrows[3];
+      expect(added).toMatchObject({
+        from: { cardId: 'fire' },
+        to: { cardId: 'mira' },
+        direction: 'forward',
+        lineStyle: 'solid',
+        head: 'filled',
+      });
+      expect(edgeData(added.id).selected).toBe(true);
+      const label = within(card()).getByRole('textbox', { name: 'Etichetta' });
+      expect(label).toHaveFocus();
+      // No modal and no Save: what is typed is on the board at once (AC2).
+      await user.type(label, 'teme');
+      expect(last().arrows[3].label).toBe('teme');
+      expect(card()).toBeInTheDocument();
+    });
+
+    it('opens on a click on the relation, names both ends and changes the board at once (AC1, AC2)', async () => {
       const { last, user } = renderBoard();
       call('onEdgeClick', null, { id: 'both' });
-      expect(edgeData('both').bending).toBe(false);
-      await user.click(screen.getByRole('button', { name: 'Regola l\'arco' }));
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(edgeData('both').bending).toBe(true);
-      expect(edgeData('forward').bending).toBe(false);
-      expect(screen.getByRole('button', { name: 'Reimposta arco' })).toBeDisabled();
+      expect(edgeData('both').selected).toBe(true);
+      expect(edgeData('forward').selected).toBe(false);
+      expect(screen.getByTestId('halo-both')).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'Etichetta verso Thorn' })).toHaveValue('alleata');
+      expect(screen.getByRole('textbox', { name: 'Etichetta verso Mira' })).toHaveValue('alleato');
+
+      await user.click(within(screen.getByRole('group', { name: 'Tratto' })).getByRole('button', { name: 'Tratteggiato' }));
+      expect(arrowOf(last(), 'both').lineStyle).toBe('dashed');
+      expect(screen.getByTestId('path-both')).toHaveAttribute('stroke-dasharray', '9 6');
+      await user.click(within(screen.getByRole('group', { name: 'Punta verso Mira' })).getByRole('button', { name: 'Pallino' }));
+      expect(arrowOf(last(), 'both')).toMatchObject({ head: 'filled', reverseHead: 'dot' });
+      await user.click(within(card()).getByRole('radio', { name: 'Rosso' }));
+      expect(arrowOf(last(), 'both').color).toBe('red');
+      await user.click(screen.getByText('Solo linea'));
+      expect(arrowOf(last(), 'both')).toMatchObject({ direction: 'none', reverseLabel: null });
+      // The other relations are untouched.
+      expect(arrowOf(last(), 'line')).toEqual(arrowOf(initial, 'line'));
+
+      await user.click(screen.getByRole('button', { name: 'Elimina la relazione' }));
+      expect(last().arrows.map((a) => a.id)).toEqual(['line', 'forward']);
+      noCard();
+    });
+
+    it('closes with its button, Escape and a click on the empty board, saving nothing more (AC3)', async () => {
+      const { changes, user } = renderBoard();
+      call('onEdgeClick', null, { id: 'both' });
+      await user.click(within(card()).getByRole('button', { name: 'Chiudi' }));
+      noCard();
+      expect(edgeData('both').selected).toBe(false);
+
+      call('onEdgeClick', null, { id: 'both' });
+      await user.keyboard('a');
+      expect(card()).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+      noCard();
+
+      call('onEdgeClick', null, { id: 'both' });
+      call('onPaneClick');
+      noCard();
+      expect(changes).toEqual([]);
+    });
+
+    it('moves to another relation on a click on it', () => {
+      renderBoard();
+      call('onEdgeClick', null, { id: 'both' });
+      call('onEdgeClick', null, { id: 'forward' });
+      expect(edgeData('both').selected).toBe(false);
+      expect(edgeData('forward').selected).toBe(true);
+      expect(within(card()).getByRole('textbox', { name: 'Etichetta' })).not.toHaveFocus();
+    });
+
+    it('names a text card, a titled and an untitled group as arrow ends', async () => {
+      const { user } = renderBoard();
+      call('onEdgeClick', null, { id: 'line' });
+      await user.click(screen.getByText('In entrambi'));
+      expect(
+        screen.getByRole('textbox', {
+          name: 'Etichetta verso Gruppo senza titolo',
+        }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'Etichetta verso testo fire' })).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+
+      call('onEdgeClick', null, { id: 'forward' });
+      await user.click(screen.getByText('In entrambi'));
+      expect(screen.getByRole('textbox', { name: 'Etichetta verso Corte' })).toBeInTheDocument();
+    });
+
+    it('opens from a label of the relation', async () => {
+      const { user } = renderBoard();
+      await user.click(screen.getByRole('button', { name: 'Modifica la relazione: alleato' }));
+      expect(card()).toBeInTheDocument();
+      expect(edgeData('both').selected).toBe(true);
+    });
+
+    // Ticket #500, QA finding B and finding 3 of the re-check: the board
+    // remembers where it was pressed, and what that press brings up under the
+    // pointer (here everything: jsdom's boxes are made 40 px squares at the
+    // origin) lets the second click of a double click through to the label.
+    it('holds back the card and the handles a press on a label brings up under the pointer, and no others', () => {
+      flow.internal.thorn = { internals: { positionAbsolute: { x: 300, y: 0 } }, measured: { width: 100, height: 50 } };
+      const box = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue({ left: 0, top: 0, width: 40, height: 40, right: 40, bottom: 40 } as DOMRect);
+      try {
+        renderBoard();
+        const label = () => screen.getByRole('button', { name: 'Modifica la relazione: alleato' });
+        const shown = () =>
+          [card(), ...screen.getAllByRole('button', { name: /^Sposta l'estremità/ })].map(
+            (control) => control.style.pointerEvents,
+          );
+        fireEvent.pointerDown(label(), { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 20, clientY: 20 });
+        fireEvent.pointerUp(label(), { pointerId: 1 });
+        fireEvent.click(label());
+        expect(shown()).toEqual(['none', 'none', 'none']);
+
+        call('onPaneClick');
+        fireEvent.pointerDown(label(), { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 300, clientY: 300 });
+        fireEvent.pointerUp(label(), { pointerId: 1 });
+        fireEvent.click(label());
+        expect(shown()).toEqual(['', 'all', 'all']);
+      } finally {
+        box.mockRestore();
+      }
+    });
+
+    it('opens under the middle of the board for a relation not laid out yet', () => {
+      flow.internal.mira = undefined;
+      renderBoard();
+      call('onEdgeClick', null, { id: 'both' });
+      expect(card()).toBeInTheDocument();
+    });
+
+    // Ticket #500, QA finding B: the board tells the card where the relation's
+    // handles and labels are, in its own pixels, and the card opens clear of them.
+    it('opens the card clear of the end handles of the relation, not only of its line', () => {
+      const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(292);
+      const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200);
+      const frame = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue({ left: 20, top: 10, width: 1000, height: 700 } as DOMRect);
+      try {
+        // A relation drawn right to left, which bows upward: its ends are lower than its middle.
+        flow.internal.fire = { internals: { positionAbsolute: { x: 600, y: 300 } }, measured: { width: 100, height: 50 } };
+        flow.internal.h = { internals: { positionAbsolute: { x: 200, y: 300 } }, measured: { width: 100, height: 50 } };
+        renderBoard();
+        call('onEdgeClick', null, { id: 'line' });
+        // Its middle is at 430, 291 of the board: 34 px under it (325) the card would clear the
+        // line, whose ends are at 291, but lie on the end handles, 28 px areas that reach down
+        // to 296. It opens 34 px under those.
+        expect(card().style.left).toBe(`${430 - 146}px`);
+        expect(parseFloat(card().style.top)).toBeCloseTo(296 + 34, 1);
+      } finally {
+        width.mockRestore();
+        height.mockRestore();
+        frame.mockRestore();
+      }
+    });
+
+    it('opens for a relation whose end has no size yet', () => {
+      flow.internal.thorn = { internals: { positionAbsolute: { x: 300, y: 0 } }, measured: {} };
+      renderBoard();
+      call('onEdgeClick', null, { id: 'both' });
+      expect(card()).toBeInTheDocument();
+    });
+
+    it('shows the bend handle with the selection, saves a bend and resets it from the card (AC6)', async () => {
+      // The two cards apart: a line with no length has no room for a bend handle (ticket #500).
+      flow.internal.thorn = {
+        internals: { positionAbsolute: { x: 300, y: 0 } },
+        measured: { width: 100, height: 50 },
+      };
+      const { last, user } = renderBoard();
+      expect(screen.queryByRole('button', { name: 'Piega la relazione' })).not.toBeInTheDocument();
+      call('onEdgeClick', null, { id: 'both' });
+      expect(screen.getByRole('button', { name: 'Piega la relazione' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Reimposta' })).toBeDisabled();
+      expect(screen.queryByRole('button', { name: "Regola l'arco" })).not.toBeInTheDocument();
 
       // Dropping the handle saves the bend with the board.
       act(() => edgeData('both').onBend('both', 42));
-      expect(last().arrows.find((arrow) => arrow.id === 'both')!.bend).toBe(42);
-      await user.click(screen.getByRole('button', { name: 'Reimposta arco' }));
-      expect(last().arrows.find((arrow) => arrow.id === 'both')!.bend).toBeNull();
-
-      await user.click(screen.getByRole('button', { name: 'Fatto' }));
-      expect(edgeData('both').bending).toBe(false);
-      expect(screen.queryByRole('button', { name: 'Reimposta arco' })).not.toBeInTheDocument();
+      expect(arrowOf(last(), 'both').bend).toBe(42);
+      await user.click(screen.getByRole('button', { name: 'Reimposta' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Reimposta arco' }));
+      expect(arrowOf(last(), 'both').bend).toBeNull();
+      expect(screen.getByRole('button', { name: 'Reimposta' })).toBeDisabled();
     });
 
-    it('stops on a click on the empty board or on another arrow', async () => {
-      const { user } = renderBoard();
+    it('shows a handle per end with the selection, and fixes an end to a side or frees it (ticket #500)', () => {
+      const { last } = renderBoard();
+      const handles = () => screen.queryAllByRole('button', { name: /^Sposta l'estremità su / });
+      expect(handles()).toHaveLength(0);
       call('onEdgeClick', null, { id: 'both' });
-      await user.click(screen.getByRole('button', { name: 'Regola l\'arco' }));
-      call('onPaneClick');
-      expect(edgeData('both').bending).toBe(false);
-
-      call('onEdgeClick', null, { id: 'both' });
-      await user.click(screen.getByRole('button', { name: 'Regola l\'arco' }));
-      call('onEdgeClick', null, { id: 'forward' });
-      expect(edgeData('both').bending).toBe(false);
+      // AC1: one per end, named after the card it touches.
+      expect(handles().map((handle) => handle.getAttribute('aria-label'))).toEqual([
+        "Sposta l'estremità su Mira",
+        "Sposta l'estremità su Thorn",
+      ]);
+      const data = () =>
+        edgeData('both') as unknown as { onSide: (id: string, end: 'from' | 'to', side: string | null) => void };
+      // AC2, AC4: only that end of that relation changes.
+      act(() => data().onSide('both', 'to', 'top'));
+      expect(arrowOf(last(), 'both')).toMatchObject({ fromSide: null, toSide: 'top' });
+      act(() => data().onSide('both', 'from', 'left'));
+      expect(arrowOf(last(), 'both')).toMatchObject({ fromSide: 'left', toSide: 'top' });
+      act(() => data().onSide('both', 'to', null));
+      expect(arrowOf(last(), 'both')).toMatchObject({ fromSide: 'left', toSide: null });
+      expect(last().arrows).toHaveLength(initial.arrows.length);
+      expect(arrowOf(last(), 'both')).toMatchObject({ from: initial.arrows[0].from, to: initial.arrows[0].to });
     });
 
-    it('offers no bend handle to someone who cannot edit', () => {
+    it('gives no end handle to a member who cannot edit the map (ticket #500 AC14)', () => {
       renderBoard({ editable: false });
       call('onEdgeClick', null, { id: 'both' });
-      expect(screen.queryByRole('button', { name: 'Regola l\'arco' })).not.toBeInTheDocument();
-      expect(edgeData('both').bending).toBe(false);
+      expect(screen.queryByRole('button', { name: /^Sposta l'estremità su / })).not.toBeInTheDocument();
+      expect(screen.getByText('alleata')).toBeInTheDocument();
+    });
+
+    it('types a label on the map: Enter saves, Escape leaves it, an empty one is removed (AC4)', async () => {
+      const { last, changes, user } = renderBoard();
+      await user.dblClick(screen.getByRole('button', { name: 'Modifica la relazione: alleato' }));
+      expect(edgeData('both').labelEdit).toMatchObject({ which: 'reverse', text: 'alleato' });
+      expect(edgeData('forward').labelEdit).toBeNull();
+      const onMap = () => within(screen.getByTestId('edge-both')).getByRole('textbox', { name: 'Etichetta' });
+      // The card's field shows what is typed on the map.
+      await user.type(onMap(), ' fedele ');
+      expect(within(card()).getByRole('textbox', { name: 'Etichetta verso Mira' })).toHaveValue('alleato fedele ');
+      expect(changes).toEqual([]);
+      await user.keyboard('{Enter}');
+      expect(arrowOf(last(), 'both').reverseLabel).toBe('alleato fedele');
+      expect(edgeData('both').labelEdit).toBeNull();
+      expect(card()).toBeInTheDocument();
+
+      // Escape leaves the label as it was, and the relation selected.
+      const saved = changes.length;
+      await user.dblClick(screen.getByRole('button', { name: 'Modifica la relazione: alleata' }));
+      await user.type(onMap(), 'xyz');
+      await user.keyboard('{Escape}');
+      expect(changes).toHaveLength(saved);
+      expect(edgeData('both').labelEdit).toBeNull();
+      expect(card()).toBeInTheDocument();
+      act(() => edgeData('both').onLabelEditEnd(true));
+      expect(changes).toHaveLength(saved);
+
+      // The card's field types into the same text; emptied and left with a click outside, the label goes.
+      await user.dblClick(screen.getByRole('button', { name: 'Modifica la relazione: alleata' }));
+      fireEvent.change(within(card()).getByRole('textbox', { name: 'Etichetta verso Thorn' }), { target: { value: '  ' } });
+      expect(onMap()).toHaveValue('  ');
+      await user.click(within(card()).getByText('Tratto'));
+      expect(arrowOf(last(), 'both')).toMatchObject({ label: null, labelPosition: null, labelOffset: null });
+      expect(screen.queryByRole('button', { name: 'Modifica la relazione: alleata' })).not.toBeInTheDocument();
+    });
+
+    it('starts typing a label that does not exist yet from an empty text', () => {
+      renderBoard();
+      act(() => edgeData('line').onLabelEdit('line', 'label'));
+      expect(edgeData('line').labelEdit).toMatchObject({ which: 'label', text: '' });
+      act(() => edgeData('line').onLabelEditChange('nuova'));
+      expect(edgeData('line').labelEdit).toMatchObject({ which: 'label', text: 'nuova' });
+    });
+
+    it.each([
+      ['a board that cannot be edited', { editable: false }],
+      ['a mention map', { mode: 'mention' as const }],
+    ])('selects nothing on %s: no card, no handle, no typing (AC10, AC13)', async (_, options) => {
+      const { changes, user } = renderBoard(options);
+      call('onEdgeClick', null, { id: 'both' });
+      noCard();
+      expect(edgeData('both').selected).toBe(false);
+      expect(screen.queryByRole('button', { name: 'Piega la relazione' })).not.toBeInTheDocument();
+      act(() => edgeData('both').onLabelEdit('both', 'label'));
+      expect(edgeData('both').labelEdit).toBeNull();
+      await user.dblClick(screen.getByText('alleata'));
+      expect(within(screen.getByTestId('edge-both')).queryByRole('textbox')).not.toBeInTheDocument();
+      expect(changes).toEqual([]);
+    });
+
+    it('hides the Master-only switch from a Player who edits the map', () => {
+      renderBoard({ isMaster: false });
+      call('onEdgeClick', null, { id: 'line' });
+      expect(within(card()).queryByRole('switch')).not.toBeInTheDocument();
     });
   });
 
@@ -486,13 +711,18 @@ describe('MapBoard', () => {
 
   it('edits and removes a group from its pencil, and resizes it', async () => {
     const { last, user } = renderBoard();
-    await user.click(screen.getAllByRole('button', { name: 'resize' })[0]);
+    call('onNodesChange', new NodeChangeset([{ type: 'select', id: 'g', selected: true }]));
+    // Thorn is in the group, at (10, 50) from its corner at (300, 0).
+    flow.measured.thorn = { width: 40, height: 40 };
+    await user.click(document.querySelector('[data-resize="handle-top-left"]')!.firstElementChild!);
     expect(last().groups[0]).toMatchObject({
       x: 5,
       y: 6,
       width: 400,
       height: 300,
     });
+    // Ticket #503 AC9, AC10: the corner moved, the card did not.
+    expect(last().cards.find((c) => c.id === 'thorn')).toMatchObject({ groupId: 'g', x: 305, y: 44 });
 
     await user.click(screen.getAllByRole('button', { name: 'Modifica il gruppo' })[0]);
     await user.click(screen.getByRole('button', { name: 'Rimuovi il gruppo' }));
@@ -585,8 +815,8 @@ describe('MapBoard', () => {
       await user.click(row);
       expect(faded('both')).toBe(false);
       expect(faded('line')).toBe(true);
-      expect(screen.getByTestId('path-line')).toHaveAttribute('opacity', '0.2');
-      expect(screen.getByTestId('path-both')).not.toHaveAttribute('opacity');
+      expect(screen.getByTestId('relation-line')).toHaveAttribute('opacity', '0.2');
+      expect(screen.getByTestId('relation-both')).not.toHaveAttribute('opacity');
       await user.keyboard('a');
       expect(faded('line')).toBe(true);
       await user.keyboard('{Escape}');
@@ -596,7 +826,7 @@ describe('MapBoard', () => {
       expect(faded('line')).toBe(false);
     });
 
-    it('highlights nothing once no relation has the color, and tells the relation dialog what colors mean', async () => {
+    it('highlights nothing once no relation has the color, and tells the relation card what colors mean', async () => {
       const { user } = renderBoard({ legend });
       await user.click(screen.getByRole('listitem', { name: 'Verde: Alleato' }));
       call('onEdgeClick', null, { id: 'both' });
@@ -607,7 +837,6 @@ describe('MapBoard', () => {
       expect(screen.getByText('In questa mappa: Nemico')).toBeInTheDocument();
       await user.click(screen.getByRole('radio', { name: 'Azzurro' }));
       expect(screen.getByText('Questo colore non ha ancora un significato nella legenda.')).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Salva' }));
       expect(faded('line')).toBe(false);
     });
   });

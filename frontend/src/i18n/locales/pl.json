@@ -1556,11 +1556,32 @@
       "label": "Etykieta",
       "labelTowards": "Etykieta w stronę {{name}}",
       "delete": "Usuń relację",
-      "adjust": "Dostosuj łuk",
-      "bendHint": "Przeciągnij kropkę na strzałce, aby ją wygiąć. Dwukrotne kliknięcie przywraca łuk automatyczny.",
       "resetBend": "Przywróć łuk",
-      "bendDone": "Gotowe",
-      "bendHandle": "Wygnij strzałkę"
+      "reset": "Przywróć",
+      "autoEnds": "Automatyczne końce",
+      "labelsHorizontal": "Etykiety poziomo",
+      "labelsAlong": "Etykiety wzdłuż relacji",
+      "bendHandle": "Wygnij strzałkę",
+      "endHandle": "Przesuń koniec na {{name}}",
+      "lineStyle": "Linia",
+      "lineStyles": {
+        "solid": "Ciągła",
+        "dashed": "Przerywana",
+        "dotted": "Kropkowana"
+      },
+      "head": "Grot",
+      "headTowards": "Grot w stronę {{name}}",
+      "heads": {
+        "filled": "Strzałka pełna",
+        "open": "Strzałka otwarta",
+        "dot": "Kropka"
+      },
+      "colorsMore": "Więcej",
+      "colorsLess": "Mniej",
+      "editHint": "<key>Enter</key> zapisuje · <key>Esc</key> anuluje",
+      "endsForward": "{{from}} → {{to}}",
+      "endsBoth": "{{from}} ↔ {{to}}",
+      "endsNone": "{{from}} — {{to}}"
     },
     "mention": {
       "button": "Mapa wzmianek",

@@ -27,6 +27,24 @@ export type CardSize = 'normal' | 'large' | 'title';
 /** Which way an arrow points (Decision 5): one way, both ways or neither. */
 export type ArrowDirection = 'forward' | 'both' | 'none';
 
+/** How a relation's line is drawn (ticket #499); a look only, it says nothing about who sees it. */
+export type LineStyle = 'solid' | 'dashed' | 'dotted';
+
+/** The shape of an arrowhead (ticket #499): a filled arrow, an open one or a dot. */
+export type ArrowHead = 'filled' | 'open' | 'dot';
+
+/**
+ * The side of a card or group a relation's end is fixed to (ticket #500): the
+ * end then touches the middle of that side wherever the two cards are.
+ */
+export type ArrowSide = 'top' | 'right' | 'bottom' | 'left';
+
+/**
+ * How a relation's labels are turned (ticket #500): horizontal, or along the
+ * relation at the label's place. One choice for both labels of a relation.
+ */
+export type LabelOrientation = 'horizontal' | 'along';
+
 /**
  * A free board of cards (spec 28) or a geographic map of areas and pins on a
  * plane (spec 38). A map's kind never changes.
@@ -139,6 +157,23 @@ export interface MapArrow {
    * the right of the arrow's way (spec 67); null for the automatic curve.
    */
   bend: number | null;
+  /** How the line is drawn (ticket #499). */
+  lineStyle: LineStyle;
+  /**
+   * The shape of the arrowhead at `to`, and of the one at `from` on a two-way
+   * arrow (ticket #499). The direction says which ends have one: the shape of
+   * an end without an arrowhead is kept but not drawn.
+   */
+  head: ArrowHead;
+  reverseHead: ArrowHead;
+  /**
+   * The side of its card or group the end at `from`, and the one at `to`, is
+   * fixed to (ticket #500); null where the board picks the point.
+   */
+  fromSide: ArrowSide | null;
+  toSide: ArrowSide | null;
+  /** How its labels are turned (ticket #500). */
+  labelOrientation: LabelOrientation;
   color: MapColor;
   masterOnly: boolean;
 }

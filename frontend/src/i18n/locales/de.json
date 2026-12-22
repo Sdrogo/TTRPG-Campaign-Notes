@@ -1488,11 +1488,32 @@
       "label": "Beschriftung",
       "labelTowards": "Beschriftung Richtung {{name}}",
       "delete": "Beziehung löschen",
-      "adjust": "Bogen anpassen",
-      "bendHint": "Ziehe den Punkt auf dem Pfeil, um ihn zu biegen. Doppelklick stellt den automatischen Bogen wieder her.",
       "resetBend": "Bogen zurücksetzen",
-      "bendDone": "Fertig",
-      "bendHandle": "Pfeil biegen"
+      "reset": "Zurücksetzen",
+      "autoEnds": "Automatische Enden",
+      "labelsHorizontal": "Beschriftungen waagerecht",
+      "labelsAlong": "Beschriftungen entlang der Beziehung",
+      "bendHandle": "Pfeil biegen",
+      "endHandle": "Ende an {{name}} verschieben",
+      "lineStyle": "Linie",
+      "lineStyles": {
+        "solid": "Durchgezogen",
+        "dashed": "Gestrichelt",
+        "dotted": "Gepunktet"
+      },
+      "head": "Spitze",
+      "headTowards": "Spitze Richtung {{name}}",
+      "heads": {
+        "filled": "Gefüllter Pfeil",
+        "open": "Offener Pfeil",
+        "dot": "Punkt"
+      },
+      "colorsMore": "Mehr",
+      "colorsLess": "Weniger",
+      "editHint": "<key>Enter</key> speichert · <key>Esc</key> bricht ab",
+      "endsForward": "{{from}} → {{to}}",
+      "endsBoth": "{{from}} ↔ {{to}}",
+      "endsNone": "{{from}} — {{to}}"
     },
     "mention": {
       "button": "Erwähnungskarte",

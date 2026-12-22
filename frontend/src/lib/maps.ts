@@ -4,10 +4,14 @@ import type { RawImage, StoredImage } from '../types/image';
 import type {
   ArrowDirection,
   ArrowEnd,
+  ArrowHead,
+  ArrowSide,
   Board,
   CardSize,
   ColorMeanings,
+  LabelOrientation,
   LegendPresetRef,
+  LineStyle,
   MapArrow,
   MapCard,
   MapColor,
@@ -96,6 +100,15 @@ export interface RawMapArrow {
   label_offset: number | null;
   reverse_label_offset: number | null;
   bend: number | null;
+  /** Absent from a response cached before ticket #499: solid, filled heads. */
+  line_style?: LineStyle;
+  head?: ArrowHead;
+  reverse_head?: ArrowHead;
+  /** Absent from a response cached before ticket #500: automatic ends. */
+  from_side?: ArrowSide | null;
+  to_side?: ArrowSide | null;
+  /** Absent from a response cached before ticket #500: horizontal. */
+  label_orientation?: LabelOrientation;
   color: MapColor;
   master_only: boolean;
 }
@@ -172,6 +185,12 @@ function toArrow(arrow: RawMapArrow): MapArrow {
     labelOffset: arrow.label_offset,
     reverseLabelOffset: arrow.reverse_label_offset,
     bend: arrow.bend,
+    lineStyle: arrow.line_style ?? 'solid',
+    head: arrow.head ?? 'filled',
+    reverseHead: arrow.reverse_head ?? 'filled',
+    fromSide: arrow.from_side ?? null,
+    toSide: arrow.to_side ?? null,
+    labelOrientation: arrow.label_orientation ?? 'horizontal',
     color: arrow.color,
     masterOnly: arrow.master_only,
   };
@@ -359,6 +378,12 @@ export function toBoardBody(board: Board, baseRevision?: number) {
       reverse_label_offset:
         arrow.direction === 'both' && arrow.reverseLabel ? arrow.reverseLabelOffset : null,
       bend: arrow.bend,
+      line_style: arrow.lineStyle,
+      head: arrow.head,
+      reverse_head: arrow.reverseHead,
+      from_side: arrow.fromSide,
+      to_side: arrow.toSide,
+      label_orientation: arrow.labelOrientation,
       color: arrow.color,
       master_only: arrow.masterOnly,
     })),
@@ -423,6 +448,56 @@ export const DEFAULT_CARD_SIZE = { width: CARD_WIDTH, height: 90 };
 export const GROUP_PADDING = 24;
 /** The smallest frame a group can be resized to; the backend's floor too. */
 export const MIN_GROUP_SIZE = 40;
+/** The dot at a card's or group's right edge a relation is drawn from, across, in board pixels. */
+export const HANDLE_DOT_SIZE = 12;
+/**
+ * The z-index of what must take its press whatever passes over it: a
+ * connection dot, a group's pencil and resize controls. Above every card and
+ * relation: React Flow raises a selected one by 1000, a card in a selected
+ * group and its relations by 1000 more, and a relation it holds selected by
+ * another 1000.
+ */
+export const CONTROLS_Z_INDEX = 5000;
+
+/** A card or group as React Flow stacks it on the board. */
+export interface StackedNode {
+  id: string;
+  type?: string;
+  internals: { z: number; positionAbsolute: Point };
+  measured: { width?: number; height?: number };
+}
+
+/**
+ * Whether a card drawn above `self` lies on `self`'s connection dot (the
+ * middle of its right side): the dot is then that card's to hide, and is not
+ * drawn above everything (ticket #500, QA re-check: a card dragged onto
+ * another's dot showed that dot through itself, and the dot took the press).
+ * `nodes` are the board's cards and groups in the order they are drawn: of
+ * two with the same z-index, the later one is on top. A group's frame covers
+ * no dot: it holds cards, it does not lie on them.
+ */
+export function dotCovered(self: StackedNode, nodes: Iterable<StackedNode>): boolean {
+  const half = HANDLE_DOT_SIZE / 2;
+  const dot = {
+    x: self.internals.positionAbsolute.x + (self.measured.width ?? 0),
+    y: self.internals.positionAbsolute.y + (self.measured.height ?? 0) / 2,
+  };
+  let after = false;
+  for (const node of nodes) {
+    if (node.id === self.id) {
+      after = true;
+      continue;
+    }
+    if (node.type === 'mapGroup') continue;
+    const above = node.internals.z > self.internals.z || (node.internals.z === self.internals.z && after);
+    if (!above) continue;
+    const { x, y } = node.internals.positionAbsolute;
+    const width = node.measured.width ?? 0;
+    const height = node.measured.height ?? 0;
+    if (dot.x + half > x && dot.x - half < x + width && dot.y + half > y && dot.y - half < y + height) return true;
+  }
+  return false;
+}
 /** Room above the cards for a group's title. */
 const GROUP_TITLE_SPACE = 32;
 
@@ -593,7 +668,7 @@ export function groupCards(
   ];
 }
 
-function inside(point: Point, group: MapGroup): boolean {
+function inside(point: Point, group: Rect): boolean {
   return (
     point.x >= group.x &&
     point.x <= group.x + group.width &&
@@ -621,6 +696,27 @@ export function dropCard(board: Board, cardId: string, position: Point, size: Si
   );
 }
 
+/**
+ * A group resized to `frame` (ticket #503): only its frame changes. A card's
+ * place is kept from its group's corner, so the cards of the group are placed
+ * again from the new corner and stay where they are on the map. A card whose
+ * center the frame no longer holds is treated as one dragged out of the group
+ * (`dropCard`): it leaves it, for the group it now stands in if there is one.
+ */
+export function resizeGroup(board: Board, groupId: string, frame: Rect, sizeOf: (cardId: string) => Size): Board {
+  let next = updateGroup(board, groupId, frame);
+  for (const card of board.cards) {
+    if (card.groupId !== groupId) continue;
+    const position = absolutePosition(board, card);
+    const size = sizeOf(card.id);
+    const center = { x: position.x + size.width / 2, y: position.y + size.height / 2 };
+    next = inside(center, frame)
+      ? updateCard(next, card.id, { x: position.x - frame.x, y: position.y - frame.y })
+      : dropCard(next, card.id, position, size);
+  }
+  return next;
+}
+
 /** Adds an arrow between two ends, one way and unlabelled; returns its id. */
 export function addArrow(board: Board, from: ArrowEnd, to: ArrowEnd): [Board, string] {
   const arrow: MapArrow = {
@@ -635,6 +731,12 @@ export function addArrow(board: Board, from: ArrowEnd, to: ArrowEnd): [Board, st
     labelOffset: null,
     reverseLabelOffset: null,
     bend: null,
+    lineStyle: 'solid',
+    head: 'filled',
+    reverseHead: 'filled',
+    fromSide: null,
+    toSide: null,
+    labelOrientation: 'horizontal',
     color: 'default',
     masterOnly: false,
   };
@@ -647,6 +749,47 @@ export function updateArrow(board: Board, arrowId: string, patch: Partial<MapArr
     ...board,
     arrows: board.arrows.map((arrow) => (arrow.id === arrowId ? { ...arrow, ...patch } : arrow)),
   };
+}
+
+/**
+ * What changes on an arrow when one of its labels takes a new text (`label`,
+ * or `reverse` for a two-way arrow's second one). Trimmed; an emptied label
+ * is removed (ticket #499 AC4) and gives up the place it was dragged to.
+ */
+export function arrowLabelPatch(which: 'label' | 'reverse', text: string | null): Partial<MapArrow> {
+  const cleaned = text?.trim() || null;
+  if (which === 'label') {
+    return cleaned === null ? { label: null, labelPosition: null, labelOffset: null } : { label: cleaned };
+  }
+  return cleaned === null
+    ? { reverseLabel: null, reverseLabelPosition: null, reverseLabelOffset: null }
+    : { reverseLabel: cleaned };
+}
+
+/** What changes on an arrow with a new direction: only a two-way arrow keeps its second label (spec 28 Decision 5). */
+export function arrowDirectionPatch(direction: ArrowDirection): Partial<MapArrow> {
+  return direction === 'both'
+    ? { direction }
+    : { direction, reverseLabel: null, reverseLabelPosition: null, reverseLabelOffset: null };
+}
+
+/**
+ * The curve an arrow of the board is drawn on between the boxes of its two
+ * ends: with its own bend (spec 67) or on its slot of the fan (spec 62), on
+ * its lane when it is a line of a bundle.
+ */
+export function boardArrowCurve(arrows: MapArrow[], arrow: MapArrow, source: Rect, target: Rect): Curve {
+  const fan = arrowFan(arrows, arrow);
+  const bend = ownBend(arrows, arrow);
+  const length = Math.hypot(
+    target.x + target.width / 2 - (source.x + source.width / 2),
+    target.y + target.height / 2 - (source.y + source.height / 2),
+  );
+  const sides = arrowSides(arrow);
+  return shiftCurve(
+    relationCurve(source, target, bend !== null ? fan.side * bend : autoBend(fan, length, sides), sides),
+    parallelShift(arrows, arrow),
+  );
 }
 
 /** Takes an arrow off the board. */
@@ -691,11 +834,17 @@ export const PARALLEL_BEND = 40;
 /** The farthest a curve may bend from its straight line (the backend refuses more). */
 export const MAX_BEND = 5000;
 
-/** A relation's curve: a quadratic one from `from` to `to` pulled toward `control`. */
+/**
+ * A relation's curve from `from` to `to`: a quadratic one pulled toward
+ * `control`, or, with `control2`, a cubic one that leaves `from` toward
+ * `control` and arrives at `to` from `control2` (ticket #500: a relation
+ * with an end fixed to a side).
+ */
 export interface Curve {
   from: Point;
   control: Point;
   to: Point;
+  control2?: Point;
 }
 
 /** The curve from `from` to `to` whose middle sits `bend` to the side of the line (see `offsetFromLine`). */
@@ -707,14 +856,26 @@ export function linkCurve(from: Point, to: Point, bend: number): Curve {
 /** The point a fraction `t` along the curve. */
 export function pointOnCurve(curve: Curve, t: number): Point {
   const a = pointAlong(curve.from, curve.control, t);
+  if (curve.control2) {
+    const middle = pointAlong(curve.control, curve.control2, t);
+    const c = pointAlong(curve.control2, curve.to, t);
+    return pointAlong(pointAlong(a, middle, t), pointAlong(middle, c, t), t);
+  }
   const b = pointAlong(curve.control, curve.to, t);
   return pointAlong(a, b, t);
 }
 
 /** The SVG path of a curve. */
 export function curvePath(curve: Curve): string {
-  const { from, control, to } = curve;
-  return `M ${from.x},${from.y} Q ${control.x},${control.y} ${to.x},${to.y}`;
+  const { from, control, control2, to } = curve;
+  const point = (p: Point) => `${round2(p.x)},${round2(p.y)}`;
+  return control2
+    ? `M ${point(from)} C ${point(control)} ${point(control2)} ${point(to)}`
+    : `M ${from.x},${from.y} Q ${control.x},${control.y} ${to.x},${to.y}`;
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
 /**
@@ -734,11 +895,13 @@ export function labelOnCurve(from: Point, to: Point, curve: Curve, position: num
  * then refined around the best sample.
  */
 export function projectOnCurve(curve: Curve, p: Point): number {
+  return nearestOnCurve(curve, (at) => Math.hypot(at.x - p.x, at.y - p.y));
+}
+
+/** How far along the curve (0 to 1) its point with the smallest `distanceOf` is: sampled, then refined. */
+function nearestOnCurve(curve: Curve, distanceOf: (at: Point) => number): number {
   const STEPS = 40;
-  const distance = (t: number) => {
-    const at = pointOnCurve(curve, t);
-    return Math.hypot(at.x - p.x, at.y - p.y);
-  };
+  const distance = (t: number) => distanceOf(pointOnCurve(curve, t));
   let best = 0;
   for (let i = 1; i <= STEPS; i += 1) {
     if (distance(i / STEPS) < distance(best)) best = i / STEPS;
@@ -773,7 +936,258 @@ export function shiftCurve(curve: Curve, shift: number): Curve {
   const { from, to } = shiftParallel(curve.from, curve.to, shift);
   const dx = from.x - curve.from.x;
   const dy = from.y - curve.from.y;
-  return { from, control: { x: curve.control.x + dx, y: curve.control.y + dy }, to };
+  const moved = (p: Point) => ({ x: p.x + dx, y: p.y + dy });
+  return {
+    from,
+    control: moved(curve.control),
+    to,
+    ...(curve.control2 && { control2: moved(curve.control2) }),
+  };
+}
+
+// --- An end fixed to a side (ticket #500) -------------------------------------
+
+/** The sides a relation's end can be fixed to, clockwise from the top. */
+export const ARROW_SIDES: ArrowSide[] = ['top', 'right', 'bottom', 'left'];
+
+/** The way out of a box through each side. */
+const SIDE_NORMALS: Record<ArrowSide, Point> = {
+  top: { x: 0, y: -1 },
+  right: { x: 1, y: 0 },
+  bottom: { x: 0, y: 1 },
+  left: { x: -1, y: 0 },
+};
+
+/** The sides the two ends of a relation are fixed to; null where the board picks the point. */
+export interface EndSides {
+  from: ArrowSide | null;
+  to: ArrowSide | null;
+}
+
+/** The sides an arrow's two ends are fixed to. */
+export function arrowSides(arrow: Pick<MapArrow, 'fromSide' | 'toSide'>): EndSides {
+  return { from: arrow.fromSide, to: arrow.toSide };
+}
+
+/** The middle of a side of a box: where an end fixed to that side touches it. */
+export function sideMiddle(box: Rect, side: ArrowSide): Point {
+  const normal = SIDE_NORMALS[side];
+  return {
+    x: box.x + (box.width / 2) * (1 + normal.x),
+    y: box.y + (box.height / 2) * (1 + normal.y),
+  };
+}
+
+/**
+ * The point a relation's curve is laid out from at one end: the middle of
+ * the side the end is fixed to, or the box's center for an automatic end
+ * (which is then drawn from where the curve leaves the box).
+ */
+export function endAnchor(box: Rect, side: ArrowSide | null): Point {
+  return side ? sideMiddle(box, side) : { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/** How far `p` is from a box, 0 inside it. */
+export function distanceToBox(box: Rect, p: Point): number {
+  const dx = Math.max(box.x - p.x, 0, p.x - (box.x + box.width));
+  const dy = Math.max(box.y - p.y, 0, p.y - (box.y + box.height));
+  return Math.hypot(dx, dy);
+}
+
+/**
+ * The side of a box an end handle dragged to `p` would be fixed to: the one
+ * whose line is nearest, while `p` is within `reach` of the box; null farther
+ * away, where a drop changes nothing (ticket #500 AC4).
+ */
+export function nearestSide(box: Rect, p: Point, reach: number): ArrowSide | null {
+  if (distanceToBox(box, p) > reach) return null;
+  const toSegment = (side: ArrowSide) => {
+    const middle = sideMiddle(box, side);
+    const normal = SIDE_NORMALS[side];
+    // Half the side's length, along the side.
+    const half = Math.abs(normal.x) * (box.height / 2) + Math.abs(normal.y) * (box.width / 2);
+    const along = (p.x - middle.x) * -normal.y + (p.y - middle.y) * normal.x;
+    const across = (p.x - middle.x) * normal.x + (p.y - middle.y) * normal.y;
+    return { distance: Math.hypot(Math.max(0, Math.abs(along) - half), across), across };
+  };
+  // Past a corner two sides are as near as each other: the one the pointer is farther out from wins.
+  let best = { side: 'top' as ArrowSide, ...toSegment('top') };
+  for (const side of ARROW_SIDES) {
+    const next = toSegment(side);
+    const nearer = next.distance - best.distance;
+    if (nearer < -1e-9 || (nearer <= 1e-9 && next.across > best.across)) best = { side, ...next };
+  }
+  return best.side;
+}
+
+/** The nearest and the farthest a fixed end's control point sits out from its side, in pixels. */
+const SIDE_REACH = { min: 40, max: 130, share: 0.35 };
+/** The least a fixed end's control point stays out from its side, however the relation is bent. */
+const SIDE_MIN_OUT = 20;
+/** Samples taken along a curve to see whether it runs over a box, or to measure it. */
+const CURVE_SAMPLES = 24;
+
+/**
+ * How many of a curve's sampled points lie on the box of its end `end`, or
+ * within 4 px of it: all but the first stretch from that end, where the
+ * curve is still leaving the border it starts on.
+ */
+function pointsOnBox(curve: Curve, box: Rect, end: 'from' | 'to'): number {
+  const STEPS = 64;
+  const AIR = 4;
+  let count = 0;
+  for (let i = 1; i < STEPS; i += 1) {
+    const t = i / STEPS;
+    const leaving = (end === 'from' ? t : 1 - t) < 0.12;
+    const air = leaving ? -0.5 : AIR;
+    const at = pointOnCurve(curve, t);
+    if (
+      at.x > box.x - air &&
+      at.x < box.x + box.width + air &&
+      at.y > box.y - air &&
+      at.y < box.y + box.height + air
+    ) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/**
+ * The ways `sideCurve` tries to take a curve round the boxes of its fixed
+ * ends, the gentlest first: how far each end's control point moves along its
+ * side (in steps of half the side plus 24 px, positive toward the other
+ * end), and how much farther out both reach.
+ */
+const AROUND_STEPS = [0, 1, -1, 2, -2, 3.5, -3.5];
+const WAYS_ROUND = [1, 1.7]
+  .flatMap((reach) => AROUND_STEPS.flatMap((from) => AROUND_STEPS.map((to) => ({ from, to, reach }))))
+  .map((way) => ({ ...way, cost: Math.abs(way.from) + Math.abs(way.to) + (way.reach - 1) }))
+  .sort((a, b) => a.cost - b.cost);
+
+/**
+ * The curve of a relation with at least one end fixed to a side (ticket
+ * #500): a cubic one between the two anchors (`endAnchor`). A fixed end
+ * leaves the middle of its side going outward, its control point 40 to 130
+ * px out (35% of the way between the anchors); an automatic end aims a
+ * third of the way toward the other and is drawn from where that way leaves
+ * its box, as on `arrowCurve`. `bend` moves both control points to the side,
+ * by 4/3 of itself: the curve's middle then sits `bend` to the right of
+ * where it would be unbent, and the point at `t` `4t(1 - t)` times that, the
+ * same share as on the automatic curve (`bendThroughAt`).
+ *
+ * A fixed end never runs through its own card or group: when the other end
+ * is behind its side, its control point also moves along the side, and
+ * farther out, the least it takes for the curve to go round the box
+ * (`WAYS_ROUND`). Only boxes lying on each other leave no way round: the
+ * curve then runs over as little of them as it can.
+ */
+export function sideCurve(source: Rect, target: Rect, bend: number, sides: EndSides): Curve {
+  const a = endAnchor(source, sides.from);
+  const b = endAnchor(target, sides.to);
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  const reach = Math.max(SIDE_REACH.min, Math.min(SIDE_REACH.max, length * SIDE_REACH.share));
+  const pushed = pointBeside(a, b, 0, (4 / 3) * bend);
+  const push = { x: pushed.x - a.x, y: pushed.y - a.y };
+
+  const controlOf = (
+    anchor: Point,
+    other: Point,
+    box: Rect,
+    side: ArrowSide | null,
+    around: number,
+    farther: number,
+  ): Point => {
+    if (!side) {
+      return { x: anchor.x + (other.x - anchor.x) / 3 + push.x, y: anchor.y + (other.y - anchor.y) / 3 + push.y };
+    }
+    const normal = SIDE_NORMALS[side];
+    // Along the side, toward the other end (and the bend).
+    const toward = (other.x - anchor.x + push.x) * -normal.y + (other.y - anchor.y + push.y) * normal.x;
+    const half = Math.abs(normal.x) * (box.height / 2) + Math.abs(normal.y) * (box.width / 2);
+    const along = around * (toward < 0 ? -1 : 1) * (half + 24);
+    const offset = {
+      x: normal.x * reach * farther + push.x - normal.y * along,
+      y: normal.y * reach * farther + push.y + normal.x * along,
+    };
+    // However it is bent, the curve leaves its side going outward.
+    const out = offset.x * normal.x + offset.y * normal.y;
+    const more = Math.max(0, SIDE_MIN_OUT - out);
+    return { x: anchor.x + offset.x + normal.x * more, y: anchor.y + offset.y + normal.y * more };
+  };
+
+  let best: { curve: Curve; over: number } | null = null;
+  for (const way of WAYS_ROUND) {
+    // An automatic end has nothing to go round.
+    if ((!sides.from && way.from !== 0) || (!sides.to && way.to !== 0)) continue;
+    const control = controlOf(a, b, source, sides.from, way.from, way.reach);
+    const control2 = controlOf(b, a, target, sides.to, way.to, way.reach);
+    const curve: Curve = {
+      from: sides.from ? a : boxExit(source, control),
+      control,
+      control2,
+      to: sides.to ? b : boxExit(target, control2),
+    };
+    const over =
+      (sides.from ? pointsOnBox(curve, source, 'from') : 0) + (sides.to ? pointsOnBox(curve, target, 'to') : 0);
+    if (over === 0) return curve;
+    if (best === null || over < best.over) best = { curve, over };
+  }
+  return best!.curve;
+}
+
+/**
+ * The curve a relation is drawn on between the boxes of its two ends, bent
+ * by `bend`: the automatic one (`arrowCurve`, unchanged for a relation with
+ * no fixed end) or the one from its fixed sides (`sideCurve`).
+ */
+export function relationCurve(source: Rect, target: Rect, bend: number, sides: EndSides): Curve {
+  return sides.from || sides.to ? sideCurve(source, target, bend, sides) : arrowCurve(source, target, bend);
+}
+
+/**
+ * How far a relation with no bend of its own bends: its slot of the fan
+ * (`fanBend`). With a fixed end the sides already shape the curve, so only
+ * the slots past the first bend, 40 px apart, and several relations between
+ * the same two cards still fan out (ticket #500 AC5).
+ */
+export function autoBend(fan: { slot: number; side: 1 | -1 }, length: number, sides: EndSides): number {
+  return sides.from || sides.to ? fan.side * fan.slot * PARALLEL_BEND : fanBend(fan, length);
+}
+
+/** How long a curve is, in the units of its points (sampled). */
+export function curveLength(curve: Curve): number {
+  let length = 0;
+  let before = curve.from;
+  for (let i = 1; i <= CURVE_SAMPLES; i += 1) {
+    const at = pointOnCurve(curve, i / CURVE_SAMPLES);
+    length += Math.hypot(at.x - before.x, at.y - before.y);
+    before = at;
+  }
+  return length;
+}
+
+/**
+ * How far along the curve (0 to 1) the point `distance` from one of its
+ * ends is, measured along the curve; never past the middle. Where an end
+ * handle sits (ticket #500).
+ */
+export function curveSpotFrom(curve: Curve, end: 'from' | 'to', distance: number): number {
+  const STEPS = CURVE_SAMPLES * 2;
+  const at = (i: number) => pointOnCurve(curve, end === 'from' ? i / STEPS : 1 - i / STEPS);
+  let walked = 0;
+  let before = at(0);
+  for (let i = 1; i <= STEPS / 2; i += 1) {
+    const here = at(i);
+    const step = Math.hypot(here.x - before.x, here.y - before.y);
+    if (walked + step >= distance) {
+      const reached = (i - 1 + (step === 0 ? 0 : (distance - walked) / step)) / STEPS;
+      return end === 'from' ? reached : 1 - reached;
+    }
+    walked += step;
+    before = here;
+  }
+  return 0.5;
 }
 
 /**
@@ -867,6 +1281,150 @@ export function bendThrough(from: Point, to: Point, p: Point): number {
   return Math.max(-MAX_BEND, Math.min(MAX_BEND, Math.round(offset)));
 }
 
+/**
+ * The bend that puts the point `t` along a curve at `p` (ticket #499: the bend
+ * handle leaves the middle when a label or the Master-only mark sits there).
+ * A curve's point at `t` is `4t(1 - t)` times its bend to the side of the
+ * straight line, plus the `shift` of a line in a bundle (see `parallelShift`).
+ * Rounded and within the limit, like `bendThrough`, which is this at 0.5.
+ */
+export function bendThroughAt(from: Point, to: Point, p: Point, t: number, shift = 0): number {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const length = Math.hypot(dx, dy);
+  if (length === 0) return 0;
+  const offset = ((p.x - from.x) * -dy + (p.y - from.y) * dx) / length;
+  const share = 4 * t * (1 - t);
+  if (share <= 0) return 0;
+  return Math.max(-MAX_BEND, Math.min(MAX_BEND, Math.round((offset - shift) / share)));
+}
+
+// --- A relation's look (ticket #499) -----------------------------------------
+
+/** The longest label a free map's arrow takes (the backend's limit; 60 until ticket #500). */
+export const MAX_ARROW_LABEL_LENGTH = 120;
+/** The longest label a geographic map's link takes (the backend's limit). */
+export const MAX_LINK_LABEL_LENGTH = 60;
+
+/** The line styles a relation takes, in the order they are offered. */
+export const LINE_STYLES: LineStyle[] = ['solid', 'dashed', 'dotted'];
+/** The arrowhead shapes, in the order they are offered. */
+export const ARROW_HEADS: ArrowHead[] = ['filled', 'open', 'dot'];
+
+/** How thick every relation is drawn, in pixels (thickness is not a choice). */
+export const ARROW_STROKE = 2;
+/** How long an arrowhead is, in pixels. */
+export const HEAD_LENGTH = 15;
+/** The radius of a dot arrowhead, in pixels. */
+export const HEAD_DOT_RADIUS = 5.5;
+
+/**
+ * How much of the line an arrowhead hides at its end, in pixels: the line
+ * stops inside a filled arrow so its round cap doesn't blunt the tip, and
+ * runs to the tip of an open arrow and under a dot.
+ */
+export function headCover(head: ArrowHead | null): number {
+  return head === 'filled' ? 6 : 0;
+}
+
+/**
+ * The SVG dash pattern of a line style, for a 2 px line with round caps:
+ * none when solid, 9 px dashes 6 px apart, or round dots every 6.5 px (a
+ * dash of almost nothing, which the round caps turn into a dot).
+ */
+export function lineDash(style: LineStyle): string | undefined {
+  if (style === 'dashed') return '9 6';
+  if (style === 'dotted') return '0.1 6.5';
+  return undefined;
+}
+
+/**
+ * The arrowheads an arrow draws: the one at `to` unless it is a plain line,
+ * the one at `from` only when it goes both ways (spec 28 Decision 5); each
+ * in the shape chosen for that end.
+ */
+export function arrowHeads(
+  arrow: Pick<MapArrow, 'direction' | 'head' | 'reverseHead'>,
+): { to: ArrowHead | null; from: ArrowHead | null } {
+  return {
+    to: arrow.direction === 'none' ? null : arrow.head,
+    from: arrow.direction === 'both' ? arrow.reverseHead : null,
+  };
+}
+
+/** The way a curve arrives at one of its ends, in degrees (0 pointing right, 90 down). */
+export function headAngle(curve: Curve, end: 'from' | 'to'): number {
+  const at = curve[end];
+  const control = end === 'to' ? (curve.control2 ?? curve.control) : curve.control;
+  // A straight line's control point may sit on an end: then the other end says the way.
+  const before = at.x === control.x && at.y === control.y ? curve[end === 'to' ? 'from' : 'to'] : control;
+  return (Math.atan2(at.y - before.y, at.x - before.x) * 180) / Math.PI;
+}
+
+/**
+ * The curve cut short by about `fromBy` pixels at its start and `toBy` at
+ * its end, so a line stops inside a filled arrowhead instead of blunting its
+ * tip. Never more than a quarter of the curve at either end.
+ */
+export function trimCurve(curve: Curve, fromBy: number, toBy: number): Curve {
+  const { from, control, control2, to } = curve;
+  // A quadratic curve leaves an end at twice the distance to its control point per unit of `t`,
+  // a cubic one at three times.
+  const share = (by: number, speed: number) => (by > 0 && speed > 0 ? Math.min(0.25, by / speed) : 0);
+  if (control2) {
+    const start = share(fromBy, 3 * Math.hypot(control.x - from.x, control.y - from.y));
+    const end = 1 - share(toBy, 3 * Math.hypot(to.x - control2.x, to.y - control2.y));
+    if (start === 0 && end === 1) return curve;
+    // The part of a cubic curve between two of its points (its blossom).
+    const blossom = (u: number, v: number, w: number) => {
+      const first = [pointAlong(from, control, u), pointAlong(control, control2, u), pointAlong(control2, to, u)];
+      const second = [pointAlong(first[0], first[1], v), pointAlong(first[1], first[2], v)];
+      return pointAlong(second[0], second[1], w);
+    };
+    return {
+      from: pointOnCurve(curve, start),
+      control: blossom(start, start, end),
+      control2: blossom(start, end, end),
+      to: pointOnCurve(curve, end),
+    };
+  }
+  const start = share(fromBy, 2 * Math.hypot(control.x - from.x, control.y - from.y));
+  const end = 1 - share(toBy, 2 * Math.hypot(to.x - control.x, to.y - control.y));
+  if (start === 0 && end === 1) return curve;
+  return {
+    from: pointOnCurve(curve, start),
+    control: pointAlong(pointAlong(from, control, start), pointAlong(control, to, start), end),
+    to: pointOnCurve(curve, end),
+  };
+}
+
+/** The square of side `size` centered on `at`. */
+export function squareAt(at: Point, size: number): Rect {
+  return { x: at.x - size / 2, y: at.y - size / 2, width: size, height: size };
+}
+
+/**
+ * How far along the curve something `clearance` pixels wide either way finds
+ * room, starting from the middle and stepping toward the end (`toward` 1)
+ * or the start (-1) while it would touch one of `taken`. The Master-only
+ * mark steps toward the start, the bend handle toward the end (ticket #499).
+ * Never past a tenth of the curve from an end: with no room at all, there.
+ */
+export function clearSpot(curve: Curve, taken: Rect[], clearance: number, toward: 1 | -1): number {
+  const STEP = 0.01;
+  const touches = (at: Point) =>
+    taken.some(
+      (rect) =>
+        at.x > rect.x - clearance &&
+        at.x < rect.x + rect.width + clearance &&
+        at.y > rect.y - clearance &&
+        at.y < rect.y + rect.height + clearance,
+    );
+  let t = 0.5;
+  for (let i = 0; i < 40 && touches(pointOnCurve(curve, t)); i += 1) t = 0.5 + toward * STEP * (i + 1);
+  return Math.round(t * 100) / 100;
+}
+
 /** How far an arrow of `length` in `fan` bends (see `linkCurve`). */
 export function fanBend(fan: { slot: number; side: 1 | -1 }, length: number): number {
   return fan.side * (length * DEFAULT_BEND_RATIO + fan.slot * PARALLEL_BEND);
@@ -912,9 +1470,119 @@ export function pointAlong(from: Point, to: Point, t: number): Point {
   return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
 }
 
-/** Rough size of an arrow label's box, from its text (the xs font, 1px border, 6px padding). */
+/** The widest a relation's label is drawn before its text wraps, in pixels (ticket #500). */
+export const LABEL_MAX_WIDTH = 200;
+/** A label's line height (ticket #500). */
+export const LABEL_LINE_HEIGHT = 1.35;
+/** The gap between a dragged label and its relation past which a leader line joins them, in pixels. */
+export const LEADER_GAP = 16;
+
+/** What `labelSize` counts with: a character's rough width, the box's padding and border, a line's height. */
+const LABEL_CHAR = 7;
+const LABEL_EDGE = 14;
+const LABEL_LINE = 17;
+
+/**
+ * Roughly how many lines a label's text takes once wrapped at
+ * `LABEL_MAX_WIDTH`: its words fill each line in turn, and a word longer
+ * than a line is cut.
+ */
+export function labelLines(text: string): number {
+  const perLine = Math.floor((LABEL_MAX_WIDTH - LABEL_EDGE) / LABEL_CHAR);
+  let lines = 1;
+  let used = 0;
+  for (const word of text.split(/\s+/)) {
+    let length = word.length;
+    if (used > 0 && used + 1 + length > perLine) {
+      lines += 1;
+      used = 0;
+    }
+    while (length > perLine) {
+      lines += 1;
+      length -= perLine;
+    }
+    used += (used > 0 ? 1 : 0) + length;
+  }
+  return lines;
+}
+
+/**
+ * Rough size of an arrow label's box, from its text (the xs font, 1px
+ * border, 6px padding): as wide as its text up to `LABEL_MAX_WIDTH`, then
+ * one more line for each wrap (ticket #500).
+ */
 export function labelSize(text: string): { width: number; height: number } {
-  return { width: Math.ceil(text.length * 7) + 14, height: 24 };
+  const lines = labelLines(text);
+  return {
+    width: lines > 1 ? LABEL_MAX_WIDTH : text.length * LABEL_CHAR + LABEL_EDGE,
+    height: 24 + (lines - 1) * LABEL_LINE,
+  };
+}
+
+/** The way a curve goes at the point `t` along it, in degrees (0 pointing right, 90 down). */
+export function curveAngleAt(curve: Curve, t: number): number {
+  const STEP = 0.01;
+  const before = pointOnCurve(curve, Math.max(0, t - STEP));
+  const after = pointOnCurve(curve, Math.min(1, t + STEP));
+  return (Math.atan2(after.y - before.y, after.x - before.x) * 180) / Math.PI;
+}
+
+/**
+ * The angle a text along a line going `degrees` is turned by, so that it
+ * reads left to right and is never upside down (ticket #500 AC9): the
+ * line's own angle, or the opposite one, between -90 (reading upward) and
+ * 90 degrees.
+ */
+export function readableAngle(degrees: number): number {
+  // From -90 (a line going straight up or down reads upward either way) to just under 90.
+  return ((((degrees + 90) % 180) + 180) % 180) - 90;
+}
+
+/** The size of the upright box around a box of `size` turned by `degrees`. */
+export function turnedSize(size: Size, degrees: number): Size {
+  const angle = (degrees * Math.PI) / 180;
+  const cos = Math.abs(Math.cos(angle));
+  const sin = Math.abs(Math.sin(angle));
+  return { width: size.width * cos + size.height * sin, height: size.width * sin + size.height * cos };
+}
+
+/**
+ * The leader line of a label dragged away from its relation (ticket #500):
+ * from the point of the curve nearest to the label's box (of `size`,
+ * centered on `center` and turned by `degrees`) to the nearest point of that
+ * box, when the gap between them is more than `LEADER_GAP`; null for a label
+ * on or next to its relation.
+ */
+export function labelLeader(
+  curve: Curve,
+  center: Point,
+  size: Size,
+  degrees = 0,
+): { from: Point; to: Point } | null {
+  const angle = (degrees * Math.PI) / 180;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  // A point as the turned box sees it, and the box's point nearest to it.
+  const nearestOnBox = (p: Point) => {
+    const dx = p.x - center.x;
+    const dy = p.y - center.y;
+    const local = { x: dx * cos + dy * sin, y: -dx * sin + dy * cos };
+    const on = {
+      x: Math.max(-size.width / 2, Math.min(size.width / 2, local.x)),
+      y: Math.max(-size.height / 2, Math.min(size.height / 2, local.y)),
+    };
+    return {
+      gap: Math.hypot(local.x - on.x, local.y - on.y),
+      at: { x: center.x + on.x * cos - on.y * sin, y: center.y + on.x * sin + on.y * cos },
+    };
+  };
+  // Among the points of the curve as near to the box, the one nearest to its center: the line goes straight in.
+  const from = pointOnCurve(
+    curve,
+    nearestOnCurve(curve, (at) => nearestOnBox(at).gap + Math.hypot(at.x - center.x, at.y - center.y) / 1000),
+  );
+  const { gap, at } = nearestOnBox(from);
+  return gap > LEADER_GAP ? { from, to: at } : null;
 }
 
 /** Whether two rectangles come within `gap` pixels of each other (or overlap). */
@@ -990,7 +1658,8 @@ export function pointBeside(from: Point, to: Point, t: number, offset: number): 
  * arrow. The label's center never leaves `within` (the area the two cards
  * span), so it is never thrown past a card to the far side. When even that
  * finds no room, it stays at `preferred`. With `control`, "the line" is
- * the curve from `from` to `to` through it (spec 62 Decision 5).
+ * the curve from `from` to `to` through it (spec 62 Decision 5), a cubic
+ * one with `control2` (ticket #500).
  */
 export function placeLabel(
   from: Point,
@@ -1000,9 +1669,11 @@ export function placeLabel(
   avoid: Rect[],
   within: Rect,
   control?: Point,
+  control2?: Point,
 ): Point {
   // Along the curve through `control` when there is one (spec 62), else the line.
-  const along = (t: number) => (control ? pointOnCurve({ from, control, to }, t) : pointAlong(from, to, t));
+  const along = (t: number) =>
+    control ? pointOnCurve({ from, control, to, control2 }, t) : pointAlong(from, to, t);
   const STEPS = 50;
   const GAP = 6;
   const SHIFT_STEP = 8;

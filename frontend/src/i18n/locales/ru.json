@@ -1556,11 +1556,32 @@
       "label": "Метка",
       "labelTowards": "Метка в сторону {{name}}",
       "delete": "Удалить связь",
-      "adjust": "Настроить дугу",
-      "bendHint": "Перетащите точку на стрелке, чтобы изогнуть её. Двойной щелчок возвращает автоматическую дугу.",
       "resetBend": "Сбросить дугу",
-      "bendDone": "Готово",
-      "bendHandle": "Изогнуть стрелку"
+      "reset": "Сбросить",
+      "autoEnds": "Автоматические концы",
+      "labelsHorizontal": "Метки горизонтально",
+      "labelsAlong": "Метки вдоль связи",
+      "bendHandle": "Изогнуть стрелку",
+      "endHandle": "Переместить конец на {{name}}",
+      "lineStyle": "Линия",
+      "lineStyles": {
+        "solid": "Сплошная",
+        "dashed": "Штриховая",
+        "dotted": "Точечная"
+      },
+      "head": "Наконечник",
+      "headTowards": "Наконечник в сторону {{name}}",
+      "heads": {
+        "filled": "Закрашенная стрелка",
+        "open": "Открытая стрелка",
+        "dot": "Точка"
+      },
+      "colorsMore": "Ещё",
+      "colorsLess": "Меньше",
+      "editHint": "<key>Enter</key> — сохранить · <key>Esc</key> — отмена",
+      "endsForward": "{{from}} → {{to}}",
+      "endsBoth": "{{from}} ↔ {{to}}",
+      "endsNone": "{{from}} — {{to}}"
     },
     "mention": {
       "button": "Карта упоминаний",

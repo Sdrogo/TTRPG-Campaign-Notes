@@ -18,12 +18,16 @@ from app.domain.relationship_maps import (
     MAX_MAPS_PER_ROOM,
     ArrowDirection,
     ArrowEnd,
+    ArrowHead,
+    ArrowSide,
     Board,
     BoardDocumentNotFoundError,
     BoardImageNotFoundError,
     BoardPlan,
     CardSize,
     InvalidBoardError,
+    LabelOrientation,
+    LineStyle,
     MapArrow,
     MapCard,
     MapColor,
@@ -620,6 +624,84 @@ def test_an_arrows_bend_is_kept_within_the_limit_and_refused_beyond_it() -> None
         arrow = _arrow(_card_end(a), _card_end(b), None, bend=bend)
         with pytest.raises(InvalidBoardError):
             _plan(Board(), Board(cards=[a, b], arrows=[arrow]))
+
+
+def test_an_arrows_line_style_and_heads_default_and_are_kept() -> None:
+    # Ticket #499: a relation is solid with filled arrowheads unless chosen
+    # otherwise, and the choice of each end survives a save whatever the
+    # direction (the direction says which heads are drawn).
+    a, b = _text_card(), _text_card()
+    plain = _arrow(_card_end(a), _card_end(b), None)
+    styled = _arrow(
+        _card_end(b),
+        _card_end(a),
+        None,
+        direction=ArrowDirection.NONE,
+        line_style=LineStyle.DOTTED,
+        head=ArrowHead.OPEN,
+        reverse_head=ArrowHead.DOT,
+    )
+
+    plan = _plan(Board(), Board(cards=[a, b], arrows=[plain, styled]))
+
+    assert (plan.arrows[0].line_style, plan.arrows[0].head, plan.arrows[0].reverse_head) == (
+        LineStyle.SOLID,
+        ArrowHead.FILLED,
+        ArrowHead.FILLED,
+    )
+    assert (plan.arrows[1].line_style, plan.arrows[1].head, plan.arrows[1].reverse_head) == (
+        LineStyle.DOTTED,
+        ArrowHead.OPEN,
+        ArrowHead.DOT,
+    )
+    assert {style.value for style in LineStyle} == {"solid", "dashed", "dotted"}
+    assert {head.value for head in ArrowHead} == {"filled", "open", "dot"}
+
+
+def test_an_arrows_sides_and_label_orientation_default_and_are_kept() -> None:
+    # Ticket #500: both ends are automatic and the labels horizontal unless
+    # chosen otherwise; each end keeps its own side, on a card and on a group.
+    a, b = _text_card(), _text_card()
+    group = _group("G")
+    plain = _arrow(_card_end(a), _card_end(b), "ally of")
+    fixed = _arrow(
+        _card_end(b),
+        _group_end(group),
+        "rival of",
+        from_side=ArrowSide.TOP,
+        to_side=ArrowSide.LEFT,
+        label_orientation=LabelOrientation.ALONG,
+    )
+    one_end = _arrow(_group_end(group), _card_end(a), None, to_side=ArrowSide.BOTTOM)
+
+    plan = _plan(Board(), Board(groups=[group], cards=[a, b], arrows=[plain, fixed, one_end]))
+
+    assert [(x.from_side, x.to_side, x.label_orientation) for x in plan.arrows] == [
+        (None, None, LabelOrientation.HORIZONTAL),
+        (ArrowSide.TOP, ArrowSide.LEFT, LabelOrientation.ALONG),
+        (None, ArrowSide.BOTTOM, LabelOrientation.HORIZONTAL),
+    ]
+    assert {side.value for side in ArrowSide} == {"top", "right", "bottom", "left"}
+    assert {way.value for way in LabelOrientation} == {"horizontal", "along"}
+
+
+def test_an_arrows_label_takes_120_characters_and_no_more() -> None:
+    # Ticket #500 AC8: the limit of spec 28 went from 60 to 120, for both
+    # labels of a two-way arrow.
+    assert MAX_LABEL_LENGTH == 120
+    a, b = _text_card(), _text_card()
+    longest = "x" * 120
+    arrow = _arrow(
+        _card_end(a), _card_end(b), longest, direction=ArrowDirection.BOTH, reverse_label=longest
+    )
+    (kept,) = _plan(Board(), Board(cards=[a, b], arrows=[arrow])).arrows
+    assert (kept.label, kept.reverse_label) == (longest, longest)
+
+    too_long = "x" * 121
+    for longer in (replace(arrow, label=too_long), replace(arrow, reverse_label=too_long)):
+        with pytest.raises(MapTextTooLongError) as error:
+            _plan(Board(), Board(cards=[a, b], arrows=[longer]))
+        assert error.value.params == {"field": "@errors.map.fields.label", "max": 120}
 
 
 def test_a_label_farther_than_the_board_allows_is_refused() -> None:

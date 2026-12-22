@@ -1,5 +1,5 @@
 import type { Edge, Node } from '@xyflow/react';
-import type { MapArrow, MapCard, MapGroup } from './map';
+import type { ArrowSide, MapArrow, MapCard, MapGroup } from './map';
 
 /** What every card and group node gets besides its own item. */
 export type NodeActions = {
@@ -30,11 +30,31 @@ export type MapArrowData = {
   fan: { slot: number; side: 1 | -1 };
   /** The bend given to the arrow by hand, or null for the automatic curve (see `ownBend`, spec 67). */
   bend: number | null;
-  /** Whether the arrow's bend handle is showing (spec 67). */
-  bending: boolean;
+  /**
+   * Whether the arrow is the selected one (ticket #499): it gets a halo and,
+   * where it can be edited, its bend handle (spec 67).
+   */
+  selected: boolean;
   /** Whether a legend row highlights another color, so the arrow steps back (spec 68 Decision 9). */
   faded?: boolean;
+  /** The label being typed on the map (ticket #499), when it is one of this arrow's. */
+  labelEdit?: { which: 'label' | 'reverse'; text: string } | null;
+  /** The names of the cards or groups at `from` and at `to`, for the end handles' names (ticket #500). */
+  fromName: string;
+  toName: string;
+  /**
+   * An end handle was dropped on a side of its card or group (ticket #500),
+   * or double-clicked: `side` null gives the end back to the board.
+   */
+  onSide: (id: string, end: 'from' | 'to', side: ArrowSide | null) => void;
+  /** Selects the arrow, which opens its card. */
   onEdit: (id: string) => void;
+  /** A label was double-clicked: its text is now typed on the map. */
+  onLabelEdit: (id: string, which: 'label' | 'reverse') => void;
+  /** The text typed so far in the label being edited. */
+  onLabelEditChange: (text: string) => void;
+  /** Typing ended: Enter and a click outside save the text, Escape leaves the label as it was. */
+  onLabelEditEnd: (save: boolean) => void;
   /**
    * The bend handle was dropped: the arrow now bends this far to the right
    * of its own way, or null for the automatic curve again.

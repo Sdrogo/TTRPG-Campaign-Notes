@@ -1490,11 +1490,32 @@
       "label": "Étiquette",
       "labelTowards": "Étiquette vers {{name}}",
       "delete": "Supprimer la relation",
-      "adjust": "Régler l'arc",
-      "bendHint": "Faites glisser le point de la flèche pour la courber. Double-clic pour revenir à l'arc automatique.",
       "resetBend": "Réinitialiser l'arc",
-      "bendDone": "Terminé",
-      "bendHandle": "Courber la flèche"
+      "reset": "Réinitialiser",
+      "autoEnds": "Extrémités automatiques",
+      "labelsHorizontal": "Étiquettes horizontales",
+      "labelsAlong": "Étiquettes le long de la relation",
+      "bendHandle": "Courber la flèche",
+      "endHandle": "Déplacer l'extrémité sur {{name}}",
+      "lineStyle": "Trait",
+      "lineStyles": {
+        "solid": "Continu",
+        "dashed": "Tirets",
+        "dotted": "Pointillé"
+      },
+      "head": "Pointe",
+      "headTowards": "Pointe vers {{name}}",
+      "heads": {
+        "filled": "Flèche pleine",
+        "open": "Flèche ouverte",
+        "dot": "Point"
+      },
+      "colorsMore": "Plus",
+      "colorsLess": "Moins",
+      "editHint": "<key>Entrée</key> enregistre · <key>Échap</key> annule",
+      "endsForward": "{{from}} → {{to}}",
+      "endsBoth": "{{from}} ↔ {{to}}",
+      "endsNone": "{{from}} — {{to}}"
     },
     "mention": {
       "button": "Carte des mentions",

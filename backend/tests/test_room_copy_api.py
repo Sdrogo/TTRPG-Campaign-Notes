@@ -402,6 +402,13 @@ async def test_the_copy_holds_the_maps_pointing_into_it(
                     "from_end": {"card_id": str(ghost_card)},
                     "to_end": {"card_id": str(note_card)},
                     "label": "knows",
+                    "direction": "both",
+                    "line_style": "dashed",
+                    "head": "dot",
+                    "reverse_head": "open",
+                    "from_side": "bottom",
+                    "to_side": "right",
+                    "label_orientation": "along",
                 },
                 {
                     "id": str(uuid.uuid4()),
@@ -515,6 +522,16 @@ async def test_the_copy_holds_the_maps_pointing_into_it(
     assert {(a.from_card_id, a.from_group_id, a.to_card_id, a.label) for a in arrows} == {
         (cards[copies["Ghost"]].id, None, cards["Secret"].id, "knows"),
         (None, new_group.id, cards["Secret"].id, None),
+    }
+    # Ticket #499 AC13: the copy keeps each relation's line style and heads.
+    assert {a.label: (a.line_style, a.head, a.reverse_head) for a in arrows} == {
+        "knows": ("dashed", "dot", "open"),
+        None: ("solid", "filled", "filled"),
+    }
+    # Ticket #500 AC13: and its fixed sides and its labels' orientation.
+    assert {a.label: (a.from_side, a.to_side, a.label_orientation) for a in arrows} == {
+        "knows": ("bottom", "right", "along"),
+        None: (None, None, "horizontal"),
     }
     (mention_card,) = await db_session.scalars(
         select(RelationshipMapCardRow).where(RelationshipMapCardRow.map_id == new_mention.id)

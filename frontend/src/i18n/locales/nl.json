@@ -1488,11 +1488,32 @@
       "label": "Label",
       "labelTowards": "Label richting {{name}}",
       "delete": "De relatie verwijderen",
-      "adjust": "Boog aanpassen",
-      "bendHint": "Sleep de stip op de pijl om hem te buigen. Dubbelklik om terug te gaan naar de automatische boog.",
       "resetBend": "Boog herstellen",
-      "bendDone": "Klaar",
-      "bendHandle": "De pijl buigen"
+      "reset": "Herstellen",
+      "autoEnds": "Automatische uiteinden",
+      "labelsHorizontal": "Labels horizontaal",
+      "labelsAlong": "Labels langs de relatie",
+      "bendHandle": "De pijl buigen",
+      "endHandle": "Het uiteinde op {{name}} verplaatsen",
+      "lineStyle": "Lijn",
+      "lineStyles": {
+        "solid": "Doorgetrokken",
+        "dashed": "Gestreept",
+        "dotted": "Gestippeld"
+      },
+      "head": "Pijlpunt",
+      "headTowards": "Pijlpunt richting {{name}}",
+      "heads": {
+        "filled": "Gevulde pijl",
+        "open": "Open pijl",
+        "dot": "Stip"
+      },
+      "colorsMore": "Meer",
+      "colorsLess": "Minder",
+      "editHint": "<key>Enter</key> slaat op · <key>Esc</key> annuleert",
+      "endsForward": "{{from}} → {{to}}",
+      "endsBoth": "{{from}} ↔ {{to}}",
+      "endsNone": "{{from}} — {{to}}"
     },
     "mention": {
       "button": "Vermeldingskaart",

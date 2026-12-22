@@ -30,17 +30,20 @@ interface FakeEdge {
 export const flow = {
   /** The props the board last passed to `ReactFlow`. */
   props: {} as Record<string, unknown> & { nodes: FakeNode[]; edges: FakeEdge[] },
-  /** What `useInternalNode` answers per node id; absent ids get a 100x50 box at the origin. */
+  /** What `useInternalNode` answers per node id; absent ids get a 100x50 box at the origin. Also the nodes of `useNodesStore`. */
   internal: {} as Record<string, unknown>,
   /** Measured sizes `useReactFlow().getNode` reports. */
   measured: {} as Record<string, { width?: number; height?: number }>,
   /** Whether an arrow is being drawn (`useConnection`). */
   connecting: false,
+  /** The zoom of the view (`useViewportStore`'s `transform[2]`). */
+  zoom: 1,
   reset() {
     this.props = { nodes: [], edges: [] };
     this.internal = {};
     this.measured = {};
     this.connecting = false;
+    this.zoom = 1;
   },
 };
 
@@ -84,32 +87,78 @@ export const xyflowMock = {
   Background: () => null,
   Controls: () => null,
   Panel: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  ViewportPortal: ({ children }: { children: ReactNode }) => <div data-testid="viewport-portal">{children}</div>,
   Handle: ({ type, style }: { type: string; style?: CSSProperties }) => (
     <div data-handle={type} style={style} />
   ),
-  NodeResizer: ({
+  // One side line or corner handle of a node's resizer: a click on it ends a resize.
+  NodeResizeControl: ({
+    nodeId,
+    position,
+    variant = 'handle',
+    style,
+    children,
     onResizeEnd,
   }: {
+    nodeId?: string;
+    position: string;
+    variant?: string;
+    style?: CSSProperties;
+    children?: ReactNode;
     onResizeEnd: (event: unknown, frame: { x: number; y: number; width: number; height: number }) => void;
   }) => (
-    <button type="button" onClick={() => onResizeEnd(null, { x: 5, y: 6, width: 400, height: 300 })}>
-      resize
-    </button>
+    <div
+      data-resize={`${variant}-${position}`}
+      data-resizes={nodeId}
+      style={style}
+      onClick={() => onResizeEnd(null, { x: 5, y: 6, width: 400, height: 300 })}
+    >
+      {children}
+    </div>
   ),
-  BaseEdge: ({ id, path, style }: { id: string; path: string; style: { strokeDasharray?: string; opacity?: number } }) => (
+  BaseEdge: ({
+    id,
+    path,
+    style,
+    interactionWidth,
+  }: {
+    id: string;
+    path: string;
+    style: { strokeDasharray?: string };
+    interactionWidth?: number;
+  }) => (
     <svg>
-      <path data-testid={`path-${id}`} d={path} strokeDasharray={style.strokeDasharray} opacity={style.opacity} />
+      <path
+        data-testid={`path-${id}`}
+        d={path}
+        strokeDasharray={style.strokeDasharray}
+        data-interaction-width={interactionWidth}
+      />
     </svg>
   ),
   EdgeLabelRenderer: ({ children }: { children: ReactNode }) => <>{children}</>,
   useInternalNode: (id: string) =>
     id in flow.internal
-      ? flow.internal[id]
+      ? flow.internal[id] && { id, ...(flow.internal[id] as object) }
       : { internals: { positionAbsolute: { x: 0, y: 0 } }, measured: { width: 100, height: 50 } },
   useConnection: (select: (connection: { inProgress: boolean }) => unknown) =>
     select({ inProgress: flow.connecting }),
+  // The cards and groups a test placed (`flow.internal`), in that order, as React Flow's own lookup.
+  useNodesStore: (select: (state: { nodeLookup: Map<string, unknown> }) => unknown) =>
+    select({
+      nodeLookup: new Map(
+        Object.entries(flow.internal).flatMap(([id, node]) => (node ? [[id, { id, ...(node as object) }] as const] : [])),
+      ),
+    }),
+  useViewportStore: (select: (state: { transform: [number, number, number] }) => unknown) =>
+    select({ transform: [0, 0, flow.zoom] }),
   useReactFlow: () => ({
     screenToFlowPosition: (point: { x: number; y: number }) => point,
+    flowToScreenPosition: (point: { x: number; y: number }) => point,
     getNode: (id: string) => (id in flow.measured ? { measured: flow.measured[id] } : undefined),
+    getInternalNode: (id: string) =>
+      id in flow.internal
+        ? flow.internal[id]
+        : { internals: { positionAbsolute: { x: 0, y: 0 } }, measured: { width: 100, height: 50 } },
   }),
 };

@@ -1457,6 +1457,12 @@ async def _seed_maps(
                     "direction": "both",
                     "label": "rules",
                     "reverse_label": "serves",
+                    "line_style": "dotted",
+                    "head": "open",
+                    "reverse_head": "dot",
+                    "from_side": "top",
+                    "to_side": "left",
+                    "label_orientation": "along",
                 },
                 {
                     "id": str(uuid.uuid4()),
@@ -1590,6 +1596,20 @@ async def test_a_room_export_carries_its_maps_into_another_room(
     assert {(a["label"], a["reverse_label"]) for a in court["arrows"]} == {
         ("rules", "serves"),
         (None, None),
+    }
+    # Ticket #499 AC13: line style and arrowhead shapes come back from the file.
+    assert {
+        a["label"]: (a["line_style"], a["head"], a["reverse_head"]) for a in court["arrows"]
+    } == {
+        "rules": ("dotted", "open", "dot"),
+        None: ("solid", "filled", "filled"),
+    }
+    # Ticket #500 AC13: so do the fixed sides and the labels' orientation.
+    assert {
+        a["label"]: (a["from_side"], a["to_side"], a["label_orientation"]) for a in court["arrows"]
+    } == {
+        "rules": ("top", "left", "along"),
+        None: (None, None, "horizontal"),
     }
     linked = await client.get(
         f"{target.url}/documents/{documents['Castle']['id']}/linked-map", headers=target.master

@@ -33,8 +33,12 @@ from app.domain.relationship_maps import (
     AreaLabels,
     ArrowDirection,
     ArrowEnd,
+    ArrowHead,
+    ArrowSide,
     Board,
     CardSize,
+    LabelOrientation,
+    LineStyle,
     MapArrow,
     MapCard,
     MapColor,
@@ -155,6 +159,12 @@ def map_to_json(
                 "label_offset": a.label_offset,
                 "reverse_label_offset": a.reverse_label_offset,
                 "bend": a.bend,
+                "line_style": a.line_style.value,
+                "head": a.head.value,
+                "reverse_head": a.reverse_head.value,
+                "from_side": None if a.from_side is None else a.from_side.value,
+                "to_side": None if a.to_side is None else a.to_side.value,
+                "label_orientation": a.label_orientation.value,
                 "color": a.color.value,
                 "master_only": a.master_only,
             }
@@ -308,6 +318,16 @@ def _choice[E: StrEnum](kind: type[E], value: Any, default: E) -> E:
         raise _unreadable() from exc
 
 
+def _opt_choice[E: StrEnum](kind: type[E], value: Any) -> E | None:
+    """One of `kind`'s values, or None when absent; anything else unreadable."""
+    if value is None:
+        return None
+    try:
+        return kind(value)
+    except ValueError as exc:
+        raise _unreadable() from exc
+
+
 def _arrow_end(raw: Any) -> ArrowEnd:
     end = _object(raw)
     card_id, group_id = _opt_uuid(end.get("card_id")), _opt_uuid(end.get("group_id"))
@@ -381,6 +401,14 @@ def read_map(raw: Any) -> FileMap:
             label_offset=_opt_number(a.get("label_offset")),
             reverse_label_offset=_opt_number(a.get("reverse_label_offset")),
             bend=_opt_number(a.get("bend")),
+            line_style=_choice(LineStyle, a.get("line_style"), LineStyle.SOLID),
+            head=_choice(ArrowHead, a.get("head"), ArrowHead.FILLED),
+            reverse_head=_choice(ArrowHead, a.get("reverse_head"), ArrowHead.FILLED),
+            from_side=_opt_choice(ArrowSide, a.get("from_side")),
+            to_side=_opt_choice(ArrowSide, a.get("to_side")),
+            label_orientation=_choice(
+                LabelOrientation, a.get("label_orientation"), LabelOrientation.HORIZONTAL
+            ),
             color=_choice(MapColor, a.get("color"), MapColor.DEFAULT),
             master_only=_flag(a.get("master_only")),
         )

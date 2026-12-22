@@ -150,6 +150,12 @@ async def insert_maps(
                 "label_offset": arrow.label_offset,
                 "reverse_label_offset": arrow.reverse_label_offset,
                 "bend": arrow.bend,
+                "line_style": arrow.line_style.value,
+                "head": arrow.head.value,
+                "reverse_head": arrow.reverse_head.value,
+                "from_side": None if arrow.from_side is None else arrow.from_side.value,
+                "to_side": None if arrow.to_side is None else arrow.to_side.value,
+                "label_orientation": arrow.label_orientation.value,
                 "color": arrow.color.value,
                 "master_only": arrow.master_only,
             }
