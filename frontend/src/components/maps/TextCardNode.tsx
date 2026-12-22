@@ -15,7 +15,7 @@ const FONT_SIZES: Record<CardSize, number> = { normal: 14, large: 20, title: 30 
  * three sizes, a title in the display font. A Master-only one carries a mark,
  * since only the Master ever sees it.
  */
-export function TextCardNode({ data, selected }: NodeProps<TextCardNodeType>) {
+export function TextCardNode({ id, data, selected }: NodeProps<TextCardNodeType>) {
   const { t } = useTranslation();
   const { card, editable, onEdit } = data;
   const isTitle = card.size === 'title';
@@ -34,7 +34,7 @@ export function TextCardNode({ data, selected }: NodeProps<TextCardNodeType>) {
         opacity: card.struck ? 0.6 : 1,
       }}
     >
-      <MapHandle visible={editable} />
+      <MapHandle id={id} visible={editable} />
       <Group gap={4} wrap="nowrap" align="flex-start">
         {card.masterOnly && (
           <Tooltip label={t('maps.masterOnly')} withArrow>

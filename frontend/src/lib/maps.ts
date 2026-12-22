@@ -450,6 +450,14 @@ export const GROUP_PADDING = 24;
 export const MIN_GROUP_SIZE = 40;
 /** The dot at a card's or group's right edge a relation is drawn from, across, in board pixels. */
 export const HANDLE_DOT_SIZE = 12;
+/**
+ * The z-index of what must take its press whatever passes over it: a
+ * connection dot, a group's pencil and resize controls. Above every card and
+ * relation: React Flow raises a selected one by 1000, a card in a selected
+ * group and its relations by 1000 more, and a relation it holds selected by
+ * another 1000.
+ */
+export const CONTROLS_Z_INDEX = 5000;
 /** Room above the cards for a group's title. */
 const GROUP_TITLE_SPACE = 32;
 

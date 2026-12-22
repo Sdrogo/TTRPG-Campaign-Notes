@@ -1,8 +1,9 @@
-import { fireEvent, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { RelationCard, type RelationCardProps } from '../../../components/maps/RelationCard';
+import { DOUBLE_CLICK_TIME } from '../../../hooks/usePressableSoon';
 import { CARD_GAP, CARD_MARGIN } from '../../../lib/relationCard';
 import type { MapArrow } from '../../../types/map';
 import { renderWithProviders } from '../../utils';
@@ -62,7 +63,10 @@ function renderCard(overrides: Partial<RelationCardProps> = {}, start: MapArrow 
   }
   renderWithProviders(<Harness />);
   const card = screen.getByRole('dialog', { name: 'Relazione' });
-  return { patches, last: () => patches[patches.length - 1], card, user: userEvent.setup(), ...handlers };
+  // A card just opened takes no press for the time of a double click (tested on
+  // its own below): these tests press its controls at once, as nobody can.
+  const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+  return { patches, last: () => patches[patches.length - 1], card, user, ...handlers };
 }
 
 const group = (name: string) => screen.getByRole('group', { name });
@@ -284,6 +288,33 @@ describe('RelationCard (ticket #499)', () => {
     fireEvent.pointerMove(header, { pointerId: 1, clientX: 600, clientY: 300 });
     expect([card.style.left, card.style.top]).toEqual([`${CARD_MARGIN}px`, `${700 - CARD_MARGIN}px`]);
     expect(locate).toHaveBeenCalledTimes(1);
+  });
+
+  // Ticket #500, QA finding B. The click that selects a relation opens the
+  // card, at times under the pointer: the second click of a double click on a
+  // label landed on a control of the card (an arrowhead changed) instead of
+  // editing the label. That the press really goes through to the label is
+  // seen in the browser; this proves the card lets it through, and for how long.
+  it('takes no press for the time of a double click after it opens, then takes them all', () => {
+    vi.useFakeTimers();
+    try {
+      const { card } = renderCard();
+      expect(DOUBLE_CLICK_TIME).toBe(500);
+      expect(card.style.pointerEvents).toBe('none');
+      act(() => void vi.advanceTimersByTime(499));
+      expect(card.style.pointerEvents).toBe('none');
+      act(() => void vi.advanceTimersByTime(1));
+      expect(card.style.pointerEvents).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('opens clear of the controls the board says the relation shows', () => {
+    // A label sits right under the middle of the relation: the card opens under the label.
+    const controls = [{ x: 460, y: 220, width: 80, height: 24 }];
+    const { card } = renderCard({ locate: vi.fn(() => ({ ...place, controls })) });
+    expect([card.style.left, card.style.top]).toEqual(['500px', `${244 + CARD_GAP}px`]);
   });
 
   it('moves back inside the board when it grows past its edge', async () => {

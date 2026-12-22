@@ -1,4 +1,4 @@
-import { cleanup, createEvent, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -7,6 +7,7 @@ import { DocumentCardNode } from '../../../components/maps/DocumentCardNode';
 import { GroupNode } from '../../../components/maps/GroupNode';
 import { MapArrow } from '../../../components/maps/MapArrow';
 import { MapHandle } from '../../../components/maps/MapHandle';
+import { DOUBLE_CLICK_TIME } from '../../../hooks/usePressableSoon';
 import { arrowCurve, colorValue, pointOnCurve } from '../../../lib/maps';
 import { TextCardNode } from '../../../components/maps/TextCardNode';
 import type { MapArrow as Arrow, MapCard, MapGroup } from '../../../types/map';
@@ -302,7 +303,7 @@ describe('GroupNode', () => {
       />,
     );
     const frame = screen.getByTestId('group-controls-group-1');
-    expect(screen.getByTestId('viewport-portal')).toContainElement(frame);
+    expect(frame.parentElement).toHaveAttribute('data-testid', 'viewport-portal');
     expect(frame.style.transform).toBe('translate(40px, 60px)');
     expect([frame.style.width, frame.style.height]).toEqual(['320px', '200px']);
     // The frame lets the clicks through to the cards and relations under it; its controls take theirs.
@@ -470,16 +471,75 @@ describe('GroupNode', () => {
 
 describe('MapHandle', () => {
   it('turns the whole card into a drop target only while an arrow is drawn', () => {
-    const { container, rerender } = renderWithProviders(<MapHandle visible />);
+    const { container, rerender } = renderWithProviders(<MapHandle id="card-1" visible={false} />);
     expect(container.querySelectorAll('[data-handle]')).toHaveLength(2);
+    expect(container.querySelector<HTMLElement>('[data-handle="target"]')?.style.pointerEvents).toBe('none');
     flow.connecting = true;
-    rerender(<MapHandle visible={false} />);
-    expect(container.querySelector('[data-handle="target"]')).toBeInTheDocument();
+    rerender(<MapHandle id="card-1" visible={false} />);
+    expect(container.querySelector<HTMLElement>('[data-handle="target"]')?.style.pointerEvents).toBe('all');
   });
 
   it('keeps the arrow dot above the card image and text so it can be grabbed', () => {
-    const { container } = renderWithProviders(<MapHandle visible />);
+    const { container } = renderWithProviders(<MapHandle id="card-1" visible />);
     expect(container.querySelector<HTMLElement>('[data-handle="source"]')?.style.zIndex).toBe('1');
+  });
+
+  // Ticket #500, QA finding A. A relation fixed to the right side of a group
+  // ended on the group's dot and took the press meant to draw a new relation
+  // (the group's box is under every relation); so did a relation React Flow
+  // raises over a card. This proves where the pressed dot is put (in the
+  // viewport's portal, on the dot of the card, above every relation); that a
+  // drag from it really draws a relation is seen in the browser only.
+  it('draws a second dot over the first, above every card and relation, which takes the press', () => {
+    flow.internal['card-1'] = { internals: { positionAbsolute: { x: 40, y: 60 } }, measured: { width: 160, height: 35 } };
+    const { container } = renderWithProviders(<MapHandle id="card-1" visible />);
+    const frame = screen.getByTestId('dot-frame-card-1');
+    expect(frame.parentElement).toHaveAttribute('data-testid', 'viewport-portal');
+    // On the card's own box, so React Flow puts the dot at the middle of its right side.
+    expect(frame.style.transform).toBe('translate(40px, 60px)');
+    expect([frame.style.width, frame.style.height]).toEqual(['160px', '35px']);
+    // Above a selected card in a selected group and a selected relation on it (1000 each).
+    expect(Number(frame.style.zIndex)).toBeGreaterThan(3001);
+    // The frame lets every press through to the card under it; only the dot takes its own.
+    expect(frame.style.pointerEvents).toBe('none');
+    const pressed = frame.querySelector<HTMLElement>('[data-handle="source"]')!;
+    expect(pressed.style.pointerEvents).toBe('all');
+    const measured = container.querySelector<HTMLElement>(':scope > [data-handle="source"]')!;
+    expect([pressed.style.width, pressed.style.height]).toEqual([measured.style.width, measured.style.height]);
+    expect(frame.children).toHaveLength(1);
+  });
+
+  it('has no second dot where no relation can be drawn, nor before React Flow knows where the card is', () => {
+    const { unmount } = renderWithProviders(<MapHandle id="card-1" visible={false} />);
+    expect(screen.queryByTestId('dot-frame-card-1')).not.toBeInTheDocument();
+    unmount();
+    flow.internal['card-1'] = undefined;
+    renderWithProviders(<MapHandle id="card-1" visible />);
+    expect(screen.queryByTestId('dot-frame-card-1')).not.toBeInTheDocument();
+  });
+
+  it('gives every card, text and group that can be edited its dot above the relations, and none read-only', () => {
+    const nodes = (editable: boolean) => (
+      <>
+        <DocumentCardNode {...nodeProps<ComponentProps<typeof DocumentCardNode>>('card-1', { card: documentCard, roomId: 'room-1', editable, onEdit: vi.fn() })} />
+        <TextCardNode {...nodeProps<ComponentProps<typeof TextCardNode>>('card-2', { card: textCard, editable, onEdit: vi.fn() })} />
+        <GroupNode {...nodeProps<ComponentProps<typeof GroupNode>>('group-1', { group, editable, onEdit: vi.fn(), onResized: vi.fn() })} />
+      </>
+    );
+    const { unmount } = renderWithProviders(nodes(true));
+    for (const id of ['card-1', 'card-2', 'group-1']) {
+      expect(screen.getByTestId(`dot-frame-${id}`).querySelector('[data-handle="source"]')).toBeInTheDocument();
+    }
+    unmount();
+    renderWithProviders(nodes(false));
+    expect(screen.queryByTestId(/^dot-frame-/)).not.toBeInTheDocument();
+  });
+
+  it('has no dot above the relations on a mention map, whose cards draw none', () => {
+    renderWithProviders(
+      <DocumentCardNode {...nodeProps<ComponentProps<typeof DocumentCardNode>>('card-1', { card: documentCard, roomId: 'room-1', editable: true, connectable: false, onEdit: vi.fn() })} />,
+    );
+    expect(screen.queryByTestId('dot-frame-card-1')).not.toBeInTheDocument();
   });
 });
 
@@ -839,6 +899,23 @@ describe('MapArrow', () => {
         ]);
       }
       expect(screen.queryByTestId('side-target-top')).not.toBeInTheDocument();
+    });
+
+    it('takes no press on the handles for the time of a double click after the selection (QA finding B)', () => {
+      vi.useFakeTimers();
+      try {
+        // A bend, so the line is long enough for the bend handle too.
+        renderArrow(plain, true, vi.fn(), vi.fn(), { selected: true, bend: 60 });
+        const handles = () => [fromHandle(), toHandle(), screen.getByRole('button', { name: 'Piega la relazione' })];
+        // The click that selected the relation may be the first of a double click on a label under a handle.
+        expect(handles().map((handle) => handle.style.pointerEvents)).toEqual(['none', 'none', 'none']);
+        act(() => vi.advanceTimersByTime(DOUBLE_CLICK_TIME - 1));
+        expect(handles().map((handle) => handle.style.pointerEvents)).toEqual(['none', 'none', 'none']);
+        act(() => vi.advanceTimersByTime(1));
+        expect(handles().map((handle) => handle.style.pointerEvents)).toEqual(['all', 'all', 'all']);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('has no end handle unless the arrow is selected on a board that can be edited (AC14)', () => {

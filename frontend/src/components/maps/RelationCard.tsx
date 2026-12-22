@@ -30,6 +30,7 @@ import {
   colorValue,
   type Point,
 } from '../../lib/maps';
+import { usePressableSoon } from '../../hooks/usePressableSoon';
 import { keepInside, placeRelationCard, type RelationPlace } from '../../lib/relationCard';
 import type { ArrowDirection, ArrowHead, ColorMeanings, LabelOrientation, MapArrow, MapColor } from '../../types/map';
 import { ArrowHeadSample, LabelOrientationSample, LineStyleSample } from './ArrowLook';
@@ -92,7 +93,8 @@ function useLabelText(stored: string | null): [string, (text: string) => string 
  * stays usable, each choice changes it at once and the page saves by itself.
  * It opens beside the relation (`placeRelationCard`), is dragged by its
  * header and stays inside the board, scrolling when it is taller. Mounted
- * per arrow, so the next opening is beside the relation again.
+ * per arrow, so the next opening is beside the relation again. For the time
+ * of a double click after it opens it takes no press (ticket #500 after QA).
  */
 export function RelationCard({
   arrow,
@@ -118,6 +120,9 @@ export function RelationCard({
   // The pointer's offset inside the card while its header drags it.
   const grab = useRef<Point | null>(null);
   const [scrollbar, setScrollbar] = useState(0);
+  // Just opened, it may be under the pointer of a double click on a label:
+  // for that long its presses go through to the board.
+  const pressable = usePressableSoon(true);
   const [expanded, setExpanded] = useState(MAP_COLORS.indexOf(arrow.color) >= MAP_COLORS_VISIBLE);
   const [label, typeLabel] = useLabelText(arrow.label);
   const [reverseLabel, typeReverseLabel] = useLabelText(arrow.reverseLabel);
@@ -288,6 +293,7 @@ export function RelationCard({
         top: position?.y ?? 0,
         // Unseen for the one frame before it is measured and placed.
         visibility: position ? undefined : 'hidden',
+        pointerEvents: pressable ? undefined : 'none',
         maxHeight: 'calc(100% - 16px)',
         overflowY: 'auto',
         background: 'var(--bg-raised)',

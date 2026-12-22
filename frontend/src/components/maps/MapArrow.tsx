@@ -17,47 +17,40 @@ import {
   arrowHeads,
   autoBend,
   bendThroughAt,
-  clearSpot,
   colorValue,
-  curveAngleAt,
   curveLength,
   curvePath,
   curveSpotFrom,
   endAnchor,
   headAngle,
   headCover,
-  labelLeader,
-  labelOnCurve,
-  labelSize,
   lineDash,
   nearestSide,
   offsetFromCurve,
-  placeLabel,
   pointOnCurve,
   projectOnCurve,
-  readableAngle,
   relationCurve,
   shiftCurve,
-  squareAt,
   trimCurve,
-  turnedSize,
-  type Point,
   type Rect,
 } from '../../lib/maps';
+import {
+  BEND_HANDLE_ROOM,
+  END_HANDLE_AWAY,
+  HANDLE_AREA,
+  MARK_SIZE,
+  layoutRelation,
+  type LabelWhich,
+} from '../../lib/relationLayout';
 import { useOnScreenSize } from '../../hooks/useOnScreenSize';
+import { usePressableSoon } from '../../hooks/usePressableSoon';
 import type { ArrowSide } from '../../types/map';
 import type { MapEdge } from '../../types/mapNodes';
 import { ArrowHeadShape } from './ArrowLook';
 import { EndHandle, SideTargets } from './EndHandle';
 
-/** The Master-only mark's circle, in pixels (ticket #499). */
-const MARK_SIZE = 22;
-/** How far from its end an end handle sits on the line, on screen: with a mouse, on a touch screen. */
-const END_HANDLE_AWAY = { mouse: 22, touch: 30 };
 /** How near its card the pointer must be for a dragged end to take a side, on screen. */
 const SIDE_REACH = 48;
-/** Under this much line on screen the bend handle gives its room to the end handles. */
-const BEND_HANDLE_ROOM = 96;
 
 function rectOf(node: ReturnType<typeof useInternalNode>): Rect | null {
   if (!node) return null;
@@ -65,8 +58,6 @@ function rectOf(node: ReturnType<typeof useInternalNode>): Rect | null {
   return { x, y, width: node.measured.width ?? 0, height: node.measured.height ?? 0 };
 }
 
-/** Which of an arrow's two labels: the one pointing at `to`, or the reverse one of a two-way arrow. */
-type Which = 'label' | 'reverse';
 
 /**
  * An arrow of a map (spec 28 Decision 5), drawn as a gentle curve from edge to
@@ -101,11 +92,11 @@ type Which = 'label' | 'reverse';
 export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
   const { t } = useTranslation();
   const flow = useReactFlow();
-  const [dragging, setDragging] = useState<{ which: Which; position: number; offset: number } | null>(
+  const [dragging, setDragging] = useState<{ which: LabelWhich; position: number; offset: number } | null>(
     null,
   );
   // The press that may become a drag; a press that never moves is a click.
-  const press = useRef<{ which: Which; x: number; y: number; moved: { position: number; offset: number } | null } | null>(null);
+  const press = useRef<{ which: LabelWhich; x: number; y: number; moved: { position: number; offset: number } | null } | null>(null);
   const justDragged = useRef(false);
   // The bend the arrow showed when its handle was pressed: a press that never moves saves nothing.
   const shownBendAtPress = useRef<number | null>(null);
@@ -118,6 +109,11 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
   // area) keeps its size on screen whatever the zoom, as the geographic
   // board's handles do.
   const { touch, onScreen } = useOnScreenSize();
+  // The handles the selection brings up take no press for the time of a double
+  // click: the click that selected the relation may be the first of a double
+  // click on a label under one of them, or on the line under the bend handle,
+  // and a double click on a handle gives a fixed end or the bend back.
+  const handlesPressable = usePressableSoon(Boolean(data?.selected && data.editable));
   const sourceNode = useInternalNode(source);
   const targetNode = useInternalNode(target);
   const sourceRect = rectOf(sourceNode);
@@ -143,105 +139,12 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
   const { from, to } = curve;
   const color = colorValue(arrow.color);
 
-  // A dragged label sits where it was dropped; the others slide along the
-  // arrow until no card covers them (nor another label).
-  type Spot = { position: number; offset: number };
-  const savedSpot = (position: number | null, offset: number | null): Spot | null =>
-    position === null ? null : { position, offset: offset ?? 0 };
-  const wanted: { which: Which; text: string; preferred: number; saved: Spot | null }[] = [];
-  if (arrow.direction === 'both') {
-    if (arrow.label) {
-      wanted.push({
-        which: 'label',
-        text: arrow.label,
-        preferred: 0.75,
-        saved: savedSpot(arrow.labelPosition, arrow.labelOffset),
-      });
-    }
-    if (arrow.reverseLabel) {
-      wanted.push({
-        which: 'reverse',
-        text: arrow.reverseLabel,
-        preferred: 0.25,
-        saved: savedSpot(arrow.reverseLabelPosition, arrow.reverseLabelOffset),
-      });
-    }
-  } else if (arrow.label) {
-    wanted.push({
-      which: 'label',
-      text: arrow.label,
-      preferred: 0.5,
-      saved: savedSpot(arrow.labelPosition, arrow.labelOffset),
-    });
-  }
-  const avoid: Rect[] = [sourceRect, targetRect];
-  // The area the two cards span, stretched to the curve's middle.
-  const middle = pointOnCurve(curve, 0.5);
-  const left = Math.min(sourceRect.x, targetRect.x, middle.x);
-  const top = Math.min(sourceRect.y, targetRect.y, middle.y);
-  const within: Rect = {
-    x: left,
-    y: top,
-    width: Math.max(sourceRect.x + sourceRect.width, targetRect.x + targetRect.width, middle.x) - left,
-    height: Math.max(sourceRect.y + sourceRect.height, targetRect.y + targetRect.height, middle.y) - top,
-  };
-  const spotOf = (which: Which, saved: Spot | null): Spot | null =>
-    dragging?.which === which ? dragging : saved;
-  const placed = new Map<Which, Point>();
-  // A label along the relation takes the slope of the curve's point nearest
-  // to it (the one its leader line reaches), turned to read left to right.
-  const along = arrow.labelOrientation === 'along';
-  // To a tenth of a degree, so a label on a flat stretch is not turned at all.
-  const turn = (t: number) => Math.round(readableAngle(curveAngleAt(curve, t)) * 10) / 10;
-  const angleNear = (at: Point) => (along ? turn(projectOnCurve(curve, at)) : 0);
-  // The upright box a label takes at `at`: its wrapped box, turned with it.
-  const boxOf = (text: string, at: Point, angle = angleNear(at)): Rect => {
-    const size = turnedSize(labelSize(text), angle);
-    return { x: at.x - size.width / 2, y: at.y - size.height / 2, ...size };
-  };
-  const reserve = (text: string, at: Point) => avoid.push(boxOf(text, at));
-  // The labels that were dragged, which alone can have a leader line (AC7).
-  const draggedLabels = new Set<Which>();
-  for (const { which, text, saved } of wanted) {
-    const spot = spotOf(which, saved);
-    if (spot === null) continue;
-    const at = labelOnCurve(from, to, curve, spot.position, spot.offset);
-    placed.set(which, at);
-    draggedLabels.add(which);
-    reserve(text, at);
-  }
-  // The Master-only mark owns the middle: a label placed by the board keeps clear of it.
-  if (arrow.masterOnly) avoid.push(squareAt(middle, MARK_SIZE));
-  for (const { which, text, preferred, saved } of wanted) {
-    if (spotOf(which, saved) !== null) continue;
-    // Placed with the room it takes turned the way the curve goes at its preferred place.
-    const room = turnedSize(labelSize(text), along ? turn(preferred) : 0);
-    const at = placeLabel(from, to, preferred, room, avoid, within, curve.control, curve.control2);
-    placed.set(which, at);
-    reserve(text, at);
-  }
-  const labels = wanted.map(({ which, text }) => {
-    const at = placed.get(which)!;
-    const angle = angleNear(at);
-    return {
-      which,
-      text,
-      at,
-      angle,
-      // From the curve to the label's box when it was dragged far enough away (AC6).
-      leader: draggedLabels.has(which) ? labelLeader(curve, at, labelSize(text), angle) : null,
-    };
-  });
-  const labelBoxes = labels.map(({ text, at, angle }) => boxOf(text, at, angle));
-  // A label dragged onto the middle keeps it: the mark then sits beside it, on the start side.
-  const markAt = arrow.masterOnly
-    ? pointOnCurve(curve, clearSpot(curve, labelBoxes, MARK_SIZE / 2 + 4, -1))
-    : null;
-  // The handle sits on the curve just past whatever is on its middle, toward the end.
-  const handleT =
-    bendDrag?.t ?? clearSpot(curve, markAt ? [...labelBoxes, squareAt(markAt, MARK_SIZE)] : labelBoxes, 13, 1);
+  // Where the labels, the Master-only mark and the bend handle are (`layoutRelation`).
+  const { labels, markAt, handleT: restingT } = layoutRelation(arrow, curve, sourceRect, targetRect, dragging);
+  // While dragged, the handle stays where along the curve it was picked up.
+  const handleT = bendDrag?.t ?? restingT;
 
-  const move = (event: React.PointerEvent, which: Which) => {
+  const move = (event: React.PointerEvent, which: LabelWhich) => {
     const start = press.current;
     if (!start || start.which !== which) return;
     if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < 4 && start.moved === null) return;
@@ -285,7 +188,7 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
     setBendDrag(null);
   };
   const handleAt = pointOnCurve(curve, handleT);
-  const handleSize = onScreen(28, 44);
+  const handleSize = onScreen(HANDLE_AREA.mouse, HANDLE_AREA.touch);
   // A line too short for three handles keeps the two of its ends (zoom in to bend it).
   const roomToBend = curveLength(curve) >= onScreen(BEND_HANDLE_ROOM);
   const endHandleAway = onScreen(END_HANDLE_AWAY.mouse, END_HANDLE_AWAY.touch);
@@ -411,7 +314,7 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
             style={{
               position: 'absolute',
               transform: `translate(-50%, -50%) translate(${handleAt.x}px, ${handleAt.y}px)`,
-              pointerEvents: 'all',
+              pointerEvents: handlesPressable ? 'all' : 'none',
               zIndex: raised,
               width: handleSize,
               height: handleSize,
@@ -572,6 +475,7 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
               area={handleSize}
               touch={touch}
               zIndex={raised}
+              pressable={handlesPressable}
               onDrag={(at) => setSideDrag({ end, side: nearestSide(box, at, onScreen(SIDE_REACH)) })}
               onDragEnd={dropEnd}
               onReset={() => onSide(arrow.id, end, null)}

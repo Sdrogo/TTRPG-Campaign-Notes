@@ -964,10 +964,18 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   the controls are above the group's cards, title and pencil, and inside
   the frame they would take their presses. Out there, while the group is
   selected, they win over a card or relation that close to the border; the
-  board's panels are above them. The connection dot is in the group's box,
-  under the controls' frame: the right side line is in two parts that stop
-  2 px on screen (never less than a board unit) above and below the dot,
-  so a drag on the dot always draws a relation. A resize changes only the frame
+  board's panels are above them. The right side line is in two parts that
+  stop 2 px on screen (never less than a board unit) above and below the
+  connection dot. **The dot is pressed above everything** (ticket #500
+  after QA, `MapHandle.tsx`): the dot in the box is doubled by a second one
+  drawn exactly over it in a frame of its own in the `ViewportPortal`
+  (`CONTROLS_Z_INDEX` in `lib/maps.ts`, 5000, the z-index of the group's
+  controls' frame too; the frame takes no press, the dot does), for cards,
+  text cards and groups, because a relation fixed to the right side ends
+  on the dot and its click area (wide, constant on screen, raised with a
+  selected end) took the press. A drag that starts on a dot always draws a
+  relation, selected or not, at any zoom; a read-only board and a mention
+  map have neither dot. A resize changes only the frame
   (`resizeGroup`): the cards keep their place on the map, also when the
   left or top side moves, and a card whose center the frame no longer holds
   leaves the group as one dragged out of it does (`dropCard`).
@@ -1020,6 +1028,8 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   | --- | --- | --- |
   | End handle over a label or the Master-only mark | the end handle | it is drawn after them in the labels' layer (DOM order, no z-index of its own) |
   | End handle near the card's connection dot | each its own: the handle sits 22 px out on the line, the dot on the card's edge | they never overlap |
+  | Connection dot and a relation ending on it (fixed to the right side), or anything else of the board over it | the dot, on its 12 px | its pressed twin is in a frame above the nodes, the relations and their labels' layer |
+  | Second click of a double click on a label, with a handle or the relation card just shown under the pointer | the label: it is edited | the handles and the card take no press for 500 ms after they appear (`usePressableSoon`) |
   | Bend handle and end handles on a short relation | the end handles: under 96 px of line on screen the bend handle is left out | three handles do not fit |
   | Side targets over a card while dragging | nothing: they take no press | the drag belongs to the handle |
   | Bend with a fixed end | both: the bend moves the middle of the fixed-side curve, the fan spreads from 0 | a fixed end does not leave the fan |
@@ -1039,10 +1049,18 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
 - **Relation card** (ticket #499, `RelationCard.tsx`): a click on an arrow,
   its label or its mark selects it and opens a floating card on the board
   (292 px, 324 px on touch; `--bg-raised`, 1 px `dark.4` border, `md`
-  radius, shadow; not a `Modal`, the board behind stays usable), under the
-  middle of the arrow when there is room, else above, else beside it
-  (`lib/relationCard.ts`), dragged by its header and never out of the
-  board. Taller than the board it scrolls, and grows by the scrollbar's
+  radius, shadow; not a `Modal`, the board behind stays usable). **Where it
+  opens** (`placeRelationCard` in `lib/relationCard.ts`; ticket #500 after
+  QA): where it covers none of the relation's own controls (the two end
+  handles, the bend handle, the labels: `relationControls` in
+  `lib/relationLayout.ts`, the layout `MapArrow` draws) and none of its
+  line, trying below the middle, below the whole relation, above the
+  middle, above the whole relation, then the same beside it, the freer
+  side first; with no such place, where it covers the fewest controls,
+  then the least of the line. Always inside the board, dragged by its
+  header and never out of it. For 500 ms after it opens it takes no press
+  (`usePressableSoon`, like the handles): the second click of a double
+  click on a label goes to the label, never to a control of the card. Taller than the board it scrolls, and grows by the scrollbar's
   width so nothing is cut. Every choice is in view and applies at once, with no Save: the
   two ends, direction (`SegmentedControl`), label (two fields "Etichetta
   verso <card>" when two-way), color (6 swatches + "Altri"; 22 px discs, on touch 32 px discs in 44 px

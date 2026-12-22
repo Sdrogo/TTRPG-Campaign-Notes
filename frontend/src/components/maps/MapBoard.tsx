@@ -14,7 +14,6 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Box, Button, Group, Text } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
 import { BoundingBoxIcon, FileTextIcon, PlusIcon } from '@phosphor-icons/react';
 import { useFillHeight } from '../../hooks/useFillHeight';
 import { useTranslation } from 'react-i18next';
@@ -47,6 +46,8 @@ import {
   type Rect,
 } from '../../lib/maps';
 import type { RelationPlace } from '../../lib/relationCard';
+import { relationControls } from '../../lib/relationLayout';
+import { useOnScreenSize } from '../../hooks/useOnScreenSize';
 import type { Document } from '../../types/document';
 import type { Board, MapArrow as Arrow, MapColor } from '../../types/map';
 import type { MapEdge, MapNode } from '../../types/mapNodes';
@@ -172,7 +173,7 @@ function BoardCanvas({
   }, [highlight]);
   // A finger has no middle button or Space to pan with, so on touch a drag on
   // empty canvas keeps panning and there is no selection box.
-  const touch = useMediaQuery('(pointer: coarse)');
+  const { touch, onScreen } = useOnScreenSize();
   const free = mode === 'free';
   // What a mention map can't change: its cards and relations themselves.
   const shaping = editable && free;
@@ -399,7 +400,23 @@ function BoardCanvas({
       const at = flow.flowToScreenPosition(pointOnCurve(curve, t));
       return { x: at.x - frame.left, y: at.y - frame.top };
     };
-    return { board: size, middle: onBoard(0.5), points: Array.from({ length: 21 }, (_, i) => onBoard(i / 20)) };
+    // What the selected relation shows to be pressed: the card opens clear of it.
+    const controls = relationControls(arrow, curve, source, target, onScreen).map((box): Rect => {
+      const corner = flow.flowToScreenPosition({ x: box.x, y: box.y });
+      const opposite = flow.flowToScreenPosition({ x: box.x + box.width, y: box.y + box.height });
+      return {
+        x: corner.x - frame.left,
+        y: corner.y - frame.top,
+        width: opposite.x - corner.x,
+        height: opposite.y - corner.y,
+      };
+    });
+    return {
+      board: size,
+      middle: onBoard(0.5),
+      points: Array.from({ length: 21 }, (_, i) => onBoard(i / 20)),
+      controls,
+    };
   };
 
   return (

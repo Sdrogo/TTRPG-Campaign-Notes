@@ -21,6 +21,8 @@ export interface EndHandleProps {
   touch: boolean;
   /** The z-index of the relation's labels' layer (see `raised` in `MapArrow`). */
   zIndex: number;
+  /** False just after the relation is selected: the press goes to what is under the handle. */
+  pressable: boolean;
   /** The handle is dragged: the pointer is at this point of the board. */
   onDrag: (at: Point) => void;
   /** The drag ended, dropped (`true`) or cancelled. */
@@ -37,7 +39,7 @@ export interface EndHandleProps {
  * the end back to the board. It only reports the drag: `MapArrow` decides
  * which side the pointer means and draws the relation there meanwhile.
  */
-export function EndHandle({ at, fixed, color, name, area, touch, zIndex, onDrag, onDragEnd, onReset }: EndHandleProps) {
+export function EndHandle({ at, fixed, color, name, area, touch, zIndex, pressable, onDrag, onDragEnd, onReset }: EndHandleProps) {
   const flow = useReactFlow();
   // The press that may become a drag; a press that never moves is a click.
   const press = useRef<{ x: number; y: number; moved: boolean } | null>(null);
@@ -76,7 +78,7 @@ export function EndHandle({ at, fixed, color, name, area, touch, zIndex, onDrag,
       style={{
         position: 'absolute',
         transform: `translate(-50%, -50%) translate(${at.x}px, ${at.y}px)`,
-        pointerEvents: 'all',
+        pointerEvents: pressable ? 'all' : 'none',
         zIndex,
         width: area,
         height: area,

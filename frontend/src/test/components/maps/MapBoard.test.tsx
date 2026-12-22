@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { NodeChangeset } from '@xyflow/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MapBoard } from '../../../components/maps/MapBoard';
@@ -191,7 +191,9 @@ function renderBoard({
   }
   renderWithProviders(<Harness />);
   const last = () => changes[changes.length - 1];
-  return { changes, last, user: userEvent.setup() };
+  // A card just opened takes no press for the time of a double click (see
+  // RelationCard.test): these tests press its controls at once, as nobody can.
+  return { changes, last, user: userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never }) };
 }
 
 type Handler = (...args: unknown[]) => unknown;
@@ -451,6 +453,32 @@ describe('MapBoard', () => {
       renderBoard();
       call('onEdgeClick', null, { id: 'both' });
       expect(card()).toBeInTheDocument();
+    });
+
+    // Ticket #500, QA finding B: the board tells the card where the relation's
+    // handles and labels are, in its own pixels, and the card opens clear of them.
+    it('opens the card clear of the end handles of the relation, not only of its line', () => {
+      const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(292);
+      const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200);
+      const frame = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue({ left: 20, top: 10, width: 1000, height: 700 } as DOMRect);
+      try {
+        // A relation drawn right to left, which bows upward: its ends are lower than its middle.
+        flow.internal.fire = { internals: { positionAbsolute: { x: 600, y: 300 } }, measured: { width: 100, height: 50 } };
+        flow.internal.h = { internals: { positionAbsolute: { x: 200, y: 300 } }, measured: { width: 100, height: 50 } };
+        renderBoard();
+        call('onEdgeClick', null, { id: 'line' });
+        // Its middle is at 430, 291 of the board: 34 px under it (325) the card would clear the
+        // line, whose ends are at 291, but lie on the end handles, 28 px areas that reach down
+        // to 296. It opens 34 px under those.
+        expect(card().style.left).toBe(`${430 - 146}px`);
+        expect(parseFloat(card().style.top)).toBeCloseTo(296 + 34, 1);
+      } finally {
+        width.mockRestore();
+        height.mockRestore();
+        frame.mockRestore();
+      }
     });
 
     it('opens for a relation whose end has no size yet', () => {
