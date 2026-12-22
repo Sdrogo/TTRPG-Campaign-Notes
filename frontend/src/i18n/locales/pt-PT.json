@@ -1492,6 +1492,7 @@
       "delete": "Eliminar a relação",
       "resetBend": "Repor o arco",
       "bendHandle": "Curvar a seta",
+      "endHandle": "Mover a extremidade em {{name}}",
       "lineStyle": "Traço",
       "lineStyles": {
         "solid": "Contínuo",

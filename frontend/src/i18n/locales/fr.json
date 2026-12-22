@@ -1492,6 +1492,7 @@
       "delete": "Supprimer la relation",
       "resetBend": "Réinitialiser l'arc",
       "bendHandle": "Courber la flèche",
+      "endHandle": "Déplacer l'extrémité sur {{name}}",
       "lineStyle": "Trait",
       "lineStyles": {
         "solid": "Continu",

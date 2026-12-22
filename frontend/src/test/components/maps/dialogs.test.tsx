@@ -28,6 +28,8 @@ const arrow: MapArrow = {
   lineStyle: 'solid',
   head: 'filled',
   reverseHead: 'filled',
+  fromSide: null,
+  toSide: null,
   color: 'default',
   masterOnly: false,
 };

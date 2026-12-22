@@ -112,7 +112,8 @@ type Editing =
  * A selected arrow of a free map (ticket #499) shows its bend handle and the
  * `RelationCard` beside it, in place of the dialog of before; Escape or a
  * click on the empty board deselects it. A mention map's relations and a
- * board that can't be edited select nothing.
+ * board that can't be edited select nothing. The selected arrow also shows
+ * a handle per end (ticket #500), which fixes that end to a side of its card.
  */
 export function MapBoard(props: MapBoardProps) {
   return (
@@ -258,6 +259,12 @@ function BoardCanvas({
     setLabelEdit(null);
   };
 
+  const nameOf = (end: Arrow['from']) => {
+    const card = board.cards.find((candidate) => candidate.id === end.cardId);
+    if (card) return card.document?.name ?? card.text!;
+    return board.groups.find((group) => group.id === end.groupId)?.title ?? t('maps.group.untitled');
+  };
+
   // A highlighted color no relation has any more highlights nothing.
   const shownHighlight = board.arrows.some((arrow) => arrow.color === highlight) ? highlight : null;
   const edges: MapEdge[] = board.arrows.map((arrow) => ({
@@ -274,6 +281,9 @@ function BoardCanvas({
       faded: shownHighlight !== null && arrow.color !== shownHighlight,
       editable: shaping,
       labelEdit: shaping && labelEdit?.arrowId === arrow.id ? labelEdit : null,
+      fromName: nameOf(arrow.from),
+      toName: nameOf(arrow.to),
+      onSide: (id, end, side) => onChange(updateArrow(board, id, end === 'from' ? { fromSide: side } : { toSide: side })),
       onEdit: selectArrow,
       onLabelEdit: (id, which) => {
         if (!shaping) return;
@@ -360,12 +370,6 @@ function BoardCanvas({
     const [next, groupId] = groupCards(board, selectedCardIds, sizes);
     onChange(next);
     setEditing({ kind: 'group', id: groupId! });
-  };
-
-  const nameOf = (end: Arrow['from']) => {
-    const card = board.cards.find((candidate) => candidate.id === end.cardId);
-    if (card) return card.document?.name ?? card.text!;
-    return board.groups.find((group) => group.id === end.groupId)?.title ?? t('maps.group.untitled');
   };
 
   const editedCard = editing?.kind === 'card' ? board.cards.find((c) => c.id === editing.id) : undefined;

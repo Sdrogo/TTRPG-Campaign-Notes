@@ -1,5 +1,5 @@
 import type { Edge, Node } from '@xyflow/react';
-import type { MapArrow, MapCard, MapGroup } from './map';
+import type { ArrowSide, MapArrow, MapCard, MapGroup } from './map';
 
 /** What every card and group node gets besides its own item. */
 export type NodeActions = {
@@ -39,6 +39,14 @@ export type MapArrowData = {
   faded?: boolean;
   /** The label being typed on the map (ticket #499), when it is one of this arrow's. */
   labelEdit?: { which: 'label' | 'reverse'; text: string } | null;
+  /** The names of the cards or groups at `from` and at `to`, for the end handles' names (ticket #500). */
+  fromName: string;
+  toName: string;
+  /**
+   * An end handle was dropped on a side of its card or group (ticket #500),
+   * or double-clicked: `side` null gives the end back to the board.
+   */
+  onSide: (id: string, end: 'from' | 'to', side: ArrowSide | null) => void;
   /** Selects the arrow, which opens its card. */
   onEdit: (id: string) => void;
   /** A label was double-clicked: its text is now typed on the map. */

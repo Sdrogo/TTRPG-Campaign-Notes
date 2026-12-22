@@ -1558,6 +1558,7 @@
       "delete": "Usuń relację",
       "resetBend": "Przywróć łuk",
       "bendHandle": "Wygnij strzałkę",
+      "endHandle": "Przesuń koniec na {{name}}",
       "lineStyle": "Linia",
       "lineStyles": {
         "solid": "Ciągła",

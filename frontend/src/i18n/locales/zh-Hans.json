@@ -1456,6 +1456,7 @@
       "delete": "删除关系",
       "resetBend": "重置弧度",
       "bendHandle": "弯曲箭头",
+      "endHandle": "移动 {{name}} 上的端点",
       "lineStyle": "线型",
       "lineStyles": {
         "solid": "实线",

@@ -1490,6 +1490,7 @@
       "delete": "Delete the relation",
       "resetBend": "Reset arc",
       "bendHandle": "Bend the arrow",
+      "endHandle": "Move the end on {{name}}",
       "lineStyle": "Line",
       "lineStyles": {
         "solid": "Solid",

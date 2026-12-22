@@ -12,22 +12,26 @@ import { Trans, useTranslation } from 'react-i18next';
 import {
   ARROW_STROKE,
   MAX_ARROW_LABEL_LENGTH,
-  arrowCurve,
   arrowHeads,
+  autoBend,
   bendThroughAt,
   clearSpot,
   colorValue,
+  curveLength,
   curvePath,
-  fanBend,
+  curveSpotFrom,
+  endAnchor,
   headAngle,
   headCover,
   labelOnCurve,
   labelSize,
   lineDash,
+  nearestSide,
   offsetFromCurve,
   placeLabel,
   pointOnCurve,
   projectOnCurve,
+  relationCurve,
   shiftCurve,
   squareAt,
   trimCurve,
@@ -35,11 +39,19 @@ import {
   type Rect,
 } from '../../lib/maps';
 import { useOnScreenSize } from '../../hooks/useOnScreenSize';
+import type { ArrowSide } from '../../types/map';
 import type { MapEdge } from '../../types/mapNodes';
 import { ArrowHeadShape } from './ArrowLook';
+import { EndHandle, SideTargets } from './EndHandle';
 
 /** The Master-only mark's circle, in pixels (ticket #499). */
 const MARK_SIZE = 22;
+/** How far from its end an end handle sits on the line, on screen: with a mouse, on a touch screen. */
+const END_HANDLE_AWAY = { mouse: 22, touch: 30 };
+/** How near its card the pointer must be for a dragged end to take a side, on screen. */
+const SIDE_REACH = 48;
+/** Under this much line on screen the bend handle gives its room to the end handles. */
+const BEND_HANDLE_ROOM = 96;
 
 function rectOf(node: ReturnType<typeof useInternalNode>): Rect | null {
   if (!node) return null;
@@ -65,6 +77,15 @@ type Which = 'label' | 'reverse';
  * of before. The selected arrow has a halo and, where it can be edited, its
  * bend handle (spec 67) at once; a double click on a label types its text on
  * the map.
+ *
+ * Ticket #500: an end fixed to a side of its card or group leaves the middle
+ * of that side (`sideCurve`). The selected arrow, where it can be edited,
+ * also shows one square handle per end, on the line a little way from the
+ * card: dragged near the card it shows the four sides and the relation
+ * follows the nearest one; dropped there the end is fixed to it, dropped
+ * farther away nothing changes. The end handles are drawn after the labels,
+ * in their layer, so they win over a label dragged onto them; on a line too
+ * short for three handles the bend handle is the one left out.
  */
 export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
   const { t } = useTranslation();
@@ -80,6 +101,8 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
   // The bend handle being dragged: the bend it would drop at, in the arrow's
   // own way, and where along the curve the handle was picked up.
   const [bendDrag, setBendDrag] = useState<{ bend: number; t: number } | null>(null);
+  // The end handle being dragged, and the side the pointer means now (null: too far from the card).
+  const [sideDrag, setSideDrag] = useState<{ end: 'from' | 'to'; side: ArrowSide | null } | null>(null);
   // What is only there to be pressed (the handle's area, the line's click
   // area) keeps its size on screen whatever the zoom, as the geographic
   // board's handles do.
@@ -89,7 +112,7 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
   const sourceRect = rectOf(sourceNode);
   const targetRect = rectOf(targetNode);
   if (!sourceRect || !targetRect || !data) return null;
-  const { arrow, shift, fan, bend, selected, faded, editable, labelEdit, onEdit, onBend, onMoveLabel } = data;
+  const { arrow, shift, fan, bend, selected, faded, editable, labelEdit, onEdit, onBend, onMoveLabel, onSide } = data;
   // React Flow raises the line to the z-index of an end that is selected or in
   // a selected group, over the layer of the labels: what the arrow draws there
   // (labels, mark, handle) goes up with it, or the line would take their clicks.
@@ -100,8 +123,12 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
   const length = Math.hypot(targetCenter.x - sourceCenter.x, targetCenter.y - sourceCenter.y);
   // Its own bend (spec 67, stored on the fan's side) or its slot of the fan,
   // or the bend being dragged right now.
-  const shownBend = bendDrag?.bend ?? (bend !== null ? fan.side * bend : fanBend(fan, length));
-  const curve = shiftCurve(arrowCurve(sourceRect, targetRect, shownBend), shift);
+  // The side each end is fixed to; the one a dragged handle means is shown before the drop.
+  const sideOf = (end: 'from' | 'to', stored: ArrowSide | null) =>
+    sideDrag?.end === end && sideDrag.side ? sideDrag.side : stored;
+  const sides = { from: sideOf('from', arrow.fromSide), to: sideOf('to', arrow.toSide) };
+  const shownBend = bendDrag?.bend ?? (bend !== null ? fan.side * bend : autoBend(fan, length, sides));
+  const curve = shiftCurve(relationCurve(sourceRect, targetRect, shownBend, sides), shift);
   const { from, to } = curve;
   const color = colorValue(arrow.color);
 
@@ -165,7 +192,7 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
   if (arrow.masterOnly) avoid.push(squareAt(middle, MARK_SIZE));
   for (const { which, text, preferred, saved } of wanted) {
     if (spotOf(which, saved) !== null) continue;
-    const at = placeLabel(from, to, preferred, labelSize(text), avoid, within, curve.control);
+    const at = placeLabel(from, to, preferred, labelSize(text), avoid, within, curve.control, curve.control2);
     placed.set(which, at);
     reserve(text, at);
   }
@@ -208,12 +235,15 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
     // The pointer is where the handle's point of the (shifted) curve should
     // be. The ends are clipped to the cards, which pulls that point toward
     // the control point, so one correction puts it back under the pointer.
+    // A fixed end's curve is measured from the middle of its side, and does
+    // not start as a straight line: the same correction takes that back too.
     const { t: along } = bendDrag;
-    const wanted = bendThroughAt(sourceCenter, targetCenter, at, along, shift);
+    const anchors = [endAnchor(sourceRect, sides.from), endAnchor(targetRect, sides.to)] as const;
+    const wanted = bendThroughAt(anchors[0], anchors[1], at, along, shift);
     const reached = bendThroughAt(
-      sourceCenter,
-      targetCenter,
-      pointOnCurve(arrowCurve(sourceRect, targetRect, wanted), along),
+      anchors[0],
+      anchors[1],
+      pointOnCurve(relationCurve(sourceRect, targetRect, wanted, sides), along),
       along,
     );
     setBendDrag({ bend: wanted + (wanted - reached), t: along });
@@ -224,6 +254,21 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
   };
   const handleAt = pointOnCurve(curve, handleT);
   const handleSize = onScreen(28, 44);
+  // A line too short for three handles keeps the two of its ends (zoom in to bend it).
+  const roomToBend = curveLength(curve) >= onScreen(BEND_HANDLE_ROOM);
+  const endHandleAway = onScreen(END_HANDLE_AWAY.mouse, END_HANDLE_AWAY.touch);
+  const ends = [
+    { end: 'from', box: sourceRect, stored: arrow.fromSide, name: data.fromName },
+    { end: 'to', box: targetRect, stored: arrow.toSide, name: data.toName },
+  ] as const;
+  const draggedEnd = sideDrag && ends.find(({ end }) => end === sideDrag.end)!;
+  const dropEnd = (dropped: boolean) => {
+    // Dropped away from the card, or on the side it already has: nothing changes.
+    if (dropped && sideDrag?.side && sideDrag.side !== draggedEnd!.stored) {
+      onSide(arrow.id, sideDrag.end, sideDrag.side);
+    }
+    setSideDrag(null);
+  };
   const heads = arrowHeads(arrow);
   // The line stops inside a filled arrowhead; the heads sit on the curve's own ends.
   const line = trimCurve(curve, headCover(heads.from), headCover(heads.to));
@@ -295,7 +340,7 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
             </span>
           </Tooltip>
         )}
-        {selected && editable && (
+        {selected && editable && roomToBend && (
           <UnstyledButton
             className="nodrag nopan"
             aria-label={t('maps.arrow.bendHandle')}
@@ -447,7 +492,25 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
             </UnstyledButton>
           ),
         )}
+        {selected &&
+          editable &&
+          ends.map(({ end, box, stored, name }) => (
+            <EndHandle
+              key={end}
+              at={pointOnCurve(curve, curveSpotFrom(curve, end, endHandleAway))}
+              fixed={stored !== null}
+              color={color}
+              name={t('maps.arrow.endHandle', { name })}
+              area={handleSize}
+              touch={touch}
+              zIndex={raised}
+              onDrag={(at) => setSideDrag({ end, side: nearestSide(box, at, onScreen(SIDE_REACH)) })}
+              onDragEnd={dropEnd}
+              onReset={() => onSide(arrow.id, end, null)}
+            />
+          ))}
       </EdgeLabelRenderer>
+      {draggedEnd && <SideTargets box={draggedEnd.box} lit={sideDrag.side} />}
     </>
   );
 }

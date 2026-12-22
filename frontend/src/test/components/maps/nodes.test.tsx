@@ -7,7 +7,7 @@ import { DocumentCardNode } from '../../../components/maps/DocumentCardNode';
 import { GroupNode } from '../../../components/maps/GroupNode';
 import { MapArrow } from '../../../components/maps/MapArrow';
 import { MapHandle } from '../../../components/maps/MapHandle';
-import { arrowCurve, pointOnCurve } from '../../../lib/maps';
+import { arrowCurve, colorValue, pointOnCurve } from '../../../lib/maps';
 import { TextCardNode } from '../../../components/maps/TextCardNode';
 import type { MapArrow as Arrow, MapCard, MapGroup } from '../../../types/map';
 import { flow } from '../../xyflowMock';
@@ -499,6 +499,8 @@ describe('MapArrow', () => {
     lineStyle: 'solid',
     head: 'filled',
     reverseHead: 'filled',
+    fromSide: null,
+    toSide: null,
     color: 'green',
     masterOnly: true,
   };
@@ -535,6 +537,9 @@ describe('MapArrow', () => {
         onLabelEdit: vi.fn(),
         onLabelEditChange: vi.fn(),
         onLabelEditEnd: vi.fn(),
+        fromName: 'Mira',
+        toName: 'Thorn',
+        onSide: vi.fn(),
         ...extra,
       },
     };
@@ -800,6 +805,231 @@ describe('MapArrow', () => {
     });
   });
 
+  describe('end handles and fixed sides (ticket #500)', () => {
+    // Boxes: Mira 100 x 50 at the origin, Thorn 100 x 50 at x 300.
+    const plain: Arrow = { ...arrow, direction: 'forward', label: null, reverseLabel: null, masterOnly: false, head: 'open' };
+    const fromHandle = () => screen.getByRole('button', { name: "Sposta l'estremità su Mira" });
+    const toHandle = () => screen.getByRole('button', { name: "Sposta l'estremità su Thorn" });
+    const path = () => screen.getByTestId('path-arrow-1').getAttribute('d')!;
+    const placeOf = (element: HTMLElement) => {
+      // jsdom leaves a zero second length out: `translate(350px)`.
+      const [, x, y = '0'] = element.style.transform.match(/translate\((-?[\d.]+)(?:px)?(?:, (-?[\d.]+)(?:px)?)?\)$/)!;
+      return { x: Number(x), y: Number(y) };
+    };
+    const drag = (handle: HTMLElement, to: { x: number; y: number }) => {
+      fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 0, clientY: 0 });
+      fireEvent.pointerMove(handle, { pointerId: 1, buttons: 1, clientX: to.x, clientY: to.y });
+    };
+
+    it('shows a square handle per end of the selected arrow, on the line 22 px from each end (AC1)', () => {
+      renderArrow(plain, true, vi.fn(), vi.fn(), { selected: true });
+      const curve = arrowCurve({ x: 0, y: 0, width: 100, height: 50 }, { x: 300, y: 0, width: 100, height: 50 }, 36);
+      for (const [handle, end] of [[fromHandle(), curve.from], [toHandle(), curve.to]] as const) {
+        const at = placeOf(handle);
+        expect(Math.abs(Math.hypot(at.x - end.x, at.y - end.y) - 22)).toBeLessThan(1);
+        // Automatic ends: hollow squares, 12 px in a 28 px area.
+        expect(handle).toHaveAttribute('data-fixed', 'false');
+        expect(handle.style.width).toBe('28px');
+        const square = handle.firstElementChild as HTMLElement;
+        expect([square.style.width, square.style.borderRadius, square.style.background]).toEqual([
+          '12px',
+          '2px',
+          'var(--bg-base)',
+        ]);
+      }
+      expect(screen.queryByTestId('side-target-top')).not.toBeInTheDocument();
+    });
+
+    it('has no end handle unless the arrow is selected on a board that can be edited (AC14)', () => {
+      renderArrow(plain, true);
+      expect(screen.queryByRole('button', { name: /^Sposta l'estremità/ })).not.toBeInTheDocument();
+    });
+
+    it('has none for a member who cannot edit, even on the selected arrow (AC14)', () => {
+      renderArrow(plain, false, vi.fn(), vi.fn(), { selected: true });
+      expect(screen.queryByRole('button', { name: /^Sposta l'estremità/ })).not.toBeInTheDocument();
+    });
+
+    it('draws an end fixed to a side from the middle of that side, its handle filled', () => {
+      renderArrow({ ...plain, fromSide: 'bottom', toSide: 'top' }, true, vi.fn(), vi.fn(), { selected: true });
+      expect(path()).toMatch(/^M 50,50 C /);
+      expect(path()).toMatch(/ 350,0$/);
+      expect(fromHandle()).toHaveAttribute('data-fixed', 'true');
+      expect((fromHandle().firstElementChild as HTMLElement).style.background).toBe(colorValue('green'));
+    });
+
+    it('shows the four sides while an end is dragged, follows the nearest and fixes the end on the drop (AC2)', () => {
+      const onSide = vi.fn();
+      renderArrow(plain, true, vi.fn(), vi.fn(), { selected: true, onSide });
+      expect(path()).toContain(' Q ');
+      // Over Thorn, near its top side.
+      drag(toHandle(), { x: 350, y: 5 });
+      expect(screen.getByTestId('side-target-top')).toHaveAttribute('data-lit', 'true');
+      for (const side of ['right', 'bottom', 'left']) {
+        expect(screen.getByTestId(`side-target-${side}`)).toHaveAttribute('data-lit', 'false');
+      }
+      // The targets are on Thorn's sides, the lit one bigger, with a line along its side.
+      expect(placeOf(screen.getByTestId('side-target-top'))).toEqual({ x: 350, y: 0 });
+      expect(placeOf(screen.getByTestId('side-target-left'))).toEqual({ x: 300, y: 25 });
+      expect(screen.getByTestId('side-target-top').style.width).toBe('14px');
+      expect(screen.getByTestId('side-target-left').style.width).toBe('10px');
+      expect([screen.getByTestId('side-lit').style.width, screen.getByTestId('side-lit').style.height]).toEqual([
+        '100px',
+        '3px',
+      ]);
+      // The relation is already drawn there, before the drop; the other end has not moved.
+      expect(path()).toMatch(/ C .* 350,0$/);
+      expect(onSide).not.toHaveBeenCalled();
+      // Moving on to the right side.
+      fireEvent.pointerMove(toHandle(), { pointerId: 1, buttons: 1, clientX: 420, clientY: 30 });
+      expect(screen.getByTestId('side-target-right')).toHaveAttribute('data-lit', 'true');
+      expect([screen.getByTestId('side-lit').style.width, screen.getByTestId('side-lit').style.height]).toEqual([
+        '3px',
+        '50px',
+      ]);
+      expect(path()).toMatch(/ 400,25$/);
+      fireEvent.pointerUp(toHandle(), { pointerId: 1 });
+      expect(onSide).toHaveBeenCalledTimes(1);
+      expect(onSide).toHaveBeenCalledWith('arrow-1', 'to', 'right');
+      expect(screen.queryByTestId('side-target-right')).not.toBeInTheDocument();
+      expect(edgeClick).not.toHaveBeenCalled();
+    });
+
+    it('changes nothing when the end is dropped away from its card (AC4)', () => {
+      const onSide = vi.fn();
+      renderArrow({ ...plain, fromSide: 'top' }, true, vi.fn(), vi.fn(), { selected: true, onSide });
+      const fixed = path();
+      // Over the other card, far from its own: no side lights up, the relation stays as it is.
+      drag(fromHandle(), { x: 350, y: 25 });
+      expect(screen.getByTestId('side-target-top')).toHaveAttribute('data-lit', 'false');
+      expect(screen.queryByTestId('side-lit')).not.toBeInTheDocument();
+      // The targets are those of its own card.
+      expect(placeOf(screen.getByTestId('side-target-right'))).toEqual({ x: 100, y: 25 });
+      expect(path()).toBe(fixed);
+      fireEvent.pointerUp(fromHandle(), { pointerId: 1 });
+      expect(onSide).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('side-target-top')).not.toBeInTheDocument();
+    });
+
+    it('saves nothing when dropped on the side the end already has, pressed without moving, or cancelled', () => {
+      const onSide = vi.fn();
+      renderArrow({ ...plain, toSide: 'top' }, true, vi.fn(), vi.fn(), { selected: true, onSide });
+      drag(toHandle(), { x: 350, y: -10 });
+      expect(screen.getByTestId('side-target-top')).toHaveAttribute('data-lit', 'true');
+      fireEvent.pointerUp(toHandle(), { pointerId: 1 });
+      // A press that never moves, a move of a pixel, a move without a press, another button.
+      fireEvent.pointerDown(toHandle(), { button: 0, pointerId: 1, clientX: 0, clientY: 0 });
+      fireEvent.pointerMove(toHandle(), { pointerId: 1, buttons: 1, clientX: 2, clientY: 1 });
+      expect(screen.queryByTestId('side-target-top')).not.toBeInTheDocument();
+      fireEvent.pointerUp(toHandle(), { pointerId: 1 });
+      fireEvent.pointerMove(toHandle(), { pointerId: 1, buttons: 0, clientX: 350, clientY: 40 });
+      fireEvent.pointerDown(toHandle(), { button: 2, pointerId: 1, clientX: 0, clientY: 0 });
+      fireEvent.pointerMove(toHandle(), { pointerId: 1, buttons: 2, clientX: 350, clientY: 40 });
+      fireEvent.pointerUp(toHandle(), { pointerId: 1 });
+      // A drag the browser cancels.
+      drag(toHandle(), { x: 350, y: 60 });
+      expect(screen.getByTestId('side-target-bottom')).toHaveAttribute('data-lit', 'true');
+      fireEvent.pointerCancel(toHandle(), { pointerId: 1 });
+      expect(screen.queryByTestId('side-target-bottom')).not.toBeInTheDocument();
+      fireEvent.pointerUp(toHandle(), { pointerId: 1 });
+      expect(onSide).not.toHaveBeenCalled();
+    });
+
+    it('gives a fixed end back to the board on a double click, and does nothing on an automatic one', () => {
+      const onSide = vi.fn();
+      const onEdit = vi.fn();
+      renderArrow({ ...plain, toSide: 'top' }, true, onEdit, vi.fn(), { selected: true, onSide });
+      fireEvent.doubleClick(fromHandle());
+      expect(onSide).not.toHaveBeenCalled();
+      fireEvent.click(toHandle());
+      fireEvent.doubleClick(toHandle());
+      expect(onSide).toHaveBeenCalledWith('arrow-1', 'to', null);
+      expect(onEdit).not.toHaveBeenCalled();
+      expect(edgeClick).not.toHaveBeenCalled();
+    });
+
+    it('leaves the bend handle out of a line too short for three handles', () => {
+      // Mira moved next to Thorn: 50 px of line between them.
+      flow.internal.a = { internals: { positionAbsolute: { x: 150, y: 0 } }, measured: { width: 100, height: 50 } };
+      try {
+        renderArrow(plain, true, vi.fn(), vi.fn(), { selected: true });
+        expect(screen.queryByRole('button', { name: 'Piega la relazione' })).not.toBeInTheDocument();
+        // The two end handles are still there, and never past the middle of the line.
+        expect(placeOf(fromHandle()).x).toBeLessThan(placeOf(toHandle()).x);
+      } finally {
+        delete flow.internal.a;
+      }
+    });
+
+    it('keeps the bend handle off a line under 96 px on screen, whatever the zoom', () => {
+      // About 205 board units of line: 103 px on screen at half the zoom, 82 px at 0.4.
+      flow.zoom = 0.4;
+      try {
+        renderArrow(plain, true, vi.fn(), vi.fn(), { selected: true });
+        expect(screen.queryByRole('button', { name: 'Piega la relazione' })).not.toBeInTheDocument();
+        // The end handles stay, their areas 28 px on screen.
+        expect(fromHandle().style.width).toBe('70px');
+        expect(toHandle()).toBeInTheDocument();
+      } finally {
+        flow.zoom = 1;
+      }
+    });
+
+    it('has bigger end handles on a touch screen, farther from the ends', () => {
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        ...original(query),
+        matches: query === '(pointer: coarse)',
+      })) as typeof original;
+      try {
+        renderArrow(plain, true, vi.fn(), vi.fn(), { selected: true });
+        expect(toHandle().style.width).toBe('44px');
+        expect((toHandle().firstElementChild as HTMLElement).style.width).toBe('16px');
+        const curve = arrowCurve({ x: 0, y: 0, width: 100, height: 50 }, { x: 300, y: 0, width: 100, height: 50 }, 36);
+        const at = placeOf(toHandle());
+        expect(Math.abs(Math.hypot(at.x - curve.to.x, at.y - curve.to.y) - 30)).toBeLessThan(1);
+      } finally {
+        window.matchMedia = original;
+      }
+    });
+
+    it('draws the end handles after the labels, so they win over a label dragged onto them', () => {
+      renderArrow({ ...plain, label: 'alleata' }, true, vi.fn(), vi.fn(), { selected: true });
+      const label = labelButton('alleata');
+      for (const handle of [fromHandle(), toHandle()]) {
+        expect(label.compareDocumentPosition(handle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        // The same layer as the labels: nothing new sits above anything else.
+        expect(handle.style.zIndex).toBe(label.style.zIndex);
+      }
+    });
+
+    it('bends a relation with fixed ends through the pointer, and resets its bend (AC5)', () => {
+      const onBend = vi.fn();
+      const fixed: Arrow = { ...plain, fromSide: 'right', toSide: 'left' };
+      renderArrow(fixed, true, vi.fn(), vi.fn(), { selected: true, onBend });
+      const handle = screen.getByRole('button', { name: 'Piega la relazione' });
+      const start = placeOf(handle);
+      expect(start).toEqual({ x: 200, y: 25 });
+      fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: start.x, clientY: start.y });
+      fireEvent.pointerMove(handle, { pointerId: 1, buttons: 1, clientX: start.x, clientY: start.y + 50 });
+      expect(Math.abs(placeOf(handle).y - (start.y + 50))).toBeLessThanOrEqual(1);
+      // The ends stay on the middles of their sides.
+      expect(path()).toMatch(/^M 100,25 C .* 300,25$/);
+      fireEvent.pointerUp(handle, { pointerId: 1 });
+      expect(onBend).toHaveBeenCalledWith('arrow-1', 50);
+      fireEvent.doubleClick(handle);
+      expect(onBend).toHaveBeenLastCalledWith('arrow-1', null);
+    });
+
+    it('takes the second slot of the fan 40 px to the side with fixed ends (AC5)', () => {
+      renderArrow({ ...plain, fromSide: 'right', toSide: 'left' }, true, vi.fn(), vi.fn(), {
+        selected: true,
+        fan: { slot: 1, side: 1 },
+      });
+      expect(placeOf(screen.getByRole('button', { name: 'Piega la relazione' }))).toEqual({ x: 200, y: 65 });
+    });
+  });
+
   describe('line styles, arrowheads and the Master-only mark (ticket #499)', () => {
     const plain: Arrow = { ...arrow, direction: 'forward', label: null, reverseLabel: null, masterOnly: false };
     const heads = () =>
@@ -809,7 +1039,8 @@ describe('MapArrow', () => {
       ]);
     const mark = () => screen.queryByRole('img', { name: 'Visibile solo ai Master' });
     const place = (element: HTMLElement) => {
-      const [, x, y] = element.style.transform.match(/translate\((-?\d+(?:\.\d+)?)px, (-?\d+(?:\.\d+)?)px\)$/)!;
+      // jsdom writes a zero length without its unit.
+      const [, x, y] = element.style.transform.match(/translate\((-?\d+(?:\.\d+)?)(?:px)?, (-?\d+(?:\.\d+)?)(?:px)?\)$/)!;
       return { x: Number(x), y: Number(y) };
     };
 

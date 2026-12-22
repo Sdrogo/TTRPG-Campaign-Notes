@@ -1558,6 +1558,7 @@
       "delete": "Удалить связь",
       "resetBend": "Сбросить дугу",
       "bendHandle": "Изогнуть стрелку",
+      "endHandle": "Переместить конец на {{name}}",
       "lineStyle": "Линия",
       "lineStyles": {
         "solid": "Сплошная",

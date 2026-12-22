@@ -1490,6 +1490,7 @@
       "delete": "Beziehung löschen",
       "resetBend": "Bogen zurücksetzen",
       "bendHandle": "Pfeil biegen",
+      "endHandle": "Ende an {{name}} verschieben",
       "lineStyle": "Linie",
       "lineStyles": {
         "solid": "Durchgezogen",

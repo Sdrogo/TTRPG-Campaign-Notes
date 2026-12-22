@@ -1456,6 +1456,7 @@
       "delete": "関係を削除",
       "resetBend": "弧をリセット",
       "bendHandle": "矢印を曲げる",
+      "endHandle": "{{name}}側の端を移動",
       "lineStyle": "線の種類",
       "lineStyles": {
         "solid": "実線",

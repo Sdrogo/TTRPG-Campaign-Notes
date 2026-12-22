@@ -1490,6 +1490,7 @@
       "delete": "Eliminar la relación",
       "resetBend": "Restablecer arco",
       "bendHandle": "Curvar la flecha",
+      "endHandle": "Mover el extremo en {{name}}",
       "lineStyle": "Trazo",
       "lineStyles": {
         "solid": "Continuo",

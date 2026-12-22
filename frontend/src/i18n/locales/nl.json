@@ -1490,6 +1490,7 @@
       "delete": "De relatie verwijderen",
       "resetBend": "Boog herstellen",
       "bendHandle": "De pijl buigen",
+      "endHandle": "Het uiteinde op {{name}} verplaatsen",
       "lineStyle": "Lijn",
       "lineStyles": {
         "solid": "Doorgetrokken",

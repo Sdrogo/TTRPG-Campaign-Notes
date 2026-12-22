@@ -103,6 +103,8 @@ const initial: Board = {
       lineStyle: 'solid',
       head: 'filled',
       reverseHead: 'filled',
+      fromSide: null,
+      toSide: null,
       color: 'green',
       masterOnly: false,
     },
@@ -121,6 +123,8 @@ const initial: Board = {
       lineStyle: 'solid',
       head: 'filled',
       reverseHead: 'filled',
+      fromSide: null,
+      toSide: null,
       color: 'default',
       masterOnly: false,
     },
@@ -139,6 +143,8 @@ const initial: Board = {
       lineStyle: 'solid',
       head: 'filled',
       reverseHead: 'filled',
+      fromSide: null,
+      toSide: null,
       color: 'default',
       masterOnly: false,
     },
@@ -452,6 +458,11 @@ describe('MapBoard', () => {
     });
 
     it('shows the bend handle with the selection, saves a bend and resets it from the card (AC6)', async () => {
+      // The two cards apart: a line with no length has no room for a bend handle (ticket #500).
+      flow.internal.thorn = {
+        internals: { positionAbsolute: { x: 300, y: 0 } },
+        measured: { width: 100, height: 50 },
+      };
       const { last, user } = renderBoard();
       expect(screen.queryByRole('button', { name: 'Piega la relazione' })).not.toBeInTheDocument();
       call('onEdgeClick', null, { id: 'both' });
@@ -465,6 +476,36 @@ describe('MapBoard', () => {
       await user.click(screen.getByRole('button', { name: 'Reimposta arco' }));
       expect(arrowOf(last(), 'both').bend).toBeNull();
       expect(screen.getByRole('button', { name: 'Reimposta arco' })).toBeDisabled();
+    });
+
+    it('shows a handle per end with the selection, and fixes an end to a side or frees it (ticket #500)', () => {
+      const { last } = renderBoard();
+      const handles = () => screen.queryAllByRole('button', { name: /^Sposta l'estremità su / });
+      expect(handles()).toHaveLength(0);
+      call('onEdgeClick', null, { id: 'both' });
+      // AC1: one per end, named after the card it touches.
+      expect(handles().map((handle) => handle.getAttribute('aria-label'))).toEqual([
+        "Sposta l'estremità su Mira",
+        "Sposta l'estremità su Thorn",
+      ]);
+      const data = () =>
+        edgeData('both') as unknown as { onSide: (id: string, end: 'from' | 'to', side: string | null) => void };
+      // AC2, AC4: only that end of that relation changes.
+      act(() => data().onSide('both', 'to', 'top'));
+      expect(arrowOf(last(), 'both')).toMatchObject({ fromSide: null, toSide: 'top' });
+      act(() => data().onSide('both', 'from', 'left'));
+      expect(arrowOf(last(), 'both')).toMatchObject({ fromSide: 'left', toSide: 'top' });
+      act(() => data().onSide('both', 'to', null));
+      expect(arrowOf(last(), 'both')).toMatchObject({ fromSide: 'left', toSide: null });
+      expect(last().arrows).toHaveLength(initial.arrows.length);
+      expect(arrowOf(last(), 'both')).toMatchObject({ from: initial.arrows[0].from, to: initial.arrows[0].to });
+    });
+
+    it('gives no end handle to a member who cannot edit the map (ticket #500 AC14)', () => {
+      renderBoard({ editable: false });
+      call('onEdgeClick', null, { id: 'both' });
+      expect(screen.queryByRole('button', { name: /^Sposta l'estremità su / })).not.toBeInTheDocument();
+      expect(screen.getByText('alleata')).toBeInTheDocument();
     });
 
     it('types a label on the map: Enter saves, Escape leaves it, an empty one is removed (AC4)', async () => {

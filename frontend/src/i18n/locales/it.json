@@ -1490,6 +1490,7 @@
       "delete": "Elimina la relazione",
       "resetBend": "Reimposta arco",
       "bendHandle": "Piega la relazione",
+      "endHandle": "Sposta l'estremità su {{name}}",
       "lineStyle": "Tratto",
       "lineStyles": {
         "solid": "Continuo",
