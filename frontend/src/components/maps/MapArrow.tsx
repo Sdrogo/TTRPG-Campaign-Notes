@@ -4,11 +4,9 @@ import {
   EdgeLabelRenderer,
   useInternalNode,
   useReactFlow,
-  useViewportStore,
   type EdgeProps,
 } from '@xyflow/react';
 import { Kbd, Text, TextInput, Tooltip, UnstyledButton } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
 import { EyeSlashIcon } from '@phosphor-icons/react';
 import { Trans, useTranslation } from 'react-i18next';
 import {
@@ -36,6 +34,7 @@ import {
   type Point,
   type Rect,
 } from '../../lib/maps';
+import { useOnScreenSize } from '../../hooks/useOnScreenSize';
 import type { MapEdge } from '../../types/mapNodes';
 import { ArrowHeadShape } from './ArrowLook';
 
@@ -81,11 +80,10 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
   // The bend handle being dragged: the bend it would drop at, in the arrow's
   // own way, and where along the curve the handle was picked up.
   const [bendDrag, setBendDrag] = useState<{ bend: number; t: number } | null>(null);
-  const touch = useMediaQuery('(pointer: coarse)');
   // What is only there to be pressed (the handle's area, the line's click
   // area) keeps its size on screen whatever the zoom, as the geographic
-  // board's handles do: 44 px to touch stay 44 px on a board zoomed out.
-  const zoom = useViewportStore((state) => state.transform[2]);
+  // board's handles do.
+  const { touch, onScreen } = useOnScreenSize();
   const sourceNode = useInternalNode(source);
   const targetNode = useInternalNode(target);
   const sourceRect = rectOf(sourceNode);
@@ -225,7 +223,7 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
     setBendDrag(null);
   };
   const handleAt = pointOnCurve(curve, handleT);
-  const handleSize = (touch ? 44 : 28) / zoom;
+  const handleSize = onScreen(28, 44);
   const heads = arrowHeads(arrow);
   // The line stops inside a filled arrowhead; the heads sit on the curve's own ends.
   const line = trimCurve(curve, headCover(heads.from), headCover(heads.to));
@@ -250,7 +248,7 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
         <BaseEdge
           id={id}
           path={curvePath(line)}
-          interactionWidth={(touch ? 32 : 16) / zoom}
+          interactionWidth={onScreen(16, 32)}
           style={{
             stroke: color,
             strokeWidth: ARROW_STROKE,

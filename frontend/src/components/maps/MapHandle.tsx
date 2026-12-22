@@ -1,4 +1,5 @@
 import { Handle, Position, useConnection } from '@xyflow/react';
+import { HANDLE_DOT_SIZE } from '../../lib/maps';
 
 /**
  * A card's or group's handles. Arrows are drawn by dragging from the small
@@ -17,8 +18,8 @@ export function MapHandle({ visible }: { visible: boolean }) {
         style={{
           // Above the card's image and text, which are laid over it.
           zIndex: 1,
-          width: 12,
-          height: 12,
+          width: HANDLE_DOT_SIZE,
+          height: HANDLE_DOT_SIZE,
           background: 'var(--accent-primary)',
           border: '2px solid var(--bg-base)',
           visibility: visible ? undefined : 'hidden',

@@ -240,6 +240,37 @@ describe('TextCardNode', () => {
 });
 
 describe('GroupNode', () => {
+  const controls = (which = '') => [...document.querySelectorAll<HTMLElement>(`[data-resize${which}]`)];
+  const renderGroup = (selected = true, editable = true) =>
+    renderWithProviders(
+      <GroupNode
+        {...nodeProps<ComponentProps<typeof GroupNode>>('group-1', { group, editable, onEdit: vi.fn(), onResized: vi.fn() }, selected)}
+      />,
+    );
+  const onTouch = (run: () => void) => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      ...original(query),
+      matches: query === '(pointer: coarse)',
+    })) as typeof original;
+    try {
+      run();
+    } finally {
+      window.matchMedia = original;
+    }
+  };
+  /** The grab area of a side line, across it, and the thickness of the line drawn in it. */
+  const lineSizes = (position: string) => {
+    const [control] = controls(`="line-${position}"`);
+    const upright = position === 'left' || position === 'right';
+    const drawn = control.firstElementChild as HTMLElement;
+    return upright ? [control.style.width, drawn.style.width] : [control.style.height, drawn.style.height];
+  };
+  const cornerGrab = (position: string) => {
+    const area = controls(`="handle-${position}"`)[0].firstElementChild as HTMLElement;
+    return [area.style.width, area.style.height];
+  };
+
   it('shows its title and, while editing, its resize and edit controls', async () => {
     const onEdit = vi.fn();
     const onResized = vi.fn();
@@ -247,7 +278,8 @@ describe('GroupNode', () => {
       <GroupNode {...nodeProps<ComponentProps<typeof GroupNode>>('group-1', { group, editable: true, onEdit, onResized }, true)} />,
     );
     expect(screen.getByText('Avversari e nemici')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'resize' }));
+    for (const control of controls()) fireEvent.click(control);
+    expect(onResized).toHaveBeenCalledTimes(9);
     expect(onResized).toHaveBeenCalledWith('group-1', {
       x: 5,
       y: 6,
@@ -279,11 +311,139 @@ describe('GroupNode', () => {
     const pencil = screen.getByRole('button', { name: 'Modifica il gruppo' });
     expect(frame).toContainElement(pencil);
     expect(pencil.style.pointerEvents).toBe('all');
-    expect(frame).toContainElement(screen.getByRole('button', { name: 'resize' }));
-    const resize = screen.getByRole('button', { name: 'resize' });
-    expect(resize).toHaveAttribute('data-resizes', 'group-1');
-    expect(resize.style.pointerEvents).toBe('all');
-    expect(resize).toHaveAttribute('data-line-pointer-events', 'all');
+    expect(controls()).toHaveLength(9);
+    for (const control of controls()) {
+      expect(frame).toContainElement(control);
+      expect(control).toHaveAttribute('data-resizes', 'group-1');
+    }
+  });
+
+  // Ticket #503 AC7, after QA: centred on the border, the grab areas reached
+  // 22 px inside the frame on touch, over the group's cards and its title,
+  // and at the smallest size over the group's own pencil. That a card near
+  // the border really gets its press is seen in the browser.
+  it('takes no press inside the frame: each grab area lies outside the border', () => {
+    renderGroup();
+    const pushedOut = (position: string) => controls(`="line-${position}"`).map((control) => control.style.transform);
+    // React Flow puts a line's box at the border and centres it there: these put it wholly outside.
+    expect(pushedOut('top')).toEqual(['translateY(-100%)']);
+    expect(pushedOut('left')).toEqual(['translateX(-100%)']);
+    expect(pushedOut('bottom')).toEqual(['none']);
+    expect(pushedOut('right')).toEqual(['none', 'none']);
+    for (const control of controls('^="line-"')) {
+      expect(control.style.pointerEvents).toBe('all');
+      // The line itself is drawn on the border, half of it inside: it takes no press.
+      expect((control.firstElementChild as HTMLElement).style.pointerEvents).toBe('none');
+    }
+    const drawn = (position: string) => {
+      const { top, right, bottom, left } = (controls(`="line-${position}"`)[0].firstElementChild as HTMLElement).style;
+      return { top, right, bottom, left };
+    };
+    expect(drawn('top')).toEqual({ top: '', right: '0px', bottom: '0px', left: '0px' });
+    expect(drawn('bottom')).toEqual({ top: '0px', right: '0px', bottom: '', left: '0px' });
+    expect(drawn('left')).toEqual({ top: '0px', right: '0px', bottom: '0px', left: '' });
+    expect(drawn('right')).toEqual({ top: '0px', right: '', bottom: '0px', left: '0px' });
+    // A corner handle is centred on the corner: only its area outside the frame, away from the box, takes the press.
+    const corner = (position: string) => {
+      const [handle] = controls(`="handle-${position}"`);
+      const { top, right, bottom, left, pointerEvents } = (handle.firstElementChild as HTMLElement).style;
+      return { handle: handle.style.pointerEvents, area: pointerEvents, top, right, bottom, left };
+    };
+    const outside = { handle: 'none', area: 'all', top: '', right: '', bottom: '', left: '' };
+    expect(corner('top-left')).toEqual({ ...outside, right: '50%', bottom: '50%' });
+    expect(corner('top-right')).toEqual({ ...outside, left: '50%', bottom: '50%' });
+    expect(corner('bottom-left')).toEqual({ ...outside, right: '50%', top: '50%' });
+    expect(corner('bottom-right')).toEqual({ ...outside, left: '50%', top: '50%' });
+  });
+
+  it('shows its resize controls only while selected: four corners and four sides', () => {
+    renderGroup(false);
+    expect(controls()).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Modifica il gruppo' })).toBeInTheDocument();
+  });
+
+  // Ticket #503 AC1-AC3. The dot is in the group's box, under the controls'
+  // frame: the right side line would cover its middle and take the drag meant
+  // to draw a relation. That the dot really gets the press is seen in the
+  // browser; this proves no resize control lies across it.
+  it("leaves the connection dot free: the right side line stops above it and starts again below", () => {
+    renderGroup();
+    expect(controls().map((control) => control.dataset.resize)).toEqual([
+      'line-top',
+      'line-bottom',
+      'line-left',
+      'line-right',
+      'line-right',
+      'handle-top-left',
+      'handle-top-right',
+      'handle-bottom-left',
+      'handle-bottom-right',
+    ]);
+    const [above, below] = controls('="line-right"');
+    // The dot is 12 px high at the middle of the side: 6 px each way, and 2 px on screen more.
+    expect([above.style.top, above.style.height]).toEqual(['0px', 'calc(50% - 8px)']);
+    expect([below.style.top, below.style.height]).toEqual(['calc(50% + 8px)', 'calc(50% - 8px)']);
+    for (const side of ['top', 'bottom', 'left']) {
+      expect(controls(`="line-${side}"`)[0].style.top).toBe('');
+    }
+  });
+
+  // The browser takes a press on a box up to a pixel outside it: at the
+  // minimum zoom a margin of one board unit let the line take the dot's edge.
+  it('keeps the right side line 2 px on screen away from the dot, whatever the zoom', () => {
+    flow.zoom = 0.2;
+    const { unmount } = renderGroup();
+    // 2 px on screen are 10 board units at a fifth of the size.
+    expect(controls('="line-right"').map((control) => control.style.height)).toEqual(['calc(50% - 16px)', 'calc(50% - 16px)']);
+    expect(controls('="line-right"')[1].style.top).toBe('calc(50% + 16px)');
+    unmount();
+    flow.zoom = 4;
+    renderGroup();
+    // Never less than a board unit.
+    expect(controls('="line-right"')[1].style.top).toBe('calc(50% + 7px)');
+  });
+
+  // Ticket #503 AC4: drawn in board units, the lines were thinner than a pixel below zoom 1.
+  it('keeps each side line visible and 10 px wide to grab on screen, whatever the zoom', () => {
+    renderGroup();
+    for (const side of ['top', 'right', 'bottom', 'left']) expect(lineSizes(side)).toEqual(['10px', '1px']);
+    expect(cornerGrab('top-left')).toEqual(['12px', '12px']);
+  });
+
+  it('widens the grab areas and thickens the lines in board units at the minimum zoom', () => {
+    flow.zoom = 0.2;
+    renderGroup();
+    // 10 px and 1 px on screen are 50 and 5 board units at a fifth of the size.
+    for (const side of ['top', 'right', 'bottom', 'left']) expect(lineSizes(side)).toEqual(['50px', '5px']);
+    expect(controls('="line-right"').map((control) => control.style.width)).toEqual(['50px', '50px']);
+    // React Flow already keeps a corner handle at its size on screen below zoom 1, and its grab area with it.
+    expect(cornerGrab('bottom-right')).toEqual(['12px', '12px']);
+  });
+
+  it('narrows the grab areas in board units when zoomed in, the line staying as drawn', () => {
+    flow.zoom = 2;
+    renderGroup();
+    for (const side of ['top', 'right', 'bottom', 'left']) expect(lineSizes(side)).toEqual(['5px', '1px']);
+    expect(cornerGrab('top-right')).toEqual(['6px', '6px']);
+  });
+
+  // Ticket #503 AC5.
+  it('gives each side line and corner handle 44 px to touch on a touch screen, whatever the zoom', () => {
+    onTouch(() => {
+      flow.zoom = 0.5;
+      renderGroup();
+      for (const side of ['top', 'right', 'bottom', 'left']) expect(lineSizes(side)).toEqual(['88px', '2px']);
+      for (const corner of ['top-left', 'top-right', 'bottom-left', 'bottom-right']) {
+        expect(cornerGrab(corner)).toEqual(['44px', '44px']);
+      }
+    });
+    document.body.innerHTML = '';
+    onTouch(() => {
+      flow.zoom = 2;
+      renderGroup();
+      expect(lineSizes('left')).toEqual(['22px', '1px']);
+      expect(cornerGrab('top-left')).toEqual(['22px', '22px']);
+    });
   });
 
   it('has no controls until React Flow knows where it is', () => {

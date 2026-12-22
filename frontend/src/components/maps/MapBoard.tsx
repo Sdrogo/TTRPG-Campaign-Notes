@@ -38,6 +38,7 @@ import {
   removeArrow,
   removeCards,
   removeGroup,
+  resizeGroup,
   setArrowBend,
   updateArrow,
   updateCard,
@@ -176,6 +177,13 @@ function BoardCanvas({
   const shaping = editable && free;
   const boxSelect = shaping && !touch;
 
+  const sizeOf = (id: string) => {
+    const measured = flow.getNode(id)?.measured;
+    return measured?.width && measured.height
+      ? { width: measured.width, height: measured.height }
+      : DEFAULT_CARD_SIZE;
+  };
+
   const toNodes = (current: MapNode[]): MapNode[] => {
     const previous = new Map(current.map((node) => [node.id, node]));
     // What React Flow measured and which nodes are selected survive a rebuild.
@@ -200,7 +208,7 @@ function BoardCanvas({
             group,
             editable,
             onEdit: onEdit('group'),
-            onResized: (id, frame) => onChange(updateGroup(board, id, frame)),
+            onResized: (id, frame) => onChange(resizeGroup(board, id, frame, sizeOf)),
           },
           ...kept(group.id),
         }),
@@ -294,13 +302,6 @@ function BoardCanvas({
       x: rect.left + rect.width / 2,
       y: rect.top + rect.height / 2,
     });
-  };
-
-  const sizeOf = (id: string) => {
-    const measured = flow.getNode(id)?.measured;
-    return measured?.width && measured.height
-      ? { width: measured.width, height: measured.height }
-      : DEFAULT_CARD_SIZE;
   };
 
   const handleDragStop = (dragged: MapNode[]) => {

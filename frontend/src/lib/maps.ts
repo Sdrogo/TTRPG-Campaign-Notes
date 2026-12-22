@@ -435,6 +435,8 @@ export const DEFAULT_CARD_SIZE = { width: CARD_WIDTH, height: 90 };
 export const GROUP_PADDING = 24;
 /** The smallest frame a group can be resized to; the backend's floor too. */
 export const MIN_GROUP_SIZE = 40;
+/** The dot at a card's or group's right edge a relation is drawn from, across, in board pixels. */
+export const HANDLE_DOT_SIZE = 12;
 /** Room above the cards for a group's title. */
 const GROUP_TITLE_SPACE = 32;
 
@@ -605,7 +607,7 @@ export function groupCards(
   ];
 }
 
-function inside(point: Point, group: MapGroup): boolean {
+function inside(point: Point, group: Rect): boolean {
   return (
     point.x >= group.x &&
     point.x <= group.x + group.width &&
@@ -631,6 +633,27 @@ export function dropCard(board: Board, cardId: string, position: Point, size: Si
       ? { groupId: group.id, x: position.x - group.x, y: position.y - group.y }
       : { groupId: null, x: position.x, y: position.y },
   );
+}
+
+/**
+ * A group resized to `frame` (ticket #503): only its frame changes. A card's
+ * place is kept from its group's corner, so the cards of the group are placed
+ * again from the new corner and stay where they are on the map. A card whose
+ * center the frame no longer holds is treated as one dragged out of the group
+ * (`dropCard`): it leaves it, for the group it now stands in if there is one.
+ */
+export function resizeGroup(board: Board, groupId: string, frame: Rect, sizeOf: (cardId: string) => Size): Board {
+  let next = updateGroup(board, groupId, frame);
+  for (const card of board.cards) {
+    if (card.groupId !== groupId) continue;
+    const position = absolutePosition(board, card);
+    const size = sizeOf(card.id);
+    const center = { x: position.x + size.width / 2, y: position.y + size.height / 2 };
+    next = inside(center, frame)
+      ? updateCard(next, card.id, { x: position.x - frame.x, y: position.y - frame.y })
+      : dropCard(next, card.id, position, size);
+  }
+  return next;
 }
 
 /** Adds an arrow between two ends, one way and unlabelled; returns its id. */
