@@ -9,12 +9,13 @@ import {
   SelectionMode,
   useReactFlow,
   type Connection,
+  type OnNodeDrag,
   type OnNodesChange,
   type OnBeforeDelete,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Box, Button, Group, Text } from '@mantine/core';
-import { BoundingBoxIcon, FileTextIcon, PlusIcon } from '@phosphor-icons/react';
+import { ArrowUUpLeftIcon, ArrowUUpRightIcon, BoundingBoxIcon, FileTextIcon, PlusIcon } from '@phosphor-icons/react';
 import { useFillHeight } from '../../hooks/useFillHeight';
 import { useTranslation } from 'react-i18next';
 import {
@@ -49,11 +50,17 @@ import type { RelationPlace } from '../../lib/relationCard';
 import { relationControls } from '../../lib/relationLayout';
 import { useOnScreenSize } from '../../hooks/useOnScreenSize';
 import { recordPress } from '../../hooks/usePressableSoon';
+import type { BoardHistoryControls } from '../../hooks/useBoardHistory';
+import { SNAP_DISTANCE, alignCards, boundingBox, distributeCards, snapToCards, type Guide } from '../../lib/alignment';
+import { keepsUndoKeys, undoKey } from '../../lib/undoKeys';
 import type { Document } from '../../types/document';
 import type { Board, MapArrow as Arrow, MapColor } from '../../types/map';
 import type { MapEdge, MapNode } from '../../types/mapNodes';
 import type { Tag } from '../../types/tag';
+import { LabeledActionIcon } from '../LabeledActionIcon';
 import { AddDocumentsPanel } from './AddDocumentsPanel';
+import { AlignMenu } from './AlignMenu';
+import { AlignmentGuides } from './AlignmentGuides';
 import { CardColorDialog } from './CardColorDialog';
 import { CardDialog } from './CardDialog';
 import { DocumentCardNode } from './DocumentCardNode';
@@ -81,7 +88,10 @@ export interface MapBoardProps {
   /** The Room's Documents the viewer sees, for the picker. */
   documents: Document[];
   tags: Tag[];
-  onChange: (board: Board) => void;
+  /** `typing`: the same object for the letters typed in one go, undone together (ticket #501). */
+  onChange: (board: Board, typing?: object) => void;
+  /** A free map's undo and redo (ticket #501); without it the board has neither buttons nor keys. */
+  history?: BoardHistoryControls;
   /**
    * `mention`: a Document's mention map (spec 36 Decision 9), whose Documents
    * and relations come from the mentions: editing only moves and recolors
@@ -116,6 +126,10 @@ type Editing =
  * click on the empty board deselects it. A mention map's relations and a
  * board that can't be edited select nothing. The selected arrow also shows
  * a handle per end (ticket #500), which fixes that end to a side of its card.
+ *
+ * A free map being edited also has undo and redo (ticket #501), by button and
+ * by key; guides a dragged card or group snaps to, except with Alt held; and
+ * a menu that aligns and distributes the selected cards.
  */
 export function MapBoard(props: MapBoardProps) {
   return (
@@ -133,6 +147,7 @@ function BoardCanvas({
   documents,
   tags,
   onChange,
+  history,
   mode = 'free',
   onSelectDocument,
   height: heightProp,
@@ -185,6 +200,36 @@ function BoardCanvas({
     return measured?.width && measured.height
       ? { width: measured.width, height: measured.height }
       : DEFAULT_CARD_SIZE;
+  };
+
+  // The guides of the drag going on (ticket #501), and how far they moved what is dragged.
+  const [guides, setGuides] = useState<Guide[]>([]);
+  const snapped = useRef<Point>({ x: 0, y: 0 });
+  const dragging = useRef(false);
+
+  const timeTravel = (go: (() => void) | null) => {
+    if (!go) return;
+    // A relation this brings back doesn't open its card, nor take the cursor.
+    setDrawnArrowId(null);
+    setSelectedArrowId((id) => (board.arrows.some((arrow) => arrow.id === id) ? id : null));
+    go();
+  };
+  useEffect(() => {
+    if (!shaping || !history) return;
+    const press = (event: KeyboardEvent) => {
+      const key = undoKey(event);
+      if (!key || event.defaultPrevented || keepsUndoKeys(event.target)) return;
+      // Also with nothing to undo: the browser would undo in a field left earlier.
+      event.preventDefault();
+      if (!dragging.current) timeTravel(history[key]);
+    };
+    window.addEventListener('keydown', press);
+    return () => window.removeEventListener('keydown', press);
+  });
+
+  const sizeOfGroup = (id: string) => {
+    const { width, height } = board.groups.find((group) => group.id === id)!;
+    return { width, height };
   };
 
   const toNodes = (current: MapNode[]): MapNode[] => {
@@ -316,7 +361,68 @@ function BoardCanvas({
     });
   };
 
-  const handleDragStop = (dragged: MapNode[]) => {
+  const handleDragStart = () => {
+    snapped.current = { x: 0, y: 0 };
+    dragging.current = true;
+  };
+
+  // The dragged nodes that move by themselves: a card dragged with its group follows it.
+  const movers = (dragged: MapNode[]) => {
+    const ids = new Set(dragged.map((node) => node.id));
+    return new Set(dragged.filter((node) => !ids.has(node.parentId ?? '')).map((node) => node.id));
+  };
+
+  // While dragging (ticket #501): what is dragged, taken as one box, snaps to
+  // the edges and centers of the other cards in view, and the guides show.
+  const handleDrag: OnNodeDrag<MapNode> = (event, _, dragged) => {
+    if (!shaping) return;
+    const moving = movers(dragged);
+    const still = board.cards.filter((card) => !moving.has(card.id) && !(card.groupId && moving.has(card.groupId)));
+    const box = boundingBox(
+      dragged
+        .filter((node) => moving.has(node.id))
+        .map((node) => {
+          if (node.type === 'mapGroup') return { ...node.position, ...sizeOfGroup(node.id) };
+          const card = board.cards.find((candidate) => candidate.id === node.id);
+          return { ...absolutePosition(board, { ...card!, ...node.position }), ...sizeOf(node.id) };
+        }),
+    );
+    const frame = wrapper.current!.getBoundingClientRect();
+    const corner = flow.screenToFlowPosition({ x: frame.left, y: frame.top });
+    const opposite = flow.screenToFlowPosition({ x: frame.right, y: frame.bottom });
+    const inView = still
+      .map((card) => ({ ...absolutePosition(board, card), ...sizeOf(card.id) }))
+      .filter(
+        (other) =>
+          other.x < opposite.x &&
+          other.x + other.width > corner.x &&
+          other.y < opposite.y &&
+          other.y + other.height > corner.y,
+      );
+    const { shift, guides: shown } = event.altKey
+      ? { shift: { x: 0, y: 0 }, guides: [] }
+      : snapToCards(box, inView, onScreen(SNAP_DISTANCE));
+    snapped.current = shift;
+    setGuides(shown);
+    const at = new Map(dragged.map((node) => [node.id, node.position]));
+    setNodes((current) =>
+      current.map((node) =>
+        moving.has(node.id)
+          ? { ...node, position: { x: at.get(node.id)!.x + shift.x, y: at.get(node.id)!.y + shift.y } }
+          : node,
+      ),
+    );
+  };
+
+  const handleDragStop = (dropped: MapNode[]) => {
+    dragging.current = false;
+    setGuides([]);
+    // Dropped where it was seen: React Flow reports the place under the pointer, before the snap.
+    const moving = movers(dropped);
+    const { x, y } = snapped.current;
+    const dragged = dropped.map((node) =>
+      moving.has(node.id) ? { ...node, position: { x: node.position.x + x, y: node.position.y + y } } : node,
+    );
     let next = board;
     // Groups first, so a card dragged with its group lands in the moved frame.
     for (const node of dragged) {
@@ -439,8 +545,16 @@ function BoardCanvas({
         edges={edges}
         nodeTypes={NODE_TYPES}
         edgeTypes={EDGE_TYPES}
-        onNodesChange={((changes) =>
-          setNodes((current) => changes.applyTo(current))) satisfies OnNodesChange<MapNode>}
+        onNodesChange={((changes) => {
+          setNodes((current) => changes.applyTo(current));
+          // Also said of a drag given up (a second finger), which has no drag stop.
+          if ([...changes].some((change) => change.type === 'position' && change.dragging === false)) {
+            dragging.current = false;
+            setGuides([]);
+          }
+        }) satisfies OnNodesChange<MapNode>}
+        onNodeDragStart={handleDragStart}
+        onNodeDrag={handleDrag}
         onNodeDragStop={(_, __, dragged) => handleDragStop(dragged)}
         onSelectionDragStop={(_, dragged) => handleDragStop(dragged)}
         onConnect={handleConnect}
@@ -474,6 +588,7 @@ function BoardCanvas({
       >
         <Background gap={24} color="var(--border-default)" />
         <Controls showInteractive={false} />
+        <AlignmentGuides guides={guides} />
         {shaping && (
           <Panel position="top-left">
             <Group gap="xs">
@@ -497,6 +612,35 @@ function BoardCanvas({
               >
                 {t('maps.groupSelected')}
               </Button>
+              <AlignMenu
+                count={selectedCardIds.length}
+                onAlign={(edge) => onChange(alignCards(board, selectedCardIds, edge, sizeOf))}
+                onDistribute={(direction) => onChange(distributeCards(board, selectedCardIds, direction, sizeOf))}
+              />
+              {history && (
+                <Group gap={4} wrap="nowrap">
+                  <LabeledActionIcon
+                    variant="default"
+                    size={touch ? 44 : 30}
+                    aria-label={t('maps.undo')}
+                    aria-keyshortcuts="Control+Z Meta+Z"
+                    disabled={!history.undo}
+                    onClick={() => timeTravel(history.undo)}
+                  >
+                    <ArrowUUpLeftIcon size={16} />
+                  </LabeledActionIcon>
+                  <LabeledActionIcon
+                    variant="default"
+                    size={touch ? 44 : 30}
+                    aria-label={t('maps.redo')}
+                    aria-keyshortcuts="Control+Shift+Z Control+Y Meta+Shift+Z Meta+Y"
+                    disabled={!history.redo}
+                    onClick={() => timeTravel(history.redo)}
+                  >
+                    <ArrowUUpRightIcon size={16} />
+                  </LabeledActionIcon>
+                </Group>
+              )}
             </Group>
           </Panel>
         )}
@@ -606,7 +750,7 @@ function BoardCanvas({
           labelEdit={labelEdit?.arrowId === selectedArrow.id ? labelEdit : null}
           focusLabel={drawnArrowId === selectedArrow.id}
           locate={() => locateArrow(selectedArrow)}
-          onChange={(patch) => onChange(updateArrow(board, selectedArrow.id, patch))}
+          onChange={(patch, typing) => onChange(updateArrow(board, selectedArrow.id, patch), typing)}
           onLabelEditChange={(text) => setLabelEdit((current) => current && { ...current, text })}
           onResetBend={() => onChange(setArrowBend(board, selectedArrow.id, null))}
           onDelete={() => {

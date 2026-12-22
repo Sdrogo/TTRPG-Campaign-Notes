@@ -1,8 +1,9 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { NodeChangeset } from '@xyflow/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useState, type Dispatch, type SetStateAction } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useBoardHistory } from '../../../hooks/useBoardHistory';
 import { MapBoard } from '../../../components/maps/MapBoard';
 import type { LegendSetup } from '../../../components/maps/MapLegend';
 import type { Document } from '../../../types/document';
@@ -839,5 +840,249 @@ describe('MapBoard', () => {
       expect(screen.getByText('Questo colore non ha ancora un significato nella legenda.')).toBeInTheDocument();
       expect(faded('line')).toBe(false);
     });
+  });
+});
+
+// Ticket #501: undo, redo, alignment guides, align and distribute.
+describe('MapBoard: undo, redo and alignment', () => {
+  /** The board as the page gives it: every change goes through the history. */
+  function renderHistory({ editable = true, start = initial } = {}) {
+    const shown = { board: start, setBoard: (() => {}) as Dispatch<SetStateAction<Board>> };
+    function Harness() {
+      const [board, setBoard] = useState(start);
+      const { change, history } = useBoardHistory(board, setBoard);
+      // Read by the test after each render.
+      // oxlint-disable-next-line react/immutability
+      Object.assign(shown, { board, setBoard });
+      return (
+        <MapBoard
+          roomId="room-1"
+          board={board}
+          editable={editable}
+          isMaster
+          documents={documents}
+          tags={[]}
+          onChange={change}
+          history={history}
+        />
+      );
+    }
+    renderWithProviders(<Harness />);
+    return { shown, user: userEvent.setup() };
+  }
+  const at = (board: Board, id: string) => {
+    const { x, y } = board.cards.find((c) => c.id === id)!;
+    return { x, y };
+  };
+  const drop = (id: string, x: number, y: number) =>
+    call('onNodeDragStop', null, null, [{ ...node(id), position: { x, y } }]);
+  const press = (key: string, init: object = {}, target: Element | Window = window) =>
+    fireEvent.keyDown(target, { key, ctrlKey: true, ...init });
+  const undoButton = () => screen.getByRole('button', { name: "Annulla l'ultima modifica" });
+  const redoButton = () => screen.getByRole('button', { name: 'Ripeti la modifica' });
+
+  it('moves a card back and again, by key and by button (AC1, AC3)', async () => {
+    const { shown, user } = renderHistory();
+    expect(undoButton()).toBeDisabled();
+    expect(redoButton()).toBeDisabled();
+    // With nothing to undo the key does nothing.
+    press('z');
+    drop('fire', 700, 40);
+    expect(at(shown.board, 'fire')).toEqual({ x: 700, y: 40 });
+    press('z');
+    expect(at(shown.board, 'fire')).toEqual({ x: 0, y: 0 });
+    press('Z', { shiftKey: true });
+    expect(at(shown.board, 'fire')).toEqual({ x: 700, y: 40 });
+    press('z');
+    press('y');
+    expect(at(shown.board, 'fire')).toEqual({ x: 700, y: 40 });
+    await user.click(undoButton());
+    expect(at(shown.board, 'fire')).toEqual({ x: 0, y: 0 });
+    expect(undoButton()).toBeDisabled();
+    await user.click(redoButton());
+    expect(at(shown.board, 'fire')).toEqual({ x: 700, y: 40 });
+    expect(redoButton()).toBeDisabled();
+  });
+
+  it('brings a deleted card back with its relations, and a relation without opening its card (AC2)', async () => {
+    const { shown } = renderHistory();
+    const mira = node('mira');
+    await act(async () => {
+      await (flow.props.onDelete as Handler)({ nodes: [mira], edges: flow.props.edges.filter((e) => e.source === 'mira') });
+    });
+    expect(shown.board.arrows.map((arrow) => arrow.id)).toEqual(['line', 'forward']);
+    press('z');
+    expect(shown.board.cards).toHaveLength(4);
+    expect(shown.board.arrows).toHaveLength(3);
+
+    call('onConnect', { source: 'mira', target: 'fire' });
+    expect(screen.getByRole('dialog', { name: 'Relazione' })).toBeInTheDocument();
+    press('z');
+    expect(shown.board.arrows).toHaveLength(3);
+    press('y');
+    expect(shown.board.arrows).toHaveLength(4);
+    expect(screen.queryByRole('dialog', { name: 'Relazione' })).toBeNull();
+  });
+
+  it("keeps another member's change, and a card they deleted stays deleted (AC5, AC6)", () => {
+    const { shown } = renderHistory();
+    drop('fire', 700, 40);
+    act(() => shown.setBoard((now) => ({ ...now, cards: now.cards.map((c) => (c.id === 'mira' ? { ...c, x: 55 } : c)) })));
+    press('z');
+    expect(at(shown.board, 'fire')).toEqual({ x: 0, y: 0 });
+    expect(at(shown.board, 'mira')).toEqual({ x: 55, y: 0 });
+
+    drop('fire', 700, 40);
+    act(() => shown.setBoard((now) => ({ ...now, cards: now.cards.filter((c) => c.id !== 'fire') })));
+    expect(undoButton()).toBeDisabled();
+    press('z');
+    expect(shown.board.cards.map((c) => c.id)).not.toContain('fire');
+  });
+
+  it('leaves the keys to a text field, and undoes a label typed in one go at once (AC8)', async () => {
+    const { shown, user } = renderHistory();
+    call('onEdgeClick', null, { id: 'forward' });
+    const label = screen.getByRole('textbox', { name: 'Etichetta' });
+    await user.type(label, 'odia');
+    press('z', {}, label);
+    expect(shown.board.arrows[2].label).toBe('odia');
+    // Outside the field the keys are the board's again.
+    press('z');
+    expect(shown.board.arrows[2].label).toBeNull();
+    expect(undoButton()).toBeDisabled();
+  });
+
+  it('gives neither buttons nor keys to who cannot edit (AC9)', () => {
+    const { shown } = renderHistory({ editable: false });
+    expect(screen.queryByRole('button', { name: "Annulla l'ultima modifica" })).toBeNull();
+    const event = new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(shown.board).toBe(initial);
+  });
+
+  describe('guides', () => {
+    beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(-1000, -1000, 4000, 3000));
+      flow.measured = {
+        mira: { width: 160, height: 100 },
+        fire: { width: 100, height: 50 },
+        thorn: { width: 100, height: 60 },
+        lost: { width: 100, height: 50 },
+      };
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+    const start: Board = {
+      ...initial,
+      cards: initial.cards.map((c) => (c.id === 'lost' ? { ...c, x: 9000, y: 9000 } : c)),
+    };
+    const drag = (dragged: object[], altKey = false) => call('onNodeDrag', { altKey }, dragged[0], dragged);
+    const guides = () => [...document.querySelectorAll('[data-guide]')].map((line) => line.getAttribute('data-guide'));
+
+    it('snaps a dragged card to another and drops it there, in one undo (AC10)', () => {
+      const { shown } = renderHistory({ start });
+      const raw = { ...node('fire'), position: { x: 4, y: 500 } };
+      call('onNodeDragStart');
+      drag([raw]);
+      expect(guides()).toEqual(['x']);
+      expect(node('fire')).toMatchObject({ position: { x: 0, y: 500 } });
+      // Mid drag the keys wait.
+      press('z');
+      call('onNodeDragStop', null, raw, [raw]);
+      call('onSelectionDragStop', null, [raw]);
+      expect(at(shown.board, 'fire')).toEqual({ x: 0, y: 500 });
+      expect(guides()).toEqual([]);
+      press('z');
+      expect(at(shown.board, 'fire')).toEqual({ x: 0, y: 0 });
+      expect(undoButton()).toBeDisabled();
+    });
+
+    it('draws a level line for a top edge, a pixel thick at any zoom', () => {
+      flow.zoom = 0.5;
+      flow.measured.fire = { width: 100, height: 200 };
+      renderHistory({ start });
+      call('onNodeDragStart');
+      // Mira's top is at 0, from 0 to 160: 10 board units are 5 pixels here.
+      drag([{ ...node('fire'), position: { x: 700, y: 10 } }]);
+      expect(guides()).toEqual(['y']);
+      expect(document.querySelector('[data-guide]')).toHaveStyle({ left: '-24px', top: '-1px', width: '848px', height: '2px' });
+    });
+
+    it('does neither with Alt held (AC11), nor for a card out of view', () => {
+      const { shown } = renderHistory({ start });
+      const raw = { ...node('fire'), position: { x: 4, y: 500 } };
+      call('onNodeDragStart');
+      drag([raw], true);
+      expect(guides()).toEqual([]);
+      call('onNodeDragStop', null, raw, [raw]);
+      expect(at(shown.board, 'fire')).toEqual({ x: 4, y: 500 });
+      drag([{ ...node('fire'), position: { x: 9004, y: 700 } }]);
+      expect(guides()).toEqual([]);
+    });
+
+    it('snaps a group by its frame, its own cards left out and moved with it', () => {
+      const { shown } = renderHistory({ start });
+      // The frame's left edge near Mira's right one (160).
+      const frame = { ...node('g'), position: { x: 163, y: 700 } };
+      const inside = node('thorn');
+      call('onNodeDragStart');
+      drag([frame, inside]);
+      expect(guides()).toEqual(['x']);
+      call('onNodeDragStop', null, frame, [frame, inside]);
+      expect(shown.board.groups[0]).toMatchObject({ x: 160, y: 700 });
+      expect(at(shown.board, 'thorn')).toEqual({ x: 10, y: 50 });
+    });
+
+    it('takes the guides off when a drag is given up', () => {
+      renderHistory({ start });
+      const raw = { ...node('fire'), position: { x: 4, y: 500 } };
+      call('onNodeDragStart');
+      drag([raw]);
+      call('onNodesChange', new NodeChangeset([{ type: 'position', id: 'fire', position: raw.position, dragging: false }]));
+      expect(guides()).toEqual([]);
+    });
+
+    it('leaves a mention map as it was', () => {
+      renderBoard({ mode: 'mention' });
+      drag([{ ...node('fire'), position: { x: 4, y: 500 } }]);
+      expect(guides()).toEqual([]);
+      expect(node('fire')).toMatchObject({ position: { x: 0, y: 0 } });
+      expect(screen.queryByRole('button', { name: 'Allinea' })).toBeNull();
+    });
+  });
+
+  it('gives a finger larger undo buttons', () => {
+    const { matchMedia } = window;
+    window.matchMedia = ((query: string) => ({ ...matchMedia(query), matches: query.includes('coarse') })) as typeof matchMedia;
+    renderHistory();
+    expect(undoButton().style.getPropertyValue('--ai-size')).toContain('2.75rem');
+    window.matchMedia = matchMedia;
+  });
+
+  it('aligns two selected cards and distributes three, each in one undo (AC12, AC13)', async () => {
+    const { shown, user } = renderHistory();
+    const select = (...ids: string[]) =>
+      call('onNodesChange', new NodeChangeset(ids.map((id) => ({ type: 'select' as const, id, selected: true }))));
+    drop('fire', 0, 700);
+    drop('mira', 50, 100);
+    const align = () => screen.getByRole('button', { name: 'Allinea' });
+    select('mira');
+    expect(align()).toBeDisabled();
+    select('fire');
+    await user.click(align());
+    expect(await screen.findByRole('menuitem', { name: 'Distribuisci in verticale' })).toBeDisabled();
+    await user.click(screen.getByRole('menuitem', { name: 'A sinistra' }));
+    expect(at(shown.board, 'mira')).toEqual({ x: 0, y: 100 });
+    press('z');
+    expect(at(shown.board, 'mira')).toEqual({ x: 50, y: 100 });
+
+    select('lost');
+    await user.click(align());
+    await user.click(await screen.findByRole('menuitem', { name: 'Distribuisci in verticale' }));
+    expect(at(shown.board, 'mira')).toEqual({ x: 50, y: 350 });
+    press('z');
+    expect(at(shown.board, 'mira')).toEqual({ x: 50, y: 100 });
   });
 });
