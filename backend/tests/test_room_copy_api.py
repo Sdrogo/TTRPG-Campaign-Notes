@@ -406,6 +406,9 @@ async def test_the_copy_holds_the_maps_pointing_into_it(
                     "line_style": "dashed",
                     "head": "dot",
                     "reverse_head": "open",
+                    "from_side": "bottom",
+                    "to_side": "right",
+                    "label_orientation": "along",
                 },
                 {
                     "id": str(uuid.uuid4()),
@@ -524,6 +527,11 @@ async def test_the_copy_holds_the_maps_pointing_into_it(
     assert {a.label: (a.line_style, a.head, a.reverse_head) for a in arrows} == {
         "knows": ("dashed", "dot", "open"),
         None: ("solid", "filled", "filled"),
+    }
+    # Ticket #500 AC13: and its fixed sides and its labels' orientation.
+    assert {a.label: (a.from_side, a.to_side, a.label_orientation) for a in arrows} == {
+        "knows": ("bottom", "right", "along"),
+        None: (None, None, "horizontal"),
     }
     (mention_card,) = await db_session.scalars(
         select(RelationshipMapCardRow).where(RelationshipMapCardRow.map_id == new_mention.id)

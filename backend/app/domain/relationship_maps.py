@@ -40,7 +40,8 @@ MAX_MAP_DESCRIPTION_LENGTH = 1000
 MAX_TEXT_CARD_LENGTH = 300
 MAX_CAPTION_LENGTH = 80
 MAX_CAPTION_LINES = 2
-MAX_LABEL_LENGTH = 60
+# 60 until ticket #500, which made room for labels on several lines.
+MAX_LABEL_LENGTH = 120
 # The farthest a dragged label may sit from its arrow, in board pixels.
 MAX_LABEL_OFFSET = 2000
 # How far an arrow's curve may bend away from the straight line, in board pixels.
@@ -134,6 +135,24 @@ class ArrowHead(StrEnum):
     FILLED = "filled"
     OPEN = "open"
     DOT = "dot"
+
+
+class ArrowSide(StrEnum):
+    """The side of a card or group an arrow's end is fixed to (ticket #500):
+    the end touches the middle of that side wherever the two cards are."""
+
+    TOP = "top"
+    RIGHT = "right"
+    BOTTOM = "bottom"
+    LEFT = "left"
+
+
+class LabelOrientation(StrEnum):
+    """How an arrow's labels are turned (ticket #500): horizontal, or along
+    the arrow at the label's place. One choice for both labels of an arrow."""
+
+    HORIZONTAL = "horizontal"
+    ALONG = "along"
 
 
 class MapNameRequiredError(DomainError):
@@ -283,7 +302,10 @@ class MapArrow:
     (spec 67). `line_style` is how the line is drawn, `head` the shape of the
     arrowhead at `to_end` and `reverse_head` of the one at `from_end` (ticket
     #499); the direction alone says which ends have an arrowhead, so a shape
-    is kept, undrawn, for an end that has none."""
+    is kept, undrawn, for an end that has none. `from_side` and `to_side` are
+    the sides of their card or group the two ends are fixed to, or None where
+    the board picks the point; `label_orientation` turns both labels (ticket
+    #500)."""
 
     id: uuid.UUID
     from_end: ArrowEnd
@@ -301,6 +323,9 @@ class MapArrow:
     line_style: LineStyle = LineStyle.SOLID
     head: ArrowHead = ArrowHead.FILLED
     reverse_head: ArrowHead = ArrowHead.FILLED
+    from_side: ArrowSide | None = None
+    to_side: ArrowSide | None = None
+    label_orientation: LabelOrientation = LabelOrientation.HORIZONTAL
 
 
 @dataclass(frozen=True)
@@ -649,6 +674,9 @@ def _clean_arrow(arrow: MapArrow) -> MapArrow:
         line_style=arrow.line_style,
         head=arrow.head,
         reverse_head=arrow.reverse_head,
+        from_side=arrow.from_side,
+        to_side=arrow.to_side,
+        label_orientation=arrow.label_orientation,
     )
 
 

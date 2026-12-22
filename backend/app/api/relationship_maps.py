@@ -59,11 +59,13 @@ from app.domain.relationship_maps import (
     ArrowDirection,
     ArrowEnd,
     ArrowHead,
+    ArrowSide,
     Board,
     BoardDocumentNotFoundError,
     BoardImageNotFoundError,
     CardSize,
     InvalidBoardError,
+    LabelOrientation,
     LineStyle,
     MapArrow,
     MapCard,
@@ -196,7 +198,11 @@ class ArrowBody(BaseModel):
     `to_end`), or null for the automatic placement. `line_style` (`solid`,
     `dashed`, `dotted`) is how the line is drawn; `head` and `reverse_head`
     (`filled`, `open`, `dot`) are the shapes of the arrowheads at `to_end`
-    and at `from_end` (ticket #499). An unknown value is 422."""
+    and at `from_end` (ticket #499). `from_side` and `to_side` (`top`,
+    `right`, `bottom`, `left`) fix an end to the middle of that side of its
+    card or group, null leaves the point to the board; `label_orientation`
+    (`horizontal`, `along`) turns both labels (ticket #500). An unknown value
+    is 422."""
 
     id: uuid.UUID
     from_end: ArrowEndBody
@@ -214,6 +220,9 @@ class ArrowBody(BaseModel):
     line_style: LineStyle = LineStyle.SOLID
     head: ArrowHead = ArrowHead.FILLED
     reverse_head: ArrowHead = ArrowHead.FILLED
+    from_side: ArrowSide | None = None
+    to_side: ArrowSide | None = None
+    label_orientation: LabelOrientation = LabelOrientation.HORIZONTAL
     color: MapColor = MapColor.DEFAULT
     master_only: bool = False
 
@@ -478,6 +487,9 @@ def arrow_body(arrow: MapArrow) -> ArrowBody:
         line_style=arrow.line_style,
         head=arrow.head,
         reverse_head=arrow.reverse_head,
+        from_side=arrow.from_side,
+        to_side=arrow.to_side,
+        label_orientation=arrow.label_orientation,
         color=arrow.color,
         master_only=arrow.master_only,
     )
@@ -898,6 +910,9 @@ def _submitted_board(body: BoardRequest | BoardChangesRequest) -> Board:
                 line_style=arrow.line_style,
                 head=arrow.head,
                 reverse_head=arrow.reverse_head,
+                from_side=arrow.from_side,
+                to_side=arrow.to_side,
+                label_orientation=arrow.label_orientation,
                 color=arrow.color,
                 master_only=arrow.master_only,
             )

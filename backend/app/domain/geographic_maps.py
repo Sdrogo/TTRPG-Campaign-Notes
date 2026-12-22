@@ -28,7 +28,6 @@ from enum import StrEnum
 from app.domain.errors import DomainError
 from app.domain.models import RoomRole
 from app.domain.relationship_maps import (
-    MAX_LABEL_LENGTH,
     ArrowDirection,
     BoardDocumentNotFoundError,
     InvalidBoardError,
@@ -48,6 +47,8 @@ MAX_LINKS_PER_MAP = 400
 MIN_AREA_POINTS = 3
 MAX_AREA_POINTS = 60
 MAX_PLACE_NAME_LENGTH = 80
+# A link's label: the 60 characters a free map's arrows had until ticket #500.
+MAX_LINK_LABEL_LENGTH = 60
 MAX_NOTE_LENGTH = 500
 # How far a link's curve may bend away from the straight line, in plane units.
 MAX_BEND = 5000.0
@@ -417,9 +418,9 @@ def _clean_pin(pin: Pin, plane_width: int, plane_height: int) -> Pin:
 def _clean_link(link: Link) -> Link:
     """A link with its labels cleaned (a reverse label only on a two-way
     link, a label's place only while it exists) and its bend in range."""
-    label = clean_line(link.label, MAX_LABEL_LENGTH, "label")
+    label = clean_line(link.label, MAX_LINK_LABEL_LENGTH, "label")
     reverse_label = (
-        clean_line(link.reverse_label, MAX_LABEL_LENGTH, "label")
+        clean_line(link.reverse_label, MAX_LINK_LABEL_LENGTH, "label")
         if link.direction == ArrowDirection.BOTH
         else None
     )
