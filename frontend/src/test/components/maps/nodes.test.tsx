@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { cleanup, createEvent, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -501,6 +501,7 @@ describe('MapArrow', () => {
     reverseHead: 'filled',
     fromSide: null,
     toSide: null,
+    labelOrientation: 'horizontal',
     color: 'green',
     masterOnly: true,
   };
@@ -1138,6 +1139,157 @@ describe('MapArrow', () => {
     });
   });
 
+  describe('leader lines, wrapped labels and labels along the relation (ticket #500)', () => {
+    // Boxes: Mira 100 x 50 at the origin, Thorn 100 x 50 at x 300: a relation that arcs between them.
+    const dragged: Arrow = {
+      ...arrow,
+      direction: 'forward',
+      label: 'teme',
+      reverseLabel: null,
+      masterOnly: false,
+      labelPosition: 0.5,
+      labelOffset: 70,
+    };
+    const leader = (which = 'label') => screen.queryByTestId(`leader-arrow-1-${which}`);
+    const numbers = (element: Element, names: string[]) => names.map((name) => Number(element.getAttribute(name)));
+    const centerOf = (element: HTMLElement) => {
+      const [, x, y = '0'] = element.style.transform.match(/translate\((-?[\d.]+)(?:px)?(?:, (-?[\d.]+)(?:px)?)?\)/)!;
+      return { x: Number(x), y: Number(y) };
+    };
+    const turnOf = (element: HTMLElement) => {
+      const turn = element.style.transform.match(/rotate\((-?[\d.]+)deg\)$/);
+      return turn ? Number(turn[1]) : null;
+    };
+
+    it('joins a label dragged away to its relation with a thin solid line and a dot (AC6)', () => {
+      renderArrow({ ...dragged, lineStyle: 'dashed' });
+      const label = centerOf(labelButton('teme'));
+      const line = leader()!.querySelector('line')!;
+      const dot = leader()!.querySelector('circle')!;
+      // From a dot on the relation to the label, under it.
+      expect(numbers(line, ['x2', 'y2'])).toEqual([label.x, label.y]);
+      expect(numbers(dot, ['cx', 'cy'])).toEqual(numbers(line, ['x1', 'y1']));
+      expect(Math.hypot(label.x - Number(dot.getAttribute('cx')), label.y - Number(dot.getAttribute('cy')))).toBeCloseTo(70, 0);
+      // 1 px, solid whatever the relation's style, in its color at 75%; a 5 px dot.
+      expect(line).toHaveAttribute('stroke-width', '1');
+      expect(line).toHaveAttribute('vector-effect', 'non-scaling-stroke');
+      expect(line).toHaveAttribute('stroke-opacity', '0.75');
+      expect(line).not.toHaveAttribute('stroke-dasharray');
+      expect(line).toHaveAttribute('stroke', colorValue(dragged.color));
+      expect(dot).toHaveAttribute('fill', colorValue(dragged.color));
+      expect(dot).toHaveAttribute('r', '2.5');
+      // A picture: it takes no press.
+      expect((leader() as unknown as SVGElement).style.pointerEvents).toBe('none');
+    });
+
+    it('has no leader for a label left next to its relation, nor for one the board places (AC6, AC7)', () => {
+      renderArrow({ ...dragged, labelOffset: 20 });
+      expect(leader()).not.toBeInTheDocument();
+      cleanup();
+      renderArrow({ ...dragged, labelPosition: null, labelOffset: null });
+      expect(leader()).not.toBeInTheDocument();
+    });
+
+    it('gives each dragged label of a two-way relation its own leader', () => {
+      renderArrow({
+        ...dragged,
+        direction: 'both',
+        reverseLabel: 'protegge',
+        reverseLabelPosition: 0.3,
+        reverseLabelOffset: -80,
+      });
+      expect(leader('label')).toBeInTheDocument();
+      expect(leader('reverse')).toBeInTheDocument();
+    });
+
+    it('fades the leader with its relation under the legend highlight (AC12)', () => {
+      renderArrow(dragged, true, vi.fn(), vi.fn(), { faded: true });
+      const group = screen.getByTestId('relation-arrow-1');
+      expect(group).toHaveAttribute('opacity', '0.2');
+      expect(group).toContainElement(leader() as unknown as HTMLElement);
+    });
+
+    it('wraps a label at 200 px, centered (AC8)', () => {
+      const long = 'ha giurato di proteggerla finché il debito non sarà saldato';
+      renderArrow({ ...dragged, label: long });
+      const label = labelButton(long);
+      expect(label.style.maxWidth).toBe('200px');
+      expect(label.style.width).toBe('max-content');
+      const text = within(label).getByText(long);
+      expect(text.style.overflowWrap).toBe('anywhere');
+      expect(text.style.textAlign || getComputedStyle(text).textAlign).toBe('center');
+    });
+
+    it('keeps the labels horizontal unless the relation says otherwise (AC9, AC15)', () => {
+      renderArrow({ ...dragged, labelPosition: 0.15, labelOffset: 0 });
+      expect(turnOf(labelButton('teme'))).toBeNull();
+    });
+
+    it('turns both labels along the relation at their place, never upside down (AC9)', () => {
+      renderArrow({
+        ...dragged,
+        direction: 'both',
+        reverseLabel: 'protegge',
+        labelOrientation: 'along',
+        labelPosition: 0.15,
+        labelOffset: 0,
+        reverseLabelPosition: 0.85,
+        reverseLabelOffset: 0,
+      });
+      const first = turnOf(labelButton('teme'))!;
+      const second = turnOf(labelButton('protegge'))!;
+      // The relation arcs: it rises at one end and falls at the other.
+      expect(Math.sign(first)).toBe(-Math.sign(second));
+      for (const turn of [first, second]) {
+        expect(Math.abs(turn)).toBeGreaterThan(1);
+        expect(Math.abs(turn)).toBeLessThan(90);
+      }
+    });
+
+    it('turns a label the board places as well, and one in the flat middle not at all', () => {
+      renderArrow({ ...dragged, labelOrientation: 'along', labelPosition: null, labelOffset: null });
+      const placed = labelButton('teme');
+      expect(placed.style.transform).toMatch(/^translate\(-50%, -50%\) translate\(/);
+      cleanup();
+      renderArrow({ ...dragged, labelOrientation: 'along', labelPosition: 0.5, labelOffset: 0 });
+      expect(turnOf(labelButton('teme'))).toBeNull();
+    });
+
+    it('still drags and opens a label turned along the relation (AC9)', async () => {
+      const onLabelEdit = vi.fn();
+      const onEdit = renderArrow(
+        { ...dragged, labelOrientation: 'along', labelPosition: 0.15, labelOffset: 0 },
+        true,
+        vi.fn(),
+        vi.fn(),
+        { onLabelEdit },
+      );
+      await userEvent.click(labelButton('teme'));
+      expect(onEdit).toHaveBeenCalledWith('arrow-1');
+      await userEvent.dblClick(labelButton('teme'));
+      expect(onLabelEdit).toHaveBeenCalledWith('arrow-1', 'label');
+    });
+
+    it('types a label in a field that wraps, where a line break becomes a space (AC8)', () => {
+      const onLabelEditChange = vi.fn();
+      const onLabelEditEnd = vi.fn();
+      renderArrow({ ...dragged, labelOrientation: 'along', labelPosition: 0.15, labelOffset: 0 }, true, vi.fn(), vi.fn(), {
+        labelEdit: { which: 'label', text: 'teme' },
+        onLabelEditChange,
+        onLabelEditEnd,
+      });
+      const field = screen.getByRole('textbox', { name: 'Etichetta' });
+      expect(field.style.width).toContain('200px');
+      fireEvent.change(field, { target: { value: 'teme\r\nmolto' } });
+      expect(onLabelEditChange).toHaveBeenCalledWith('teme molto');
+      // Enter saves and adds no line.
+      const enter = createEvent.keyDown(field, { key: 'Enter' });
+      fireEvent(field, enter);
+      expect(enter.defaultPrevented).toBe(true);
+      expect(onLabelEditEnd).toHaveBeenCalledWith(true);
+    });
+  });
+
   // React Flow raises a relation whose end is in a selected group (or is
   // selected) to that end's z-index, over the labels' layer. This proves the
   // labels, the mark and the handle take the same z-index; that they then
@@ -1190,7 +1342,9 @@ describe('MapArrow', () => {
       const field = screen.getByRole('textbox', { name: 'Etichetta' });
       expect(field).toHaveValue('alleata');
       expect(field).toHaveFocus();
-      expect(field).toHaveAttribute('maxlength', '60');
+      // Ticket #500 AC8: 120 characters, in a field that wraps like the label.
+      expect(field).toHaveAttribute('maxlength', '120');
+      expect(field.tagName).toBe('TEXTAREA');
       expect(screen.queryByRole('button', { name: 'Modifica la relazione: alleata' })).not.toBeInTheDocument();
       expect(screen.getByText('Invio')).toBeInTheDocument();
       expect(screen.getByText(/salva ·/)).toBeInTheDocument();

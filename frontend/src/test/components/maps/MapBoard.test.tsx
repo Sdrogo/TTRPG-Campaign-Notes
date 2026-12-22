@@ -105,6 +105,7 @@ const initial: Board = {
       reverseHead: 'filled',
       fromSide: null,
       toSide: null,
+      labelOrientation: 'horizontal',
       color: 'green',
       masterOnly: false,
     },
@@ -125,6 +126,7 @@ const initial: Board = {
       reverseHead: 'filled',
       fromSide: null,
       toSide: null,
+      labelOrientation: 'horizontal',
       color: 'default',
       masterOnly: false,
     },
@@ -145,6 +147,7 @@ const initial: Board = {
       reverseHead: 'filled',
       fromSide: null,
       toSide: null,
+      labelOrientation: 'horizontal',
       color: 'default',
       masterOnly: false,
     },
@@ -467,15 +470,16 @@ describe('MapBoard', () => {
       expect(screen.queryByRole('button', { name: 'Piega la relazione' })).not.toBeInTheDocument();
       call('onEdgeClick', null, { id: 'both' });
       expect(screen.getByRole('button', { name: 'Piega la relazione' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Reimposta arco' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Reimposta' })).toBeDisabled();
       expect(screen.queryByRole('button', { name: "Regola l'arco" })).not.toBeInTheDocument();
 
       // Dropping the handle saves the bend with the board.
       act(() => edgeData('both').onBend('both', 42));
       expect(arrowOf(last(), 'both').bend).toBe(42);
-      await user.click(screen.getByRole('button', { name: 'Reimposta arco' }));
+      await user.click(screen.getByRole('button', { name: 'Reimposta' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Reimposta arco' }));
       expect(arrowOf(last(), 'both').bend).toBeNull();
-      expect(screen.getByRole('button', { name: 'Reimposta arco' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Reimposta' })).toBeDisabled();
     });
 
     it('shows a handle per end with the selection, and fixes an end to a side or frees it (ticket #500)', () => {

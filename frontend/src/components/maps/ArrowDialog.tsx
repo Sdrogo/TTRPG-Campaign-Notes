@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, Checkbox, Group, Modal, SegmentedControl, Stack, Input, TextInput } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
-import { MAX_ARROW_LABEL_LENGTH } from '../../lib/maps';
+import { MAX_LINK_LABEL_LENGTH } from '../../lib/maps';
 import type { ArrowDirection, MapArrow } from '../../types/map';
 import { MapColorPicker } from './MapColorPicker';
 
@@ -76,7 +76,7 @@ export function ArrowDialog({
             label={direction === 'both' ? t('maps.arrow.labelTowards', { name: toName }) : t('maps.arrow.label')}
             value={label}
             onChange={(event) => setLabel(event.currentTarget.value)}
-            maxLength={MAX_ARROW_LABEL_LENGTH}
+            maxLength={MAX_LINK_LABEL_LENGTH}
             data-autofocus
           />
           {direction === 'both' && (
@@ -84,7 +84,7 @@ export function ArrowDialog({
               label={t('maps.arrow.labelTowards', { name: fromName })}
               value={reverseLabel}
               onChange={(event) => setReverseLabel(event.currentTarget.value)}
-              maxLength={MAX_ARROW_LABEL_LENGTH}
+              maxLength={MAX_LINK_LABEL_LENGTH}
             />
           )}
           <MapColorPicker value={color} onChange={setColor} />

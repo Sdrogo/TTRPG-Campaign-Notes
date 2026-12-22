@@ -9,6 +9,7 @@ import type {
   Board,
   CardSize,
   ColorMeanings,
+  LabelOrientation,
   LegendPresetRef,
   LineStyle,
   MapArrow,
@@ -106,6 +107,8 @@ export interface RawMapArrow {
   /** Absent from a response cached before ticket #500: automatic ends. */
   from_side?: ArrowSide | null;
   to_side?: ArrowSide | null;
+  /** Absent from a response cached before ticket #500: horizontal. */
+  label_orientation?: LabelOrientation;
   color: MapColor;
   master_only: boolean;
 }
@@ -187,6 +190,7 @@ function toArrow(arrow: RawMapArrow): MapArrow {
     reverseHead: arrow.reverse_head ?? 'filled',
     fromSide: arrow.from_side ?? null,
     toSide: arrow.to_side ?? null,
+    labelOrientation: arrow.label_orientation ?? 'horizontal',
     color: arrow.color,
     masterOnly: arrow.master_only,
   };
@@ -379,6 +383,7 @@ export function toBoardBody(board: Board, baseRevision?: number) {
       reverse_head: arrow.reverseHead,
       from_side: arrow.fromSide,
       to_side: arrow.toSide,
+      label_orientation: arrow.labelOrientation,
       color: arrow.color,
       master_only: arrow.masterOnly,
     })),
@@ -683,6 +688,7 @@ export function addArrow(board: Board, from: ArrowEnd, to: ArrowEnd): [Board, st
     reverseHead: 'filled',
     fromSide: null,
     toSide: null,
+    labelOrientation: 'horizontal',
     color: 'default',
     masterOnly: false,
   };
@@ -841,11 +847,13 @@ export function labelOnCurve(from: Point, to: Point, curve: Curve, position: num
  * then refined around the best sample.
  */
 export function projectOnCurve(curve: Curve, p: Point): number {
+  return nearestOnCurve(curve, (at) => Math.hypot(at.x - p.x, at.y - p.y));
+}
+
+/** How far along the curve (0 to 1) its point with the smallest `distanceOf` is: sampled, then refined. */
+function nearestOnCurve(curve: Curve, distanceOf: (at: Point) => number): number {
   const STEPS = 40;
-  const distance = (t: number) => {
-    const at = pointOnCurve(curve, t);
-    return Math.hypot(at.x - p.x, at.y - p.y);
-  };
+  const distance = (t: number) => distanceOf(pointOnCurve(curve, t));
   let best = 0;
   for (let i = 1; i <= STEPS; i += 1) {
     if (distance(i / STEPS) < distance(best)) best = i / STEPS;
@@ -1245,8 +1253,10 @@ export function bendThroughAt(from: Point, to: Point, p: Point, t: number, shift
 
 // --- A relation's look (ticket #499) -----------------------------------------
 
-/** The longest label an arrow takes (the backend's limit). */
-export const MAX_ARROW_LABEL_LENGTH = 60;
+/** The longest label a free map's arrow takes (the backend's limit; 60 until ticket #500). */
+export const MAX_ARROW_LABEL_LENGTH = 120;
+/** The longest label a geographic map's link takes (the backend's limit). */
+export const MAX_LINK_LABEL_LENGTH = 60;
 
 /** The line styles a relation takes, in the order they are offered. */
 export const LINE_STYLES: LineStyle[] = ['solid', 'dashed', 'dotted'];
@@ -1412,9 +1422,119 @@ export function pointAlong(from: Point, to: Point, t: number): Point {
   return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
 }
 
-/** Rough size of an arrow label's box, from its text (the xs font, 1px border, 6px padding). */
+/** The widest a relation's label is drawn before its text wraps, in pixels (ticket #500). */
+export const LABEL_MAX_WIDTH = 200;
+/** A label's line height (ticket #500). */
+export const LABEL_LINE_HEIGHT = 1.35;
+/** The gap between a dragged label and its relation past which a leader line joins them, in pixels. */
+export const LEADER_GAP = 16;
+
+/** What `labelSize` counts with: a character's rough width, the box's padding and border, a line's height. */
+const LABEL_CHAR = 7;
+const LABEL_EDGE = 14;
+const LABEL_LINE = 17;
+
+/**
+ * Roughly how many lines a label's text takes once wrapped at
+ * `LABEL_MAX_WIDTH`: its words fill each line in turn, and a word longer
+ * than a line is cut.
+ */
+export function labelLines(text: string): number {
+  const perLine = Math.floor((LABEL_MAX_WIDTH - LABEL_EDGE) / LABEL_CHAR);
+  let lines = 1;
+  let used = 0;
+  for (const word of text.split(/\s+/)) {
+    let length = word.length;
+    if (used > 0 && used + 1 + length > perLine) {
+      lines += 1;
+      used = 0;
+    }
+    while (length > perLine) {
+      lines += 1;
+      length -= perLine;
+    }
+    used += (used > 0 ? 1 : 0) + length;
+  }
+  return lines;
+}
+
+/**
+ * Rough size of an arrow label's box, from its text (the xs font, 1px
+ * border, 6px padding): as wide as its text up to `LABEL_MAX_WIDTH`, then
+ * one more line for each wrap (ticket #500).
+ */
 export function labelSize(text: string): { width: number; height: number } {
-  return { width: Math.ceil(text.length * 7) + 14, height: 24 };
+  const lines = labelLines(text);
+  return {
+    width: lines > 1 ? LABEL_MAX_WIDTH : text.length * LABEL_CHAR + LABEL_EDGE,
+    height: 24 + (lines - 1) * LABEL_LINE,
+  };
+}
+
+/** The way a curve goes at the point `t` along it, in degrees (0 pointing right, 90 down). */
+export function curveAngleAt(curve: Curve, t: number): number {
+  const STEP = 0.01;
+  const before = pointOnCurve(curve, Math.max(0, t - STEP));
+  const after = pointOnCurve(curve, Math.min(1, t + STEP));
+  return (Math.atan2(after.y - before.y, after.x - before.x) * 180) / Math.PI;
+}
+
+/**
+ * The angle a text along a line going `degrees` is turned by, so that it
+ * reads left to right and is never upside down (ticket #500 AC9): the
+ * line's own angle, or the opposite one, between -90 (reading upward) and
+ * 90 degrees.
+ */
+export function readableAngle(degrees: number): number {
+  // From -90 (a line going straight up or down reads upward either way) to just under 90.
+  return ((((degrees + 90) % 180) + 180) % 180) - 90;
+}
+
+/** The size of the upright box around a box of `size` turned by `degrees`. */
+export function turnedSize(size: Size, degrees: number): Size {
+  const angle = (degrees * Math.PI) / 180;
+  const cos = Math.abs(Math.cos(angle));
+  const sin = Math.abs(Math.sin(angle));
+  return { width: size.width * cos + size.height * sin, height: size.width * sin + size.height * cos };
+}
+
+/**
+ * The leader line of a label dragged away from its relation (ticket #500):
+ * from the point of the curve nearest to the label's box (of `size`,
+ * centered on `center` and turned by `degrees`) to the nearest point of that
+ * box, when the gap between them is more than `LEADER_GAP`; null for a label
+ * on or next to its relation.
+ */
+export function labelLeader(
+  curve: Curve,
+  center: Point,
+  size: Size,
+  degrees = 0,
+): { from: Point; to: Point } | null {
+  const angle = (degrees * Math.PI) / 180;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  // A point as the turned box sees it, and the box's point nearest to it.
+  const nearestOnBox = (p: Point) => {
+    const dx = p.x - center.x;
+    const dy = p.y - center.y;
+    const local = { x: dx * cos + dy * sin, y: -dx * sin + dy * cos };
+    const on = {
+      x: Math.max(-size.width / 2, Math.min(size.width / 2, local.x)),
+      y: Math.max(-size.height / 2, Math.min(size.height / 2, local.y)),
+    };
+    return {
+      gap: Math.hypot(local.x - on.x, local.y - on.y),
+      at: { x: center.x + on.x * cos - on.y * sin, y: center.y + on.x * sin + on.y * cos },
+    };
+  };
+  // Among the points of the curve as near to the box, the one nearest to its center: the line goes straight in.
+  const from = pointOnCurve(
+    curve,
+    nearestOnCurve(curve, (at) => nearestOnBox(at).gap + Math.hypot(at.x - center.x, at.y - center.y) / 1000),
+  );
+  const { gap, at } = nearestOnBox(from);
+  return gap > LEADER_GAP ? { from, to: at } : null;
 }
 
 /** Whether two rectangles come within `gap` pixels of each other (or overlap). */

@@ -6,23 +6,27 @@ import {
   useReactFlow,
   type EdgeProps,
 } from '@xyflow/react';
-import { Kbd, Text, TextInput, Tooltip, UnstyledButton } from '@mantine/core';
+import { Kbd, Text, Textarea, Tooltip, UnstyledButton } from '@mantine/core';
 import { EyeSlashIcon } from '@phosphor-icons/react';
 import { Trans, useTranslation } from 'react-i18next';
 import {
   ARROW_STROKE,
+  LABEL_LINE_HEIGHT,
+  LABEL_MAX_WIDTH,
   MAX_ARROW_LABEL_LENGTH,
   arrowHeads,
   autoBend,
   bendThroughAt,
   clearSpot,
   colorValue,
+  curveAngleAt,
   curveLength,
   curvePath,
   curveSpotFrom,
   endAnchor,
   headAngle,
   headCover,
+  labelLeader,
   labelOnCurve,
   labelSize,
   lineDash,
@@ -31,10 +35,12 @@ import {
   placeLabel,
   pointOnCurve,
   projectOnCurve,
+  readableAngle,
   relationCurve,
   shiftCurve,
   squareAt,
   trimCurve,
+  turnedSize,
   type Point,
   type Rect,
 } from '../../lib/maps';
@@ -86,6 +92,11 @@ type Which = 'label' | 'reverse';
  * farther away nothing changes. The end handles are drawn after the labels,
  * in their layer, so they win over a label dragged onto them; on a line too
  * short for three handles the bend handle is the one left out.
+ *
+ * Ticket #500 also: a label wraps at 200 px; a label dragged more than 16 px
+ * away from its relation is joined to it by a thin leader line, which fades
+ * with the relation; and with `labelOrientation` `along` both labels are
+ * turned to the curve's direction at their place, never upside down.
  */
 export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
   const { t } = useTranslation();
@@ -177,30 +188,51 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
   const spotOf = (which: Which, saved: Spot | null): Spot | null =>
     dragging?.which === which ? dragging : saved;
   const placed = new Map<Which, Point>();
-  const reserve = (text: string, at: Point) => {
-    const size = labelSize(text);
-    avoid.push({ x: at.x - size.width / 2, y: at.y - size.height / 2, ...size });
+  // A label along the relation takes the slope of the curve's point nearest
+  // to it (the one its leader line reaches), turned to read left to right.
+  const along = arrow.labelOrientation === 'along';
+  // To a tenth of a degree, so a label on a flat stretch is not turned at all.
+  const turn = (t: number) => Math.round(readableAngle(curveAngleAt(curve, t)) * 10) / 10;
+  const angleNear = (at: Point) => (along ? turn(projectOnCurve(curve, at)) : 0);
+  // The upright box a label takes at `at`: its wrapped box, turned with it.
+  const boxOf = (text: string, at: Point, angle = angleNear(at)): Rect => {
+    const size = turnedSize(labelSize(text), angle);
+    return { x: at.x - size.width / 2, y: at.y - size.height / 2, ...size };
   };
+  const reserve = (text: string, at: Point) => avoid.push(boxOf(text, at));
+  // The labels that were dragged, which alone can have a leader line (AC7).
+  const draggedLabels = new Set<Which>();
   for (const { which, text, saved } of wanted) {
     const spot = spotOf(which, saved);
     if (spot === null) continue;
     const at = labelOnCurve(from, to, curve, spot.position, spot.offset);
     placed.set(which, at);
+    draggedLabels.add(which);
     reserve(text, at);
   }
   // The Master-only mark owns the middle: a label placed by the board keeps clear of it.
   if (arrow.masterOnly) avoid.push(squareAt(middle, MARK_SIZE));
   for (const { which, text, preferred, saved } of wanted) {
     if (spotOf(which, saved) !== null) continue;
-    const at = placeLabel(from, to, preferred, labelSize(text), avoid, within, curve.control, curve.control2);
+    // Placed with the room it takes turned the way the curve goes at its preferred place.
+    const room = turnedSize(labelSize(text), along ? turn(preferred) : 0);
+    const at = placeLabel(from, to, preferred, room, avoid, within, curve.control, curve.control2);
     placed.set(which, at);
     reserve(text, at);
   }
-  const labels = wanted.map(({ which, text }) => ({ which, text, at: placed.get(which)! }));
-  const labelBoxes = labels.map(({ text, at }): Rect => {
-    const size = labelSize(text);
-    return { x: at.x - size.width / 2, y: at.y - size.height / 2, ...size };
+  const labels = wanted.map(({ which, text }) => {
+    const at = placed.get(which)!;
+    const angle = angleNear(at);
+    return {
+      which,
+      text,
+      at,
+      angle,
+      // From the curve to the label's box when it was dragged far enough away (AC6).
+      leader: draggedLabels.has(which) ? labelLeader(curve, at, labelSize(text), angle) : null,
+    };
   });
+  const labelBoxes = labels.map(({ text, at, angle }) => boxOf(text, at, angle));
   // A label dragged onto the middle keeps it: the mark then sits beside it, on the start side.
   const markAt = arrow.masterOnly
     ? pointOnCurve(curve, clearSpot(curve, labelBoxes, MARK_SIZE / 2 + 4, -1))
@@ -307,6 +339,27 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
         {heads.from && (
           <ArrowHeadShape shape={heads.from} at={from} angle={headAngle(curve, 'from')} color={color} end="from" />
         )}
+        {labels.map(
+          ({ which, at, leader }) =>
+            leader && (
+              // Thin and solid whatever the relation's style, so it is not read as a relation.
+              // It runs on to the label's center, under the label, so it always reaches its box.
+              <g key={which} data-testid={`leader-${id}-${which}`} style={{ pointerEvents: 'none' }}>
+                <line
+                  x1={leader.from.x}
+                  y1={leader.from.y}
+                  x2={at.x}
+                  y2={at.y}
+                  stroke={color}
+                  strokeOpacity={0.75}
+                  strokeWidth={1}
+                  // One pixel on screen however far the board is zoomed out: thinner, it is not seen.
+                  vectorEffect="non-scaling-stroke"
+                />
+                <circle cx={leader.from.x} cy={leader.from.y} r={2.5} fill={color} />
+              </g>
+            ),
+        )}
       </g>
       <EdgeLabelRenderer>
         {markAt && (
@@ -395,17 +448,24 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
                 zIndex: raised + 1,
               }}
             >
-              <TextInput
+              <Textarea
                 size="xs"
                 aria-label={t('maps.arrow.label')}
                 value={editingLabel.text}
                 maxLength={MAX_ARROW_LABEL_LENGTH}
+                autosize
+                minRows={1}
                 autoFocus
                 onFocus={(event) => event.currentTarget.select()}
-                onChange={(event) => data.onLabelEditChange(event.currentTarget.value)}
+                // One label, one line of text: a pasted line break becomes a space.
+                onChange={(event) => data.onLabelEditChange(event.currentTarget.value.replace(/[\r\n]+/g, ' '))}
                 onBlur={() => data.onLabelEditEnd(true)}
                 onKeyDown={(event) => {
-                  if (event.key === 'Enter') data.onLabelEditEnd(true);
+                  if (event.key === 'Enter') {
+                    // Enter saves: the text wraps by itself, there is no line break to type.
+                    event.preventDefault();
+                    data.onLabelEditEnd(true);
+                  }
                   if (event.key === 'Escape') {
                     // Escape here only gives the label back: the relation stays selected.
                     event.stopPropagation();
@@ -414,8 +474,11 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
                 }}
                 styles={{
                   input: {
-                    minWidth: 120,
-                    width: `${editingLabel.text.length + 4}ch`,
+                    // As wide as the label it will be: it grows with the text, then wraps.
+                    width: `min(${LABEL_MAX_WIDTH}px, max(120px, ${editingLabel.text.length + 4}ch))`,
+                    textAlign: 'center',
+                    lineHeight: LABEL_LINE_HEIGHT,
+                    resize: 'none',
                     background: 'var(--bg-raised)',
                     border: 'none',
                     boxShadow: '0 0 0 2px var(--accent-primary)',
@@ -474,9 +537,14 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
               aria-label={editable ? t('maps.editArrow', { label: label.text }) : undefined}
               style={{
                 position: 'absolute',
-                transform: `translate(-50%, -50%) translate(${label.at.x}px, ${label.at.y}px)`,
+                transform:
+                  `translate(-50%, -50%) translate(${label.at.x}px, ${label.at.y}px)` +
+                  (label.angle === 0 ? '' : ` rotate(${label.angle}deg)`),
                 pointerEvents: 'all',
                 zIndex: raised,
+                // As wide as its text up to 200 px, then on several lines.
+                width: 'max-content',
+                maxWidth: LABEL_MAX_WIDTH,
                 background: 'var(--bg-base)',
                 border: `1px solid ${color}`,
                 borderRadius: 'var(--mantine-radius-sm)',
@@ -486,7 +554,7 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
                 opacity,
               }}
             >
-              <Text size="xs" c={color} fw={500}>
+              <Text size="xs" c={color} fw={500} ta="center" lh={LABEL_LINE_HEIGHT} style={{ overflowWrap: 'anywhere' }}>
                 {label.text}
               </Text>
             </UnstyledButton>

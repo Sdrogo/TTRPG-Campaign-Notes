@@ -40,6 +40,12 @@ export type ArrowHead = 'filled' | 'open' | 'dot';
 export type ArrowSide = 'top' | 'right' | 'bottom' | 'left';
 
 /**
+ * How a relation's labels are turned (ticket #500): horizontal, or along the
+ * relation at the label's place. One choice for both labels of a relation.
+ */
+export type LabelOrientation = 'horizontal' | 'along';
+
+/**
  * A free board of cards (spec 28) or a geographic map of areas and pins on a
  * plane (spec 38). A map's kind never changes.
  */
@@ -166,6 +172,8 @@ export interface MapArrow {
    */
   fromSide: ArrowSide | null;
   toSide: ArrowSide | null;
+  /** How its labels are turned (ticket #500). */
+  labelOrientation: LabelOrientation;
   color: MapColor;
   masterOnly: boolean;
 }

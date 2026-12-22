@@ -30,6 +30,7 @@ const arrow: MapArrow = {
   reverseHead: 'filled',
   fromSide: null,
   toSide: null,
+  labelOrientation: 'horizontal',
   color: 'default',
   masterOnly: false,
 };
@@ -70,6 +71,8 @@ describe('ArrowDialog', () => {
     const towardsMira = screen.getByRole('textbox', {
       name: 'Etichetta verso Mira',
     });
+    // A link of a geographic map keeps its 60 characters (ticket #500 raised only a relation's).
+    expect(towardsMira).toHaveAttribute('maxlength', '60');
     await user.clear(towardsMira);
     await user.type(towardsMira, '  figlia ');
     await user.type(screen.getByRole('textbox', { name: 'Etichetta verso Aldric' }), 'padre');

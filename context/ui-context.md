@@ -999,6 +999,43 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   Master") on the middle of the arrow, which a label gives room to (and
   the mark moves beside a label dragged onto the middle). The selected
   arrow has a 9 px halo under it (`--text-primary` at 28%).
+  **Ends on a side** (ticket #500, `EndHandle.tsx`): the selected arrow of
+  a board that can be edited shows a square handle per end (12 px, 2 px
+  radius, in a 28 px area; 16 px in 44 px on touch; named "Sposta
+  l'estremità su <card>") on the line, 22 px from the card (30 px on
+  touch). Hollow = the map chooses where the end touches (the default),
+  filled = fixed to a side. Dragged within 48 px of its own card or group
+  it shows four side targets (10 px discs, the nearest one 14 px with a
+  3 px line along its side; a picture only, drawn above the cards through
+  React Flow's `ViewportPortal`, taking no press) and the relation follows
+  the nearest side; dropped there the end is fixed to the middle of that
+  side, dropped farther away nothing changes. A double click on a filled
+  handle, or "Reimposta > Estremità automatiche" in the card, gives the end
+  back to the map. A relation with a fixed end is a cubic curve
+  (`sideCurve` in `lib/maps.ts`) that leaves the side going outward and
+  goes round its own card when the other end is behind it; with no fixed
+  end the curve is the one it always was. Who wins where controls meet:
+
+  | Where | Wins | Why |
+  | --- | --- | --- |
+  | End handle over a label or the Master-only mark | the end handle | it is drawn after them in the labels' layer (DOM order, no z-index of its own) |
+  | End handle near the card's connection dot | each its own: the handle sits 22 px out on the line, the dot on the card's edge | they never overlap |
+  | Bend handle and end handles on a short relation | the end handles: under 96 px of line on screen the bend handle is left out | three handles do not fit |
+  | Side targets over a card while dragging | nothing: they take no press | the drag belongs to the handle |
+  | Bend with a fixed end | both: the bend moves the middle of the fixed-side curve, the fan spreads from 0 | a fixed end does not leave the fan |
+
+  **Labels** (ticket #500): a label is as wide as its text up to 200 px,
+  then wraps (centered, line height 1.35), up to 120 characters. A label
+  dragged away is joined to its relation by a **leader line** when the gap
+  between its box and the curve is more than 16 px (measured on the gap,
+  not on the stored offset): 1 px on screen at any zoom, solid whatever
+  the relation's style, the relation's color at 75%, with a 5 px dot on
+  the curve; it takes no press and fades with the relation under the
+  legend highlight. A label the board places never has one. **Along the
+  relation**: with the card's orientation choice both labels are turned to
+  the curve's direction at their place (at the leader's point when dragged
+  away), never upside down (`readableAngle`: -90 to 90 degrees); they are
+  still dragged and double-clicked the same way.
 - **Relation card** (ticket #499, `RelationCard.tsx`): a click on an arrow,
   its label or its mark selects it and opens a floating card on the board
   (292 px, 324 px on touch; `--bg-raised`, 1 px `dark.4` border, `md`
@@ -1013,13 +1050,22 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   meaning under them), "Tratto" and "Punta" as rows of three 38 px buttons
   with a drawn sample (44 px on touch; one "Punta verso <card>" row per
   arrowhead, none for a plain line), the Master-only `Switch` (Master
-  only), and a footer with "Reimposta arco" and "Elimina la relazione".
+  only), and a footer with a "Reimposta" menu ("Reimposta arco", off for
+  the automatic curve, and "Estremità automatiche", off when both ends are
+  automatic; the button itself is off when both are) and "Elimina la
+  relazione". Right of the first label field, two joined icon buttons
+  (30 px, 44 px on touch, `aria-pressed`, tooltips "Etichette orizzontali"
+  / "Etichette lungo la relazione"; `LabelOrientationSample` in
+  `ArrowLook.tsx`: a slanted line with a bar level or along it) turn both
+  labels (ticket #500), so the card is no taller.
   The close button, Esc and a click on the empty board close it. A new
   arrow opens its card with the cursor in the label. **Label in place**: a
   double click on a label turns it into a field on the map (2 px accent
   ring, hint "Invio salva · Esc annulla"); Enter or a click outside
-  saves, Esc gives the label back, an emptied label is removed. Geographic
-  links still use `ArrowDialog`.
+  saves, Esc gives the label back, an emptied label is removed. The field
+  wraps like the label (up to 200 px wide, no line break: Enter saves) and
+  is horizontal while typed. Geographic links still use `ArrowDialog`,
+  and keep their 60 characters.
 - **Editing**: cards, texts and groups have a small pencil button that
   opens their dialog; a relation has its card (above). Saving is
   automatic; the header shows

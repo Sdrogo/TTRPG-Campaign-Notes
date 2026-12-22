@@ -48,6 +48,15 @@ import {
   parallelShift,
   shiftParallel,
   labelSize,
+  labelLines,
+  labelLeader,
+  curveAngleAt,
+  readableAngle,
+  turnedSize,
+  LABEL_MAX_WIDTH,
+  LEADER_GAP,
+  MAX_ARROW_LABEL_LENGTH,
+  MAX_LINK_LABEL_LENGTH,
   placeLabel,
   offsetFromLine,
   pointBeside,
@@ -141,6 +150,7 @@ function arrow(id: string, from: string, to: string, overrides: Partial<MapArrow
     reverseHead: 'filled',
     fromSide: null,
     toSide: null,
+    labelOrientation: 'horizontal',
     color: 'default',
     masterOnly: false,
     ...overrides,
@@ -215,6 +225,7 @@ describe('the wire shape', () => {
       reverseHead: 'dot',
       fromSide: null,
       toSide: null,
+      labelOrientation: 'horizontal',
       color: 'green',
       masterOnly: false,
     });
@@ -587,6 +598,103 @@ describe('drawing arrows', () => {
     it('grows with the text', () => {
       expect(labelSize('abc').width).toBeLessThan(labelSize('abcdefghij').width);
       expect(labelSize('abc').height).toBe(labelSize('abcdefghij').height);
+    });
+
+    it('stops at 200 px and takes one more line for each wrap (ticket #500 AC8)', () => {
+      expect(labelSize('abc')).toEqual({ width: 35, height: 24 });
+      // 26 characters still fit on one line.
+      expect(labelLines('a'.repeat(26))).toBe(1);
+      expect(labelSize('a'.repeat(26)).width).toBeLessThanOrEqual(LABEL_MAX_WIDTH);
+      // Words fill each line in turn.
+      const three = 'aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee';
+      expect(labelLines(three)).toBe(3);
+      expect(labelSize(three)).toEqual({ width: LABEL_MAX_WIDTH, height: 24 + 2 * 17 });
+      // A word longer than a line is cut, and what is left shares its last line.
+      expect(labelLines('a'.repeat(60))).toBe(3);
+      expect(labelLines(`${'a'.repeat(60)} bb`)).toBe(3);
+      expect(labelLines(`${'a'.repeat(60)} ${'b'.repeat(25)}`)).toBe(4);
+      // The longest label a relation takes: five lines at most.
+      expect(labelLines('a'.repeat(MAX_ARROW_LABEL_LENGTH))).toBe(5);
+    });
+
+    it('lets a relation of a free map take 120 characters and a link of a geographic map 60', () => {
+      expect(MAX_ARROW_LABEL_LENGTH).toBe(120);
+      expect(MAX_LINK_LABEL_LENGTH).toBe(60);
+    });
+  });
+
+  describe('labels along the relation (ticket #500 AC9)', () => {
+    const flat: Curve = { from: { x: 0, y: 0 }, control: { x: 100, y: 0 }, to: { x: 200, y: 0 } };
+
+    it('reads the way a curve goes at a point', () => {
+      expect(curveAngleAt(flat, 0.5)).toBeCloseTo(0);
+      expect(curveAngleAt({ from: { x: 0, y: 0 }, control: { x: 0, y: 50 }, to: { x: 0, y: 100 } }, 0)).toBeCloseTo(90);
+      // An arc that rises, then falls: flat at its top.
+      const arc: Curve = { from: { x: 0, y: 0 }, control: { x: 100, y: -100 }, to: { x: 200, y: 0 } };
+      expect(curveAngleAt(arc, 0.1)).toBeLessThan(0);
+      expect(curveAngleAt(arc, 0.5)).toBeCloseTo(0);
+      expect(curveAngleAt(arc, 1)).toBeGreaterThan(0);
+    });
+
+    it.each([
+      [0, 0],
+      [45, 45],
+      [-45, -45],
+      [135, -45],
+      [-135, 45],
+      [180, 0],
+      [90, -90],
+      [-90, -90],
+      [270, -90],
+    ])('never turns a text upside down: a line going %i degrees is read at %i', (line, text) => {
+      expect(readableAngle(line)).toBeCloseTo(text);
+    });
+
+    it('measures the room a turned box takes', () => {
+      expect(turnedSize({ width: 100, height: 20 }, 0)).toEqual({ width: 100, height: 20 });
+      const upright = turnedSize({ width: 100, height: 20 }, -90);
+      expect(upright.width).toBeCloseTo(20);
+      expect(upright.height).toBeCloseTo(100);
+      const slanted = turnedSize({ width: 100, height: 20 }, 45);
+      expect(slanted.width).toBeCloseTo(120 * Math.SQRT1_2);
+      expect(slanted.height).toBeCloseTo(120 * Math.SQRT1_2);
+    });
+  });
+
+  describe('labelLeader (ticket #500 AC6)', () => {
+    const flat: Curve = { from: { x: 0, y: 0 }, control: { x: 100, y: 0 }, to: { x: 200, y: 0 } };
+    const size = { width: 40, height: 24 };
+
+    it('joins a label farther than 16 px to the nearest point of its relation', () => {
+      const leader = labelLeader(flat, { x: 100, y: 60 }, size)!;
+      expect(leader.from.x).toBeCloseTo(100, 0);
+      expect(leader.from.y).toBeCloseTo(0);
+      // It ends on the side of the label's box that faces the relation.
+      expect(leader.to.x).toBeCloseTo(100, 0);
+      expect(leader.to.y).toBeCloseTo(48);
+    });
+
+    it('has none for a label on its relation or next to it: the gap is what counts, not the offset', () => {
+      expect(labelLeader(flat, { x: 100, y: 0 }, size)).toBeNull();
+      expect(labelLeader(flat, { x: 100, y: 20 }, size)).toBeNull();
+      // 28 px from the curve to its center: exactly 16 px of gap, still none.
+      expect(LEADER_GAP).toBe(16);
+      expect(labelLeader(flat, { x: 100, y: 28 }, size)).toBeNull();
+      expect(labelLeader(flat, { x: 100, y: 29 }, size)).not.toBeNull();
+    });
+
+    it('measures from the turned box of a label along the relation', () => {
+      // Turned upright, the box reaches 20 px toward the relation instead of 12.
+      const leader = labelLeader(flat, { x: 100, y: 60 }, size, -90)!;
+      expect(leader.to.y).toBeCloseTo(40);
+      expect(labelLeader(flat, { x: 100, y: 34 }, size, -90)).toBeNull();
+      expect(labelLeader(flat, { x: 100, y: 34 }, size)).not.toBeNull();
+    });
+
+    it('reaches a label past the end of its relation from that end', () => {
+      const leader = labelLeader(flat, { x: 300, y: 0 }, size)!;
+      expect(leader.from.x).toBeCloseTo(200, 3);
+      expect(leader.to).toEqual({ x: 280, y: 0 });
     });
   });
 
@@ -997,6 +1105,19 @@ describe('an end fixed to a side (ticket #500)', () => {
       from_side: 'top',
       to_side: 'left',
     });
+    // The labels' orientation rides with them (AC9), horizontal when absent.
+    const [turned] = toMapDetail({
+      ...raw,
+      arrows: [{ ...raw.arrows[0], label_orientation: 'along' }],
+    } as unknown as RawMapDetail).arrows;
+    expect(turned.labelOrientation).toBe('along');
+    expect(toBoardBody({ groups: [], cards: [], arrows: [turned] }).arrows[0]).toMatchObject({
+      label_orientation: 'along',
+    });
+    expect(read.labelOrientation).toBe('horizontal');
+    expect(addArrow({ groups: [], cards: [], arrows: [] }, read.from, read.to)[0].arrows[0].labelOrientation).toBe(
+      'horizontal',
+    );
     // A response cached before the ticket has neither.
     const [old] = toMapDetail(raw as unknown as RawMapDetail).arrows;
     expect(arrowSides(old)).toEqual({ from: null, to: null });

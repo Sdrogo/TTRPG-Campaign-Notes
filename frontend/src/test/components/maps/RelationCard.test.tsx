@@ -24,6 +24,7 @@ const arrow: MapArrow = {
   reverseHead: 'filled',
   fromSide: null,
   toSide: null,
+  labelOrientation: 'horizontal',
   color: 'red',
   masterOnly: false,
 };
@@ -135,7 +136,8 @@ describe('RelationCard (ticket #499)', () => {
   it('keeps what is typed in a label while the board gets it trimmed, and removes an emptied label', async () => {
     const { last, user } = renderCard();
     const field = screen.getByRole('textbox', { name: 'Etichetta' });
-    expect(field).toHaveAttribute('maxlength', '60');
+    // Ticket #500 AC8.
+    expect(field).toHaveAttribute('maxlength', '120');
     await user.type(field, ' e ');
     expect(field).toHaveValue('ricatta e ');
     expect(last()).toEqual({ label: 'ricatta e' });
@@ -188,7 +190,9 @@ describe('RelationCard (ticket #499)', () => {
 
   it('goes back to the automatic curve only when the relation has its own, deletes and closes (AC6, AC14)', async () => {
     const { onResetBend, onDelete, onClose, user } = renderCard();
-    expect(screen.getByRole('button', { name: 'Reimposta arco' })).toBeDisabled();
+    // Nothing to undo: the "Reimposta" menu itself is off (ticket #500).
+    expect(screen.getByRole('button', { name: 'Reimposta' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Reimposta arco' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Elimina la relazione' }));
     expect(onDelete).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole('button', { name: 'Chiudi' }));
@@ -198,8 +202,53 @@ describe('RelationCard (ticket #499)', () => {
 
   it('resets the curve of a bent relation', async () => {
     const { onResetBend, user } = renderCard({ bent: true });
-    await user.click(screen.getByRole('button', { name: 'Reimposta arco' }));
+    await user.click(screen.getByRole('button', { name: 'Reimposta' }));
+    // Its ends are automatic: only the curve can be reset.
+    expect(await screen.findByRole('menuitem', { name: 'Estremità automatiche' })).toBeDisabled();
+    await user.click(screen.getByRole('menuitem', { name: 'Reimposta arco' }));
     expect(onResetBend).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives both ends back to the map from the "Reimposta" menu (ticket #500 AC3)', async () => {
+    const { patches, user } = renderCard({}, { ...arrow, fromSide: 'top', toSide: null });
+    await user.click(screen.getByRole('button', { name: 'Reimposta' }));
+    // The curve is the automatic one: only the ends can be reset.
+    expect(await screen.findByRole('menuitem', { name: 'Reimposta arco' })).toBeDisabled();
+    await user.click(screen.getByRole('menuitem', { name: 'Estremità automatiche' }));
+    expect(patches).toEqual([{ fromSide: null, toSide: null }]);
+    // Both automatic again, and no bend: nothing left to undo.
+    expect(screen.getByRole('button', { name: 'Reimposta' })).toBeDisabled();
+  });
+
+  it('offers both resets on a bent relation with a fixed end', async () => {
+    const { user } = renderCard({ bent: true }, { ...arrow, toSide: 'left' });
+    await user.click(screen.getByRole('button', { name: 'Reimposta' }));
+    expect(await screen.findByRole('menuitem', { name: 'Reimposta arco' })).toBeEnabled();
+    expect(screen.getByRole('menuitem', { name: 'Estremità automatiche' })).toBeEnabled();
+  });
+
+  it('turns the labels horizontal or along the relation, beside the first label field only (ticket #500 AC9)', async () => {
+    const { patches, user } = renderCard({}, { ...arrow, direction: 'both', reverseLabel: 'teme' });
+    const horizontal = () => screen.getByRole('button', { name: 'Etichette orizzontali' });
+    const alongRelation = () => screen.getByRole('button', { name: 'Etichette lungo la relazione' });
+    // One control for both labels.
+    expect(screen.getAllByRole('button', { name: /^Etichette / })).toHaveLength(2);
+    expect(horizontal()).toHaveAttribute('aria-pressed', 'true');
+    expect(alongRelation()).toHaveAttribute('aria-pressed', 'false');
+    // On the row of the first field, 30 px high with a mouse.
+    const row = screen.getByRole('textbox', { name: 'Etichetta verso Padre Anselmo' }).closest('.mantine-Group-root')!;
+    expect(row).toContainElement(horizontal());
+    expect(row).not.toContainElement(screen.getByRole('textbox', { name: 'Etichetta verso Contessa Vareth' }));
+    expect([alongRelation().style.width, alongRelation().style.height]).toEqual(['30px', '30px']);
+    await user.click(alongRelation());
+    expect(patches).toEqual([{ labelOrientation: 'along' }]);
+    expect(alongRelation()).toHaveAttribute('aria-pressed', 'true');
+    expect(horizontal()).toHaveAttribute('aria-pressed', 'false');
+    await user.click(horizontal());
+    expect(patches[1]).toEqual({ labelOrientation: 'horizontal' });
+    // The tooltip says what the icon means.
+    await user.hover(alongRelation());
+    expect(await screen.findByRole('tooltip', { name: 'Etichette lungo la relazione' })).toBeInTheDocument();
   });
 
   it('puts the cursor in the label of a relation just drawn', () => {
