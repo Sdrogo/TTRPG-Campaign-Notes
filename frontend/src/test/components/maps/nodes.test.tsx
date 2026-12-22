@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -7,7 +7,8 @@ import { DocumentCardNode } from '../../../components/maps/DocumentCardNode';
 import { GroupNode } from '../../../components/maps/GroupNode';
 import { MapArrow } from '../../../components/maps/MapArrow';
 import { MapHandle } from '../../../components/maps/MapHandle';
-import { arrowCurve, pointOnCurve } from '../../../lib/maps';
+import { DOUBLE_CLICK_TIME, recordPress } from '../../../hooks/usePressableSoon';
+import { arrowCurve, colorValue, pointOnCurve } from '../../../lib/maps';
 import { TextCardNode } from '../../../components/maps/TextCardNode';
 import type { MapArrow as Arrow, MapCard, MapGroup } from '../../../types/map';
 import { flow } from '../../xyflowMock';
@@ -302,7 +303,7 @@ describe('GroupNode', () => {
       />,
     );
     const frame = screen.getByTestId('group-controls-group-1');
-    expect(screen.getByTestId('viewport-portal')).toContainElement(frame);
+    expect(frame.parentElement).toHaveAttribute('data-testid', 'viewport-portal');
     expect(frame.style.transform).toBe('translate(40px, 60px)');
     expect([frame.style.width, frame.style.height]).toEqual(['320px', '200px']);
     // The frame lets the clicks through to the cards and relations under it; its controls take theirs.
@@ -470,16 +471,102 @@ describe('GroupNode', () => {
 
 describe('MapHandle', () => {
   it('turns the whole card into a drop target only while an arrow is drawn', () => {
-    const { container, rerender } = renderWithProviders(<MapHandle visible />);
+    const { container, rerender } = renderWithProviders(<MapHandle id="card-1" visible={false} />);
     expect(container.querySelectorAll('[data-handle]')).toHaveLength(2);
+    expect(container.querySelector<HTMLElement>('[data-handle="target"]')?.style.pointerEvents).toBe('none');
     flow.connecting = true;
-    rerender(<MapHandle visible={false} />);
-    expect(container.querySelector('[data-handle="target"]')).toBeInTheDocument();
+    rerender(<MapHandle id="card-1" visible={false} />);
+    expect(container.querySelector<HTMLElement>('[data-handle="target"]')?.style.pointerEvents).toBe('all');
   });
 
   it('keeps the arrow dot above the card image and text so it can be grabbed', () => {
-    const { container } = renderWithProviders(<MapHandle visible />);
+    const { container } = renderWithProviders(<MapHandle id="card-1" visible />);
     expect(container.querySelector<HTMLElement>('[data-handle="source"]')?.style.zIndex).toBe('1');
+  });
+
+  // Ticket #500, QA finding A. A relation fixed to the right side of a group
+  // ended on the group's dot and took the press meant to draw a new relation
+  // (the group's box is under every relation); so did a relation React Flow
+  // raises over a card. This proves where the pressed dot is put (in the
+  // viewport's portal, on the dot of the card, above every relation); that a
+  // drag from it really draws a relation is seen in the browser only.
+  it('draws a second dot over the first, above every card and relation, which takes the press', () => {
+    flow.internal['card-1'] = { internals: { positionAbsolute: { x: 40, y: 60 } }, measured: { width: 160, height: 35 } };
+    const { container } = renderWithProviders(<MapHandle id="card-1" visible />);
+    const frame = screen.getByTestId('dot-frame-card-1');
+    expect(frame.parentElement).toHaveAttribute('data-testid', 'viewport-portal');
+    // On the card's own box, so React Flow puts the dot at the middle of its right side.
+    expect(frame.style.transform).toBe('translate(40px, 60px)');
+    expect([frame.style.width, frame.style.height]).toEqual(['160px', '35px']);
+    // Above a selected card in a selected group and a selected relation on it (1000 each).
+    expect(Number(frame.style.zIndex)).toBeGreaterThan(3001);
+    // The frame lets every press through to the card under it; only the dot takes its own.
+    expect(frame.style.pointerEvents).toBe('none');
+    const pressed = frame.querySelector<HTMLElement>('[data-handle="source"]')!;
+    expect(pressed.style.pointerEvents).toBe('all');
+    const measured = container.querySelector<HTMLElement>(':scope > [data-handle="source"]')!;
+    expect([pressed.style.width, pressed.style.height]).toEqual([measured.style.width, measured.style.height]);
+    expect(frame.children).toHaveLength(1);
+  });
+
+  // QA re-check finding 2: above every relation, the second dot was above
+  // every card too, and showed through (and took the press on) a card lying on it.
+  it('leaves the second dot out while another card lies on the dot, and puts it back when the card is gone', () => {
+    const at = (x: number, y: number, z = 0) => ({
+      type: 'textCard',
+      internals: { z, positionAbsolute: { x, y } },
+      measured: { width: 160, height: 35 },
+    });
+    // The dot of card-1 is at 200, 77; card-2, drawn after it, lies on it.
+    flow.internal['card-1'] = at(40, 60);
+    flow.internal['card-2'] = at(190, 70);
+    const { container, rerender } = renderWithProviders(<MapHandle id="card-1" visible />);
+    expect(screen.queryByTestId('dot-frame-card-1')).not.toBeInTheDocument();
+    // The dot React Flow measures is still in the card, under the other one.
+    expect(container.querySelector(':scope > [data-handle="source"]')).toBeVisible();
+
+    flow.internal['card-2'] = at(400, 70);
+    rerender(<MapHandle id="card-1" visible />);
+    expect(screen.getByTestId('dot-frame-card-1')).toBeInTheDocument();
+
+    // Back on the dot, but card-1 is selected and so drawn above it: the dot is card-1's to show.
+    flow.internal['card-1'] = at(40, 60, 1000);
+    flow.internal['card-2'] = at(190, 70);
+    rerender(<MapHandle id="card-1" visible />);
+    expect(screen.getByTestId('dot-frame-card-1')).toBeInTheDocument();
+  });
+
+  it('has no second dot where no relation can be drawn, nor before React Flow knows where the card is', () => {
+    const { unmount } = renderWithProviders(<MapHandle id="card-1" visible={false} />);
+    expect(screen.queryByTestId('dot-frame-card-1')).not.toBeInTheDocument();
+    unmount();
+    flow.internal['card-1'] = undefined;
+    renderWithProviders(<MapHandle id="card-1" visible />);
+    expect(screen.queryByTestId('dot-frame-card-1')).not.toBeInTheDocument();
+  });
+
+  it('gives every card, text and group that can be edited its dot above the relations, and none read-only', () => {
+    const nodes = (editable: boolean) => (
+      <>
+        <DocumentCardNode {...nodeProps<ComponentProps<typeof DocumentCardNode>>('card-1', { card: documentCard, roomId: 'room-1', editable, onEdit: vi.fn() })} />
+        <TextCardNode {...nodeProps<ComponentProps<typeof TextCardNode>>('card-2', { card: textCard, editable, onEdit: vi.fn() })} />
+        <GroupNode {...nodeProps<ComponentProps<typeof GroupNode>>('group-1', { group, editable, onEdit: vi.fn(), onResized: vi.fn() })} />
+      </>
+    );
+    const { unmount } = renderWithProviders(nodes(true));
+    for (const id of ['card-1', 'card-2', 'group-1']) {
+      expect(screen.getByTestId(`dot-frame-${id}`).querySelector('[data-handle="source"]')).toBeInTheDocument();
+    }
+    unmount();
+    renderWithProviders(nodes(false));
+    expect(screen.queryByTestId(/^dot-frame-/)).not.toBeInTheDocument();
+  });
+
+  it('has no dot above the relations on a mention map, whose cards draw none', () => {
+    renderWithProviders(
+      <DocumentCardNode {...nodeProps<ComponentProps<typeof DocumentCardNode>>('card-1', { card: documentCard, roomId: 'room-1', editable: true, connectable: false, onEdit: vi.fn() })} />,
+    );
+    expect(screen.queryByTestId('dot-frame-card-1')).not.toBeInTheDocument();
   });
 });
 
@@ -499,6 +586,9 @@ describe('MapArrow', () => {
     lineStyle: 'solid',
     head: 'filled',
     reverseHead: 'filled',
+    fromSide: null,
+    toSide: null,
+    labelOrientation: 'horizontal',
     color: 'green',
     masterOnly: true,
   };
@@ -535,6 +625,9 @@ describe('MapArrow', () => {
         onLabelEdit: vi.fn(),
         onLabelEditChange: vi.fn(),
         onLabelEditEnd: vi.fn(),
+        fromName: 'Mira',
+        toName: 'Thorn',
+        onSide: vi.fn(),
         ...extra,
       },
     };
@@ -800,6 +893,274 @@ describe('MapArrow', () => {
     });
   });
 
+  describe('end handles and fixed sides (ticket #500)', () => {
+    // Boxes: Mira 100 x 50 at the origin, Thorn 100 x 50 at x 300.
+    const plain: Arrow = { ...arrow, direction: 'forward', label: null, reverseLabel: null, masterOnly: false, head: 'open' };
+    const fromHandle = () => screen.getByRole('button', { name: "Sposta l'estremità su Mira" });
+    const toHandle = () => screen.getByRole('button', { name: "Sposta l'estremità su Thorn" });
+    const path = () => screen.getByTestId('path-arrow-1').getAttribute('d')!;
+    const placeOf = (element: HTMLElement) => {
+      // jsdom leaves a zero second length out: `translate(350px)`.
+      const [, x, y = '0'] = element.style.transform.match(/translate\((-?[\d.]+)(?:px)?(?:, (-?[\d.]+)(?:px)?)?\)$/)!;
+      return { x: Number(x), y: Number(y) };
+    };
+    const drag = (handle: HTMLElement, to: { x: number; y: number }) => {
+      fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 0, clientY: 0 });
+      fireEvent.pointerMove(handle, { pointerId: 1, buttons: 1, clientX: to.x, clientY: to.y });
+    };
+
+    it('shows a square handle per end of the selected arrow, on the line 22 px from each end (AC1)', () => {
+      renderArrow(plain, true, vi.fn(), vi.fn(), { selected: true });
+      const curve = arrowCurve({ x: 0, y: 0, width: 100, height: 50 }, { x: 300, y: 0, width: 100, height: 50 }, 36);
+      for (const [handle, end] of [[fromHandle(), curve.from], [toHandle(), curve.to]] as const) {
+        const at = placeOf(handle);
+        expect(Math.abs(Math.hypot(at.x - end.x, at.y - end.y) - 22)).toBeLessThan(1);
+        // Automatic ends: hollow squares, 12 px in a 28 px area.
+        expect(handle).toHaveAttribute('data-fixed', 'false');
+        expect(handle.style.width).toBe('28px');
+        const square = handle.firstElementChild as HTMLElement;
+        expect([square.style.width, square.style.borderRadius, square.style.background]).toEqual([
+          '12px',
+          '2px',
+          'var(--bg-base)',
+        ]);
+      }
+      expect(screen.queryByTestId('side-target-top')).not.toBeInTheDocument();
+    });
+
+    // QA finding B, and finding 3 of the re-check: the click that selected the
+    // relation may be the first of a double click on a label under a handle,
+    // so that handle waits; the others are grabbed at once.
+    it('takes no press on a handle shown under the pointer for the time of a double click, and on the others at once', () => {
+      vi.useFakeTimers();
+      // Each handle's box on screen: its area around its place on the board.
+      const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        const at = this.style.transform ? placeOf(this) : { x: 0, y: 0 };
+        const side = parseFloat(this.style.width) || 0;
+        return { left: at.x - side / 2, top: at.y - side / 2, width: side, height: side, right: at.x + side / 2, bottom: at.y + side / 2 } as DOMRect;
+      });
+      try {
+        // A bend, so the line is long enough for the bend handle too.
+        const selected = { selected: true, bend: 60 };
+        const bendHandle = () => screen.getByRole('button', { name: 'Piega la relazione' });
+        const handles = () => [fromHandle(), toHandle(), bendHandle()].map((handle) => handle.style.pointerEvents);
+        renderArrow(plain, true, vi.fn(), vi.fn(), selected);
+        const places = { from: placeOf(fromHandle()), bend: placeOf(bendHandle()) };
+        // Nothing was pressed: every handle is there to be grabbed.
+        expect(handles()).toEqual(['all', 'all', 'all']);
+        cleanup();
+
+        recordPress({ clientX: places.from.x, clientY: places.from.y, pointerType: 'mouse' });
+        renderArrow(plain, true, vi.fn(), vi.fn(), selected);
+        expect(handles()).toEqual(['none', 'all', 'all']);
+        act(() => vi.advanceTimersByTime(DOUBLE_CLICK_TIME - 1));
+        expect(handles()).toEqual(['none', 'all', 'all']);
+        act(() => vi.advanceTimersByTime(1));
+        expect(handles()).toEqual(['all', 'all', 'all']);
+        cleanup();
+
+        // Selected by a click on the line where the bend handle comes up.
+        recordPress({ clientX: places.bend.x, clientY: places.bend.y, pointerType: 'mouse' });
+        renderArrow(plain, true, vi.fn(), vi.fn(), selected);
+        expect(handles()).toEqual(['all', 'all', 'none']);
+        act(() => vi.advanceTimersByTime(DOUBLE_CLICK_TIME));
+        expect(handles()).toEqual(['all', 'all', 'all']);
+      } finally {
+        box.mockRestore();
+        vi.useRealTimers();
+      }
+    });
+
+    it('has no end handle unless the arrow is selected on a board that can be edited (AC14)', () => {
+      renderArrow(plain, true);
+      expect(screen.queryByRole('button', { name: /^Sposta l'estremità/ })).not.toBeInTheDocument();
+    });
+
+    it('has none for a member who cannot edit, even on the selected arrow (AC14)', () => {
+      renderArrow(plain, false, vi.fn(), vi.fn(), { selected: true });
+      expect(screen.queryByRole('button', { name: /^Sposta l'estremità/ })).not.toBeInTheDocument();
+    });
+
+    it('draws an end fixed to a side from the middle of that side, its handle filled', () => {
+      renderArrow({ ...plain, fromSide: 'bottom', toSide: 'top' }, true, vi.fn(), vi.fn(), { selected: true });
+      expect(path()).toMatch(/^M 50,50 C /);
+      expect(path()).toMatch(/ 350,0$/);
+      expect(fromHandle()).toHaveAttribute('data-fixed', 'true');
+      expect((fromHandle().firstElementChild as HTMLElement).style.background).toBe(colorValue('green'));
+    });
+
+    it('shows the four sides while an end is dragged, follows the nearest and fixes the end on the drop (AC2)', () => {
+      const onSide = vi.fn();
+      renderArrow(plain, true, vi.fn(), vi.fn(), { selected: true, onSide });
+      expect(path()).toContain(' Q ');
+      // Over Thorn, near its top side.
+      drag(toHandle(), { x: 350, y: 5 });
+      expect(screen.getByTestId('side-target-top')).toHaveAttribute('data-lit', 'true');
+      for (const side of ['right', 'bottom', 'left']) {
+        expect(screen.getByTestId(`side-target-${side}`)).toHaveAttribute('data-lit', 'false');
+      }
+      // The targets are on Thorn's sides, the lit one bigger, with a line along its side.
+      expect(placeOf(screen.getByTestId('side-target-top'))).toEqual({ x: 350, y: 0 });
+      expect(placeOf(screen.getByTestId('side-target-left'))).toEqual({ x: 300, y: 25 });
+      expect(screen.getByTestId('side-target-top').style.width).toBe('14px');
+      expect(screen.getByTestId('side-target-left').style.width).toBe('10px');
+      expect([screen.getByTestId('side-lit').style.width, screen.getByTestId('side-lit').style.height]).toEqual([
+        '100px',
+        '3px',
+      ]);
+      // The relation is already drawn there, before the drop; the other end has not moved.
+      expect(path()).toMatch(/ C .* 350,0$/);
+      expect(onSide).not.toHaveBeenCalled();
+      // Moving on to the right side.
+      fireEvent.pointerMove(toHandle(), { pointerId: 1, buttons: 1, clientX: 420, clientY: 30 });
+      expect(screen.getByTestId('side-target-right')).toHaveAttribute('data-lit', 'true');
+      expect([screen.getByTestId('side-lit').style.width, screen.getByTestId('side-lit').style.height]).toEqual([
+        '3px',
+        '50px',
+      ]);
+      expect(path()).toMatch(/ 400,25$/);
+      fireEvent.pointerUp(toHandle(), { pointerId: 1 });
+      expect(onSide).toHaveBeenCalledTimes(1);
+      expect(onSide).toHaveBeenCalledWith('arrow-1', 'to', 'right');
+      expect(screen.queryByTestId('side-target-right')).not.toBeInTheDocument();
+      expect(edgeClick).not.toHaveBeenCalled();
+    });
+
+    it('changes nothing when the end is dropped away from its card (AC4)', () => {
+      const onSide = vi.fn();
+      renderArrow({ ...plain, fromSide: 'top' }, true, vi.fn(), vi.fn(), { selected: true, onSide });
+      const fixed = path();
+      // Over the other card, far from its own: no side lights up, the relation stays as it is.
+      drag(fromHandle(), { x: 350, y: 25 });
+      expect(screen.getByTestId('side-target-top')).toHaveAttribute('data-lit', 'false');
+      expect(screen.queryByTestId('side-lit')).not.toBeInTheDocument();
+      // The targets are those of its own card.
+      expect(placeOf(screen.getByTestId('side-target-right'))).toEqual({ x: 100, y: 25 });
+      expect(path()).toBe(fixed);
+      fireEvent.pointerUp(fromHandle(), { pointerId: 1 });
+      expect(onSide).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('side-target-top')).not.toBeInTheDocument();
+    });
+
+    it('saves nothing when dropped on the side the end already has, pressed without moving, or cancelled', () => {
+      const onSide = vi.fn();
+      renderArrow({ ...plain, toSide: 'top' }, true, vi.fn(), vi.fn(), { selected: true, onSide });
+      drag(toHandle(), { x: 350, y: -10 });
+      expect(screen.getByTestId('side-target-top')).toHaveAttribute('data-lit', 'true');
+      fireEvent.pointerUp(toHandle(), { pointerId: 1 });
+      // A press that never moves, a move of a pixel, a move without a press, another button.
+      fireEvent.pointerDown(toHandle(), { button: 0, pointerId: 1, clientX: 0, clientY: 0 });
+      fireEvent.pointerMove(toHandle(), { pointerId: 1, buttons: 1, clientX: 2, clientY: 1 });
+      expect(screen.queryByTestId('side-target-top')).not.toBeInTheDocument();
+      fireEvent.pointerUp(toHandle(), { pointerId: 1 });
+      fireEvent.pointerMove(toHandle(), { pointerId: 1, buttons: 0, clientX: 350, clientY: 40 });
+      fireEvent.pointerDown(toHandle(), { button: 2, pointerId: 1, clientX: 0, clientY: 0 });
+      fireEvent.pointerMove(toHandle(), { pointerId: 1, buttons: 2, clientX: 350, clientY: 40 });
+      fireEvent.pointerUp(toHandle(), { pointerId: 1 });
+      // A drag the browser cancels.
+      drag(toHandle(), { x: 350, y: 60 });
+      expect(screen.getByTestId('side-target-bottom')).toHaveAttribute('data-lit', 'true');
+      fireEvent.pointerCancel(toHandle(), { pointerId: 1 });
+      expect(screen.queryByTestId('side-target-bottom')).not.toBeInTheDocument();
+      fireEvent.pointerUp(toHandle(), { pointerId: 1 });
+      expect(onSide).not.toHaveBeenCalled();
+    });
+
+    it('gives a fixed end back to the board on a double click, and does nothing on an automatic one', () => {
+      const onSide = vi.fn();
+      const onEdit = vi.fn();
+      renderArrow({ ...plain, toSide: 'top' }, true, onEdit, vi.fn(), { selected: true, onSide });
+      fireEvent.doubleClick(fromHandle());
+      expect(onSide).not.toHaveBeenCalled();
+      fireEvent.click(toHandle());
+      fireEvent.doubleClick(toHandle());
+      expect(onSide).toHaveBeenCalledWith('arrow-1', 'to', null);
+      expect(onEdit).not.toHaveBeenCalled();
+      expect(edgeClick).not.toHaveBeenCalled();
+    });
+
+    it('leaves the bend handle out of a line too short for three handles', () => {
+      // Mira moved next to Thorn: 50 px of line between them.
+      flow.internal.a = { internals: { positionAbsolute: { x: 150, y: 0 } }, measured: { width: 100, height: 50 } };
+      try {
+        renderArrow(plain, true, vi.fn(), vi.fn(), { selected: true });
+        expect(screen.queryByRole('button', { name: 'Piega la relazione' })).not.toBeInTheDocument();
+        // The two end handles are still there, and never past the middle of the line.
+        expect(placeOf(fromHandle()).x).toBeLessThan(placeOf(toHandle()).x);
+      } finally {
+        delete flow.internal.a;
+      }
+    });
+
+    it('keeps the bend handle off a line under 96 px on screen, whatever the zoom', () => {
+      // About 205 board units of line: 103 px on screen at half the zoom, 82 px at 0.4.
+      flow.zoom = 0.4;
+      try {
+        renderArrow(plain, true, vi.fn(), vi.fn(), { selected: true });
+        expect(screen.queryByRole('button', { name: 'Piega la relazione' })).not.toBeInTheDocument();
+        // The end handles stay, their areas 28 px on screen.
+        expect(fromHandle().style.width).toBe('70px');
+        expect(toHandle()).toBeInTheDocument();
+      } finally {
+        flow.zoom = 1;
+      }
+    });
+
+    it('has bigger end handles on a touch screen, farther from the ends', () => {
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        ...original(query),
+        matches: query === '(pointer: coarse)',
+      })) as typeof original;
+      try {
+        renderArrow(plain, true, vi.fn(), vi.fn(), { selected: true });
+        expect(toHandle().style.width).toBe('44px');
+        expect((toHandle().firstElementChild as HTMLElement).style.width).toBe('16px');
+        const curve = arrowCurve({ x: 0, y: 0, width: 100, height: 50 }, { x: 300, y: 0, width: 100, height: 50 }, 36);
+        const at = placeOf(toHandle());
+        expect(Math.abs(Math.hypot(at.x - curve.to.x, at.y - curve.to.y) - 30)).toBeLessThan(1);
+      } finally {
+        window.matchMedia = original;
+      }
+    });
+
+    it('draws the end handles after the labels, so they win over a label dragged onto them', () => {
+      renderArrow({ ...plain, label: 'alleata' }, true, vi.fn(), vi.fn(), { selected: true });
+      const label = labelButton('alleata');
+      for (const handle of [fromHandle(), toHandle()]) {
+        expect(label.compareDocumentPosition(handle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        // The same layer as the labels: nothing new sits above anything else.
+        expect(handle.style.zIndex).toBe(label.style.zIndex);
+      }
+    });
+
+    it('bends a relation with fixed ends through the pointer, and resets its bend (AC5)', () => {
+      const onBend = vi.fn();
+      const fixed: Arrow = { ...plain, fromSide: 'right', toSide: 'left' };
+      renderArrow(fixed, true, vi.fn(), vi.fn(), { selected: true, onBend });
+      const handle = screen.getByRole('button', { name: 'Piega la relazione' });
+      const start = placeOf(handle);
+      expect(start).toEqual({ x: 200, y: 25 });
+      fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: start.x, clientY: start.y });
+      fireEvent.pointerMove(handle, { pointerId: 1, buttons: 1, clientX: start.x, clientY: start.y + 50 });
+      expect(Math.abs(placeOf(handle).y - (start.y + 50))).toBeLessThanOrEqual(1);
+      // The ends stay on the middles of their sides.
+      expect(path()).toMatch(/^M 100,25 C .* 300,25$/);
+      fireEvent.pointerUp(handle, { pointerId: 1 });
+      expect(onBend).toHaveBeenCalledWith('arrow-1', 50);
+      fireEvent.doubleClick(handle);
+      expect(onBend).toHaveBeenLastCalledWith('arrow-1', null);
+    });
+
+    it('takes the second slot of the fan 40 px to the side with fixed ends (AC5)', () => {
+      renderArrow({ ...plain, fromSide: 'right', toSide: 'left' }, true, vi.fn(), vi.fn(), {
+        selected: true,
+        fan: { slot: 1, side: 1 },
+      });
+      expect(placeOf(screen.getByRole('button', { name: 'Piega la relazione' }))).toEqual({ x: 200, y: 65 });
+    });
+  });
+
   describe('line styles, arrowheads and the Master-only mark (ticket #499)', () => {
     const plain: Arrow = { ...arrow, direction: 'forward', label: null, reverseLabel: null, masterOnly: false };
     const heads = () =>
@@ -809,7 +1170,8 @@ describe('MapArrow', () => {
       ]);
     const mark = () => screen.queryByRole('img', { name: 'Visibile solo ai Master' });
     const place = (element: HTMLElement) => {
-      const [, x, y] = element.style.transform.match(/translate\((-?\d+(?:\.\d+)?)px, (-?\d+(?:\.\d+)?)px\)$/)!;
+      // jsdom writes a zero length without its unit.
+      const [, x, y] = element.style.transform.match(/translate\((-?\d+(?:\.\d+)?)(?:px)?, (-?\d+(?:\.\d+)?)(?:px)?\)$/)!;
       return { x: Number(x), y: Number(y) };
     };
 
@@ -907,6 +1269,157 @@ describe('MapArrow', () => {
     });
   });
 
+  describe('leader lines, wrapped labels and labels along the relation (ticket #500)', () => {
+    // Boxes: Mira 100 x 50 at the origin, Thorn 100 x 50 at x 300: a relation that arcs between them.
+    const dragged: Arrow = {
+      ...arrow,
+      direction: 'forward',
+      label: 'teme',
+      reverseLabel: null,
+      masterOnly: false,
+      labelPosition: 0.5,
+      labelOffset: 70,
+    };
+    const leader = (which = 'label') => screen.queryByTestId(`leader-arrow-1-${which}`);
+    const numbers = (element: Element, names: string[]) => names.map((name) => Number(element.getAttribute(name)));
+    const centerOf = (element: HTMLElement) => {
+      const [, x, y = '0'] = element.style.transform.match(/translate\((-?[\d.]+)(?:px)?(?:, (-?[\d.]+)(?:px)?)?\)/)!;
+      return { x: Number(x), y: Number(y) };
+    };
+    const turnOf = (element: HTMLElement) => {
+      const turn = element.style.transform.match(/rotate\((-?[\d.]+)deg\)$/);
+      return turn ? Number(turn[1]) : null;
+    };
+
+    it('joins a label dragged away to its relation with a thin solid line and a dot (AC6)', () => {
+      renderArrow({ ...dragged, lineStyle: 'dashed' });
+      const label = centerOf(labelButton('teme'));
+      const line = leader()!.querySelector('line')!;
+      const dot = leader()!.querySelector('circle')!;
+      // From a dot on the relation to the label, under it.
+      expect(numbers(line, ['x2', 'y2'])).toEqual([label.x, label.y]);
+      expect(numbers(dot, ['cx', 'cy'])).toEqual(numbers(line, ['x1', 'y1']));
+      expect(Math.hypot(label.x - Number(dot.getAttribute('cx')), label.y - Number(dot.getAttribute('cy')))).toBeCloseTo(70, 0);
+      // 1 px, solid whatever the relation's style, in its color at 75%; a 5 px dot.
+      expect(line).toHaveAttribute('stroke-width', '1');
+      expect(line).toHaveAttribute('vector-effect', 'non-scaling-stroke');
+      expect(line).toHaveAttribute('stroke-opacity', '0.75');
+      expect(line).not.toHaveAttribute('stroke-dasharray');
+      expect(line).toHaveAttribute('stroke', colorValue(dragged.color));
+      expect(dot).toHaveAttribute('fill', colorValue(dragged.color));
+      expect(dot).toHaveAttribute('r', '2.5');
+      // A picture: it takes no press.
+      expect((leader() as unknown as SVGElement).style.pointerEvents).toBe('none');
+    });
+
+    it('has no leader for a label left next to its relation, nor for one the board places (AC6, AC7)', () => {
+      renderArrow({ ...dragged, labelOffset: 20 });
+      expect(leader()).not.toBeInTheDocument();
+      cleanup();
+      renderArrow({ ...dragged, labelPosition: null, labelOffset: null });
+      expect(leader()).not.toBeInTheDocument();
+    });
+
+    it('gives each dragged label of a two-way relation its own leader', () => {
+      renderArrow({
+        ...dragged,
+        direction: 'both',
+        reverseLabel: 'protegge',
+        reverseLabelPosition: 0.3,
+        reverseLabelOffset: -80,
+      });
+      expect(leader('label')).toBeInTheDocument();
+      expect(leader('reverse')).toBeInTheDocument();
+    });
+
+    it('fades the leader with its relation under the legend highlight (AC12)', () => {
+      renderArrow(dragged, true, vi.fn(), vi.fn(), { faded: true });
+      const group = screen.getByTestId('relation-arrow-1');
+      expect(group).toHaveAttribute('opacity', '0.2');
+      expect(group).toContainElement(leader() as unknown as HTMLElement);
+    });
+
+    it('wraps a label at 200 px, centered (AC8)', () => {
+      const long = 'ha giurato di proteggerla finché il debito non sarà saldato';
+      renderArrow({ ...dragged, label: long });
+      const label = labelButton(long);
+      expect(label.style.maxWidth).toBe('200px');
+      expect(label.style.width).toBe('max-content');
+      const text = within(label).getByText(long);
+      expect(text.style.overflowWrap).toBe('anywhere');
+      expect(text.style.textAlign || getComputedStyle(text).textAlign).toBe('center');
+    });
+
+    it('keeps the labels horizontal unless the relation says otherwise (AC9, AC15)', () => {
+      renderArrow({ ...dragged, labelPosition: 0.15, labelOffset: 0 });
+      expect(turnOf(labelButton('teme'))).toBeNull();
+    });
+
+    it('turns both labels along the relation at their place, never upside down (AC9)', () => {
+      renderArrow({
+        ...dragged,
+        direction: 'both',
+        reverseLabel: 'protegge',
+        labelOrientation: 'along',
+        labelPosition: 0.15,
+        labelOffset: 0,
+        reverseLabelPosition: 0.85,
+        reverseLabelOffset: 0,
+      });
+      const first = turnOf(labelButton('teme'))!;
+      const second = turnOf(labelButton('protegge'))!;
+      // The relation arcs: it rises at one end and falls at the other.
+      expect(Math.sign(first)).toBe(-Math.sign(second));
+      for (const turn of [first, second]) {
+        expect(Math.abs(turn)).toBeGreaterThan(1);
+        expect(Math.abs(turn)).toBeLessThan(90);
+      }
+    });
+
+    it('turns a label the board places as well, and one in the flat middle not at all', () => {
+      renderArrow({ ...dragged, labelOrientation: 'along', labelPosition: null, labelOffset: null });
+      const placed = labelButton('teme');
+      expect(placed.style.transform).toMatch(/^translate\(-50%, -50%\) translate\(/);
+      cleanup();
+      renderArrow({ ...dragged, labelOrientation: 'along', labelPosition: 0.5, labelOffset: 0 });
+      expect(turnOf(labelButton('teme'))).toBeNull();
+    });
+
+    it('still drags and opens a label turned along the relation (AC9)', async () => {
+      const onLabelEdit = vi.fn();
+      const onEdit = renderArrow(
+        { ...dragged, labelOrientation: 'along', labelPosition: 0.15, labelOffset: 0 },
+        true,
+        vi.fn(),
+        vi.fn(),
+        { onLabelEdit },
+      );
+      await userEvent.click(labelButton('teme'));
+      expect(onEdit).toHaveBeenCalledWith('arrow-1');
+      await userEvent.dblClick(labelButton('teme'));
+      expect(onLabelEdit).toHaveBeenCalledWith('arrow-1', 'label');
+    });
+
+    it('types a label in a field that wraps, where a line break becomes a space (AC8)', () => {
+      const onLabelEditChange = vi.fn();
+      const onLabelEditEnd = vi.fn();
+      renderArrow({ ...dragged, labelOrientation: 'along', labelPosition: 0.15, labelOffset: 0 }, true, vi.fn(), vi.fn(), {
+        labelEdit: { which: 'label', text: 'teme' },
+        onLabelEditChange,
+        onLabelEditEnd,
+      });
+      const field = screen.getByRole('textbox', { name: 'Etichetta' });
+      expect(field.style.width).toContain('200px');
+      fireEvent.change(field, { target: { value: 'teme\r\nmolto' } });
+      expect(onLabelEditChange).toHaveBeenCalledWith('teme molto');
+      // Enter saves and adds no line.
+      const enter = createEvent.keyDown(field, { key: 'Enter' });
+      fireEvent(field, enter);
+      expect(enter.defaultPrevented).toBe(true);
+      expect(onLabelEditEnd).toHaveBeenCalledWith(true);
+    });
+  });
+
   // React Flow raises a relation whose end is in a selected group (or is
   // selected) to that end's z-index, over the labels' layer. This proves the
   // labels, the mark and the handle take the same z-index; that they then
@@ -959,7 +1472,9 @@ describe('MapArrow', () => {
       const field = screen.getByRole('textbox', { name: 'Etichetta' });
       expect(field).toHaveValue('alleata');
       expect(field).toHaveFocus();
-      expect(field).toHaveAttribute('maxlength', '60');
+      // Ticket #500 AC8: 120 characters, in a field that wraps like the label.
+      expect(field).toHaveAttribute('maxlength', '120');
+      expect(field.tagName).toBe('TEXTAREA');
       expect(screen.queryByRole('button', { name: 'Modifica la relazione: alleata' })).not.toBeInTheDocument();
       expect(screen.getByText('Invio')).toBeInTheDocument();
       expect(screen.getByText(/salva ·/)).toBeInTheDocument();

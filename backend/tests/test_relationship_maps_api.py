@@ -824,6 +824,138 @@ async def test_an_arrows_line_style_and_heads_are_saved_defaulted_and_checked(
         assert refused.status_code == 422, field
 
 
+async def test_an_arrows_sides_and_label_orientation_are_saved_defaulted_and_checked(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    # Ticket #500 AC2, AC9, AC13, AC15.
+    room = await _room(client, make_token)
+    relationship_map = await _map(client, room, visibility="room")
+    a, b = _text_card("A"), _text_card("B")
+    plain = _arrow(a["id"], b["id"], "ally of")
+    fixed = _arrow(
+        b["id"],
+        a["id"],
+        "rival of",
+        from_side="top",
+        to_side="left",
+        label_orientation="along",
+    )
+
+    saved = await _save(
+        client, room, relationship_map["id"], room.master, cards=[a, b], arrows=[plain, fixed]
+    )
+    assert saved.status_code == 200, saved.text
+    expected = {
+        "ally of": (None, None, "horizontal"),
+        "rival of": ("top", "left", "along"),
+    }
+    # What a save answers, and what the Master and a Player then read.
+    for body in (
+        saved.json(),
+        await _get(client, room, relationship_map["id"], room.master),
+        await _get(client, room, relationship_map["id"], room.player),
+    ):
+        assert {
+            arrow["label"]: (arrow["from_side"], arrow["to_side"], arrow["label_orientation"])
+            for arrow in body["arrows"]
+        } == expected
+
+    # Giving an end back to the board.
+    again = await _save(
+        client,
+        room,
+        relationship_map["id"],
+        room.master,
+        cards=[a, b],
+        arrows=[plain, {**fixed, "from_side": None, "label_orientation": "horizontal"}],
+    )
+    assert again.status_code == 200, again.text
+    reloaded = await _get(client, room, relationship_map["id"], room.master)
+    assert {
+        arrow["label"]: (arrow["from_side"], arrow["to_side"], arrow["label_orientation"])
+        for arrow in reloaded["arrows"]
+    } == {"ally of": (None, None, "horizontal"), "rival of": (None, "left", "horizontal")}
+
+    for field, value in (
+        ("from_side", "middle"),
+        ("to_side", ""),
+        ("to_side", 2),
+        ("label_orientation", "vertical"),
+        ("label_orientation", None),
+    ):
+        refused = await _save(
+            client,
+            room,
+            relationship_map["id"],
+            room.master,
+            cards=[a, b],
+            arrows=[{**plain, field: value}],
+        )
+        assert refused.status_code == 422, (field, value)
+
+
+async def test_an_arrows_label_of_120_characters_is_saved_and_a_longer_one_refused(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    # Ticket #500 AC8: 120 characters reach the database, in both labels.
+    room = await _room(client, make_token)
+    relationship_map = await _map(client, room)
+    a, b = _text_card("A"), _text_card("B")
+    longest = "z" * 120
+    arrow = _arrow(a["id"], b["id"], longest, direction="both", reverse_label=longest)
+
+    saved = await _save(
+        client, room, relationship_map["id"], room.master, cards=[a, b], arrows=[arrow]
+    )
+    assert saved.status_code == 200, saved.text
+    (reloaded,) = (await _get(client, room, relationship_map["id"], room.master))["arrows"]
+    assert (reloaded["label"], reloaded["reverse_label"]) == (longest, longest)
+
+    for field in ("label", "reverse_label"):
+        refused = await _save(
+            client,
+            room,
+            relationship_map["id"],
+            room.master,
+            cards=[a, b],
+            arrows=[{**arrow, field: "z" * 121}],
+        )
+        assert refused.status_code == 422, field
+
+
+async def test_an_arrow_written_before_the_side_columns_has_automatic_ends(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    # Ticket #500 AC15: the migration adds nullable sides and a defaulted
+    # orientation, so an arrow of before (and one written by the old backend
+    # while the migration runs) has automatic ends and horizontal labels.
+    room = await _room(client, make_token)
+    relationship_map = await _map(client, room)
+    a, b = _text_card("A"), _text_card("B")
+    saved = await _save(client, room, relationship_map["id"], room.master, cards=[a, b])
+    assert saved.status_code == 200, saved.text
+    await db_session.execute(
+        text(
+            "INSERT INTO relationship_map_arrows"
+            " (id, map_id, from_card_id, to_card_id, direction, color, master_only)"
+            " VALUES (:id, :map_id, :from_id, :to_id, 'forward', 'red', false)"
+        ),
+        {
+            "id": uuid.uuid4(),
+            "map_id": uuid.UUID(relationship_map["id"]),
+            "from_id": uuid.UUID(a["id"]),
+            "to_id": uuid.UUID(b["id"]),
+        },
+    )
+
+    (arrow,) = (await _get(client, room, relationship_map["id"], room.master))["arrows"]
+    assert (arrow["from_side"], arrow["to_side"], arrow["label_orientation"]) == (
+        None,
+        None,
+        "horizontal",
+    )
+
+
 async def test_an_arrow_written_before_the_look_columns_stays_master_only_and_solid(
     db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
 ) -> None:

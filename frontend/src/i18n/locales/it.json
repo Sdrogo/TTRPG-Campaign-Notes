@@ -1489,7 +1489,12 @@
       "labelTowards": "Etichetta verso {{name}}",
       "delete": "Elimina la relazione",
       "resetBend": "Reimposta arco",
+      "reset": "Reimposta",
+      "autoEnds": "Estremità automatiche",
+      "labelsHorizontal": "Etichette orizzontali",
+      "labelsAlong": "Etichette lungo la relazione",
       "bendHandle": "Piega la relazione",
+      "endHandle": "Sposta l'estremità su {{name}}",
       "lineStyle": "Tratto",
       "lineStyles": {
         "solid": "Continuo",

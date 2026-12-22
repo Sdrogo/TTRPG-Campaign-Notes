@@ -68,3 +68,27 @@ export function ArrowHeadSample({ shape, color }: { shape: ArrowHead; color: str
     </svg>
   );
 }
+
+/**
+ * A relation with its label, horizontal or turned along it: what the two
+ * choices of the relation card's label orientation show (ticket #500). The
+ * relation is a slanted line, the label a bar on its middle.
+ */
+export function LabelOrientationSample({ along }: { along: boolean }) {
+  return (
+    <svg width={22} height={18} viewBox="0 0 22 18" aria-hidden>
+      <path d="M 2.5 15 L 19.5 3" stroke="currentColor" strokeOpacity={0.55} strokeWidth={1.5} strokeLinecap="round" />
+      <rect
+        x={5}
+        y={6.25}
+        width={12}
+        height={5.5}
+        rx={1.5}
+        fill="currentColor"
+        stroke="var(--bg-base)"
+        strokeWidth={1}
+        transform={along ? 'rotate(-35.2 11 9)' : undefined}
+      />
+    </svg>
+  );
+}

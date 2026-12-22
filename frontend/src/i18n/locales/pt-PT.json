@@ -1491,7 +1491,12 @@
       "labelTowards": "Etiqueta para {{name}}",
       "delete": "Eliminar a relação",
       "resetBend": "Repor o arco",
+      "reset": "Repor",
+      "autoEnds": "Extremidades automáticas",
+      "labelsHorizontal": "Etiquetas horizontais",
+      "labelsAlong": "Etiquetas ao longo da relação",
       "bendHandle": "Curvar a seta",
+      "endHandle": "Mover a extremidade em {{name}}",
       "lineStyle": "Traço",
       "lineStyles": {
         "solid": "Contínuo",

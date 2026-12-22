@@ -12,13 +12,11 @@ import {
 import { PencilSimpleIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { useOnScreenSize } from '../../hooks/useOnScreenSize';
-import { HANDLE_DOT_SIZE, MIN_GROUP_SIZE, colorValue } from '../../lib/maps';
+import { CONTROLS_Z_INDEX, HANDLE_DOT_SIZE, MIN_GROUP_SIZE, colorValue } from '../../lib/maps';
 import type { GroupNodeType } from '../../types/mapNodes';
 import { MapHandle } from './MapHandle';
 import { LabeledActionIcon } from '../LabeledActionIcon';
 
-/** Above every card and relation, selected ones included (React Flow raises those by 1000). */
-const CONTROLS_Z_INDEX = 2000;
 const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const;
 /**
  * How far from the connection dot the right resize line stops, in pixels on
@@ -64,9 +62,9 @@ const CORNER_OUT = {
  * wins, while the group is selected, over a card or relation that close to
  * the border; the board's own panels are above the whole board.
  *
- * The connection dot is in the group's box, under these controls, at the
- * middle of the right side: the right line is in two parts, above and below
- * it, so a drag that starts on the dot draws a relation.
+ * The connection dot is at the middle of the right side, and has a frame of
+ * its own as high as this one (`MapHandle`): the right line is in two parts,
+ * above and below it, so a drag that starts on the dot draws a relation.
  */
 function GroupResizer({ id, onResizeEnd }: { id: string; onResizeEnd: OnResizeEnd }) {
   const { touch, onScreen } = useOnScreenSize();
@@ -196,7 +194,7 @@ export function GroupNode({ id, data, selected }: NodeProps<GroupNodeType>) {
           </div>
         </ViewportPortal>
       )}
-      <MapHandle visible={editable} />
+      <MapHandle id={id} visible={editable} />
       <Group justify="space-between" wrap="nowrap" px="xs" pt={4} gap={4}>
         <Text
           fw={600}

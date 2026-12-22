@@ -1557,7 +1557,12 @@
       "labelTowards": "Метка в сторону {{name}}",
       "delete": "Удалить связь",
       "resetBend": "Сбросить дугу",
+      "reset": "Сбросить",
+      "autoEnds": "Автоматические концы",
+      "labelsHorizontal": "Метки горизонтально",
+      "labelsAlong": "Метки вдоль связи",
       "bendHandle": "Изогнуть стрелку",
+      "endHandle": "Переместить конец на {{name}}",
       "lineStyle": "Линия",
       "lineStyles": {
         "solid": "Сплошная",

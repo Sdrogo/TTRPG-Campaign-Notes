@@ -1557,7 +1557,12 @@
       "labelTowards": "Etykieta w stronę {{name}}",
       "delete": "Usuń relację",
       "resetBend": "Przywróć łuk",
+      "reset": "Przywróć",
+      "autoEnds": "Automatyczne końce",
+      "labelsHorizontal": "Etykiety poziomo",
+      "labelsAlong": "Etykiety wzdłuż relacji",
       "bendHandle": "Wygnij strzałkę",
+      "endHandle": "Przesuń koniec na {{name}}",
       "lineStyle": "Linia",
       "lineStyles": {
         "solid": "Ciągła",

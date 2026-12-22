@@ -1280,6 +1280,18 @@ class RelationshipMapArrowRow(Base):
             "reverse_head IN ('filled', 'open', 'dot')",
             name="ck_relationship_map_arrows_reverse_head",
         ),
+        CheckConstraint(
+            "from_side IS NULL OR from_side IN ('top', 'right', 'bottom', 'left')",
+            name="ck_relationship_map_arrows_from_side",
+        ),
+        CheckConstraint(
+            "to_side IS NULL OR to_side IN ('top', 'right', 'bottom', 'left')",
+            name="ck_relationship_map_arrows_to_side",
+        ),
+        CheckConstraint(
+            "label_orientation IN ('horizontal', 'along')",
+            name="ck_relationship_map_arrows_label_orientation",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
@@ -1299,8 +1311,9 @@ class RelationshipMapArrowRow(Base):
         UUID(as_uuid=True), ForeignKey("relationship_map_groups.id", ondelete="CASCADE")
     )
     direction: Mapped[str] = mapped_column(String(10))
-    label: Mapped[str | None] = mapped_column(String(60))
-    reverse_label: Mapped[str | None] = mapped_column(String(60))
+    # 120 characters since ticket #500 (60 before).
+    label: Mapped[str | None] = mapped_column(String(120))
+    reverse_label: Mapped[str | None] = mapped_column(String(120))
     # Where the label sits along the arrow, 0 at `from_end` to 1 at `to_end`;
     # null leaves it to the board's automatic placement.
     label_position: Mapped[float | None] = mapped_column(Float)
@@ -1318,6 +1331,13 @@ class RelationshipMapArrowRow(Base):
     line_style: Mapped[str] = mapped_column(String(10), default="solid", server_default="solid")
     head: Mapped[str] = mapped_column(String(10), default="filled", server_default="filled")
     reverse_head: Mapped[str] = mapped_column(String(10), default="filled", server_default="filled")
+    # The side of its card or group each end is fixed to (null = the board
+    # picks the point) and how both labels are turned, ticket #500.
+    from_side: Mapped[str | None] = mapped_column(String(10))
+    to_side: Mapped[str | None] = mapped_column(String(10))
+    label_orientation: Mapped[str] = mapped_column(
+        String(10), default="horizontal", server_default="horizontal"
+    )
     color: Mapped[str] = mapped_column(String(10))
     master_only: Mapped[bool] = mapped_column(Boolean, default=False)
 

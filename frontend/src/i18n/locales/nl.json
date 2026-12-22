@@ -1489,7 +1489,12 @@
       "labelTowards": "Label richting {{name}}",
       "delete": "De relatie verwijderen",
       "resetBend": "Boog herstellen",
+      "reset": "Herstellen",
+      "autoEnds": "Automatische uiteinden",
+      "labelsHorizontal": "Labels horizontaal",
+      "labelsAlong": "Labels langs de relatie",
       "bendHandle": "De pijl buigen",
+      "endHandle": "Het uiteinde op {{name}} verplaatsen",
       "lineStyle": "Lijn",
       "lineStyles": {
         "solid": "Doorgetrokken",

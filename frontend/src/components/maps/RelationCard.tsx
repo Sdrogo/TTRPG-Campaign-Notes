@@ -5,6 +5,7 @@ import {
   Button,
   CloseButton,
   Group,
+  Menu,
   Paper,
   SegmentedControl,
   SimpleGrid,
@@ -12,10 +13,11 @@ import {
   Switch,
   Text,
   TextInput,
+  Tooltip,
   UnstyledButton,
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { DotsSixVerticalIcon } from '@phosphor-icons/react';
+import { CaretDownIcon, DotsSixVerticalIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import {
   ARROW_HEADS,
@@ -28,9 +30,10 @@ import {
   colorValue,
   type Point,
 } from '../../lib/maps';
+import { usePressableSoon } from '../../hooks/usePressableSoon';
 import { keepInside, placeRelationCard, type RelationPlace } from '../../lib/relationCard';
-import type { ArrowDirection, ArrowHead, ColorMeanings, MapArrow, MapColor } from '../../types/map';
-import { ArrowHeadSample, LineStyleSample } from './ArrowLook';
+import type { ArrowDirection, ArrowHead, ColorMeanings, LabelOrientation, MapArrow, MapColor } from '../../types/map';
+import { ArrowHeadSample, LabelOrientationSample, LineStyleSample } from './ArrowLook';
 
 /** A label of the arrow being typed on the map: the card's matching field follows it. */
 export interface LabelEdit {
@@ -83,11 +86,18 @@ function useLabelText(stored: string | null): [string, (text: string) => string 
  * The card that edits a free map's relation, floating beside it (ticket #499,
  * design v2 "variant B"): direction, label or labels, color with its legend
  * meaning, line style, one arrowhead shape per end that has one, Master only
- * for the Master, back to the automatic curve, delete. Not a modal: the board
+ * for the Master, a "Reimposta" menu (back to the automatic curve, back to
+ * automatic ends), delete. Beside the label field, two joined icon buttons
+ * turn the labels horizontal or along the relation (ticket #500, design v2
+ * "variant A": the card is no taller for them). Not a modal: the board
  * stays usable, each choice changes it at once and the page saves by itself.
  * It opens beside the relation (`placeRelationCard`), is dragged by its
  * header and stays inside the board, scrolling when it is taller. Mounted
- * per arrow, so the next opening is beside the relation again.
+ * per arrow, so the next opening is beside the relation again. Opened under
+ * the pointer, it takes no press for the time of a double click (ticket #500
+ * after QA, `usePressableSoon`). It is placed as wide as it is seen, touch
+ * width and scrollbar included, and the cursor of a relation just drawn goes
+ * in its label once it is placed.
  */
 export function RelationCard({
   arrow,
@@ -106,13 +116,19 @@ export function RelationCard({
   onClose,
 }: RelationCardProps) {
   const { t } = useTranslation();
-  const touch = useMediaQuery('(pointer: coarse)');
+  // Read at once, not after the first render: the card is measured and placed
+  // in that render, and is wider with a finger.
+  const touch = useMediaQuery('(pointer: coarse)', false, { getInitialValueInEffect: false });
   const paper = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<Point | null>(null);
   const [board, setBoard] = useState({ width: 0, height: 0 });
   // The pointer's offset inside the card while its header drags it.
   const grab = useRef<Point | null>(null);
   const [scrollbar, setScrollbar] = useState(0);
+  // Opened under the pointer of a double click on a label, its presses go
+  // through to the board for the time of that double click.
+  const pressable = usePressableSoon(paper, position !== null);
+  const labelInput = useRef<HTMLInputElement>(null);
   const [expanded, setExpanded] = useState(MAP_COLORS.indexOf(arrow.color) >= MAP_COLORS_VISIBLE);
   const [label, typeLabel] = useLabelText(arrow.label);
   const [reverseLabel, typeReverseLabel] = useLabelText(arrow.reverseLabel);
@@ -123,20 +139,33 @@ export function RelationCard({
   // oxlint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const card = { width: paper.current!.offsetWidth, height: paper.current!.offsetHeight };
+    // A scrollbar (the card is taller than the board) takes its width from
+    // the content: the card grows by it, so nothing is cut on the right. Its
+    // width is settled first: the card is placed, and kept inside, as wide as
+    // it will be seen (ticket #500, QA re-check).
+    const bar = Math.max(0, card.width - paper.current!.clientWidth - 2 * CARD_BORDER);
+    if (bar !== scrollbar) {
+      // oxlint-disable-next-line react/set-state-in-effect
+      setScrollbar(bar);
+      return;
+    }
     if (position === null) {
       const place = locate();
-      // oxlint-disable-next-line react/set-state-in-effect
       setBoard(place.board);
       setPosition(placeRelationCard(card, place));
       return;
     }
-    // A scrollbar (the card is taller than the board) takes its width from
-    // the content: the card grows by it, so nothing is cut on the right.
-    const bar = Math.max(0, card.width - paper.current!.clientWidth - 2 * CARD_BORDER);
-    if (bar !== scrollbar) setScrollbar(bar);
     const inside = keepInside(position, card, board);
     if (inside.x !== position.x || inside.y !== position.y) setPosition(inside);
   });
+
+  // The cursor goes in the label of a relation just drawn once the card is
+  // placed and seen: a browser gives no focus to a field it does not show,
+  // which is what `autoFocus` asked for, one render too early.
+  const placed = position !== null;
+  useLayoutEffect(() => {
+    if (placed && focusLabel) labelInput.current!.focus();
+  }, [placed, focusLabel]);
 
   const color = colorValue(arrow.color);
   const both = arrow.direction === 'both';
@@ -146,17 +175,61 @@ export function RelationCard({
   // A color is a disc in its target: 44 px to touch (AC16), the disc itself with a mouse.
   const swatch = touch ? { target: 44, disc: 32 } : { target: 22, disc: 22 };
 
+  // Which of the two gives something up: each "Reimposta" item is off when it has nothing to undo.
+  const fixedEnds = arrow.fromSide !== null || arrow.toSide !== null;
+
+  // Two icon buttons joined as one control: the labels horizontal, or along the relation.
+  const orientationChoice = (value: LabelOrientation, name: string) => {
+    const chosen = arrow.labelOrientation === value;
+    const side = touch ? 44 : 30;
+    return (
+      <Tooltip label={name}>
+        <UnstyledButton
+          aria-label={name}
+          aria-pressed={chosen}
+          onClick={() => onChange({ labelOrientation: value })}
+          style={{
+            width: side,
+            height: side,
+            display: 'grid',
+            placeItems: 'center',
+            color: chosen ? 'var(--text-primary)' : 'var(--text-muted)',
+            background: chosen ? 'var(--mantine-color-default-hover)' : 'var(--bg-base)',
+            border: `1px solid ${chosen ? 'var(--text-primary)' : 'var(--mantine-color-dark-4)'}`,
+            borderRadius:
+              value === 'horizontal'
+                ? 'var(--mantine-radius-sm) 0 0 var(--mantine-radius-sm)'
+                : '0 var(--mantine-radius-sm) var(--mantine-radius-sm) 0',
+            // The two share the border between them.
+            marginLeft: value === 'along' ? -1 : 0,
+            // The chosen one's lighter border is drawn over its neighbor's.
+            zIndex: chosen ? 1 : 0,
+          }}
+        >
+          <LabelOrientationSample along={value === 'along'} />
+        </UnstyledButton>
+      </Tooltip>
+    );
+  };
+  const orientation = (
+    <Group gap={0} wrap="nowrap" style={{ flex: 'none' }}>
+      {orientationChoice('horizontal', t('maps.arrow.labelsHorizontal'))}
+      {orientationChoice('along', t('maps.arrow.labelsAlong'))}
+    </Group>
+  );
+
   const labelField = (which: LabelEdit['which']) => {
     const typedOnMap = labelEdit?.which === which;
     const towards = which === 'label' ? toName : fromName;
     return (
       <TextInput
         spellCheck
+        style={{ flex: 1, minWidth: 0 }}
         size={touch ? 'md' : 'xs'}
         label={both ? t('maps.arrow.labelTowards', { name: towards }) : t('maps.arrow.label')}
         value={typedOnMap ? labelEdit.text : which === 'label' ? label : reverseLabel}
         maxLength={MAX_ARROW_LABEL_LENGTH}
-        autoFocus={focusLabel && which === 'label'}
+        ref={which === 'label' ? labelInput : undefined}
         onChange={(event) => {
           const text = event.currentTarget.value;
           if (typedOnMap) return onLabelEditChange(text);
@@ -239,6 +312,7 @@ export function RelationCard({
         top: position?.y ?? 0,
         // Unseen for the one frame before it is measured and placed.
         visibility: position ? undefined : 'hidden',
+        pointerEvents: pressable ? undefined : 'none',
         maxHeight: 'calc(100% - 16px)',
         overflowY: 'auto',
         background: 'var(--bg-raised)',
@@ -303,7 +377,11 @@ export function RelationCard({
             styles={{ label: { minHeight: control, display: 'grid', placeItems: 'center' } }}
           />
         </Box>
-        {labelField('label')}
+        {/* The orientation is one choice for both labels: it sits beside the first field only. */}
+        <Group gap={6} wrap="nowrap" align="flex-end">
+          {labelField('label')}
+          {orientation}
+        </Group>
         {both && labelField('reverse')}
         <Box>
           <Text size="xs" c="dimmed" mb={3}>
@@ -378,9 +456,28 @@ export function RelationCard({
           pt={8}
           style={{ borderTop: '1px solid var(--border-default)' }}
         >
-          <Button variant="subtle" color="gray" size="compact-sm" mih={control} disabled={!bent} onClick={onResetBend}>
-            {t('maps.arrow.resetBend')}
-          </Button>
+          <Menu position="top-start" withinPortal>
+            <Menu.Target>
+              <Button
+                variant="subtle"
+                color="gray"
+                size="compact-sm"
+                mih={control}
+                disabled={!bent && !fixedEnds}
+                rightSection={<CaretDownIcon size={12} aria-hidden />}
+              >
+                {t('maps.arrow.reset')}
+              </Button>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item mih={control} disabled={!bent} onClick={onResetBend}>
+                {t('maps.arrow.resetBend')}
+              </Menu.Item>
+              <Menu.Item mih={control} disabled={!fixedEnds} onClick={() => onChange({ fromSide: null, toSide: null })}>
+                {t('maps.arrow.autoEnds')}
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
           <Button variant="subtle" color="danger" size="compact-sm" mih={control} onClick={onDelete}>
             {t('maps.arrow.delete')}
           </Button>

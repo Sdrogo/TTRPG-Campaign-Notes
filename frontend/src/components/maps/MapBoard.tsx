@@ -14,7 +14,6 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Box, Button, Group, Text } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
 import { BoundingBoxIcon, FileTextIcon, PlusIcon } from '@phosphor-icons/react';
 import { useFillHeight } from '../../hooks/useFillHeight';
 import { useTranslation } from 'react-i18next';
@@ -47,6 +46,9 @@ import {
   type Rect,
 } from '../../lib/maps';
 import type { RelationPlace } from '../../lib/relationCard';
+import { relationControls } from '../../lib/relationLayout';
+import { useOnScreenSize } from '../../hooks/useOnScreenSize';
+import { recordPress } from '../../hooks/usePressableSoon';
 import type { Document } from '../../types/document';
 import type { Board, MapArrow as Arrow, MapColor } from '../../types/map';
 import type { MapEdge, MapNode } from '../../types/mapNodes';
@@ -112,7 +114,8 @@ type Editing =
  * A selected arrow of a free map (ticket #499) shows its bend handle and the
  * `RelationCard` beside it, in place of the dialog of before; Escape or a
  * click on the empty board deselects it. A mention map's relations and a
- * board that can't be edited select nothing.
+ * board that can't be edited select nothing. The selected arrow also shows
+ * a handle per end (ticket #500), which fixes that end to a side of its card.
  */
 export function MapBoard(props: MapBoardProps) {
   return (
@@ -171,7 +174,7 @@ function BoardCanvas({
   }, [highlight]);
   // A finger has no middle button or Space to pan with, so on touch a drag on
   // empty canvas keeps panning and there is no selection box.
-  const touch = useMediaQuery('(pointer: coarse)');
+  const { touch, onScreen } = useOnScreenSize();
   const free = mode === 'free';
   // What a mention map can't change: its cards and relations themselves.
   const shaping = editable && free;
@@ -258,6 +261,12 @@ function BoardCanvas({
     setLabelEdit(null);
   };
 
+  const nameOf = (end: Arrow['from']) => {
+    const card = board.cards.find((candidate) => candidate.id === end.cardId);
+    if (card) return card.document?.name ?? card.text!;
+    return board.groups.find((group) => group.id === end.groupId)?.title ?? t('maps.group.untitled');
+  };
+
   // A highlighted color no relation has any more highlights nothing.
   const shownHighlight = board.arrows.some((arrow) => arrow.color === highlight) ? highlight : null;
   const edges: MapEdge[] = board.arrows.map((arrow) => ({
@@ -274,6 +283,9 @@ function BoardCanvas({
       faded: shownHighlight !== null && arrow.color !== shownHighlight,
       editable: shaping,
       labelEdit: shaping && labelEdit?.arrowId === arrow.id ? labelEdit : null,
+      fromName: nameOf(arrow.from),
+      toName: nameOf(arrow.to),
+      onSide: (id, end, side) => onChange(updateArrow(board, id, end === 'from' ? { fromSide: side } : { toSide: side })),
       onEdit: selectArrow,
       onLabelEdit: (id, which) => {
         if (!shaping) return;
@@ -362,12 +374,6 @@ function BoardCanvas({
     setEditing({ kind: 'group', id: groupId! });
   };
 
-  const nameOf = (end: Arrow['from']) => {
-    const card = board.cards.find((candidate) => candidate.id === end.cardId);
-    if (card) return card.document?.name ?? card.text!;
-    return board.groups.find((group) => group.id === end.groupId)?.title ?? t('maps.group.untitled');
-  };
-
   const editedCard = editing?.kind === 'card' ? board.cards.find((c) => c.id === editing.id) : undefined;
   // The edited Document card's Document images, for its choice of image.
   const editedImages = documents.find((d) => d.id === editedCard?.documentId)?.images ?? [];
@@ -395,7 +401,23 @@ function BoardCanvas({
       const at = flow.flowToScreenPosition(pointOnCurve(curve, t));
       return { x: at.x - frame.left, y: at.y - frame.top };
     };
-    return { board: size, middle: onBoard(0.5), points: Array.from({ length: 21 }, (_, i) => onBoard(i / 20)) };
+    // What the selected relation shows to be pressed: the card opens clear of it.
+    const controls = relationControls(arrow, curve, source, target, onScreen).map((box): Rect => {
+      const corner = flow.flowToScreenPosition({ x: box.x, y: box.y });
+      const opposite = flow.flowToScreenPosition({ x: box.x + box.width, y: box.y + box.height });
+      return {
+        x: corner.x - frame.left,
+        y: corner.y - frame.top,
+        width: opposite.x - corner.x,
+        height: opposite.y - corner.y,
+      };
+    });
+    return {
+      board: size,
+      middle: onBoard(0.5),
+      points: Array.from({ length: 21 }, (_, i) => onBoard(i / 20)),
+      controls,
+    };
   };
 
   return (
@@ -404,6 +426,9 @@ function BoardCanvas({
       h={height}
       mih={free ? 420 : undefined}
       pos="relative"
+      // Where the board was last pressed: a control that press brings up under
+      // the pointer lets the second click of a double click through.
+      onPointerDownCapture={recordPress}
       style={{
         border: '1px solid var(--border-default)',
         borderRadius: 'var(--mantine-radius-lg)',

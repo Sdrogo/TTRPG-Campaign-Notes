@@ -103,6 +103,9 @@ const initial: Board = {
       lineStyle: 'solid',
       head: 'filled',
       reverseHead: 'filled',
+      fromSide: null,
+      toSide: null,
+      labelOrientation: 'horizontal',
       color: 'green',
       masterOnly: false,
     },
@@ -121,6 +124,9 @@ const initial: Board = {
       lineStyle: 'solid',
       head: 'filled',
       reverseHead: 'filled',
+      fromSide: null,
+      toSide: null,
+      labelOrientation: 'horizontal',
       color: 'default',
       masterOnly: false,
     },
@@ -139,6 +145,9 @@ const initial: Board = {
       lineStyle: 'solid',
       head: 'filled',
       reverseHead: 'filled',
+      fromSide: null,
+      toSide: null,
+      labelOrientation: 'horizontal',
       color: 'default',
       masterOnly: false,
     },
@@ -437,11 +446,68 @@ describe('MapBoard', () => {
       expect(edgeData('both').selected).toBe(true);
     });
 
+    // Ticket #500, QA finding B and finding 3 of the re-check: the board
+    // remembers where it was pressed, and what that press brings up under the
+    // pointer (here everything: jsdom's boxes are made 40 px squares at the
+    // origin) lets the second click of a double click through to the label.
+    it('holds back the card and the handles a press on a label brings up under the pointer, and no others', () => {
+      flow.internal.thorn = { internals: { positionAbsolute: { x: 300, y: 0 } }, measured: { width: 100, height: 50 } };
+      const box = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue({ left: 0, top: 0, width: 40, height: 40, right: 40, bottom: 40 } as DOMRect);
+      try {
+        renderBoard();
+        const label = () => screen.getByRole('button', { name: 'Modifica la relazione: alleato' });
+        const shown = () =>
+          [card(), ...screen.getAllByRole('button', { name: /^Sposta l'estremità/ })].map(
+            (control) => control.style.pointerEvents,
+          );
+        fireEvent.pointerDown(label(), { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 20, clientY: 20 });
+        fireEvent.pointerUp(label(), { pointerId: 1 });
+        fireEvent.click(label());
+        expect(shown()).toEqual(['none', 'none', 'none']);
+
+        call('onPaneClick');
+        fireEvent.pointerDown(label(), { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 300, clientY: 300 });
+        fireEvent.pointerUp(label(), { pointerId: 1 });
+        fireEvent.click(label());
+        expect(shown()).toEqual(['', 'all', 'all']);
+      } finally {
+        box.mockRestore();
+      }
+    });
+
     it('opens under the middle of the board for a relation not laid out yet', () => {
       flow.internal.mira = undefined;
       renderBoard();
       call('onEdgeClick', null, { id: 'both' });
       expect(card()).toBeInTheDocument();
+    });
+
+    // Ticket #500, QA finding B: the board tells the card where the relation's
+    // handles and labels are, in its own pixels, and the card opens clear of them.
+    it('opens the card clear of the end handles of the relation, not only of its line', () => {
+      const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(292);
+      const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200);
+      const frame = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue({ left: 20, top: 10, width: 1000, height: 700 } as DOMRect);
+      try {
+        // A relation drawn right to left, which bows upward: its ends are lower than its middle.
+        flow.internal.fire = { internals: { positionAbsolute: { x: 600, y: 300 } }, measured: { width: 100, height: 50 } };
+        flow.internal.h = { internals: { positionAbsolute: { x: 200, y: 300 } }, measured: { width: 100, height: 50 } };
+        renderBoard();
+        call('onEdgeClick', null, { id: 'line' });
+        // Its middle is at 430, 291 of the board: 34 px under it (325) the card would clear the
+        // line, whose ends are at 291, but lie on the end handles, 28 px areas that reach down
+        // to 296. It opens 34 px under those.
+        expect(card().style.left).toBe(`${430 - 146}px`);
+        expect(parseFloat(card().style.top)).toBeCloseTo(296 + 34, 1);
+      } finally {
+        width.mockRestore();
+        height.mockRestore();
+        frame.mockRestore();
+      }
     });
 
     it('opens for a relation whose end has no size yet', () => {
@@ -452,19 +518,55 @@ describe('MapBoard', () => {
     });
 
     it('shows the bend handle with the selection, saves a bend and resets it from the card (AC6)', async () => {
+      // The two cards apart: a line with no length has no room for a bend handle (ticket #500).
+      flow.internal.thorn = {
+        internals: { positionAbsolute: { x: 300, y: 0 } },
+        measured: { width: 100, height: 50 },
+      };
       const { last, user } = renderBoard();
       expect(screen.queryByRole('button', { name: 'Piega la relazione' })).not.toBeInTheDocument();
       call('onEdgeClick', null, { id: 'both' });
       expect(screen.getByRole('button', { name: 'Piega la relazione' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Reimposta arco' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Reimposta' })).toBeDisabled();
       expect(screen.queryByRole('button', { name: "Regola l'arco" })).not.toBeInTheDocument();
 
       // Dropping the handle saves the bend with the board.
       act(() => edgeData('both').onBend('both', 42));
       expect(arrowOf(last(), 'both').bend).toBe(42);
-      await user.click(screen.getByRole('button', { name: 'Reimposta arco' }));
+      await user.click(screen.getByRole('button', { name: 'Reimposta' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Reimposta arco' }));
       expect(arrowOf(last(), 'both').bend).toBeNull();
-      expect(screen.getByRole('button', { name: 'Reimposta arco' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Reimposta' })).toBeDisabled();
+    });
+
+    it('shows a handle per end with the selection, and fixes an end to a side or frees it (ticket #500)', () => {
+      const { last } = renderBoard();
+      const handles = () => screen.queryAllByRole('button', { name: /^Sposta l'estremità su / });
+      expect(handles()).toHaveLength(0);
+      call('onEdgeClick', null, { id: 'both' });
+      // AC1: one per end, named after the card it touches.
+      expect(handles().map((handle) => handle.getAttribute('aria-label'))).toEqual([
+        "Sposta l'estremità su Mira",
+        "Sposta l'estremità su Thorn",
+      ]);
+      const data = () =>
+        edgeData('both') as unknown as { onSide: (id: string, end: 'from' | 'to', side: string | null) => void };
+      // AC2, AC4: only that end of that relation changes.
+      act(() => data().onSide('both', 'to', 'top'));
+      expect(arrowOf(last(), 'both')).toMatchObject({ fromSide: null, toSide: 'top' });
+      act(() => data().onSide('both', 'from', 'left'));
+      expect(arrowOf(last(), 'both')).toMatchObject({ fromSide: 'left', toSide: 'top' });
+      act(() => data().onSide('both', 'to', null));
+      expect(arrowOf(last(), 'both')).toMatchObject({ fromSide: 'left', toSide: null });
+      expect(last().arrows).toHaveLength(initial.arrows.length);
+      expect(arrowOf(last(), 'both')).toMatchObject({ from: initial.arrows[0].from, to: initial.arrows[0].to });
+    });
+
+    it('gives no end handle to a member who cannot edit the map (ticket #500 AC14)', () => {
+      renderBoard({ editable: false });
+      call('onEdgeClick', null, { id: 'both' });
+      expect(screen.queryByRole('button', { name: /^Sposta l'estremità su / })).not.toBeInTheDocument();
+      expect(screen.getByText('alleata')).toBeInTheDocument();
     });
 
     it('types a label on the map: Enter saves, Escape leaves it, an empty one is removed (AC4)', async () => {

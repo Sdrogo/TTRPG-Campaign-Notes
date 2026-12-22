@@ -1491,7 +1491,12 @@
       "labelTowards": "Étiquette vers {{name}}",
       "delete": "Supprimer la relation",
       "resetBend": "Réinitialiser l'arc",
+      "reset": "Réinitialiser",
+      "autoEnds": "Extrémités automatiques",
+      "labelsHorizontal": "Étiquettes horizontales",
+      "labelsAlong": "Étiquettes le long de la relation",
       "bendHandle": "Courber la flèche",
+      "endHandle": "Déplacer l'extrémité sur {{name}}",
       "lineStyle": "Trait",
       "lineStyles": {
         "solid": "Continu",

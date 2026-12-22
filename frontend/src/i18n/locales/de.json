@@ -1489,7 +1489,12 @@
       "labelTowards": "Beschriftung Richtung {{name}}",
       "delete": "Beziehung löschen",
       "resetBend": "Bogen zurücksetzen",
+      "reset": "Zurücksetzen",
+      "autoEnds": "Automatische Enden",
+      "labelsHorizontal": "Beschriftungen waagerecht",
+      "labelsAlong": "Beschriftungen entlang der Beziehung",
       "bendHandle": "Pfeil biegen",
+      "endHandle": "Ende an {{name}} verschieben",
       "lineStyle": "Linie",
       "lineStyles": {
         "solid": "Durchgezogen",

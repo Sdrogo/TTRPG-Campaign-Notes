@@ -1,5 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  ARROW_SIDES,
+  dotCovered,
+  type StackedNode,
+  arrowSides,
+  autoBend,
+  curveLength,
+  curveSpotFrom,
+  distanceToBox,
+  endAnchor,
+  nearestSide,
+  relationCurve,
+  sideCurve,
+  sideMiddle,
   DEFAULT_CARD_SIZE,
   cleanMeanings,
   replacedMeanings,
@@ -37,6 +50,15 @@ import {
   parallelShift,
   shiftParallel,
   labelSize,
+  labelLines,
+  labelLeader,
+  curveAngleAt,
+  readableAngle,
+  turnedSize,
+  LABEL_MAX_WIDTH,
+  LEADER_GAP,
+  MAX_ARROW_LABEL_LENGTH,
+  MAX_LINK_LABEL_LENGTH,
   placeLabel,
   offsetFromLine,
   pointBeside,
@@ -55,6 +77,10 @@ import {
   updateCard,
   updateGroup,
   type RawMapDetail,
+  curvePath,
+  type Curve,
+  type Rect,
+  type Point,
 } from '../../lib/maps';
 import {
   ARROW_HEADS,
@@ -124,6 +150,9 @@ function arrow(id: string, from: string, to: string, overrides: Partial<MapArrow
     lineStyle: 'solid',
     head: 'filled',
     reverseHead: 'filled',
+    fromSide: null,
+    toSide: null,
+    labelOrientation: 'horizontal',
     color: 'default',
     masterOnly: false,
     ...overrides,
@@ -196,6 +225,9 @@ describe('the wire shape', () => {
       lineStyle: 'dashed',
       head: 'open',
       reverseHead: 'dot',
+      fromSide: null,
+      toSide: null,
+      labelOrientation: 'horizontal',
       color: 'green',
       masterOnly: false,
     });
@@ -568,6 +600,103 @@ describe('drawing arrows', () => {
     it('grows with the text', () => {
       expect(labelSize('abc').width).toBeLessThan(labelSize('abcdefghij').width);
       expect(labelSize('abc').height).toBe(labelSize('abcdefghij').height);
+    });
+
+    it('stops at 200 px and takes one more line for each wrap (ticket #500 AC8)', () => {
+      expect(labelSize('abc')).toEqual({ width: 35, height: 24 });
+      // 26 characters still fit on one line.
+      expect(labelLines('a'.repeat(26))).toBe(1);
+      expect(labelSize('a'.repeat(26)).width).toBeLessThanOrEqual(LABEL_MAX_WIDTH);
+      // Words fill each line in turn.
+      const three = 'aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee';
+      expect(labelLines(three)).toBe(3);
+      expect(labelSize(three)).toEqual({ width: LABEL_MAX_WIDTH, height: 24 + 2 * 17 });
+      // A word longer than a line is cut, and what is left shares its last line.
+      expect(labelLines('a'.repeat(60))).toBe(3);
+      expect(labelLines(`${'a'.repeat(60)} bb`)).toBe(3);
+      expect(labelLines(`${'a'.repeat(60)} ${'b'.repeat(25)}`)).toBe(4);
+      // The longest label a relation takes: five lines at most.
+      expect(labelLines('a'.repeat(MAX_ARROW_LABEL_LENGTH))).toBe(5);
+    });
+
+    it('lets a relation of a free map take 120 characters and a link of a geographic map 60', () => {
+      expect(MAX_ARROW_LABEL_LENGTH).toBe(120);
+      expect(MAX_LINK_LABEL_LENGTH).toBe(60);
+    });
+  });
+
+  describe('labels along the relation (ticket #500 AC9)', () => {
+    const flat: Curve = { from: { x: 0, y: 0 }, control: { x: 100, y: 0 }, to: { x: 200, y: 0 } };
+
+    it('reads the way a curve goes at a point', () => {
+      expect(curveAngleAt(flat, 0.5)).toBeCloseTo(0);
+      expect(curveAngleAt({ from: { x: 0, y: 0 }, control: { x: 0, y: 50 }, to: { x: 0, y: 100 } }, 0)).toBeCloseTo(90);
+      // An arc that rises, then falls: flat at its top.
+      const arc: Curve = { from: { x: 0, y: 0 }, control: { x: 100, y: -100 }, to: { x: 200, y: 0 } };
+      expect(curveAngleAt(arc, 0.1)).toBeLessThan(0);
+      expect(curveAngleAt(arc, 0.5)).toBeCloseTo(0);
+      expect(curveAngleAt(arc, 1)).toBeGreaterThan(0);
+    });
+
+    it.each([
+      [0, 0],
+      [45, 45],
+      [-45, -45],
+      [135, -45],
+      [-135, 45],
+      [180, 0],
+      [90, -90],
+      [-90, -90],
+      [270, -90],
+    ])('never turns a text upside down: a line going %i degrees is read at %i', (line, text) => {
+      expect(readableAngle(line)).toBeCloseTo(text);
+    });
+
+    it('measures the room a turned box takes', () => {
+      expect(turnedSize({ width: 100, height: 20 }, 0)).toEqual({ width: 100, height: 20 });
+      const upright = turnedSize({ width: 100, height: 20 }, -90);
+      expect(upright.width).toBeCloseTo(20);
+      expect(upright.height).toBeCloseTo(100);
+      const slanted = turnedSize({ width: 100, height: 20 }, 45);
+      expect(slanted.width).toBeCloseTo(120 * Math.SQRT1_2);
+      expect(slanted.height).toBeCloseTo(120 * Math.SQRT1_2);
+    });
+  });
+
+  describe('labelLeader (ticket #500 AC6)', () => {
+    const flat: Curve = { from: { x: 0, y: 0 }, control: { x: 100, y: 0 }, to: { x: 200, y: 0 } };
+    const size = { width: 40, height: 24 };
+
+    it('joins a label farther than 16 px to the nearest point of its relation', () => {
+      const leader = labelLeader(flat, { x: 100, y: 60 }, size)!;
+      expect(leader.from.x).toBeCloseTo(100, 0);
+      expect(leader.from.y).toBeCloseTo(0);
+      // It ends on the side of the label's box that faces the relation.
+      expect(leader.to.x).toBeCloseTo(100, 0);
+      expect(leader.to.y).toBeCloseTo(48);
+    });
+
+    it('has none for a label on its relation or next to it: the gap is what counts, not the offset', () => {
+      expect(labelLeader(flat, { x: 100, y: 0 }, size)).toBeNull();
+      expect(labelLeader(flat, { x: 100, y: 20 }, size)).toBeNull();
+      // 28 px from the curve to its center: exactly 16 px of gap, still none.
+      expect(LEADER_GAP).toBe(16);
+      expect(labelLeader(flat, { x: 100, y: 28 }, size)).toBeNull();
+      expect(labelLeader(flat, { x: 100, y: 29 }, size)).not.toBeNull();
+    });
+
+    it('measures from the turned box of a label along the relation', () => {
+      // Turned upright, the box reaches 20 px toward the relation instead of 12.
+      const leader = labelLeader(flat, { x: 100, y: 60 }, size, -90)!;
+      expect(leader.to.y).toBeCloseTo(40);
+      expect(labelLeader(flat, { x: 100, y: 34 }, size, -90)).toBeNull();
+      expect(labelLeader(flat, { x: 100, y: 34 }, size)).not.toBeNull();
+    });
+
+    it('reaches a label past the end of its relation from that end', () => {
+      const leader = labelLeader(flat, { x: 300, y: 0 }, size)!;
+      expect(leader.from.x).toBeCloseTo(200, 3);
+      expect(leader.to).toEqual({ x: 280, y: 0 });
     });
   });
 
@@ -959,5 +1088,299 @@ describe("a relation's look (ticket #499)", () => {
     const bent = arrow('y', 'a', 'b', { bend: 60 });
     expect(boardArrowCurve([automatic], automatic, a, b)).toEqual(arrowCurve(a, b, 300 * DEFAULT_BEND_RATIO));
     expect(boardArrowCurve([bent], bent, a, b)).toEqual(arrowCurve(a, b, 60));
+  });
+});
+
+describe('an end fixed to a side (ticket #500)', () => {
+  const box = (cx: number, cy: number): Rect => ({ x: cx - 80, y: cy - 45, width: 160, height: 90 });
+  const source = box(0, 0);
+  const inside = (rect: Rect, p: Point) =>
+    p.x > rect.x + 1 && p.x < rect.x + rect.width - 1 && p.y > rect.y + 1 && p.y < rect.y + rect.height - 1;
+  const samples = (curve: Curve) => Array.from({ length: 199 }, (_, i) => pointOnCurve(curve, (i + 1) / 200));
+
+  it('carries the two sides both ways, automatic when absent and on a new relation (AC13, AC15)', () => {
+    const raw = rawMapDetail();
+    const fixed = { ...raw.arrows[0], from_side: 'top', to_side: null };
+    const [read] = toMapDetail({ ...raw, arrows: [fixed] } as unknown as RawMapDetail).arrows;
+    expect(arrowSides(read)).toEqual({ from: 'top', to: null });
+    expect(toBoardBody({ groups: [], cards: [], arrows: [{ ...read, toSide: 'left' }] }).arrows[0]).toMatchObject({
+      from_side: 'top',
+      to_side: 'left',
+    });
+    // The labels' orientation rides with them (AC9), horizontal when absent.
+    const [turned] = toMapDetail({
+      ...raw,
+      arrows: [{ ...raw.arrows[0], label_orientation: 'along' }],
+    } as unknown as RawMapDetail).arrows;
+    expect(turned.labelOrientation).toBe('along');
+    expect(toBoardBody({ groups: [], cards: [], arrows: [turned] }).arrows[0]).toMatchObject({
+      label_orientation: 'along',
+    });
+    expect(read.labelOrientation).toBe('horizontal');
+    expect(addArrow({ groups: [], cards: [], arrows: [] }, read.from, read.to)[0].arrows[0].labelOrientation).toBe(
+      'horizontal',
+    );
+    // A response cached before the ticket has neither.
+    const [old] = toMapDetail(raw as unknown as RawMapDetail).arrows;
+    expect(arrowSides(old)).toEqual({ from: null, to: null });
+    const [board] = addArrow({ groups: [], cards: [], arrows: [] }, { cardId: 'a', groupId: null }, { cardId: 'b', groupId: null });
+    expect(arrowSides(board.arrows[0])).toEqual({ from: null, to: null });
+  });
+
+  it('puts a fixed end on the middle of its side and an automatic one on the center', () => {
+    expect(ARROW_SIDES.map((side) => sideMiddle(source, side))).toEqual([
+      { x: 0, y: -45 },
+      { x: 80, y: 0 },
+      { x: 0, y: 45 },
+      { x: -80, y: 0 },
+    ]);
+    expect(endAnchor(source, 'left')).toEqual({ x: -80, y: 0 });
+    expect(endAnchor(source, null)).toEqual({ x: 0, y: 0 });
+  });
+
+  it('finds the side a dragged end means, only near the card (AC4)', () => {
+    expect(distanceToBox(source, { x: 0, y: 0 })).toBe(0);
+    expect(distanceToBox(source, { x: 83, y: 49 })).toBe(5);
+    // Inside the card the nearest border counts.
+    expect(nearestSide(source, { x: 0, y: -30 }, 48)).toBe('top');
+    expect(nearestSide(source, { x: 60, y: 10 }, 48)).toBe('right');
+    expect(nearestSide(source, { x: -10, y: 80 }, 48)).toBe('bottom');
+    expect(nearestSide(source, { x: -120, y: -20 }, 48)).toBe('left');
+    // Past a corner both sides are as near: the one the pointer is farther out from.
+    expect(nearestSide(source, { x: 90, y: 75 }, 48)).toBe('bottom');
+    expect(nearestSide(source, { x: 110, y: 55 }, 48)).toBe('right');
+    expect(nearestSide(source, { x: -110, y: -55 }, 48)).toBe('left');
+    expect(nearestSide(source, { x: -90, y: -75 }, 48)).toBe('top');
+    // Farther than the reach from the card: no side, a drop changes nothing.
+    expect(nearestSide(source, { x: 129, y: 0 }, 48)).toBeNull();
+    expect(nearestSide(source, { x: 128, y: 0 }, 48)).toBe('right');
+  });
+
+  it('leaves the middle of the fixed side going outward, and arrives on the other', () => {
+    const target = box(500, 0);
+    const curve = sideCurve(source, target, 0, { from: 'right', to: 'top' });
+    expect(curve.from).toEqual({ x: 80, y: 0 });
+    expect(curve.to).toEqual({ x: 500, y: -45 });
+    // Control points 40 to 130 px out: 35% of the way here is past the 130.
+    expect(curve.control).toEqual({ x: 210, y: 0 });
+    expect(curve.control2).toEqual({ x: 500, y: -175 });
+    expect(headAngle(curve, 'from')).toBe(180);
+    expect(headAngle(curve, 'to')).toBe(90);
+    expect(curvePath(curve)).toBe('M 80,0 C 210,0 500,-175 500,-45');
+    // Near cards keep the control points at least 40 px out.
+    const near = sideCurve(source, box(200, 0), 0, { from: 'right', to: 'left' });
+    expect(near.control).toEqual({ x: 120, y: 0 });
+    expect(near.control2).toEqual({ x: 80, y: 0 });
+  });
+
+  it('draws an automatic end of a half-fixed relation from the border of its card', () => {
+    const target = box(500, 300);
+    const curve = sideCurve(source, target, 0, { from: 'bottom', to: null });
+    expect(curve.from).toEqual({ x: 0, y: 45 });
+    // The automatic end aims a third of the way back and leaves its box that way.
+    expect(curve.control2!.x).toBeCloseTo(500 - 500 / 3);
+    expect(curve.control2!.y).toBeCloseTo(300 - 255 / 3);
+    expect(curve.to.x === 420 || curve.to.y === 255).toBe(true);
+    expect(inside(target, curve.to)).toBe(false);
+    const other = sideCurve(source, target, 0, { from: null, to: 'left' });
+    expect(other.to).toEqual({ x: 420, y: 300 });
+    expect(other.from.x === 80 || other.from.y === 45).toBe(true);
+  });
+
+  it('never runs through the card or group of a fixed end, wherever the other one is', () => {
+    const sides = [null, ...ARROW_SIDES];
+    for (const distance of [260, 600]) {
+      for (let angle = 0; angle < 360; angle += 45) {
+        const target = box(
+          Math.round(distance * Math.cos((angle * Math.PI) / 180)),
+          Math.round(distance * Math.sin((angle * Math.PI) / 180)),
+        );
+        for (const from of sides) {
+          for (const to of sides) {
+            if (!from && !to) continue;
+            for (const bend of [0, 60, -60]) {
+              const points = samples(sideCurve(source, target, bend, { from, to }));
+              const where = `${from} to ${to} at ${angle} deg, ${distance} px, bend ${bend}`;
+              if (from) expect(points.filter((p) => inside(source, p)), where).toEqual([]);
+              if (to) expect(points.filter((p) => inside(target, p)), where).toEqual([]);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it('goes round its own card toward the other end when that is behind the side', () => {
+    // Fixed to the right side with the other card on the left: out to the right, then round.
+    const below = sideCurve(source, box(-400, 60), 0, { from: 'right', to: null });
+    expect(below.control.x).toBeGreaterThan(80 + 20);
+    expect(below.control.y).toBeGreaterThan(45);
+    const above = sideCurve(source, box(-400, -60), 0, { from: 'right', to: null });
+    expect(above.control.y).toBeLessThan(-45);
+  });
+
+  it('gives up going round after a few tries when the two boxes overlap', () => {
+    const curve = sideCurve(source, box(20, 10), 0, { from: 'right', to: 'left' });
+    expect(curve.from).toEqual({ x: 80, y: 0 });
+    expect(curve.to).toEqual({ x: -60, y: 10 });
+  });
+
+  it("moves the curve's middle by the bend, and the point at t by 4t(1 - t) of it (AC5)", () => {
+    const target = box(500, 0);
+    const sides = { from: 'right', to: 'left' } as const;
+    const flat = sideCurve(source, target, 0, sides);
+    const bent = sideCurve(source, target, 60, sides);
+    // To the right of the way from left to right is down.
+    expect(pointOnCurve(bent, 0.5).y - pointOnCurve(flat, 0.5).y).toBeCloseTo(60);
+    expect(pointOnCurve(bent, 0.5).x).toBeCloseTo(pointOnCurve(flat, 0.5).x);
+    expect(pointOnCurve(bent, 0.25).y - pointOnCurve(flat, 0.25).y).toBeCloseTo(45);
+    expect(pointOnCurve(sideCurve(source, target, -60, sides), 0.5).y).toBeCloseTo(-60);
+  });
+
+  it('still leaves its side going outward under a bend that pulls the other way', () => {
+    // Fixed to the top with the other card on the right: a bend to the right pulls down, into the card.
+    const curve = sideCurve(source, box(500, -45), 300, { from: 'top', to: null });
+    expect(curve.from).toEqual({ x: 0, y: -45 });
+    expect(curve.control.y).toBe(-45 - 20);
+    expect(headAngle(curve, 'from')).toBeGreaterThan(0);
+    expect(headAngle(curve, 'from')).toBeLessThan(180);
+  });
+
+  it('keeps the automatic curve of a relation with no fixed end (AC15)', () => {
+    const target = box(500, 200);
+    expect(relationCurve(source, target, 40, { from: null, to: null })).toEqual(arrowCurve(source, target, 40));
+    expect(relationCurve(source, target, 40, { from: null, to: 'top' }).control2).toBeDefined();
+    expect(relationCurve(source, target, 40, { from: 'top', to: null }).control2).toBeDefined();
+  });
+
+  it('fans several relations between the same two cards out with fixed ends too (AC5)', () => {
+    const none = { from: null, to: null };
+    const fixed = { from: 'right', to: null } as const;
+    expect(autoBend({ slot: 1, side: 1 }, 500, none)).toBe(fanBend({ slot: 1, side: 1 }, 500));
+    // The sides shape the first curve; the next ones bend 40 px apart.
+    expect(autoBend({ slot: 0, side: 1 }, 500, fixed)).toBe(0);
+    expect(autoBend({ slot: 1, side: 1 }, 500, fixed)).toBe(PARALLEL_BEND);
+    expect(autoBend({ slot: 2, side: -1 }, 500, { from: null, to: 'left' })).toBe(-2 * PARALLEL_BEND);
+
+    const target = box(500, 0);
+    const first = arrow('1', 'a', 'b', { fromSide: 'right', toSide: 'left' });
+    const second = arrow('2', 'a', 'b', { fromSide: 'right', toSide: 'left' });
+    const curves = [first, second].map((each) => boardArrowCurve([first, second], each, source, target));
+    expect(curves.map((curve) => curve.from)).toEqual([{ x: 80, y: 0 }, { x: 80, y: 0 }]);
+    expect(pointOnCurve(curves[0], 0.5).y).toBeCloseTo(0);
+    expect(pointOnCurve(curves[1], 0.5).y).toBeCloseTo(40);
+    // Its own bend, as on an automatic curve.
+    const bent = arrow('3', 'a', 'b', { fromSide: 'right', toSide: 'left', bend: -70 });
+    expect(pointOnCurve(boardArrowCurve([bent], bent, source, target), 0.5).y).toBeCloseTo(-70);
+  });
+
+  it('measures a curve and finds the spot a distance from either end', () => {
+    // A cubic curve that is a straight line 300 long, at an even pace.
+    const straight: Curve = {
+      from: { x: 0, y: 0 },
+      control: { x: 100, y: 0 },
+      control2: { x: 200, y: 0 },
+      to: { x: 300, y: 0 },
+    };
+    expect(curveLength(straight)).toBeCloseTo(300);
+    expect(curveSpotFrom(straight, 'from', 30)).toBeCloseTo(0.1);
+    expect(curveSpotFrom(straight, 'to', 30)).toBeCloseTo(0.9);
+    // Never past the middle: the two handles of a short line meet there.
+    expect(curveSpotFrom(straight, 'from', 200)).toBe(0.5);
+    expect(curveSpotFrom(straight, 'to', 200)).toBe(0.5);
+    const quadratic = arrowCurve({ x: 0, y: 0, width: 100, height: 50 }, { x: 300, y: 0, width: 100, height: 50 }, 0);
+    expect(curveLength(quadratic)).toBeCloseTo(200);
+    const at = pointOnCurve(quadratic, curveSpotFrom(quadratic, 'to', 22));
+    expect(at.x).toBeCloseTo(278);
+    // A curve with no length at all.
+    const dot = { from: { x: 5, y: 5 }, control: { x: 5, y: 5 }, to: { x: 5, y: 5 } };
+    expect(curveLength(dot)).toBe(0);
+    expect(curveSpotFrom(dot, 'from', 0)).toBe(0);
+    expect(curveSpotFrom(dot, 'to', 0)).toBe(1);
+  });
+
+  it('trims, shifts and labels a cubic curve as it does a quadratic one', () => {
+    const target = box(500, 0);
+    const curve = sideCurve(source, target, 0, { from: 'right', to: 'left' });
+    expect(trimCurve(curve, 0, 0)).toBe(curve);
+    const trimmed = trimCurve(curve, 6, 6);
+    expect(trimmed.from.x).toBeCloseTo(86, 0);
+    expect(trimmed.to.x).toBeCloseTo(414, 0);
+    expect(trimmed.control2).toBeDefined();
+    // Still the same curve: its middle has not moved.
+    expect(pointOnCurve(trimmed, 0.5).x).toBeCloseTo(250, 0);
+    expect(pointOnCurve(trimmed, 0.5).y).toBeCloseTo(0);
+    const lowered = sideCurve(source, target, 30, { from: 'right', to: 'left' });
+    const part = trimCurve(lowered, 0, 6);
+    expect(part.from).toEqual(lowered.from);
+    const onPart = pointOnCurve(part, 0.5);
+    const back = projectOnCurve(lowered, onPart);
+    expect(Math.hypot(pointOnCurve(lowered, back).x - onPart.x, pointOnCurve(lowered, back).y - onPart.y)).toBeLessThan(0.5);
+
+    const shifted = shiftCurve(curve, 7);
+    expect(shifted.from).toEqual({ x: 80, y: 7 });
+    expect(shifted.control).toEqual({ x: curve.control.x, y: 7 });
+    expect(shifted.control2).toEqual({ x: curve.control2!.x, y: 7 });
+    expect(shiftCurve(arrowCurve(source, target, 0), 7)).not.toHaveProperty('control2');
+
+    // A label placed by the board rides the cubic curve.
+    const high = sideCurve(source, target, 0, { from: 'top', to: 'top' });
+    const size = { width: 60, height: 24 };
+    const within = { x: -80, y: -400, width: 660, height: 500 };
+    const at = placeLabel(high.from, high.to, 0.5, size, [source, target], within, high.control, high.control2);
+    expect(at).toEqual(pointOnCurve(high, 0.5));
+    expect(at.y).toBeLessThan(-100);
+  });
+});
+
+describe('a connection dot under another card (ticket #500, QA re-check)', () => {
+  const node = (id: string, x: number, y: number, z = 0, type = 'textCard'): StackedNode => ({
+    id,
+    type,
+    internals: { z, positionAbsolute: { x, y } },
+    measured: { width: 160, height: 40 },
+  });
+  // Its dot, 12 px across, is on the middle of its right side: 200, 80.
+  const self = node('self', 40, 60);
+
+  it('is covered by a card drawn after it that lies on the dot', () => {
+    expect(dotCovered(self, [self, node('other', 190, 70)])).toBe(true);
+    // Nowhere near.
+    expect(dotCovered(self, [self, node('other', 400, 70)])).toBe(false);
+    expect(dotCovered(self, [self])).toBe(false);
+  });
+
+  it('is covered as soon as the card touches the dot, on any side of it', () => {
+    // The dot reaches from 194 to 206 and from 74 to 86.
+    expect(dotCovered(self, [self, node('other', 205, 70)])).toBe(true);
+    expect(dotCovered(self, [self, node('other', 206, 70)])).toBe(false);
+    expect(dotCovered(self, [self, node('other', 35, 70)])).toBe(true);
+    expect(dotCovered(self, [self, node('other', 34, 70)])).toBe(false);
+    expect(dotCovered(self, [self, node('other', 190, 85)])).toBe(true);
+    expect(dotCovered(self, [self, node('other', 190, 86)])).toBe(false);
+    expect(dotCovered(self, [self, node('other', 190, 35)])).toBe(true);
+    expect(dotCovered(self, [self, node('other', 190, 34)])).toBe(false);
+  });
+
+  it('is not covered by a card drawn under it: one drawn before it, or with a lower z-index', () => {
+    expect(dotCovered(self, [node('other', 190, 70), self])).toBe(false);
+    const selected = node('self', 40, 60, 1000);
+    expect(dotCovered(selected, [selected, node('other', 190, 70)])).toBe(false);
+  });
+
+  it('is covered by a card with a higher z-index, wherever it is in the drawing order', () => {
+    expect(dotCovered(self, [node('other', 190, 70, 1000), self])).toBe(true);
+  });
+
+  it('is never covered by a group, which holds cards and lies on none', () => {
+    expect(dotCovered(self, [self, node('frame', 0, 0, 999, 'mapGroup')])).toBe(false);
+  });
+
+  it('takes a card not measured yet as covering nothing, and a dot not measured as on its corner', () => {
+    const unmeasured: StackedNode = { ...node('other', 190, 70), measured: {} };
+    expect(dotCovered(self, [self, unmeasured])).toBe(false);
+    const corner: StackedNode = { ...node('self', 40, 60), measured: {} };
+    expect(dotCovered(corner, [corner, node('other', 30, 50)])).toBe(true);
+    expect(dotCovered(corner, [corner, node('other', 190, 70)])).toBe(false);
   });
 });

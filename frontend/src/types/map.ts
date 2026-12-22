@@ -34,6 +34,18 @@ export type LineStyle = 'solid' | 'dashed' | 'dotted';
 export type ArrowHead = 'filled' | 'open' | 'dot';
 
 /**
+ * The side of a card or group a relation's end is fixed to (ticket #500): the
+ * end then touches the middle of that side wherever the two cards are.
+ */
+export type ArrowSide = 'top' | 'right' | 'bottom' | 'left';
+
+/**
+ * How a relation's labels are turned (ticket #500): horizontal, or along the
+ * relation at the label's place. One choice for both labels of a relation.
+ */
+export type LabelOrientation = 'horizontal' | 'along';
+
+/**
  * A free board of cards (spec 28) or a geographic map of areas and pins on a
  * plane (spec 38). A map's kind never changes.
  */
@@ -154,6 +166,14 @@ export interface MapArrow {
    */
   head: ArrowHead;
   reverseHead: ArrowHead;
+  /**
+   * The side of its card or group the end at `from`, and the one at `to`, is
+   * fixed to (ticket #500); null where the board picks the point.
+   */
+  fromSide: ArrowSide | null;
+  toSide: ArrowSide | null;
+  /** How its labels are turned (ticket #500). */
+  labelOrientation: LabelOrientation;
   color: MapColor;
   masterOnly: boolean;
 }
