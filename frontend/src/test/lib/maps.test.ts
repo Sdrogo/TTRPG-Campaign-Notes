@@ -45,6 +45,7 @@ import {
   removeArrow,
   removeCards,
   removeGroup,
+  resizeGroup,
   toBoardBody,
   toMap,
   toMapBody,
@@ -471,6 +472,48 @@ describe('editing a board', () => {
     expect(into.cards[0]).toMatchObject({ groupId: 'g', x: 50, y: 50 });
     const out = dropCard(board, 'b', { x: 900, y: 900 }, { width: 40, height: 40 });
     expect(out.cards[1]).toMatchObject({ groupId: null, x: 900, y: 900 });
+  });
+
+  // Ticket #503: a card's place is kept from its group's corner, which a
+  // resize from the left or the top moves.
+  describe('resizing a group', () => {
+    const size = () => ({ width: 40, height: 40 });
+
+    it('leaves the cards of the group where they are on the map when its corner moves', () => {
+      const next = resizeGroup(board, 'g', { x: 60, y: 70, width: 240, height: 230 }, size);
+      expect(next.groups[0]).toMatchObject({ x: 60, y: 70, width: 240, height: 230 });
+      // The card was at (110, 120) on the map: (10, 20) from the corner at (100, 100).
+      expect(next.cards[1]).toMatchObject({ groupId: 'g', x: 50, y: 50 });
+      expect(absolutePosition(next, next.cards[1])).toEqual({ x: 110, y: 120 });
+      expect(next.cards[0]).toBe(board.cards[0]);
+      expect(next.arrows).toBe(board.arrows);
+    });
+
+    it('changes only the frame when the corner stays', () => {
+      const next = resizeGroup(board, 'g', { x: 100, y: 100, width: 500, height: 90 }, size);
+      expect(next.groups[0]).toMatchObject({ x: 100, y: 100, width: 500, height: 90 });
+      expect(next.cards[1]).toMatchObject({ groupId: 'g', x: 10, y: 20 });
+    });
+
+    it('takes out of the group a card whose center the frame no longer holds, where it stands', () => {
+      // The card's center is at (130, 140); the frame now starts right of it.
+      const next = resizeGroup(board, 'g', { x: 140, y: 100, width: 160, height: 200 }, size);
+      expect(next.cards[1]).toMatchObject({ groupId: null, x: 110, y: 120 });
+      // Its relations are still drawn to it.
+      expect(next.arrows).toBe(board.arrows);
+    });
+
+    it('gives a card left outside to the group it now stands in', () => {
+      const two = { ...board, groups: [...board.groups, group('other', { x: 0, y: 0, width: 135, height: 300 })] };
+      const next = resizeGroup(two, 'g', { x: 140, y: 100, width: 160, height: 200 }, size);
+      expect(next.cards[1]).toMatchObject({ groupId: 'other', x: 110, y: 120 });
+    });
+
+    it('keeps a card the frame still holds, also where another group lies under it', () => {
+      const two = { ...board, groups: [group('under', { x: 0, y: 0, width: 900, height: 900 }), ...board.groups] };
+      const next = resizeGroup(two, 'g', { x: 90, y: 100, width: 210, height: 200 }, size);
+      expect(next.cards[1]).toMatchObject({ groupId: 'g', x: 20, y: 20 });
+    });
   });
 
   it('adds, changes and removes arrows', () => {

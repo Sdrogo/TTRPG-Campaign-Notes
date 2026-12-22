@@ -609,13 +609,18 @@ describe('MapBoard', () => {
 
   it('edits and removes a group from its pencil, and resizes it', async () => {
     const { last, user } = renderBoard();
-    await user.click(screen.getAllByRole('button', { name: 'resize' })[0]);
+    call('onNodesChange', new NodeChangeset([{ type: 'select', id: 'g', selected: true }]));
+    // Thorn is in the group, at (10, 50) from its corner at (300, 0).
+    flow.measured.thorn = { width: 40, height: 40 };
+    await user.click(document.querySelector('[data-resize="handle-top-left"]')!);
     expect(last().groups[0]).toMatchObject({
       x: 5,
       y: 6,
       width: 400,
       height: 300,
     });
+    // Ticket #503 AC9, AC10: the corner moved, the card did not.
+    expect(last().cards.find((c) => c.id === 'thorn')).toMatchObject({ groupId: 'g', x: 305, y: 44 });
 
     await user.click(screen.getAllByRole('button', { name: 'Modifica il gruppo' })[0]);
     await user.click(screen.getByRole('button', { name: 'Rimuovi il gruppo' }));

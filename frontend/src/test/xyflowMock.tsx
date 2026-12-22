@@ -91,26 +91,30 @@ export const xyflowMock = {
   Handle: ({ type, style }: { type: string; style?: CSSProperties }) => (
     <div data-handle={type} style={style} />
   ),
-  NodeResizer: ({
+  // One side line or corner handle of a node's resizer: a click on it ends a resize.
+  NodeResizeControl: ({
     nodeId,
-    handleStyle,
-    lineStyle,
+    position,
+    variant = 'handle',
+    style,
+    children,
     onResizeEnd,
   }: {
     nodeId?: string;
-    handleStyle?: CSSProperties;
-    lineStyle?: CSSProperties;
+    position: string;
+    variant?: string;
+    style?: CSSProperties;
+    children?: ReactNode;
     onResizeEnd: (event: unknown, frame: { x: number; y: number; width: number; height: number }) => void;
   }) => (
-    <button
-      type="button"
+    <div
+      data-resize={`${variant}-${position}`}
       data-resizes={nodeId}
-      data-line-pointer-events={lineStyle?.pointerEvents}
-      style={handleStyle}
+      style={style}
       onClick={() => onResizeEnd(null, { x: 5, y: 6, width: 400, height: 300 })}
     >
-      resize
-    </button>
+      {children}
+    </div>
   ),
   BaseEdge: ({
     id,
