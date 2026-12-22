@@ -612,7 +612,7 @@ describe('MapBoard', () => {
     call('onNodesChange', new NodeChangeset([{ type: 'select', id: 'g', selected: true }]));
     // Thorn is in the group, at (10, 50) from its corner at (300, 0).
     flow.measured.thorn = { width: 40, height: 40 };
-    await user.click(document.querySelector('[data-resize="handle-top-left"]')!);
+    await user.click(document.querySelector('[data-resize="handle-top-left"]')!.firstElementChild!);
     expect(last().groups[0]).toMatchObject({
       x: 5,
       y: 6,

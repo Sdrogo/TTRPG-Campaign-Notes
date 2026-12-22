@@ -20,12 +20,34 @@ import { LabeledActionIcon } from '../LabeledActionIcon';
 /** Above every card and relation, selected ones included (React Flow raises those by 1000). */
 const CONTROLS_Z_INDEX = 2000;
 const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const;
-/** How far from the middle of the right side the resize line stops: the connection dot's half, and a pixel. */
-const DOT_CLEARANCE = HANDLE_DOT_SIZE / 2 + 1;
+/**
+ * How far from the connection dot the right resize line stops, in pixels on
+ * screen. The browser takes a press on a box up to a pixel outside it, so a
+ * margin in board units would be nothing on a board zoomed out.
+ */
+const DOT_CLEARANCE = 2;
 /** A corner handle's grab area on screen, in pixels, with a mouse; a side line's, across it. */
 const CORNER_GRAB = 12;
 const LINE_GRAB = 10;
 const TOUCH_GRAB = 44;
+/**
+ * Where each side's grab area goes, from the border React Flow puts it on
+ * (centred): wholly outside the frame. And where the line is drawn in it: on
+ * its inner edge, that is on the border, as thick as `size`.
+ */
+const SIDES = {
+  top: { out: 'translateY(-100%)', drawn: (size: number) => ({ left: 0, right: 0, bottom: 0, height: size, transform: 'translateY(50%)' }) },
+  bottom: { out: 'none', drawn: (size: number) => ({ left: 0, right: 0, top: 0, height: size, transform: 'translateY(-50%)' }) },
+  left: { out: 'translateX(-100%)', drawn: (size: number) => ({ top: 0, bottom: 0, right: 0, width: size, transform: 'translateX(50%)' }) },
+  right: { out: 'none', drawn: (size: number) => ({ top: 0, bottom: 0, left: 0, width: size, transform: 'translateX(-50%)' }) },
+} as const;
+/** Where each corner's grab area goes, from the middle of its handle (the corner itself): away from the box. */
+const CORNER_OUT = {
+  'top-left': { right: '50%', bottom: '50%' },
+  'top-right': { left: '50%', bottom: '50%' },
+  'bottom-left': { right: '50%', top: '50%' },
+  'bottom-right': { left: '50%', top: '50%' },
+} as const;
 
 /**
  * A selected group's resize controls (ticket #503): React Flow's own, one by
@@ -34,6 +56,13 @@ const TOUCH_GRAB = 44;
  * caught. Each side line keeps its grab area and its thickness on screen
  * whatever the zoom, and each corner handle its grab area (`useOnScreenSize`,
  * as a relation's bend handle does).
+ *
+ * The controls are above the group's cards, its title and its pencil, so no
+ * grab area reaches inside the frame, where it would take their presses (44
+ * px on touch are a card's whole side at a low zoom): each lies outside the
+ * border, a side's along it and a corner's away from the box. Out there it
+ * wins, while the group is selected, over a card or relation that close to
+ * the border; the board's own panels are above the whole board.
  *
  * The connection dot is in the group's box, under these controls, at the
  * middle of the right side: the right line is in two parts, above and below
@@ -56,45 +85,51 @@ function GroupResizer({ id, onResizeEnd }: { id: string; onResizeEnd: OnResizeEn
         {...control}
         position={position}
         variant={ResizeControlVariant.Line}
-        // The frame takes no click; its lines and handles do.
-        style={{ [upright ? 'width' : 'height']: lineGrab, borderWidth: 0, pointerEvents: 'all', ...stretch }}
+        // The frame takes no click; its lines' and handles' areas do.
+        style={{
+          [upright ? 'width' : 'height']: lineGrab,
+          transform: SIDES[position].out,
+          borderWidth: 0,
+          pointerEvents: 'all',
+          ...stretch,
+        }}
       >
         <div
           style={{
             position: 'absolute',
             background: 'var(--accent-primary)',
-            ...(upright
-              ? { top: 0, bottom: 0, left: '50%', width: thickness, transform: 'translateX(-50%)' }
-              : { left: 0, right: 0, top: '50%', height: thickness, transform: 'translateY(-50%)' }),
+            pointerEvents: 'none',
+            ...SIDES[position].drawn(thickness),
           }}
         />
       </NodeResizeControl>
     );
   };
-  const toDot = `calc(50% - ${DOT_CLEARANCE}px)`;
+  // The dot's half, and the clearance: never less than a board unit.
+  const dotGap = HANDLE_DOT_SIZE / 2 + Math.max(1, onScreen(DOT_CLEARANCE));
+  const toDot = `calc(50% - ${dotGap}px)`;
   return (
     <>
       {line('top', 'top')}
       {line('bottom', 'bottom')}
       {line('left', 'left')}
       {line('right-above', 'right', { top: 0, height: toDot })}
-      {line('right-below', 'right', { top: `calc(50% + ${DOT_CLEARANCE}px)`, height: toDot })}
+      {line('right-below', 'right', { top: `calc(50% + ${dotGap}px)`, height: toDot })}
       {CORNERS.map((position) => (
         <NodeResizeControl
           key={position}
           {...control}
           position={position}
           color="var(--accent-primary)"
-          style={{ pointerEvents: 'all' }}
+          style={{ pointerEvents: 'none' }}
         >
           <div
             style={{
               position: 'absolute',
-              left: '50%',
-              top: '50%',
               width: cornerGrab,
               height: cornerGrab,
-              transform: 'translate(-50%, -50%)',
+              pointerEvents: 'all',
+              ...CORNER_OUT[position],
             }}
           />
         </NodeResizeControl>

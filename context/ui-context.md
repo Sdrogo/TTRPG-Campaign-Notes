@@ -959,10 +959,15 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   line is drawn 1 px thick on screen below zoom 1 and has a grab area 10 px
   across with a mouse, 44 px on touch, whatever the zoom; each corner handle
   a grab area of 12 px, 44 px on touch (`useOnScreenSize`, shared with the
-  relation's bend handle and click area). The connection dot is in the
-  group's box, under the controls' frame: the right side line is in two
-  parts that stop 7 px above and below the middle of the side, so a drag on
-  the dot always draws a relation. A resize changes only the frame
+  relation's bend handle and click area). **Every grab area lies outside
+  the frame** (a side's along the border, a corner's away from the box):
+  the controls are above the group's cards, title and pencil, and inside
+  the frame they would take their presses. Out there, while the group is
+  selected, they win over a card or relation that close to the border; the
+  board's panels are above them. The connection dot is in the group's box,
+  under the controls' frame: the right side line is in two parts that stop
+  2 px on screen (never less than a board unit) above and below the dot,
+  so a drag on the dot always draws a relation. A resize changes only the frame
   (`resizeGroup`): the cards keep their place on the map, also when the
   left or top side moves, and a card whose center the frame no longer holds
   leaves the group as one dragged out of it does (`dropCard`).

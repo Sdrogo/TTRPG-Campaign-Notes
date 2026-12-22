@@ -315,8 +315,45 @@ describe('GroupNode', () => {
     for (const control of controls()) {
       expect(frame).toContainElement(control);
       expect(control).toHaveAttribute('data-resizes', 'group-1');
-      expect(control.style.pointerEvents).toBe('all');
     }
+  });
+
+  // Ticket #503 AC7, after QA: centred on the border, the grab areas reached
+  // 22 px inside the frame on touch, over the group's cards and its title,
+  // and at the smallest size over the group's own pencil. That a card near
+  // the border really gets its press is seen in the browser.
+  it('takes no press inside the frame: each grab area lies outside the border', () => {
+    renderGroup();
+    const pushedOut = (position: string) => controls(`="line-${position}"`).map((control) => control.style.transform);
+    // React Flow puts a line's box at the border and centres it there: these put it wholly outside.
+    expect(pushedOut('top')).toEqual(['translateY(-100%)']);
+    expect(pushedOut('left')).toEqual(['translateX(-100%)']);
+    expect(pushedOut('bottom')).toEqual(['none']);
+    expect(pushedOut('right')).toEqual(['none', 'none']);
+    for (const control of controls('^="line-"')) {
+      expect(control.style.pointerEvents).toBe('all');
+      // The line itself is drawn on the border, half of it inside: it takes no press.
+      expect((control.firstElementChild as HTMLElement).style.pointerEvents).toBe('none');
+    }
+    const drawn = (position: string) => {
+      const { top, right, bottom, left } = (controls(`="line-${position}"`)[0].firstElementChild as HTMLElement).style;
+      return { top, right, bottom, left };
+    };
+    expect(drawn('top')).toEqual({ top: '', right: '0px', bottom: '0px', left: '0px' });
+    expect(drawn('bottom')).toEqual({ top: '0px', right: '0px', bottom: '', left: '0px' });
+    expect(drawn('left')).toEqual({ top: '0px', right: '0px', bottom: '0px', left: '' });
+    expect(drawn('right')).toEqual({ top: '0px', right: '', bottom: '0px', left: '0px' });
+    // A corner handle is centred on the corner: only its area outside the frame, away from the box, takes the press.
+    const corner = (position: string) => {
+      const [handle] = controls(`="handle-${position}"`);
+      const { top, right, bottom, left, pointerEvents } = (handle.firstElementChild as HTMLElement).style;
+      return { handle: handle.style.pointerEvents, area: pointerEvents, top, right, bottom, left };
+    };
+    const outside = { handle: 'none', area: 'all', top: '', right: '', bottom: '', left: '' };
+    expect(corner('top-left')).toEqual({ ...outside, right: '50%', bottom: '50%' });
+    expect(corner('top-right')).toEqual({ ...outside, left: '50%', bottom: '50%' });
+    expect(corner('bottom-left')).toEqual({ ...outside, right: '50%', top: '50%' });
+    expect(corner('bottom-right')).toEqual({ ...outside, left: '50%', top: '50%' });
   });
 
   it('shows its resize controls only while selected: four corners and four sides', () => {
@@ -343,12 +380,27 @@ describe('GroupNode', () => {
       'handle-bottom-right',
     ]);
     const [above, below] = controls('="line-right"');
-    // The dot is 12 px high at the middle of the side: 6 px each way, and one more.
-    expect([above.style.top, above.style.height]).toEqual(['0px', 'calc(50% - 7px)']);
-    expect([below.style.top, below.style.height]).toEqual(['calc(50% + 7px)', 'calc(50% - 7px)']);
+    // The dot is 12 px high at the middle of the side: 6 px each way, and 2 px on screen more.
+    expect([above.style.top, above.style.height]).toEqual(['0px', 'calc(50% - 8px)']);
+    expect([below.style.top, below.style.height]).toEqual(['calc(50% + 8px)', 'calc(50% - 8px)']);
     for (const side of ['top', 'bottom', 'left']) {
       expect(controls(`="line-${side}"`)[0].style.top).toBe('');
     }
+  });
+
+  // The browser takes a press on a box up to a pixel outside it: at the
+  // minimum zoom a margin of one board unit let the line take the dot's edge.
+  it('keeps the right side line 2 px on screen away from the dot, whatever the zoom', () => {
+    flow.zoom = 0.2;
+    const { unmount } = renderGroup();
+    // 2 px on screen are 10 board units at a fifth of the size.
+    expect(controls('="line-right"').map((control) => control.style.height)).toEqual(['calc(50% - 16px)', 'calc(50% - 16px)']);
+    expect(controls('="line-right"')[1].style.top).toBe('calc(50% + 16px)');
+    unmount();
+    flow.zoom = 4;
+    renderGroup();
+    // Never less than a board unit.
+    expect(controls('="line-right"')[1].style.top).toBe('calc(50% + 7px)');
   });
 
   // Ticket #503 AC4: drawn in board units, the lines were thinner than a pixel below zoom 1.
