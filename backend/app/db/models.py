@@ -1342,6 +1342,28 @@ class RelationshipMapArrowRow(Base):
     master_only: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
+class RelationshipMapLostArrowRow(Base):
+    """An arrow deleted with a card or group by someone who couldn't see it,
+    kept for a day so it comes back when that card or group does (ticket
+    #508). Backend only: no route returns it or says it exists. The ends are
+    ids of things that may be gone, so nothing references them. `content` is
+    the arrow's columns besides its id and map
+    (`relationship_maps_repo._arrow_columns`)."""
+
+    __tablename__ = "relationship_map_lost_arrows"
+
+    # The arrow's own id, which it takes back.
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    map_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("relationship_maps.id", ondelete="CASCADE"), index=True
+    )
+    # The Documents its ends showed, null for a text card or a group.
+    from_document_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    to_document_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    content: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    lost_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class RelationshipMapAreaRow(Base):
     """An area of a geographic map (spec 38 Decision 3): a closed shape of
     `points` (a list of `[x, y]`), bound to a Document or plain. A Document

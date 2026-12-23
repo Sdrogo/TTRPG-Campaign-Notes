@@ -944,7 +944,10 @@ async def _apply_board(
     stored board (`merge_board_changes`). A card for a Document they don't
     see, or of another Room, is 404; an id of something hidden from them or
     of another map is 422; the caps (409) count every item on the map.
-    Callers hold the map's lock."""
+    An arrow hidden from them that goes with a card or group they delete is
+    kept, and comes back when that card or group does (ticket #508); nothing
+    in the answer tells. Callers hold the map's lock."""
+    now = _now()
     current = (await relationship_maps_repo.get_boards(session, [map_id]))[map_id]
     try:
         sent = _submitted_board(body)
@@ -968,6 +971,18 @@ async def _apply_board(
             | {card.id for card in submitted.cards}
             | {arrow.id for arrow in submitted.arrows}
         )
+        # Something new on the map may be a card or group brought back.
+        created_ids = (
+            sent_ids
+            - {group.id for group in current.groups}
+            - {card.id for card in current.cards}
+            - {arrow.id for arrow in current.arrows}
+        )
+        lost_arrows = (
+            await relationship_maps_repo.list_lost_arrows(session, map_id, now)
+            if created_ids
+            else []
+        )
         # Only a visible Document's images can be chosen.
         choosing = [
             card.document_id
@@ -981,16 +996,19 @@ async def _apply_board(
             submitted,
             membership.role,
             visible_ids,
-            await relationship_maps_repo.find_foreign_ids(session, map_id, sent_ids),
+            await relationship_maps_repo.find_foreign_ids(
+                session, map_id, sent_ids | {lost.arrow.id for lost in lost_arrows}
+            ),
             {
                 document_id: [image.id for image in images]
                 for document_id, images in visible_images.items()
             },
+            lost_arrows,
         )
     except tuple(_BOARD_ERROR_STATUS) as exc:
         raise translated_error(_BOARD_ERROR_STATUS[type(exc)], exc, locale) from exc
 
-    await relationship_maps_repo.save_board(session, map_id, plan)
+    await relationship_maps_repo.save_board(session, map_id, plan, now)
 
 
 async def _with_legend(

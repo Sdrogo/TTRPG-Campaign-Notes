@@ -439,7 +439,7 @@ async def save_mention_cards(
         for card in {card.document_id: card for card in body.cards}.values()
     ]
     await relationship_maps_repo.save_board(
-        session, mention_map.id, BoardPlan(groups=[], cards=cards, arrows=[])
+        session, mention_map.id, BoardPlan(groups=[], cards=cards, arrows=[]), _now()
     )
     updated = await relationship_maps_repo.update_map(
         session, RelationshipMap(**{**vars(mention_map), "updated_at": _now()})
