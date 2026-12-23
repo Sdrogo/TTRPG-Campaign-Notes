@@ -1368,6 +1368,9 @@ class RelationshipMapLostArrowRow(Base):
     )
     from_master_only: Mapped[bool] = mapped_column(Boolean)
     to_master_only: Mapped[bool] = mapped_column(Boolean)
+    # Who deleted the end: a group's id brings the arrow back only for them
+    # or a Master (ticket #510). Null = not known, kept before the column.
+    lost_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     content: Mapped[dict[str, Any]] = mapped_column(JSONB)
     lost_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 

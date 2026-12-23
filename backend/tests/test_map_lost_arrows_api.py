@@ -84,14 +84,18 @@ class _Table:
         return {arrow["id"]: arrow for arrow in response.json()["arrows"]}
 
 
-async def _table(client: AsyncClient, make_token: Callable[..., str]) -> _Table:
-    master = {"Authorization": f"Bearer {make_token(_id())}"}
-    player = {"Authorization": f"Bearer {make_token(_id())}"}
-    room = (await client.post("/rooms", json={"name": "Los Angeles"}, headers=master)).json()["id"]
+async def _join(client: AsyncClient, room: str, master: Headers, player: Headers) -> None:
     invite = await client.post(
         f"/rooms/{room}/invitations", json={"role": "player"}, headers=master
     )
     await client.post(f"/invitations/{invite.json()['code']}/accept", headers=player)
+
+
+async def _table(client: AsyncClient, make_token: Callable[..., str]) -> _Table:
+    master = {"Authorization": f"Bearer {make_token(_id())}"}
+    player = {"Authorization": f"Bearer {make_token(_id())}"}
+    room = (await client.post("/rooms", json={"name": "Los Angeles"}, headers=master)).json()["id"]
+    await _join(client, room, master, player)
     table = _Table(client, room, "", master, player)
     table.map_id = await table.new_map()
     return table
@@ -336,3 +340,100 @@ async def test_kept_relations_are_capped_and_go_with_their_document(
     deleted = await client.delete(f"{documents}/{document}", headers=table.master)
     assert deleted.status_code in (200, 204), deleted.text
     assert await _kept(db_session) == 0
+
+
+def _group() -> dict[str, Any]:
+    """A group without a title: hidden from who sees none of its cards."""
+    return {"id": _id(), "x": 0, "y": 0, "width": 200, "height": 100}
+
+
+async def _hidden_group(table: _Table) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """A group hidden from the Players, with a relation to a card they see:
+    the group, its card and the visible card."""
+    group = _group()
+    held = _text_card("held", master_only=True, group_id=group["id"])
+    y = _text_card("Y")
+    relation = _arrow({"group_id": group["id"]}, {"card_id": y["id"]}, label="SECRET")
+    await table.patch(table.master, groups=[group], cards=[held, y], arrows=[relation])
+    assert await table.arrows(table.player) == {}
+    return group, held, y
+
+
+async def test_two_players_cannot_show_a_relation_by_reusing_a_group_id(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    table = await _table(client, make_token)
+    other = {"Authorization": f"Bearer {make_token(_id())}"}
+    await _join(client, table.room, table.master, other)
+    group, _, y = await _hidden_group(table)
+    created = await client.post(
+        f"/rooms/{table.room}/documents",
+        json={"name": "Mine", "visibility": "private"},
+        headers=other,
+    )
+    own = {"id": _id(), "document_id": created.json()["id"], "x": 0, "y": 0}
+
+    await table.patch(table.player, y["id"])
+    await table.patch(table.master, group["id"])
+    reused = await table.patch(other, groups=[group], cards=[{**own, "group_id": group["id"]}])
+    undone = await table.patch(table.player, cards=[y])
+
+    assert "SECRET" not in f"{reused}{undone}"
+    for viewer in (table.player, other, table.master):
+        assert await table.arrows(viewer) == {}
+
+
+async def test_one_player_cannot_show_it_either_in_one_save_or_two(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    table = await _table(client, make_token)
+    for at_once in (True, False):
+        group, _, y = await _hidden_group(table)
+        await table.patch(table.player, y["id"])
+        await table.patch(table.master, group["id"])
+        if at_once:
+            answers = [await table.patch(table.player, groups=[group], cards=[y])]
+        else:
+            answers = [
+                await table.patch(table.player, groups=[group]),
+                await table.patch(table.player, cards=[y]),
+            ]
+        assert "SECRET" not in str(answers)
+        # Nor later, through the Master.
+        await table.patch(table.master, y["id"])
+        await table.patch(table.master, cards=[y])
+        assert await table.arrows(table.player) == {}
+
+
+async def test_a_group_deleted_by_one_player_and_sent_by_another_brings_nothing_back(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    table = await _table(client, make_token)
+    other = {"Authorization": f"Bearer {make_token(_id())}"}
+    await _join(client, table.room, table.master, other)
+    group, y = _group(), _text_card("Y", master_only=True)
+    relation = _arrow({"group_id": group["id"]}, {"card_id": y["id"]})
+    await table.patch(table.master, groups=[group], cards=[y], arrows=[relation])
+
+    await table.patch(table.player, group["id"])
+    await table.patch(table.player, groups=[group])
+    assert set(await table.arrows(table.master)) == {relation["id"]}
+
+    await table.patch(table.player, group["id"])
+    await table.patch(other, groups=[group])
+    assert await table.arrows(table.master) == {}
+    assert await _kept(db_session) == 0
+
+
+async def test_undoing_still_works_beside_a_hidden_group(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    table = await _table(client, make_token)
+    _, _, y = await _hidden_group(table)
+    before = await table.arrows(table.master)
+
+    await table.patch(table.player, y["id"])
+    undone = await table.patch(table.player, cards=[y])
+
+    assert undone["arrows"] == []
+    assert await table.arrows(table.master) == before

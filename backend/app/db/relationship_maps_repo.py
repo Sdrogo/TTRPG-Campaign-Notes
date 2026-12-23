@@ -194,6 +194,7 @@ def _lost_arrow_from_row(row: RelationshipMapLostArrowRow) -> LostArrow:
         to_document_id=row.to_document_id,
         from_master_only=row.from_master_only,
         to_master_only=row.to_master_only,
+        lost_by=row.lost_by,
     )
 
 
@@ -546,6 +547,7 @@ async def _keep_lost_arrows(
                 "to_document_id": lost.to_document_id,
                 "from_master_only": lost.from_master_only,
                 "to_master_only": lost.to_master_only,
+                "lost_by": lost.lost_by,
                 "content": {
                     name: str(value) if isinstance(value, uuid.UUID) else value
                     for name, value in _arrow_columns(lost.arrow).items()
@@ -565,6 +567,7 @@ async def _keep_lost_arrows(
                     "to_document_id",
                     "from_master_only",
                     "to_master_only",
+                    "lost_by",
                     "content",
                     "lost_at",
                 )

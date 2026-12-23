@@ -349,6 +349,7 @@ def _plan(
     foreign: frozenset[uuid.UUID] = frozenset(),
     images: dict[uuid.UUID, set[uuid.UUID]] | None = None,
     lost: Sequence[LostArrow] = (),
+    editor: uuid.UUID = OTHER,
 ) -> BoardPlan:
     documents = (
         visible
@@ -356,7 +357,9 @@ def _plan(
         else {card.document_id for card in [*current.cards, *submitted.cards] if card.document_id}
     )
     shown = visible_board(current, documents, role)
-    return plan_board_edit(current, shown, submitted, role, documents, foreign, images, lost)
+    return plan_board_edit(
+        current, shown, submitted, role, documents, foreign, images, lost, editor
+    )
 
 
 def test_a_card_may_show_one_of_its_documents_images_the_editor_sees() -> None:
@@ -847,9 +850,9 @@ def test_a_hidden_arrow_is_lost_with_its_end_and_comes_back_with_it() -> None:
     # The Player deletes the text card and the group.
     lost_plan = _plan(full, Board(cards=[mira]), RoomRole.PLAYER, {seen})
     assert lost_plan.lost_arrows == [
-        LostArrow(secret, None, mira.document_id),
-        LostArrow(to_hidden_card, rook.document_id, None),
-        LostArrow(from_group, None, rook.document_id),
+        LostArrow(secret, None, mira.document_id, lost_by=OTHER),
+        LostArrow(to_hidden_card, rook.document_id, None, lost_by=OTHER),
+        LostArrow(from_group, None, rook.document_id, lost_by=OTHER),
     ]
     assert lost_plan.arrows == []
 
@@ -930,7 +933,7 @@ def test_a_lost_arrow_the_editor_would_now_see_stays_lost() -> None:
     m, y = _text_card("M", master_only=True), _text_card("Y")
     arrow = _arrow(_card_end(m), _card_end(y), "secret")
     lost = _plan(Board(cards=[m, y], arrows=[arrow]), Board(), RoomRole.PLAYER).lost_arrows
-    assert lost == [LostArrow(arrow, from_master_only=True)]
+    assert lost == [LostArrow(arrow, from_master_only=True, lost_by=OTHER)]
 
     # The Master shows M meanwhile, or the Player sends M's id again.
     shown = replace(m, master_only=False)
@@ -955,10 +958,59 @@ def test_a_lost_arrow_of_a_group_the_editor_now_sees_stays_lost() -> None:
     lost = _plan(
         Board(groups=[group], cards=[held, y], arrows=[arrow]), Board(), RoomRole.PLAYER
     ).lost_arrows
-    assert lost == [LostArrow(arrow)]
+    assert lost == [LostArrow(arrow, lost_by=OTHER)]
 
     reused = _plan(Board(), Board(groups=[group], cards=[y]), RoomRole.PLAYER, lost=lost)
     assert reused.arrows == []
     assert reused.settled_arrow_ids == {arrow.id}
     still_hidden = Board(groups=[group], cards=[held])
     assert _plan(still_hidden, Board(cards=[y]), RoomRole.PLAYER, lost=lost).arrows == [arrow]
+
+
+def test_a_deleted_group_takes_along_the_arrows_already_lost_on_it() -> None:
+    group, y = _group(), _text_card("Y")
+    held = _text_card("held", master_only=True, group_id=group.id)
+    open_arrow = _arrow(_group_end(group), _card_end(y), "secret")
+    secret = _arrow(_group_end(group), _card_end(y), master_only=True)
+    lost = _plan(
+        Board(groups=[group], cards=[held, y], arrows=[open_arrow, secret]),
+        Board(),
+        RoomRole.PLAYER,
+    ).lost_arrows
+
+    # The Master deletes the group while its arrows are lost.
+    deleted = _plan(Board(groups=[group], cards=[held]), Board(), lost=lost)
+
+    assert deleted.settled_arrow_ids == {open_arrow.id}
+    # An arrow lost in this very save is kept, whatever was kept under its id.
+    hidden = _doc_card(uuid.uuid4())
+    again = _arrow(_group_end(group), _card_end(hidden), id=open_arrow.id)
+    relost = _plan(
+        Board(groups=[group], cards=[hidden], arrows=[again]),
+        Board(),
+        RoomRole.PLAYER,
+        set(),
+        lost=lost,
+    )
+    assert [kept.arrow for kept in relost.lost_arrows] == [again]
+    assert relost.settled_arrow_ids == frozenset()
+
+
+def test_a_group_id_brings_an_arrow_back_only_for_who_deleted_the_group() -> None:
+    hidden = _doc_card(uuid.uuid4())
+    group = _group()
+    arrow = _arrow(_group_end(group), _card_end(hidden), "secret")
+    before = Board(groups=[group], cards=[hidden], arrows=[arrow])
+    lost = _plan(before, Board(), RoomRole.PLAYER, set()).lost_arrows
+    after = Board(cards=[hidden])
+    back = Board(groups=[group])
+
+    assert _plan(after, back, RoomRole.PLAYER, set(), lost=lost).arrows == [arrow]
+    assert _plan(after, Board(groups=[group], cards=[hidden]), lost=lost, editor=CREATOR).arrows
+    for kept in (lost, [replace(lost[0], lost_by=None)]):
+        reused = _plan(after, back, RoomRole.PLAYER, set(), lost=kept, editor=CREATOR)
+        assert reused.arrows == []
+        assert reused.settled_arrow_ids == {arrow.id}
+    # A Master-only arrow comes back whoever restores the group.
+    secret = [replace(lost[0], arrow=replace(arrow, master_only=True))]
+    assert _plan(after, back, RoomRole.PLAYER, set(), lost=secret, editor=CREATOR).arrows
