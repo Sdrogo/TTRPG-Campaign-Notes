@@ -261,6 +261,34 @@ async def test_a_relation_the_player_never_saw_does_not_show_when_its_end_is_rev
     assert await table.arrows(table.master) == {}
 
 
+async def test_a_relation_left_out_does_not_come_back_through_the_master(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    table = await _table(client, make_token)
+    documents = f"/rooms/{table.room}/documents"
+    document = (
+        await client.post(
+            documents, json={"name": "Sire", "visibility": "master"}, headers=table.master
+        )
+    ).json()["id"]
+    hidden: dict[str, Any] = {"id": _id(), "document_id": document, "x": 0, "y": 0}
+    y = _text_card("Y")
+    relation = _arrow({"card_id": hidden["id"]}, {"card_id": y["id"]}, label="SECRET")
+    await table.patch(table.master, cards=[hidden, y], arrows=[relation])
+    await table.patch(table.player, y["id"])
+    shown = await client.patch(
+        f"{documents}/{document}", json={"visibility": "room"}, headers=table.master
+    )
+    assert shown.status_code == 200, shown.text
+    assert (await table.patch(table.player, cards=[y]))["arrows"] == []
+
+    await table.patch(table.master, y["id"])
+    await table.patch(table.master, cards=[y])
+
+    assert await table.arrows(table.player) == {}
+    assert await _kept(db_session) == 0
+
+
 async def test_the_same_relation_id_lost_on_another_map_leaves_the_first_alone(
     db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
 ) -> None:

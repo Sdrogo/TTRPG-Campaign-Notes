@@ -863,7 +863,7 @@ def test_a_hidden_arrow_is_lost_with_its_end_and_comes_back_with_it() -> None:
         lost=lost_plan.lost_arrows,
     )
     assert list(back.arrows) == [shown, secret, to_hidden_card, from_group]
-    assert back.restored_arrow_ids == {secret.id, to_hidden_card.id, from_group.id}
+    assert back.settled_arrow_ids == {secret.id, to_hidden_card.id, from_group.id}
     assert back.lost_arrows == []
 
 
@@ -874,7 +874,7 @@ def test_a_lost_arrow_stays_lost_until_both_ends_are_back() -> None:
     one_end = _plan(Board(cards=[new]), Board(cards=[new, a]), RoomRole.PLAYER, lost=lost)
     assert one_end.arrows == []
     other_end = _plan(Board(cards=[a]), Board(cards=[a, b]), RoomRole.PLAYER, lost=lost)
-    assert other_end.restored_arrow_ids == {lost[0].arrow.id}
+    assert other_end.settled_arrow_ids == {lost[0].arrow.id}
     # Only a save that brings an end back looks for them.
     unrelated = _plan(Board(cards=[a, b]), Board(cards=[a, b, new]), RoomRole.PLAYER, lost=lost)
     assert unrelated.arrows == []
@@ -923,7 +923,7 @@ def test_a_full_map_leaves_the_lost_arrow_out_without_an_error() -> None:
     )
 
     assert len(plan.arrows) == MAX_ARROWS_PER_MAP
-    assert plan.restored_arrow_ids == {lost[0].arrow.id}
+    assert plan.settled_arrow_ids == {lost[0].arrow.id}
 
 
 def test_a_lost_arrow_the_editor_would_now_see_stays_lost() -> None:
@@ -959,5 +959,6 @@ def test_a_lost_arrow_of_a_group_the_editor_now_sees_stays_lost() -> None:
 
     reused = _plan(Board(), Board(groups=[group], cards=[y]), RoomRole.PLAYER, lost=lost)
     assert reused.arrows == []
+    assert reused.settled_arrow_ids == {arrow.id}
     still_hidden = Board(groups=[group], cards=[held])
     assert _plan(still_hidden, Board(cards=[y]), RoomRole.PLAYER, lost=lost).arrows == [arrow]

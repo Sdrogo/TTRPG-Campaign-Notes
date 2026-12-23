@@ -606,11 +606,11 @@ async def save_board(
     hold the map's lock (`lock_map`)."""
     if plan.lost_arrows:
         await _keep_lost_arrows(session, map_id, plan.lost_arrows, now)
-    if plan.restored_arrow_ids:
+    if plan.settled_arrow_ids:
         await session.execute(
             delete(RelationshipMapLostArrowRow).where(
                 RelationshipMapLostArrowRow.map_id == map_id,
-                RelationshipMapLostArrowRow.id.in_(list(plan.restored_arrow_ids)),
+                RelationshipMapLostArrowRow.id.in_(list(plan.settled_arrow_ids)),
             )
         )
     for model, ids in (

@@ -357,7 +357,8 @@ class BoardPlan:
     editor's whole visible board, cleaned, plus any hidden card taken out of
     a deleted group and any lost arrow that comes back) and ids to delete,
     per kind. `lost_arrows` are the hidden arrows this save takes away, to be
-    kept; `restored_arrow_ids` the kept ones it puts back."""
+    kept; `settled_arrow_ids` the kept ones to forget: put back, or left out
+    for good."""
 
     groups: Sequence[MapGroup]
     cards: Sequence[MapCard]
@@ -366,7 +367,7 @@ class BoardPlan:
     delete_card_ids: Collection[uuid.UUID] = field(default_factory=frozenset)
     delete_arrow_ids: Collection[uuid.UUID] = field(default_factory=frozenset)
     lost_arrows: Sequence[LostArrow] = ()
-    restored_arrow_ids: Collection[uuid.UUID] = field(default_factory=frozenset)
+    settled_arrow_ids: Collection[uuid.UUID] = field(default_factory=frozenset)
 
 
 # --- Who may do what ----------------------------------------------------------
@@ -764,8 +765,8 @@ def plan_board_edit(
     when that end does, from this map's `lost_arrows` (ticket #508). The
     editor is told nothing of either, not even when the map is full and the
     arrow stays out. One that a non-Master editor would now see (its other
-    end was shown to them meanwhile) stays lost: it was never theirs to see,
-    and the Master, who no longer saw it, couldn't tell it would show.
+    end was shown to them meanwhile) is lost for good: it was never theirs to
+    see, and the Master, who no longer saw it, couldn't tell it would show.
 
     Refused: an id of something hidden from the editor or of another map
     (422, so a hidden item can't be overwritten by guessing its id); a card
@@ -894,14 +895,15 @@ def plan_board_edit(
         for card in hidden_cards
         if card.group_id in delete_group_ids
     ]
+    withheld: list[MapArrow] = []
     if not is_master:
         released_ids = {card.id for card in released_cards}
         held_cards = [card for card in hidden_cards if card.id not in released_ids]
         drawn_groups = visible_groups([*groups, *hidden_groups], [*cards, *held_cards], cards)
-        now_shown = visible_arrows(
+        withheld = visible_arrows(
             returning, card_ids, {group.id for group in drawn_groups}, editor_role
         )
-        returning = [arrow for arrow in returning if arrow not in now_shown]
+        returning = [arrow for arrow in returning if arrow not in withheld]
     returning = returning[: MAX_ARROWS_PER_MAP - len(arrows) - len(surviving_hidden_arrows)]
 
     return BoardPlan(
@@ -912,7 +914,7 @@ def plan_board_edit(
         delete_card_ids=frozenset(shown_cards.keys() - card_ids),
         delete_arrow_ids=frozenset(shown_arrows.keys() - {arrow.id for arrow in arrows}),
         lost_arrows=newly_lost,
-        restored_arrow_ids=frozenset(arrow.id for arrow in returning),
+        settled_arrow_ids=frozenset(arrow.id for arrow in [*returning, *withheld]),
     )
 
 
