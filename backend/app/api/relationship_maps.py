@@ -971,7 +971,8 @@ async def _apply_board(
             | {card.id for card in submitted.cards}
             | {arrow.id for arrow in submitted.arrows}
         )
-        # Something new on the map may be a card or group brought back.
+        # Something new on the map may be a card or group brought back, and
+        # a deleted group takes its kept arrows along (ticket #510).
         created_ids = (
             sent_ids
             - {group.id for group in current.groups}
@@ -981,6 +982,7 @@ async def _apply_board(
         lost_arrows = (
             await relationship_maps_repo.list_lost_arrows(session, map_id, now)
             if created_ids
+            or {group.id for group in shown.groups} - {group.id for group in submitted.groups}
             else []
         )
         # Only a visible Document's images can be chosen.
@@ -1004,6 +1006,7 @@ async def _apply_board(
                 for document_id, images in visible_images.items()
             },
             lost_arrows,
+            membership.user_id,
         )
     except tuple(_BOARD_ERROR_STATUS) as exc:
         raise translated_error(_BOARD_ERROR_STATUS[type(exc)], exc, locale) from exc

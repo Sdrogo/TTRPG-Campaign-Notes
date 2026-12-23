@@ -342,13 +342,16 @@ class LostArrow:
     """An arrow hidden from the editor whose end they deleted, kept for a
     while so it can come back with that end (ticket #508). The Documents its
     ends showed (None for a text card or a group) and whether they were
-    Master-only are kept too: a card's id doesn't make it the same card."""
+    Master-only are kept too: a card's id doesn't make it the same card. A
+    group has no such mark, so `lost_by`, the editor, is kept for it (ticket
+    #510); None (not known) counts as somebody else."""
 
     arrow: MapArrow
     from_document_id: uuid.UUID | None = None
     to_document_id: uuid.UUID | None = None
     from_master_only: bool = False
     to_master_only: bool = False
+    lost_by: uuid.UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -745,6 +748,33 @@ def _returning_arrows(
     ]
 
 
+def _arrows_of_reused_groups(
+    lost_arrows: Iterable[LostArrow],
+    deleted_group_ids: Collection[uuid.UUID],
+    created_group_ids: Collection[uuid.UUID],
+    editor_id: uuid.UUID | None,
+    editor_role: RoomRole,
+) -> list[MapArrow]:
+    """Ticket #510: the lost arrows to forget because a group end is no
+    longer sure to be the group they were on, whose id any member who once
+    saw it may send again, and who sees a group depends on its cards. So: a
+    group still on the map when the arrow was lost, deleted now; and a group
+    brought back by anyone but the member who deleted it or a Master.
+    Master-only arrows are safe: they show to nobody new."""
+
+    def is_forgotten(lost: LostArrow) -> bool:
+        """Whether one of its ends is such a group."""
+        ends = {lost.arrow.from_end.group_id, lost.arrow.to_end.group_id} - {None}
+        if not ends.isdisjoint(deleted_group_ids):
+            return True
+        may_bring_back = editor_role == RoomRole.MASTER or (
+            lost.lost_by is not None and lost.lost_by == editor_id
+        )
+        return not may_bring_back and not ends.isdisjoint(created_group_ids)
+
+    return [lost.arrow for lost in lost_arrows if not lost.arrow.master_only and is_forgotten(lost)]
+
+
 def plan_board_edit(
     current: Board,
     shown: Board,
@@ -754,6 +784,7 @@ def plan_board_edit(
     foreign_ids: Collection[uuid.UUID] = frozenset(),
     editor_visible_image_ids: Mapping[uuid.UUID, Collection[uuid.UUID]] | None = None,
     lost_arrows: Sequence[LostArrow] = (),
+    editor_id: uuid.UUID | None = None,
 ) -> BoardPlan:
     """Decision 12: applies the board an editor sends (`submitted`, the whole
     of what they see) to the map. `current` is everything on the map, `shown`
@@ -766,7 +797,9 @@ def plan_board_edit(
     editor is told nothing of either, not even when the map is full and the
     arrow stays out. One that a non-Master editor would now see (its other
     end was shown to them meanwhile) is lost for good: it was never theirs to
-    see, and the Master, who no longer saw it, couldn't tell it would show.
+    see, and the Master, who no longer saw it, couldn't tell it would show. So
+    is one whose group may not be the same any more, going by `editor_id`
+    (`_arrows_of_reused_groups`, ticket #510).
 
     Refused: an id of something hidden from the editor or of another map
     (422, so a hidden item can't be overwritten by guessing its id); a card
@@ -875,12 +908,17 @@ def plan_board_edit(
             documents.get(arrow.to_end.id),
             arrow.from_end.id in master_only_ids,
             arrow.to_end.id in master_only_ids,
+            editor_id,
         )
         for arrow in hidden_arrows
         if arrow.id not in surviving_ids
     ]
+    delete_group_ids = frozenset(shown_groups.keys() - group_ids)
+    forgotten = _arrows_of_reused_groups(
+        lost_arrows, delete_group_ids, group_ids - every_id, editor_id, editor_role
+    )
     returning = _returning_arrows(
-        lost_arrows,
+        [lost for lost in lost_arrows if lost.arrow not in forgotten],
         [*cards, *hidden_cards],
         group_ids | {group.id for group in hidden_groups},
         (card_ids | group_ids) - every_id,
@@ -889,7 +927,6 @@ def plan_board_edit(
 
     # A hidden card in a group the editor deletes stays where it was drawn:
     # its position was relative to the group, so it becomes absolute.
-    delete_group_ids = frozenset(shown_groups.keys() - group_ids)
     released_cards = [
         _release_from_group(card, shown_groups[card.group_id])
         for card in hidden_cards
@@ -914,7 +951,8 @@ def plan_board_edit(
         delete_card_ids=frozenset(shown_cards.keys() - card_ids),
         delete_arrow_ids=frozenset(shown_arrows.keys() - {arrow.id for arrow in arrows}),
         lost_arrows=newly_lost,
-        settled_arrow_ids=frozenset(arrow.id for arrow in [*returning, *withheld]),
+        settled_arrow_ids=frozenset(arrow.id for arrow in [*returning, *withheld, *forgotten])
+        - {lost.arrow.id for lost in newly_lost},
     )
 
 
