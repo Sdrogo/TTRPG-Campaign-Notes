@@ -1346,20 +1346,28 @@ class RelationshipMapLostArrowRow(Base):
     """An arrow deleted with a card or group by someone who couldn't see it,
     kept for a day so it comes back when that card or group does (ticket
     #508). Backend only: no route returns it or says it exists. The ends are
-    ids of things that may be gone, so nothing references them. `content` is
+    cards and groups that may be gone, so nothing references those. `content` is
     the arrow's columns besides its id and map
     (`relationship_maps_repo._arrow_columns`)."""
 
     __tablename__ = "relationship_map_lost_arrows"
 
-    # The arrow's own id, which it takes back.
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    # With the arrow's own id, which it takes back: the same id lost on
+    # another map is another row.
     map_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("relationship_maps.id", ondelete="CASCADE"), index=True
+        UUID(as_uuid=True), ForeignKey("relationship_maps.id", ondelete="CASCADE"), primary_key=True
     )
-    # The Documents its ends showed, null for a text card or a group.
-    from_document_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
-    to_document_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    # The Documents its ends showed, null for a text card or a group; the
+    # arrow can't come back without them, so it goes when they are deleted.
+    from_document_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    to_document_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    from_master_only: Mapped[bool] = mapped_column(Boolean)
+    to_master_only: Mapped[bool] = mapped_column(Boolean)
     content: Mapped[dict[str, Any]] = mapped_column(JSONB)
     lost_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select, update
@@ -239,3 +240,71 @@ async def test_a_card_id_of_another_map_brings_nothing_back(
     assert await table.arrows(table.master, other) == {}
     assert await table.arrows(table.master) == {}
     assert await _kept(db_session) == 1
+
+
+async def test_a_relation_the_player_never_saw_does_not_show_when_its_end_is_revealed(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    table = await _table(client, make_token)
+    m, y = _text_card("M", master_only=True), _text_card("Y")
+    relation = _arrow({"card_id": m["id"]}, {"card_id": y["id"]}, label="SECRET")
+    await table.patch(table.master, cards=[m, y], arrows=[relation])
+    await table.patch(table.player, y["id"])
+    await table.patch(table.master, m["id"])
+    await table.patch(table.master, cards=[{**m, "master_only": False}])
+
+    undone = await table.patch(table.player, cards=[y])
+
+    assert len(undone["cards"]) == 2
+    assert undone["arrows"] == []
+    assert "SECRET" not in str(undone)
+    assert await table.arrows(table.master) == {}
+
+
+async def test_the_same_relation_id_lost_on_another_map_leaves_the_first_alone(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    table = await _table(client, make_token)
+    other = await table.new_map()
+    x, y, z = _text_card("X"), _text_card("Y"), _text_card("Z")
+    secret = _arrow({"card_id": x["id"]}, {"card_id": y["id"]}, master_only=True, label="first")
+    await table.patch(table.master, cards=[x, y], arrows=[secret])
+    await table.patch(table.player, x["id"])
+
+    w = _text_card("W")
+    copy = {**secret, "from_end": {"card_id": z["id"]}, "to_end": {"card_id": w["id"]}}
+    await table.patch(table.master, map_id=other, cards=[z, w], arrows=[copy])
+    await table.patch(table.player, z["id"], map_id=other)
+    assert await _kept(db_session) == 2
+
+    await table.patch(table.player, cards=[x])
+    assert (await table.arrows(table.master))[secret["id"]]["label"] == "first"
+
+
+async def test_kept_relations_are_capped_and_go_with_their_document(
+    db_session: AsyncSession,
+    make_token: Callable[..., str],
+    client: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(relationship_maps_repo, "MAX_ARROWS_PER_MAP", 2)
+    table = await _table(client, make_token)
+    documents = f"/rooms/{table.room}/documents"
+    document = (
+        await client.post(
+            documents, json={"name": "Sire", "visibility": "master"}, headers=table.master
+        )
+    ).json()["id"]
+    hidden: dict[str, Any] = {"id": _id(), "document_id": document, "x": 0, "y": 0}
+    cards = [_text_card(name) for name in "ABC"]
+    arrows = [_arrow({"card_id": hidden["id"]}, {"card_id": card["id"]}) for card in cards]
+    await table.patch(table.master, cards=[hidden, *cards], arrows=arrows)
+    for card in cards:
+        await table.patch(table.player, card["id"])
+
+    kept = await db_session.scalars(select(RelationshipMapLostArrowRow.id))
+    assert {str(arrow_id) for arrow_id in kept} == {arrow["id"] for arrow in arrows[1:]}
+
+    deleted = await client.delete(f"{documents}/{document}", headers=table.master)
+    assert deleted.status_code in (200, 204), deleted.text
+    assert await _kept(db_session) == 0

@@ -24,6 +24,7 @@ from app.db.models import (
 )
 from app.domain.models import DocumentVisibility
 from app.domain.relationship_maps import (
+    MAX_ARROWS_PER_MAP,
     AreaLabels,
     ArrowDirection,
     ArrowEnd,
@@ -191,6 +192,8 @@ def _lost_arrow_from_row(row: RelationshipMapLostArrowRow) -> LostArrow:
         arrow=_arrow_from_row(RelationshipMapArrowRow(id=row.id, **{**row.content, **ends})),
         from_document_id=row.from_document_id,
         to_document_id=row.to_document_id,
+        from_master_only=row.from_master_only,
+        to_master_only=row.to_master_only,
     )
 
 
@@ -524,6 +527,7 @@ async def list_lost_arrows(
             RelationshipMapLostArrowRow.lost_at >= now - LOST_ARROWS_KEPT,
         )
         .order_by(RelationshipMapLostArrowRow.lost_at.desc(), RelationshipMapLostArrowRow.id)
+        .limit(MAX_ARROWS_PER_MAP)
     )
     return [_lost_arrow_from_row(row) for row in result.scalars()]
 
@@ -531,7 +535,8 @@ async def list_lost_arrows(
 async def _keep_lost_arrows(
     session: AsyncSession, map_id: uuid.UUID, lost_arrows: Sequence[LostArrow], now: datetime
 ) -> None:
-    """Keeps the arrows a save takes away from someone who can't see them."""
+    """Keeps the arrows a save takes away from someone who can't see them,
+    and of the map's only the last `MAX_ARROWS_PER_MAP`: no more fit on it."""
     statement = insert(RelationshipMapLostArrowRow).values(
         [
             {
@@ -539,6 +544,8 @@ async def _keep_lost_arrows(
                 "map_id": map_id,
                 "from_document_id": lost.from_document_id,
                 "to_document_id": lost.to_document_id,
+                "from_master_only": lost.from_master_only,
+                "to_master_only": lost.to_master_only,
                 "content": {
                     name: str(value) if isinstance(value, uuid.UUID) else value
                     for name, value in _arrow_columns(lost.arrow).items()
@@ -550,11 +557,30 @@ async def _keep_lost_arrows(
     )
     await session.execute(
         statement.on_conflict_do_update(
-            index_elements=["id"],
+            index_elements=["map_id", "id"],
             set_={
                 column: statement.excluded[column]
-                for column in ("map_id", "from_document_id", "to_document_id", "content", "lost_at")
+                for column in (
+                    "from_document_id",
+                    "to_document_id",
+                    "from_master_only",
+                    "to_master_only",
+                    "content",
+                    "lost_at",
+                )
             },
+        )
+    )
+    too_many = (
+        select(RelationshipMapLostArrowRow.id)
+        .where(RelationshipMapLostArrowRow.map_id == map_id)
+        .order_by(RelationshipMapLostArrowRow.lost_at.desc(), RelationshipMapLostArrowRow.id)
+        .offset(MAX_ARROWS_PER_MAP)
+    )
+    await session.execute(
+        delete(RelationshipMapLostArrowRow).where(
+            RelationshipMapLostArrowRow.map_id == map_id,
+            RelationshipMapLostArrowRow.id.in_(too_many),
         )
     )
 
