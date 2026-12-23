@@ -19,6 +19,7 @@ from pypdf import PdfReader, PdfWriter
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import background
 from app.api import export_pdf, export_pdf_job
 from app.db import export_jobs_repo, storage
 from app.db.models import StorageCleanupRow
@@ -693,11 +694,11 @@ async def test_a_background_task_is_kept_until_it_ends() -> None:
     async def work() -> None:
         finished.set()
 
-    await export_pdf_job.spawn(work())
+    await background.spawn(work())
     await asyncio.wait_for(finished.wait(), timeout=5)
     await asyncio.sleep(0)
 
-    assert not export_pdf_job._tasks
+    assert not background._tasks
 
 
 # --- after the job: expiry, stale jobs, Room deletion ---------------------------
