@@ -61,8 +61,12 @@ export interface RelationCardProps {
   focusLabel?: boolean;
   /** Where the relation is on the board, read once when the card opens. */
   locate: () => RelationPlace;
-  /** Every choice goes to the board at once; there is no Save. */
-  onChange: (patch: Partial<MapArrow>) => void;
+  /**
+   * Every choice goes to the board at once; there is no Save. `typing` is the
+   * same object for the letters typed in one go in a label field, which are
+   * undone together (ticket #501).
+   */
+  onChange: (patch: Partial<MapArrow>, typing?: object) => void;
   onLabelEditChange: (text: string) => void;
   onResetBend: () => void;
   onDelete: () => void;
@@ -129,6 +133,8 @@ export function RelationCard({
   // through to the board for the time of that double click.
   const pressable = usePressableSoon(paper, position !== null);
   const labelInput = useRef<HTMLInputElement>(null);
+  // A new one each time the cursor enters a label field.
+  const typing = useRef({});
   const [expanded, setExpanded] = useState(MAP_COLORS.indexOf(arrow.color) >= MAP_COLORS_VISIBLE);
   const [label, typeLabel] = useLabelText(arrow.label);
   const [reverseLabel, typeReverseLabel] = useLabelText(arrow.reverseLabel);
@@ -230,6 +236,9 @@ export function RelationCard({
         value={typedOnMap ? labelEdit.text : which === 'label' ? label : reverseLabel}
         maxLength={MAX_ARROW_LABEL_LENGTH}
         ref={which === 'label' ? labelInput : undefined}
+        onFocus={() => {
+          typing.current = {};
+        }}
         onChange={(event) => {
           const text = event.currentTarget.value;
           if (typedOnMap) return onLabelEditChange(text);
@@ -237,6 +246,7 @@ export function RelationCard({
             which === 'label'
               ? arrowLabelPatch('label', typeLabel(text))
               : arrowLabelPatch('reverse', typeReverseLabel(text)),
+            typing.current,
           );
         }}
         styles={{

@@ -1103,6 +1103,24 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   automatic; the header shows
   "Modifiche non salvate", "Salvataggio…", "Salvato", or the error with
   "Riprova". Below the `sm` breakpoint the board is read-only with a note.
+- **Undo and redo** (ticket #501; built without a mockup, on the product
+  owner's word): two icon buttons at the end of the board's toolbar
+  (`ArrowUUpLeftIcon` "Annulla l'ultima modifica", `ArrowUUpRightIcon`
+  "Ripeti la modifica"; 30 px, 44 px on touch), each off when it has nothing
+  to do; Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y (Cmd on a Mac) do the same, except
+  in a text field, under an open dialog and during a drag. The letters typed
+  in one go in the relation card's label field are one step. A relation
+  brought back does not open its card. A read-only board and a mention map
+  have neither.
+- **Alignment** (ticket #501): "Allinea", beside "Raggruppa", is a menu with
+  six ways to line up the selected cards and two to space them evenly; off
+  with fewer than two cards, the last two items with fewer than three. A
+  group's frame does not count as a card. A dragged card, group or selection
+  (as one box) snaps within 6 px on screen to another card in view, edge to
+  edge or center to center; **guide** = a line 1 px thick on screen in
+  `--text-primary` (the accent is the color of selected cards), 12 px longer
+  at both ends than what stands on it (`AlignmentGuides.tsx`), one per axis.
+  Alt held: no guide, no snap.
 - **Color legend** (spec 68): a free map's relation colors can each carry a
   meaning ("Rosso: Avversario"). The board shows a "Legenda" panel
   bottom-right (250 px, one row per color in use with a meaning: a short

@@ -41,6 +41,7 @@ import { toBoardBody } from '../lib/maps';
 import { placeOfDocument, toGeoBody, type GeoItemRef } from '../lib/geoMaps';
 import { notifyError } from '../lib/notify';
 import { ApiError } from '../lib/apiClient';
+import { useBoardHistory } from '../hooks/useBoardHistory';
 import { useBoardAutosave, type SaveState } from '../hooks/useBoardAutosave';
 
 export { SAVE_DELAY_MS } from '../hooks/useBoardAutosave';
@@ -147,6 +148,7 @@ function MapEditor({
     toBoardBody,
     (saved) => ({ groups: saved.groups, cards: saved.cards, arrows: saved.arrows }),
   );
+  const { change, history } = useBoardHistory(autosave.value, autosave.change);
   const [legendOpened, setLegendOpened] = useState(false);
 
   return (
@@ -158,7 +160,8 @@ function MapEditor({
         isMaster={access.isMaster}
         documents={documents.data ?? []}
         tags={tags.data ?? []}
-        onChange={autosave.change}
+        onChange={change}
+        history={history}
         // A click on a Document's name shows it beside the map, opening the pane (spec 62b), or under it on a phone.
         onSelectDocument={access.split.open}
         legend={{
