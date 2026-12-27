@@ -14,10 +14,10 @@ import {
   type OnBeforeDelete,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { Box, Button, Group, Text } from '@mantine/core';
+import { Box, Button, Group, Kbd, Text } from '@mantine/core';
 import { ArrowUUpLeftIcon, ArrowUUpRightIcon, BoundingBoxIcon, FileTextIcon, PlusIcon } from '@phosphor-icons/react';
 import { useFillHeight } from '../../hooks/useFillHeight';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import {
   DEFAULT_CARD_SIZE,
   absolutePosition,
@@ -33,6 +33,7 @@ import {
   endId,
   endOf,
   groupCards,
+  overlaps,
   ownBend,
   pointOnCurve,
   removeArrow,
@@ -67,9 +68,10 @@ import { DocumentCardNode } from './DocumentCardNode';
 import { GroupDialog } from './GroupDialog';
 import { GroupNode } from './GroupNode';
 import { MapArrow } from './MapArrow';
-import { MapLegend, type LegendSetup } from './MapLegend';
+import type { LegendSetup } from './MapLegend';
 import { RelationCard } from './RelationCard';
 import { TextCardNode } from './TextCardNode';
+import { YieldingLegend } from './YieldingLegend';
 
 // Defined once, outside any render: React Flow warns about new objects.
 const NODE_TYPES = {
@@ -125,7 +127,9 @@ type Editing =
  * `RelationCard` beside it, in place of the dialog of before; Escape or a
  * click on the empty board deselects it. A mention map's relations and a
  * board that can't be edited select nothing. The selected arrow also shows
- * a handle per end (ticket #500), which fixes that end to a side of its card.
+ * a handle per end (ticket #500), which fixes that end to a side of its card,
+ * by dragging or with the arrow keys (ticket #506, a hint says so while one has
+ * the keyboard focus). The Legend folds while it lies on those handles.
  *
  * A free map being edited also has undo and redo (ticket #501), by button and
  * by key; guides a dragged card or group snaps to, except with Alt held; and
@@ -169,6 +173,8 @@ function BoardCanvas({
   const [labelEdit, setLabelEdit] = useState<{ arrowId: string; which: 'label' | 'reverse'; text: string } | null>(
     null,
   );
+  // An end handle has the keyboard focus: its keys show in place of the board's hint (ticket #506).
+  const [endKeys, setEndKeys] = useState(false);
   useEffect(() => {
     if (!selectedArrowId) return;
     const deselect = (event: KeyboardEvent) => {
@@ -331,6 +337,7 @@ function BoardCanvas({
       fromName: nameOf(arrow.from),
       toName: nameOf(arrow.to),
       onSide: (id, end, side) => onChange(updateArrow(board, id, end === 'from' ? { fromSide: side } : { toSide: side })),
+      onEndKeys: setEndKeys,
       onEdit: selectArrow,
       onLabelEdit: (id, which) => {
         if (!shaping) return;
@@ -508,7 +515,7 @@ function BoardCanvas({
       return { x: at.x - frame.left, y: at.y - frame.top };
     };
     // What the selected relation shows to be pressed: the card opens clear of it.
-    const controls = relationControls(arrow, curve, source, target, onScreen).map((box): Rect => {
+    const inBoard = (box: Rect): Rect => {
       const corner = flow.flowToScreenPosition({ x: box.x, y: box.y });
       const opposite = flow.flowToScreenPosition({ x: box.x + box.width, y: box.y + box.height });
       return {
@@ -517,13 +524,19 @@ function BoardCanvas({
         width: opposite.x - corner.x,
         height: opposite.y - corner.y,
       };
-    });
+    };
     return {
       board: size,
       middle: onBoard(0.5),
       points: Array.from({ length: 21 }, (_, i) => onBoard(i / 20)),
-      controls,
+      controls: relationControls(arrow, curve, source, target, onScreen).map(inBoard),
+      ends: [source, target].map(inBoard),
     };
+  };
+  const onControls = (box: Rect): boolean => {
+    const frame = wrapper.current!.getBoundingClientRect();
+    const { controls = [] } = locateArrow(selectedArrow!);
+    return controls.some((control) => overlaps({ ...box, x: box.x - frame.left, y: box.y - frame.top }, control, 0));
   };
 
   return (
@@ -646,10 +659,35 @@ function BoardCanvas({
         )}
         {legend && (
           <Panel position="bottom-right">
-            <MapLegend {...legend} colored={board.arrows} highlight={shownHighlight} onHighlight={setHighlight} />
+            <YieldingLegend
+              {...legend}
+              colored={board.arrows}
+              highlight={shownHighlight}
+              onHighlight={setHighlight}
+              relationId={selectedArrow?.id ?? null}
+              covers={onControls}
+            />
           </Panel>
         )}
-        {boxSelect && (
+        {endKeys && (
+          <Panel
+            position="bottom-left"
+            style={{
+              // Beside the zoom controls.
+              marginLeft: 56,
+              pointerEvents: 'none',
+              background: 'var(--bg-raised)',
+              border: '1px solid var(--mantine-color-dark-4)',
+              borderRadius: 'var(--mantine-radius-sm)',
+              padding: '6px 10px',
+            }}
+          >
+            <Text size="sm" role="status">
+              <Trans i18nKey="maps.arrow.endKeys" components={{ key: <Kbd size="xs" /> }} />
+            </Text>
+          </Panel>
+        )}
+        {boxSelect && !endKeys && (
           <Panel position="bottom-center">
             <Text size="xs" c="dimmed">
               {t('maps.selectHint')}

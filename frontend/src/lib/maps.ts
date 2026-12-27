@@ -1155,18 +1155,6 @@ export function autoBend(fan: { slot: number; side: 1 | -1 }, length: number, si
   return sides.from || sides.to ? fan.side * fan.slot * PARALLEL_BEND : fanBend(fan, length);
 }
 
-/** How long a curve is, in the units of its points (sampled). */
-export function curveLength(curve: Curve): number {
-  let length = 0;
-  let before = curve.from;
-  for (let i = 1; i <= CURVE_SAMPLES; i += 1) {
-    const at = pointOnCurve(curve, i / CURVE_SAMPLES);
-    length += Math.hypot(at.x - before.x, at.y - before.y);
-    before = at;
-  }
-  return length;
-}
-
 /**
  * How far along the curve (0 to 1) the point `distance` from one of its
  * ends is, measured along the curve; never past the middle. Where an end
@@ -1586,7 +1574,7 @@ export function labelLeader(
 }
 
 /** Whether two rectangles come within `gap` pixels of each other (or overlap). */
-function overlaps(a: Rect, b: Rect, gap: number): boolean {
+export function overlaps(a: Rect, b: Rect, gap: number): boolean {
   return (
     a.x < b.x + b.width + gap &&
     b.x < a.x + a.width + gap &&
@@ -1638,6 +1626,25 @@ export function offsetFromCurve(curve: Curve, t: number, p: Point): number {
   const base = pointOnCurve(curve, t);
   const offset = ((p.x - base.x) * -(to.y - from.y) + (p.y - base.y) * (to.x - from.x)) / length;
   return Math.max(-MAX_LABEL_OFFSET, Math.min(MAX_LABEL_OFFSET, offset));
+}
+
+/**
+ * The place saved for a label dropped at `p` (ticket #506): the point of the
+ * curve level with `p` along the line between the curve's ends, and the
+ * offset across that line, so `labelOnCurve` puts the label back at `p`. The
+ * curve's nearest point (`projectOnCurve`) is level with `p` only on a
+ * straight relation: from it, a label dropped far from a bent one landed
+ * tens of pixels away. Past both ends of the relation no point is level with
+ * `p`: the label stays beside the nearer one. Rounded as it is saved.
+ */
+export function labelSpotAt(curve: Curve, p: Point): { position: number; offset: number } {
+  const { from, to } = curve;
+  const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+  const along = (at: Point) => ((at.x - p.x) * (to.x - from.x) + (at.y - p.y) * (to.y - from.y)) / length;
+  // A curve that turns back on itself is level with `p` more than once: the nearer point then wins.
+  const t = nearestOnCurve(curve, (at) => Math.abs(along(at)) + Math.hypot(at.x - p.x, at.y - p.y) / 1000);
+  const position = Math.round(t * 1000) / 1000;
+  return { position, offset: Math.round(offsetFromCurve(curve, position, p)) };
 }
 
 /** The point `offset` to the side of the way `t` along the line (see `offsetFromLine`). */

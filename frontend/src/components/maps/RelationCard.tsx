@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import {
+  ActionIcon,
   Anchor,
   Box,
   Button,
@@ -17,7 +18,7 @@ import {
   UnstyledButton,
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { CaretDownIcon, DotsSixVerticalIcon } from '@phosphor-icons/react';
+import { CaretDownIcon, CaretUpIcon, DotsSixVerticalIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import {
   ARROW_HEADS,
@@ -31,7 +32,7 @@ import {
   type Point,
 } from '../../lib/maps';
 import { usePressableSoon } from '../../hooks/usePressableSoon';
-import { keepInside, placeRelationCard, type RelationPlace } from '../../lib/relationCard';
+import { coversControls, keepInside, placeRelationCard, type RelationPlace } from '../../lib/relationCard';
 import type { ArrowDirection, ArrowHead, ColorMeanings, LabelOrientation, MapArrow, MapColor } from '../../types/map';
 import { ArrowHeadSample, LabelOrientationSample, LineStyleSample } from './ArrowLook';
 
@@ -59,7 +60,7 @@ export interface RelationCardProps {
   labelEdit: LabelEdit | null;
   /** Puts the cursor in the label field on opening: an arrow just drawn. */
   focusLabel?: boolean;
-  /** Where the relation is on the board, read once when the card opens. */
+  /** Where the relation is on the board, read when the card opens and when it is folded. */
   locate: () => RelationPlace;
   /**
    * Every choice goes to the board at once; there is no Save. `typing` is the
@@ -102,6 +103,11 @@ function useLabelText(stored: string | null): [string, (text: string) => string 
  * after QA, `usePressableSoon`). It is placed as wide as it is seen, touch
  * width and scrollbar included, and the cursor of a relation just drawn goes
  * in its label once it is placed.
+ *
+ * Ticket #506: with no place on the board clear of the relation's handles
+ * and labels it opens folded (title, ends, first label field), placed at that
+ * size. The caret beside the close button folds and unfolds it at any time;
+ * folding places it clear of the relation again.
  */
 export function RelationCard({
   arrow,
@@ -126,6 +132,9 @@ export function RelationCard({
   const paper = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<Point | null>(null);
   const [board, setBoard] = useState({ width: 0, height: 0 });
+  const [folded, setFolded] = useState(false);
+  // Just folded by hand: placed again, at its new size.
+  const placeAgain = useRef(false);
   // The pointer's offset inside the card while its header drags it.
   const grab = useRef<Point | null>(null);
   const [scrollbar, setScrollbar] = useState(0);
@@ -155,8 +164,14 @@ export function RelationCard({
       setScrollbar(bar);
       return;
     }
-    if (position === null) {
+    if (position === null || placeAgain.current) {
       const place = locate();
+      if (position === null && !folded && coversControls(card, place)) {
+        // Whole, it would lie on a handle or a label wherever it goes: it opens folded.
+        setFolded(true);
+        return;
+      }
+      placeAgain.current = false;
       setBoard(place.board);
       setPosition(placeRelationCard(card, place));
       return;
@@ -361,6 +376,19 @@ export function RelationCard({
           <Text ff="var(--font-display)" size="lg" fw={600} lh={1.2} style={{ flex: 1 }}>
             {t('maps.arrow.title')}
           </Text>
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            size={touch ? 44 : 'sm'}
+            aria-expanded={!folded}
+            aria-label={folded ? t('maps.arrow.unfoldCard') : t('maps.arrow.foldCard')}
+            onClick={() => {
+              placeAgain.current = !folded;
+              setFolded(!folded);
+            }}
+          >
+            {folded ? <CaretDownIcon size={16} /> : <CaretUpIcon size={16} />}
+          </ActionIcon>
           <CloseButton aria-label={t('common.close')} size={touch ? 44 : 'sm'} onClick={onClose} />
         </Group>
         <Text size="xs" c="dimmed" mt={-6}>
@@ -369,129 +397,135 @@ export function RelationCard({
             { from: fromName, to: toName },
           )}
         </Text>
-        <Box>
-          <Text size="xs" c="dimmed" mb={3}>
-            {t('maps.arrow.direction')}
-          </Text>
-          <SegmentedControl
-            fullWidth
-            size="xs"
-            aria-label={t('maps.arrow.direction')}
-            value={arrow.direction}
-            onChange={(value) => onChange(arrowDirectionPatch(value as ArrowDirection))}
-            data={[
-              { value: 'forward', label: t('maps.arrow.forward') },
-              { value: 'both', label: t('maps.arrow.both') },
-              { value: 'none', label: t('maps.arrow.none') },
-            ]}
-            styles={{ label: { minHeight: control, display: 'grid', placeItems: 'center' } }}
-          />
-        </Box>
+        {!folded && (
+          <Box>
+            <Text size="xs" c="dimmed" mb={3}>
+              {t('maps.arrow.direction')}
+            </Text>
+            <SegmentedControl
+              fullWidth
+              size="xs"
+              aria-label={t('maps.arrow.direction')}
+              value={arrow.direction}
+              onChange={(value) => onChange(arrowDirectionPatch(value as ArrowDirection))}
+              data={[
+                { value: 'forward', label: t('maps.arrow.forward') },
+                { value: 'both', label: t('maps.arrow.both') },
+                { value: 'none', label: t('maps.arrow.none') },
+              ]}
+              styles={{ label: { minHeight: control, display: 'grid', placeItems: 'center' } }}
+            />
+          </Box>
+        )}
         {/* The orientation is one choice for both labels: it sits beside the first field only. */}
         <Group gap={6} wrap="nowrap" align="flex-end">
           {labelField('label')}
-          {orientation}
+          {!folded && orientation}
         </Group>
-        {both && labelField('reverse')}
-        <Box>
-          <Text size="xs" c="dimmed" mb={3}>
-            {t('maps.color')}
-          </Text>
-          <Group gap={touch ? 2 : 7} align="center" role="radiogroup" aria-label={t('maps.color')}>
-            {colors.map((option: MapColor) => (
-              <UnstyledButton
-                key={option}
-                role="radio"
-                aria-checked={arrow.color === option}
-                aria-label={t(`maps.colors.${option}`)}
-                title={meanings?.[option] ? `${t(`maps.colors.${option}`)}: ${meanings[option]}` : undefined}
-                onClick={() => onChange({ color: option })}
-                style={{ width: swatch.target, height: swatch.target, display: 'grid', placeItems: 'center' }}
-              >
-                <span
-                  style={{
-                    width: swatch.disc,
-                    height: swatch.disc,
-                    borderRadius: '50%',
-                    background: colorValue(option),
-                    boxShadow:
-                      arrow.color === option
-                        ? '0 0 0 2px var(--bg-raised), 0 0 0 4px var(--text-primary)'
-                        : undefined,
-                  }}
-                />
-              </UnstyledButton>
-            ))}
-            <Anchor
-              component="button"
-              type="button"
-              size="xs"
-              mih={control}
-              miw={control}
-              onClick={() => setExpanded((e) => !e)}
+        {!folded && (
+          <>
+            {both && labelField('reverse')}
+            <Box>
+              <Text size="xs" c="dimmed" mb={3}>
+                {t('maps.color')}
+              </Text>
+              <Group gap={touch ? 2 : 7} align="center" role="radiogroup" aria-label={t('maps.color')}>
+                {colors.map((option: MapColor) => (
+                  <UnstyledButton
+                    key={option}
+                    role="radio"
+                    aria-checked={arrow.color === option}
+                    aria-label={t(`maps.colors.${option}`)}
+                    title={meanings?.[option] ? `${t(`maps.colors.${option}`)}: ${meanings[option]}` : undefined}
+                    onClick={() => onChange({ color: option })}
+                    style={{ width: swatch.target, height: swatch.target, display: 'grid', placeItems: 'center' }}
+                  >
+                    <span
+                      style={{
+                        width: swatch.disc,
+                        height: swatch.disc,
+                        borderRadius: '50%',
+                        background: colorValue(option),
+                        boxShadow:
+                          arrow.color === option
+                            ? '0 0 0 2px var(--bg-raised), 0 0 0 4px var(--text-primary)'
+                            : undefined,
+                      }}
+                    />
+                  </UnstyledButton>
+                ))}
+                <Anchor
+                  component="button"
+                  type="button"
+                  size="xs"
+                  mih={control}
+                  miw={control}
+                  onClick={() => setExpanded((e) => !e)}
+                >
+                  {expanded ? t('maps.arrow.colorsLess') : t('maps.arrow.colorsMore')}
+                </Anchor>
+              </Group>
+              {meanings && (
+                <Text size="xs" c="dimmed" mt={6}>
+                  {meanings[arrow.color]
+                    ? t('maps.legend.colorMeans', { meaning: meanings[arrow.color] })
+                    : t('maps.legend.colorMeansNothing')}
+                </Text>
+              )}
+            </Box>
+            {choices(
+              t('maps.arrow.lineStyle'),
+              LINE_STYLES,
+              arrow.lineStyle,
+              (style) => t(`maps.arrow.lineStyles.${style}`),
+              (style) => <LineStyleSample style={style} color={color} />,
+              (style) => onChange({ lineStyle: style }),
+            )}
+            {arrow.direction === 'forward' && headChoices(t('maps.arrow.head'), arrow.head, 'head')}
+            {both && headChoices(t('maps.arrow.headTowards', { name: toName }), arrow.head, 'head')}
+            {both && headChoices(t('maps.arrow.headTowards', { name: fromName }), arrow.reverseHead, 'reverseHead')}
+            {isMaster && (
+              <Switch
+                label={t('maps.masterOnlyArrow')}
+                checked={arrow.masterOnly}
+                onChange={(event) => onChange({ masterOnly: event.currentTarget.checked })}
+                styles={{ body: { minHeight: control, alignItems: 'center' } }}
+              />
+            )}
+            <Group
+              justify="space-between"
+              gap={4}
+              pt={8}
+              style={{ borderTop: '1px solid var(--border-default)' }}
             >
-              {expanded ? t('maps.arrow.colorsLess') : t('maps.arrow.colorsMore')}
-            </Anchor>
-          </Group>
-          {meanings && (
-            <Text size="xs" c="dimmed" mt={6}>
-              {meanings[arrow.color]
-                ? t('maps.legend.colorMeans', { meaning: meanings[arrow.color] })
-                : t('maps.legend.colorMeansNothing')}
-            </Text>
-          )}
-        </Box>
-        {choices(
-          t('maps.arrow.lineStyle'),
-          LINE_STYLES,
-          arrow.lineStyle,
-          (style) => t(`maps.arrow.lineStyles.${style}`),
-          (style) => <LineStyleSample style={style} color={color} />,
-          (style) => onChange({ lineStyle: style }),
-        )}
-        {arrow.direction === 'forward' && headChoices(t('maps.arrow.head'), arrow.head, 'head')}
-        {both && headChoices(t('maps.arrow.headTowards', { name: toName }), arrow.head, 'head')}
-        {both && headChoices(t('maps.arrow.headTowards', { name: fromName }), arrow.reverseHead, 'reverseHead')}
-        {isMaster && (
-          <Switch
-            label={t('maps.masterOnlyArrow')}
-            checked={arrow.masterOnly}
-            onChange={(event) => onChange({ masterOnly: event.currentTarget.checked })}
-            styles={{ body: { minHeight: control, alignItems: 'center' } }}
-          />
-        )}
-        <Group
-          justify="space-between"
-          gap={4}
-          pt={8}
-          style={{ borderTop: '1px solid var(--border-default)' }}
-        >
-          <Menu position="top-start" withinPortal>
-            <Menu.Target>
-              <Button
-                variant="subtle"
-                color="gray"
-                size="compact-sm"
-                mih={control}
-                disabled={!bent && !fixedEnds}
-                rightSection={<CaretDownIcon size={12} aria-hidden />}
-              >
-                {t('maps.arrow.reset')}
+              <Menu position="top-start" withinPortal>
+                <Menu.Target>
+                  <Button
+                    variant="subtle"
+                    color="gray"
+                    size="compact-sm"
+                    mih={control}
+                    disabled={!bent && !fixedEnds}
+                    rightSection={<CaretDownIcon size={12} aria-hidden />}
+                  >
+                    {t('maps.arrow.reset')}
+                  </Button>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  <Menu.Item mih={control} disabled={!bent} onClick={onResetBend}>
+                    {t('maps.arrow.resetBend')}
+                  </Menu.Item>
+                  <Menu.Item mih={control} disabled={!fixedEnds} onClick={() => onChange({ fromSide: null, toSide: null })}>
+                    {t('maps.arrow.autoEnds')}
+                  </Menu.Item>
+                </Menu.Dropdown>
+              </Menu>
+              <Button variant="subtle" color="danger" size="compact-sm" mih={control} onClick={onDelete}>
+                {t('maps.arrow.delete')}
               </Button>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Item mih={control} disabled={!bent} onClick={onResetBend}>
-                {t('maps.arrow.resetBend')}
-              </Menu.Item>
-              <Menu.Item mih={control} disabled={!fixedEnds} onClick={() => onChange({ fromSide: null, toSide: null })}>
-                {t('maps.arrow.autoEnds')}
-              </Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
-          <Button variant="subtle" color="danger" size="compact-sm" mih={control} onClick={onDelete}>
-            {t('maps.arrow.delete')}
-          </Button>
-        </Group>
+            </Group>
+          </>
+        )}
       </Stack>
     </Paper>
   );

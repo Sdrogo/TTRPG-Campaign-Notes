@@ -1474,6 +1474,9 @@
       "labelsAlong": "ラベルを関係に沿わせる",
       "bendHandle": "矢印を曲げる",
       "endHandle": "{{name}}側の端を移動",
+      "endKeys": "<key>←</key> <key>↑</key> <key>↓</key> <key>→</key> で辺を選択 · <key>Delete</key> で端を自動にする",
+      "foldCard": "折りたたむ",
+      "unfoldCard": "すべてのオプションを表示",
       "lineStyle": "線の種類",
       "lineStyles": {
         "solid": "実線",

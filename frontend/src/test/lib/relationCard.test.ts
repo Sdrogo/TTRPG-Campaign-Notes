@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARD_GAP, CARD_MARGIN, keepInside, placeRelationCard } from '../../lib/relationCard';
+import { CARD_GAP, CARD_MARGIN, coversControls, keepInside, placeRelationCard } from '../../lib/relationCard';
 
 const card = { width: 292, height: 400 };
 const board = { width: 1040, height: 750 };
@@ -106,6 +106,40 @@ describe('where the relation card opens', () => {
       const at = placeRelationCard(card, { board: tight, middle: { x: 160, y: 150 }, points });
       expect(at).toEqual({ x: 400 - 292 - CARD_MARGIN, y: CARD_MARGIN });
     });
+  });
+
+  // Ticket #506: an end is dropped on the sides of its card.
+  describe('the two cards the relation joins', () => {
+    const points = along({ x: 400, y: 217 }, { x: 640, y: 217 });
+    const middle = { x: 520, y: 217 };
+    const ends = [
+      { x: 240, y: 180, width: 160, height: 90 },
+      { x: 640, y: 180, width: 160, height: 90 },
+    ];
+
+    it('are left in view when the board has a place for that', () => {
+      expect(placeRelationCard(card, { board, middle, points, ends })).toEqual({ x: 520 - 146, y: 270 + CARD_GAP });
+    });
+
+    it('come after the controls', () => {
+      // Too low a board to clear the two cards above or below: beside them there is room, on the right.
+      const wide = { width: 1400, height: 420 };
+      const low = { width: 292, height: 330 };
+      expect(placeRelationCard(low, { board: wide, middle, points, ends }).x).toBe(800 + CARD_GAP);
+      // With a handle out there it covers one of the cards rather than the handle.
+      const controls = [{ x: 1340, y: 100, width: 28, height: 28 }];
+      const at = placeRelationCard(low, { board: { ...wide, width: 1380 }, middle, points, ends, controls });
+      expect(at.x + low.width).toBeLessThan(1340);
+    });
+  });
+
+  it('says whether the card covers a control wherever it goes (ticket #506)', () => {
+    const points = along({ x: 20, y: 150 }, { x: 300, y: 150 });
+    const place = { board: { width: 320, height: 300 }, middle: { x: 160, y: 150 }, points };
+    const controls = [{ x: 28, y: 136, width: 28, height: 28 }];
+    expect(coversControls(card, { ...place, controls })).toBe(true);
+    expect(coversControls({ width: 292, height: 80 }, { ...place, controls })).toBe(false);
+    expect(coversControls(card, place)).toBe(false);
   });
 
   it('keeps a dragged card inside the board', () => {

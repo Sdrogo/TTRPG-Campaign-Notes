@@ -1508,6 +1508,9 @@
       "labelsAlong": "Etichette lungo la relazione",
       "bendHandle": "Piega la relazione",
       "endHandle": "Sposta l'estremità su {{name}}",
+      "endKeys": "<key>←</key> <key>↑</key> <key>↓</key> <key>→</key> scegli il lato · <key>Canc</key> estremità automatica",
+      "foldCard": "Riduci",
+      "unfoldCard": "Mostra tutte le opzioni",
       "lineStyle": "Tratto",
       "lineStyles": {
         "solid": "Continuo",

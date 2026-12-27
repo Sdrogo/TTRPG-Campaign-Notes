@@ -1508,6 +1508,9 @@
       "labelsAlong": "Labels along the relation",
       "bendHandle": "Bend the arrow",
       "endHandle": "Move the end on {{name}}",
+      "endKeys": "<key>←</key> <key>↑</key> <key>↓</key> <key>→</key> choose the side · <key>Del</key> automatic end",
+      "foldCard": "Collapse",
+      "unfoldCard": "Show all options",
       "lineStyle": "Line",
       "lineStyles": {
         "solid": "Solid",

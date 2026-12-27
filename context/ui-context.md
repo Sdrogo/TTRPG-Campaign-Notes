@@ -993,10 +993,14 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   curve, arrowheads follow it, labels ride it (dragging one finds the
   nearest point of the curve), and the click area follows the curve.
   **Adjustable arc** (spec 67): the selected arrow shows a round handle
-  (14 px, 20 px in a 44 px touch area on a touch screen; the pressable
-  areas of the handle and of the line keep their size on screen whatever
+  (14 px, 20 px in a 44 px touch area on a touch screen; the handle, its
+  pressable area and the line's keep their size on screen whatever
   the zoom) on its curve, at
-  the middle or just past a label or the Master-only mark sitting there;
+  the middle or just past a label or the Master-only mark sitting there
+  (toward the end, else toward the start). **Beside the line** (ticket
+  #506): where its area would lie on an end handle's or under a card, it
+  sits beside the middle of the line instead, joined by a 1 px stem in the
+  relation's color at 75%, and the curve follows it at the same distance;
   dragging it bends the curve through the pointer (either side, 0 is
   straight), double-click or the card's "Reimposta arco" gives the
   automatic curve back. An arrow with its own bend leaves the fan; a bundle
@@ -1027,17 +1031,28 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   back to the map. A relation with a fixed end is a cubic curve
   (`sideCurve` in `lib/maps.ts`) that leaves the side going outward and
   goes round its own card when the other end is behind it; with no fixed
-  end the curve is the one it always was. Who wins where controls meet:
+  end the curve is the one it always was. **Room and size** (ticket #506,
+  `layoutHandles` in `lib/relationLayout.ts`): the square keeps its size on
+  screen at any zoom, and the handle slides along the line until its whole
+  area is off both cards, the two areas never on each other; on a line with
+  no room for both (under 56 px on screen, 88 px on touch) the areas are cut
+  to share it. **Keyboard** (ticket #506): Tab reaches both end handles; the
+  focused one has a 2 px `--accent-primary` ring round its square and shows
+  the four side targets, the lit one being the side it is fixed to; an arrow
+  key fixes the end to that side, Delete or Backspace gives it back to the
+  map, and a hint beside the zoom controls names the keys in place of the
+  hint about selecting. Who wins where controls meet:
 
   | Where | Wins | Why |
   | --- | --- | --- |
   | End handle over a label or the Master-only mark | the end handle | it is drawn after them in the labels' layer (DOM order, no z-index of its own) |
+  | Double click on an end handle's area over a label (a short relation) | the label: it is edited; on the square of a fixed end, the end goes back to automatic | the area is not seen, the label under it is (ticket #506) |
   | End handle near the card's connection dot | each its own: the handle sits 22 px out on the line, the dot on the card's edge | they never overlap |
   | Connection dot and a relation ending on it (fixed to the right side) or raised over it | the dot, on its 12 px | its pressed twin is in a frame above the nodes, the relations and their labels' layer |
   | Connection dot and another card lying on it | the card: the dot is hidden and not pressed there | the twin is left out while a card drawn above covers the dot (`dotCovered`) |
-  | Second click of a double click on a label, with a handle or the relation card just shown under the pointer | the label: it is edited | a handle or card that appears where the board was just pressed (8 px of slack with a mouse, 40 px with a finger) takes no press until 500 ms after that press (`usePressableSoon`; `MapBoard` records every press) |
+  | Second click of a double click on a label, with a handle or the relation card just shown under the pointer | the label: it is edited | a handle or card that appears where the board was just pressed (8 px of slack with a mouse, 12 px with a finger; 40 px until ticket #506 held back handles 23 px from the finger) takes no press until 500 ms after that press (`usePressableSoon`; `MapBoard` records every press) |
   | A handle pressed right after the relation is selected | the handle, unless it came up under the pointer | only what appears under the selecting press waits |
-  | Bend handle and end handles on a short relation | the end handles: under 96 px of line on screen the bend handle is left out | three handles do not fit |
+  | Bend handle and end handles on a short relation | each its own: the bend handle moves beside the line | their areas never overlap (ticket #506) |
   | Side targets over a card while dragging | nothing: they take no press | the drag belongs to the handle |
   | Bend with a fixed end | both: the bend moves the middle of the fixed-side curve, the fan spreads from 0 | a fixed end does not leave the fan |
 
@@ -1048,7 +1063,10 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   not on the stored offset): 1 px on screen at any zoom, solid whatever
   the relation's style, the relation's color at 75%, with a 5 px dot on
   the curve; it takes no press and fades with the relation under the
-  legend highlight. A label the board places never has one. **Along the
+  legend highlight. A label the board places never has one. A dropped label
+  lands under the pointer on a bent relation too (`labelSpotAt`, ticket
+  #506); past the ends of the relation it stays beside the nearer end, the
+  farthest place that can be saved. **Along the
   relation**: with the card's orientation choice both labels are turned to
   the curve's direction at their place (at the leader's point when dragged
   away), never upside down (`readableAngle`: -90 to 90 degrees); they are
@@ -1063,8 +1081,14 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   `lib/relationLayout.ts`, the layout `MapArrow` draws) and none of its
   line, trying below the middle, below the whole relation, above the
   middle, above the whole relation, then the same beside it, the freer
-  side first; with no such place, where it covers the fewest controls,
-  then the least of the line. Always inside the board, dragged by its
+  side first; it prefers a place that leaves the two joined cards or groups
+  in view too (ticket #506). **Folded** (ticket #506): with no place clear of
+  the controls it opens folded (title, ends, first label field, without the
+  orientation buttons) and is placed at that size, where it covers the
+  fewest controls, then the fewest joined cards, then the least of the
+  line. The caret beside the close button ("Riduci" / "Mostra tutte le
+  opzioni", 44 px on touch) is always there; unfolded, the card stays where
+  it is as far as the board lets it, folded it is placed clear again. Always inside the board, dragged by its
   header and never out of it. Opened under the pointer, it takes no press
   until 500 ms after the press that opened it (`usePressableSoon`, like
   the handles): the second click of a double click on a label goes to the
@@ -1125,7 +1149,11 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   meaning ("Rosso: Avversario"). The board shows a "Legenda" panel
   bottom-right (250 px, one row per color in use with a meaning: a short
   curved sample in the color and the meaning), foldable to a pill chip with
-  colored dots, remembered per map in `localStorage`. Clicking a row
+  colored dots, remembered per map in `localStorage`. **It gives way to
+  the selected relation** (ticket #506, `YieldingLegend.tsx`): while it lies
+  on one of that relation's handles or labels it folds to the chip, and is
+  whole again once the relation is closed; nothing is remembered, and opened
+  from the chip meanwhile it stays open until then. Clicking a row
   highlights its relations (the others fade to 20%); clicking it again, the
   empty board or `Esc` clears it. On a phone and on the small linked-map
   board of a Document page the legend is only the chip, opening a bottom

@@ -628,6 +628,7 @@ describe('MapArrow', () => {
         fromName: 'Mira',
         toName: 'Thorn',
         onSide: vi.fn(),
+        onEndKeys: vi.fn(),
         ...extra,
       },
     };
@@ -659,12 +660,12 @@ describe('MapArrow', () => {
     renderArrow({ ...arrow, direction: 'forward', reverseLabel: null }, true, onEdit, onMoveLabel);
     const button = labelButton('alleata');
     // The arrow curves from (100,49) through its control (200,97) to (300,49): a drop
-    // at (250,60) is nearest the point 75.8% along it, 7px above the curve.
+    // at (250,60) is level with the point 75% along it, 7 px above the curve (ticket #506).
     fireEvent.pointerDown(button, { button: 0, pointerId: 1, clientX: 200, clientY: 25 });
     fireEvent.pointerMove(button, { pointerId: 1, clientX: 250, clientY: 60 });
     fireEvent.pointerUp(button, { pointerId: 1, clientX: 250, clientY: 60 });
     fireEvent.click(button);
-    expect(onMoveLabel).toHaveBeenCalledWith('arrow-1', 'label', 0.758, -7);
+    expect(onMoveLabel).toHaveBeenCalledWith('arrow-1', 'label', 0.75, -7);
     expect(onEdit).not.toHaveBeenCalled();
     expect(edgeClick).not.toHaveBeenCalled();
   });
@@ -821,9 +822,9 @@ describe('MapArrow', () => {
       flow.zoom = 0.5;
       try {
         renderArrow(noLabel, true, vi.fn(), vi.fn(), { selected: true });
-        // 44 px on screen is 88 board units at half the zoom; the dot is drawn in board units.
+        // 44 px on screen is 88 board units at half the zoom; so is the dot (ticket #506).
         expect([handle().style.width, handle().style.height]).toEqual(['88px', '88px']);
-        expect((handle().firstElementChild as HTMLElement).style.width).toBe('20px');
+        expect((handle().firstElementChild as HTMLElement).style.width).toBe('40px');
         expect(screen.getByTestId('path-arrow-1')).toHaveAttribute('data-interaction-width', '64');
       } finally {
         window.matchMedia = original;
@@ -1079,30 +1080,156 @@ describe('MapArrow', () => {
       expect(edgeClick).not.toHaveBeenCalled();
     });
 
-    it('leaves the bend handle out of a line too short for three handles', () => {
-      // Mira moved next to Thorn: 50 px of line between them.
-      flow.internal.a = { internals: { positionAbsolute: { x: 150, y: 0 } }, measured: { width: 100, height: 50 } };
+    // Ticket #506: under 96 px of line on screen it was left out.
+    it('puts the bend handle beside a line too short for three, on a stem, and bends the curve from there', () => {
+      flow.zoom = 0.4;
       try {
-        renderArrow(plain, true, vi.fn(), vi.fn(), { selected: true });
-        expect(screen.queryByRole('button', { name: 'Piega la relazione' })).not.toBeInTheDocument();
-        // The two end handles are still there, and never past the middle of the line.
-        expect(placeOf(fromHandle()).x).toBeLessThan(placeOf(toHandle()).x);
+        const onBend = vi.fn();
+        renderArrow(plain, true, vi.fn(), vi.fn(), { selected: true, onBend });
+        expect(fromHandle().style.width).toBe('70px');
+        const bend = screen.getByRole('button', { name: 'Piega la relazione' });
+        const stem = screen.getByTestId('bend-stem-arrow-1');
+        const at = placeOf(bend);
+        expect([stem.getAttribute('x2'), stem.getAttribute('y2')].map(Number)).toEqual([at.x, at.y]);
+        const beside = at.y - Number(stem.getAttribute('y1'));
+        expect(beside).toBeGreaterThanOrEqual(70);
+        fireEvent.pointerDown(bend, { button: 0, pointerId: 1, clientX: at.x, clientY: at.y });
+        fireEvent.pointerMove(bend, { pointerId: 1, buttons: 1, clientX: at.x, clientY: at.y + 40 });
+        // The handle is under the pointer, and the curve as far from it as before.
+        expect(Math.abs(placeOf(bend).y - at.y - 40)).toBeLessThanOrEqual(1);
+        expect(placeOf(bend).y - Number(stem.getAttribute('y1'))).toBeCloseTo(beside);
+        fireEvent.pointerUp(bend, { pointerId: 1 });
+        expect(onBend).toHaveBeenCalledTimes(1);
+        const middle = pointOnCurve(arrowCurve({ x: 0, y: 0, width: 100, height: 50 }, { x: 300, y: 0, width: 100, height: 50 }, onBend.mock.calls[0][1]), 0.5);
+        expect(Math.abs(middle.y + beside - at.y - 40)).toBeLessThanOrEqual(1);
       } finally {
-        delete flow.internal.a;
+        flow.zoom = 1;
       }
     });
 
-    it('keeps the bend handle off a line under 96 px on screen, whatever the zoom', () => {
-      // About 205 board units of line: 103 px on screen at half the zoom, 82 px at 0.4.
-      flow.zoom = 0.4;
+    it('has no stem for a bend handle on the line, and no bend handle where there is no room for it', () => {
+      renderArrow(plain, true, vi.fn(), vi.fn(), { selected: true, bend: 60 });
+      expect(screen.getByRole('button', { name: 'Piega la relazione' })).toBeInTheDocument();
+      expect(screen.queryByTestId('bend-stem-arrow-1')).not.toBeInTheDocument();
+      cleanup();
+      flow.internal.a = { internals: { positionAbsolute: { x: 170, y: -500 } }, measured: { width: 100, height: 1050 } };
+      flow.zoom = 0.2;
       try {
         renderArrow(plain, true, vi.fn(), vi.fn(), { selected: true });
         expect(screen.queryByRole('button', { name: 'Piega la relazione' })).not.toBeInTheDocument();
-        // The end handles stay, their areas 28 px on screen.
-        expect(fromHandle().style.width).toBe('70px');
         expect(toHandle()).toBeInTheDocument();
       } finally {
+        delete flow.internal.a;
         flow.zoom = 1;
+      }
+    });
+
+    it('draws the squares of the ends as big on screen at any zoom (ticket #506 AC3)', () => {
+      for (const zoom of [0.2, 1, 2]) {
+        flow.zoom = zoom;
+        renderArrow(plain, true, vi.fn(), vi.fn(), { selected: true });
+        for (const handle of [fromHandle(), toHandle()]) {
+          const { width, height, borderRadius } = (handle.firstElementChild as HTMLElement).style;
+          expect([width, height, borderRadius].map((size) => Math.round(parseFloat(size) * zoom))).toEqual([12, 12, 2]);
+        }
+        cleanup();
+      }
+      flow.zoom = 1;
+    });
+
+    // Ticket #506 AC4.
+    describe('with the keyboard', () => {
+      const focusByKey = (handle: HTMLElement) => {
+        // The last input was a key, so the browser shows the focus.
+        const visible = vi.spyOn(handle, 'matches').mockReturnValue(true);
+        fireEvent.focus(handle);
+        visible.mockRestore();
+      };
+
+      it('fixes the focused end to the side of each arrow key, and gives it back with Delete or Backspace', () => {
+        const onSide = vi.fn();
+        renderArrow({ ...plain, toSide: 'top' }, true, vi.fn(), vi.fn(), { selected: true, onSide });
+        // React Flow takes no key pressed here: Delete would delete what is selected.
+        expect(toHandle()).toHaveClass('nokey');
+        const keys = { ArrowRight: 'right', ArrowDown: 'bottom', ArrowLeft: 'left', Delete: null, Backspace: null };
+        for (const [key, side] of Object.entries(keys)) {
+          // `fireEvent` answers false when the default (a scroll) was prevented.
+          expect(fireEvent.keyDown(toHandle(), { key })).toBe(false);
+          expect(onSide).toHaveBeenLastCalledWith('arrow-1', 'to', side);
+        }
+        onSide.mockClear();
+        // The side it already has, the end that is already automatic, other keys, the browser's own.
+        fireEvent.keyDown(toHandle(), { key: 'ArrowUp' });
+        fireEvent.keyDown(fromHandle(), { key: 'Delete' });
+        expect(fireEvent.keyDown(toHandle(), { key: 'Tab' })).toBe(true);
+        for (const held of ['altKey', 'ctrlKey', 'metaKey']) {
+          expect(fireEvent.keyDown(toHandle(), { key: 'ArrowLeft', [held]: true })).toBe(true);
+        }
+        expect(onSide).not.toHaveBeenCalled();
+        fireEvent.keyDown(fromHandle(), { key: 'ArrowUp' });
+        expect(onSide).toHaveBeenCalledWith('arrow-1', 'from', 'top');
+      });
+
+      it('shows a ring round the square and the sides of its card while it has the focus', () => {
+        const onEndKeys = vi.fn();
+        renderArrow({ ...plain, toSide: 'top' }, true, vi.fn(), vi.fn(), { selected: true, onEndKeys });
+        const ring = () => (toHandle().firstElementChild as HTMLElement).style.boxShadow;
+        expect(ring()).not.toContain('--accent-primary');
+        focusByKey(toHandle());
+        expect(ring()).toContain('var(--accent-primary)');
+        expect(screen.getByTestId('side-target-top')).toHaveAttribute('data-lit', 'true');
+        expect(placeOf(screen.getByTestId('side-target-left'))).toEqual({ x: 300, y: 25 });
+        expect(onEndKeys).toHaveBeenLastCalledWith(true);
+        fireEvent.blur(toHandle());
+        expect(ring()).not.toContain('--accent-primary');
+        expect(screen.queryByTestId('side-target-top')).not.toBeInTheDocument();
+        expect(onEndKeys).toHaveBeenLastCalledWith(false);
+      });
+
+      it('shows neither for a press, and says the focus is gone when the relation is closed', () => {
+        const onEndKeys = vi.fn();
+        renderArrow(plain, true, vi.fn(), vi.fn(), { selected: true, onEndKeys });
+        const handle = toHandle();
+        const pressed = vi.spyOn(handle, 'matches').mockReturnValue(false);
+        fireEvent.focus(handle);
+        pressed.mockRestore();
+        expect(onEndKeys).not.toHaveBeenCalled();
+        // The first key shows what the keys do.
+        fireEvent.keyDown(toHandle(), { key: 'ArrowUp' });
+        expect(onEndKeys).toHaveBeenLastCalledWith(true);
+        fireEvent.pointerDown(toHandle(), { button: 0, pointerId: 1, clientX: 0, clientY: 0 });
+        expect(onEndKeys).toHaveBeenLastCalledWith(false);
+        focusByKey(toHandle());
+        expect(onEndKeys).toHaveBeenLastCalledWith(true);
+        cleanup();
+        expect(onEndKeys).toHaveBeenLastCalledWith(false);
+      });
+    });
+
+    // Ticket #506 (AC8): on a short relation the end handles' areas cover the label.
+    it('opens the label under its area on a double click beside the square, and gives a fixed end back on the square', () => {
+      const onSide = vi.fn();
+      const onLabelEdit = vi.fn();
+      flow.internal.a = { internals: { positionAbsolute: { x: 130, y: 0 } }, measured: { width: 100, height: 50 } };
+      try {
+        renderArrow({ ...plain, label: 'alleata', labelPosition: 0.5, toSide: 'left' }, true, vi.fn(), vi.fn(), {
+          selected: true,
+          onSide,
+          onLabelEdit,
+        });
+        const at = placeOf(toHandle());
+        fireEvent.doubleClick(toHandle(), { clientX: at.x - 10, clientY: at.y });
+        expect(onLabelEdit).toHaveBeenCalledWith('arrow-1', 'label');
+        expect(onSide).not.toHaveBeenCalled();
+        fireEvent.doubleClick(toHandle(), { clientX: at.x, clientY: at.y });
+        expect(onLabelEdit).toHaveBeenCalledTimes(1);
+        expect(onSide).toHaveBeenCalledWith('arrow-1', 'to', null);
+        // An automatic end has nothing to give back: its square opens the label too.
+        const from = placeOf(fromHandle());
+        fireEvent.doubleClick(fromHandle(), { clientX: from.x, clientY: from.y });
+        expect(onLabelEdit).toHaveBeenCalledTimes(2);
+      } finally {
+        delete flow.internal.a;
       }
     });
 

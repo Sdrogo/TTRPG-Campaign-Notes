@@ -5,7 +5,6 @@ import {
   type StackedNode,
   arrowSides,
   autoBend,
-  curveLength,
   curveSpotFrom,
   distanceToBox,
   endAnchor,
@@ -34,6 +33,7 @@ import {
   pointOnCurve,
   projectOnCurve,
   offsetFromCurve,
+  labelSpotAt,
   labelOnCurve,
   DEFAULT_BEND_RATIO,
   MAX_BEND,
@@ -877,6 +877,30 @@ describe('curved arrows (spec 62)', () => {
     expect(labelOnCurve(curve.from, curve.to, curve, 0.5, null)).toEqual({ x: 50, y: 20 });
   });
 
+  // Ticket #506 finding F: 25 to 60 px from the pointer, from the curve's nearest point.
+  it.each([
+    ['bent', { from: { x: 0, y: 0 }, control: { x: 250, y: 300 }, to: { x: 500, y: 200 } }],
+    ['bent the other way', { from: { x: 500, y: 0 }, control: { x: 200, y: -200 }, to: { x: 0, y: 100 } }],
+    ['with fixed ends', { from: { x: 0, y: 0 }, control: { x: 0, y: -130 }, control2: { x: 630, y: 200 }, to: { x: 500, y: 200 } }],
+  ])('puts a label dropped 200 px away from a %s relation back under the pointer (AC5)', (_, curve) => {
+    for (const degrees of [60, 90, 120, 240, 270, 300]) {
+      const middle = pointOnCurve(curve, 0.5);
+      const angle = (degrees * Math.PI) / 180;
+      const chord = Math.atan2(curve.to.y - curve.from.y, curve.to.x - curve.from.x);
+      const dropped = { x: middle.x + 200 * Math.cos(chord + angle), y: middle.y + 200 * Math.sin(chord + angle) };
+      const { position, offset } = labelSpotAt(curve, dropped);
+      const back = labelOnCurve(curve.from, curve.to, curve, position, offset);
+      expect(Math.hypot(back.x - dropped.x, back.y - dropped.y)).toBeLessThan(2);
+    }
+  });
+
+  it('keeps a label dropped past the end of its relation beside that end', () => {
+    const curve = { from: { x: 0, y: 0 }, control: { x: 50, y: 40 }, to: { x: 100, y: 0 } };
+    expect(labelSpotAt(curve, { x: 150, y: 30 })).toEqual({ position: 1, offset: 30 });
+    const point = { x: 5, y: 5 };
+    expect(labelSpotAt({ from: point, control: point, to: point }, { x: 9, y: 9 }).offset).toBe(0);
+  });
+
   it('measures no offset on a curve whose ends meet, and caps a far one', () => {
     const point = { x: 5, y: 5 };
     expect(offsetFromCurve({ from: point, control: point, to: point }, 0.5, { x: 9, y: 9 })).toBe(0);
@@ -1274,7 +1298,7 @@ describe('an end fixed to a side (ticket #500)', () => {
     expect(pointOnCurve(boardArrowCurve([bent], bent, source, target), 0.5).y).toBeCloseTo(-70);
   });
 
-  it('measures a curve and finds the spot a distance from either end', () => {
+  it('finds the spot a distance from either end', () => {
     // A cubic curve that is a straight line 300 long, at an even pace.
     const straight: Curve = {
       from: { x: 0, y: 0 },
@@ -1282,19 +1306,16 @@ describe('an end fixed to a side (ticket #500)', () => {
       control2: { x: 200, y: 0 },
       to: { x: 300, y: 0 },
     };
-    expect(curveLength(straight)).toBeCloseTo(300);
     expect(curveSpotFrom(straight, 'from', 30)).toBeCloseTo(0.1);
     expect(curveSpotFrom(straight, 'to', 30)).toBeCloseTo(0.9);
     // Never past the middle: the two handles of a short line meet there.
     expect(curveSpotFrom(straight, 'from', 200)).toBe(0.5);
     expect(curveSpotFrom(straight, 'to', 200)).toBe(0.5);
     const quadratic = arrowCurve({ x: 0, y: 0, width: 100, height: 50 }, { x: 300, y: 0, width: 100, height: 50 }, 0);
-    expect(curveLength(quadratic)).toBeCloseTo(200);
     const at = pointOnCurve(quadratic, curveSpotFrom(quadratic, 'to', 22));
     expect(at.x).toBeCloseTo(278);
     // A curve with no length at all.
     const dot = { from: { x: 5, y: 5 }, control: { x: 5, y: 5 }, to: { x: 5, y: 5 } };
-    expect(curveLength(dot)).toBe(0);
     expect(curveSpotFrom(dot, 'from', 0)).toBe(0);
     expect(curveSpotFrom(dot, 'to', 0)).toBe(1);
   });

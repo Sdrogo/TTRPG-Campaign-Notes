@@ -1510,6 +1510,9 @@
       "labelsAlong": "Etiquetas ao longo da relação",
       "bendHandle": "Curvar a seta",
       "endHandle": "Mover a extremidade em {{name}}",
+      "endKeys": "<key>←</key> <key>↑</key> <key>↓</key> <key>→</key> escolhe o lado · <key>Del</key> extremidade automática",
+      "foldCard": "Reduzir",
+      "unfoldCard": "Mostrar todas as opções",
       "lineStyle": "Traço",
       "lineStyles": {
         "solid": "Contínuo",

@@ -1508,6 +1508,9 @@
       "labelsAlong": "Etiquetas a lo largo de la relación",
       "bendHandle": "Curvar la flecha",
       "endHandle": "Mover el extremo en {{name}}",
+      "endKeys": "<key>←</key> <key>↑</key> <key>↓</key> <key>→</key> elige el lado · <key>Supr</key> extremo automático",
+      "foldCard": "Reducir",
+      "unfoldCard": "Mostrar todas las opciones",
       "lineStyle": "Trazo",
       "lineStyles": {
         "solid": "Continuo",
