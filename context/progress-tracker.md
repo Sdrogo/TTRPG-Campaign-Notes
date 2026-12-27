@@ -20,8 +20,9 @@ Full history is archived; read it only when you need that detail:
 - [`archive/progress-tracker-full-2026-09-30.md`](archive/progress-tracker-full-2026-09-30.md):
   the original log up to 2026-09-30 (specs 01 to 11).
 
-## Current Status (2026-12-23)
+## Current Status (2026-12-27)
 
+- **2026-12-27 Dependabot alert 72: `postcss-selector-parser` 7.1.6 -> 7.2.1** (GHSA-67xj-gfww-g738, lockfile only): build-time only, through `postcss-preset-mantine` > `postcss-nested`; the built CSS is byte-identical. Alert 71 (pillow, CVE-2026-137940) stays open: 13.0.0 is still the latest release and has no fix, see the 2026-12-22 entry. Demo: not needed (tooling only).
 - **2026-12-23 Backend: answer only after the commit** (#512, bug, backend only, no migration): `SessionDep` has `scope="function"`, so the commit and the after-commit work come before the response and a failed commit answers 500; Storage removal moved to the background (`app/background.py`). See architecture.md -> Backend Data Access. Demo: not needed (nothing to see).
 - **2026-12-23 Relationship maps: a reused group id brings no hidden relation back** (#510, bug, backend only, migration `b6d1f4a8c3e7`): a kept relation to a group is forgotten when that group is deleted meanwhile, or when its id is sent again by anyone but who deleted it (`lost_by`) or a Master. See architecture.md -> Relations lost with an end. Demo: not needed (its Room is read-only).
 - **2026-12-23 Relationship maps: undoing a deletion brings back hidden relations** (#508, bug, backend only, migration `e4b8d2f6a1c9`): a relation the deleting member can't see is kept a day in `relationship_map_lost_arrows` and comes back when its card or group does; the member is told nothing. Known limit: a hidden card of a deleted group stays outside the group. See architecture.md -> Relations lost with an end. Demo: not needed (its Room is read-only).
