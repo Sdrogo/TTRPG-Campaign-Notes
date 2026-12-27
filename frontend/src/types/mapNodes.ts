@@ -47,6 +47,8 @@ export type MapArrowData = {
    * or double-clicked: `side` null gives the end back to the board.
    */
   onSide: (id: string, end: 'from' | 'to', side: ArrowSide | null) => void;
+  /** An end handle got (or lost) the keyboard focus: the board shows its keys (ticket #506). */
+  onEndKeys: (shown: boolean) => void;
   /** Selects the arrow, which opens its card. */
   onEdit: (id: string) => void;
   /** A label was double-clicked: its text is now typed on the map. */

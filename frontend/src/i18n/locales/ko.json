@@ -1474,6 +1474,9 @@
       "labelsAlong": "레이블을 관계 방향으로",
       "bendHandle": "화살표 휘기",
       "endHandle": "{{name}} 쪽 끝 이동",
+      "endKeys": "<key>←</key> <key>↑</key> <key>↓</key> <key>→</key> 변 선택 · <key>Delete</key> 끝 자동 배치",
+      "foldCard": "접기",
+      "unfoldCard": "모든 옵션 보기",
       "lineStyle": "선 종류",
       "lineStyles": {
         "solid": "실선",

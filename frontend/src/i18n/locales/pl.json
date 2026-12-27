@@ -1576,6 +1576,9 @@
       "labelsAlong": "Etykiety wzdłuż relacji",
       "bendHandle": "Wygnij strzałkę",
       "endHandle": "Przesuń koniec na {{name}}",
+      "endKeys": "<key>←</key> <key>↑</key> <key>↓</key> <key>→</key> wybierz bok · <key>Delete</key> automatyczny koniec",
+      "foldCard": "Zwiń",
+      "unfoldCard": "Pokaż wszystkie opcje",
       "lineStyle": "Linia",
       "lineStyles": {
         "solid": "Ciągła",

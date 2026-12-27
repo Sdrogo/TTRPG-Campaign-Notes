@@ -1510,6 +1510,9 @@
       "labelsAlong": "Étiquettes le long de la relation",
       "bendHandle": "Courber la flèche",
       "endHandle": "Déplacer l'extrémité sur {{name}}",
+      "endKeys": "<key>←</key> <key>↑</key> <key>↓</key> <key>→</key> choisis le côté · <key>Suppr</key> extrémité automatique",
+      "foldCard": "Réduire",
+      "unfoldCard": "Afficher toutes les options",
       "lineStyle": "Trait",
       "lineStyles": {
         "solid": "Continu",

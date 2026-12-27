@@ -1576,6 +1576,9 @@
       "labelsAlong": "Метки вдоль связи",
       "bendHandle": "Изогнуть стрелку",
       "endHandle": "Переместить конец на {{name}}",
+      "endKeys": "<key>←</key> <key>↑</key> <key>↓</key> <key>→</key> — выбрать сторону · <key>Del</key> — автоматический конец",
+      "foldCard": "Свернуть",
+      "unfoldCard": "Показать все параметры",
       "lineStyle": "Линия",
       "lineStyles": {
         "solid": "Сплошная",

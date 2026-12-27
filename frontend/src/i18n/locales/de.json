@@ -1508,6 +1508,9 @@
       "labelsAlong": "Beschriftungen entlang der Beziehung",
       "bendHandle": "Pfeil biegen",
       "endHandle": "Ende an {{name}} verschieben",
+      "endKeys": "<key>←</key> <key>↑</key> <key>↓</key> <key>→</key> Seite wählen · <key>Entf</key> automatisches Ende",
+      "foldCard": "Verkleinern",
+      "unfoldCard": "Alle Optionen anzeigen",
       "lineStyle": "Linie",
       "lineStyles": {
         "solid": "Durchgezogen",

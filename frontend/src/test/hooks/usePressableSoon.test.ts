@@ -62,11 +62,19 @@ describe('usePressableSoon (ticket #500, QA finding B and re-check finding 3)', 
   });
 
   it('gives a finger more slack than a mouse', () => {
-    const target = control(140, 100, 44, 44);
+    const target = control(120, 100, 44, 44);
     recordPress({ clientX: 110, clientY: 110, pointerType: 'touch' });
     expect(renderHook(() => usePressableSoon(target, true)).result.current).toBe(false);
     mouse(110, 110);
     expect(renderHook(() => usePressableSoon(target, true)).result.current).toBe(true);
+  });
+
+  // Ticket #506 AC7: the label of a relation 150 px long tapped on its middle, 23 px from both end handles.
+  it('lets a handle the finger is not on be dragged at once', () => {
+    recordPress({ clientX: 75, clientY: 22, pointerType: 'touch' });
+    for (const target of [control(8, 0, 44, 44), control(98, 0, 44, 44)]) {
+      expect(renderHook(() => usePressableSoon(target, true)).result.current).toBe(true);
+    }
   });
 
   it('takes a press at once when the last press is older than a double click', () => {

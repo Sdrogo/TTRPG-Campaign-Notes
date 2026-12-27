@@ -1508,6 +1508,9 @@
       "labelsAlong": "Labels langs de relatie",
       "bendHandle": "De pijl buigen",
       "endHandle": "Het uiteinde op {{name}} verplaatsen",
+      "endKeys": "<key>←</key> <key>↑</key> <key>↓</key> <key>→</key> kies de zijde · <key>Del</key> automatisch uiteinde",
+      "foldCard": "Inklappen",
+      "unfoldCard": "Alle opties tonen",
       "lineStyle": "Lijn",
       "lineStyles": {
         "solid": "Doorgetrokken",

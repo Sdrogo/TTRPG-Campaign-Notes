@@ -501,9 +501,9 @@ describe('MapBoard', () => {
         call('onEdgeClick', null, { id: 'line' });
         // Its middle is at 430, 291 of the board: 34 px under it (325) the card would clear the
         // line, whose ends are at 291, but lie on the end handles, 28 px areas that reach down
-        // to 296. It opens 34 px under those.
+        // to 296, and on the two cards, down to 340 (ticket #506). It opens 34 px under those.
         expect(card().style.left).toBe(`${430 - 146}px`);
-        expect(parseFloat(card().style.top)).toBeCloseTo(296 + 34, 1);
+        expect(parseFloat(card().style.top)).toBeCloseTo(340 + 34, 1);
       } finally {
         width.mockRestore();
         height.mockRestore();
@@ -561,6 +561,23 @@ describe('MapBoard', () => {
       expect(arrowOf(last(), 'both')).toMatchObject({ fromSide: 'left', toSide: null });
       expect(last().arrows).toHaveLength(initial.arrows.length);
       expect(arrowOf(last(), 'both')).toMatchObject({ from: initial.arrows[0].from, to: initial.arrows[0].to });
+    });
+
+    it('says which keys move a focused end handle, in place of the hint about selecting (ticket #506)', () => {
+      const { last } = renderBoard();
+      call('onEdgeClick', null, { id: 'both' });
+      expect(screen.getByText(/^Trascina sullo sfondo/)).toBeInTheDocument();
+      const handle = screen.getByRole('button', { name: "Sposta l'estremità su Thorn" });
+      fireEvent.keyDown(handle, { key: 'ArrowUp' });
+      expect(arrowOf(last(), 'both')).toMatchObject({ fromSide: null, toSide: 'top' });
+      expect(screen.getByRole('status')).toHaveTextContent('← ↑ ↓ → scegli il lato · Canc estremità automatica');
+      expect(screen.queryByText(/^Trascina sullo sfondo/)).not.toBeInTheDocument();
+      fireEvent.keyDown(handle, { key: 'Delete' });
+      expect(arrowOf(last(), 'both').toSide).toBeNull();
+      // Closed with the focus still on the handle: the hint goes with it.
+      call('onPaneClick');
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.getByText(/^Trascina sullo sfondo/)).toBeInTheDocument();
     });
 
     it('gives no end handle to a member who cannot edit the map (ticket #500 AC14)', () => {
@@ -825,6 +842,80 @@ describe('MapBoard', () => {
       await user.click(row);
       call('onPaneClick');
       expect(faded('line')).toBe(false);
+    });
+
+    // Ticket #506: the Legend lay on a handle of the selected relation.
+    describe('gives way to the selected relation', () => {
+      const pill = () => screen.queryByRole('button', { name: 'Legenda · 1' });
+      const list = () => screen.queryByRole('list', { name: 'Legenda' });
+      /** The legend's box on screen; the board's is at 20, 10. */
+      const at = (box: { left: number; top: number; width: number; height: number }) =>
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+          const legendBox = this.children.length === 1 && this.querySelector(':scope > [aria-label="Legenda"]');
+          return (legendBox ? box : { left: 20, top: 10, width: 1000, height: 700 }) as DOMRect;
+        });
+      beforeEach(() => {
+        localStorage.clear();
+        flow.internal.thorn = { internals: { positionAbsolute: { x: 300, y: 0 } }, measured: { width: 100, height: 50 } };
+      });
+
+      it('folds while it covers a handle, remembering nothing, and is whole again once the relation is closed', () => {
+        const box = at({ left: 260, top: 40, width: 250, height: 150 });
+        try {
+          renderBoard({ legend });
+          expect(list()).toBeInTheDocument();
+          call('onEdgeClick', null, { id: 'both' });
+          expect(pill()).toBeInTheDocument();
+          expect(list()).not.toBeInTheDocument();
+          expect(localStorage).toHaveLength(0);
+          call('onPaneClick');
+          expect(list()).toBeInTheDocument();
+        } finally {
+          box.mockRestore();
+        }
+      });
+
+      it('opens from the chip when the member wants it, until the relation is closed', async () => {
+        const box = at({ left: 260, top: 40, width: 250, height: 150 });
+        try {
+          const { user } = renderBoard({ legend });
+          call('onEdgeClick', null, { id: 'both' });
+          await user.click(pill()!);
+          expect(list()).toBeInTheDocument();
+          call('onPaneClick');
+          call('onEdgeClick', null, { id: 'both' });
+          expect(pill()).toBeInTheDocument();
+        } finally {
+          box.mockRestore();
+        }
+      });
+
+      it('stays as it is away from the controls, and so does a legend the member folded', async () => {
+        const box = at({ left: 700, top: 500, width: 250, height: 150 });
+        try {
+          const { user } = renderBoard({ legend });
+          call('onEdgeClick', null, { id: 'both' });
+          expect(list()).toBeInTheDocument();
+          await user.click(screen.getByRole('button', { name: 'Chiudi legenda' }));
+          expect(pill()).toBeInTheDocument();
+          await user.click(pill()!);
+          expect(list()).toBeInTheDocument();
+        } finally {
+          box.mockRestore();
+        }
+      });
+
+      it('has nothing to give for a relation not laid out yet', () => {
+        const box = at({ left: 260, top: 40, width: 250, height: 150 });
+        flow.internal.thorn = undefined;
+        try {
+          renderBoard({ legend });
+          call('onEdgeClick', null, { id: 'both' });
+          expect(list()).toBeInTheDocument();
+        } finally {
+          box.mockRestore();
+        }
+      });
     });
 
     it('highlights nothing once no relation has the color, and tells the relation card what colors mean', async () => {

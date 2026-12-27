@@ -9,9 +9,12 @@ export const DOUBLE_CLICK_TIME = 500;
 /**
  * How far from a control's box the press still counts as on it, in screen
  * pixels: the second press of a double click is not exactly on the first,
- * least of all with a finger.
+ * least of all with a finger. Measured with real touches (ticket #506): with
+ * 40 px a tap on the label of a relation 150 px long held back both end
+ * handles, 23 px from the finger; a double tap that strays farther than this
+ * still opens the label under the handle it lands on (`EndHandle`).
  */
-const PRESS_SLOP = { mouse: 8, touch: 40 };
+const PRESS_SLOP = { mouse: 8, touch: 12 };
 
 /** The last press on a map's board: where, when, and with what. */
 let lastPress: { x: number; y: number; at: number; slop: number } | null = null;

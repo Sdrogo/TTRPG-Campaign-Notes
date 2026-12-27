@@ -19,13 +19,17 @@ export interface LegendSetup {
   compact?: boolean;
 }
 
-interface MapLegendProps extends LegendSetup {
+export interface MapLegendProps extends LegendSetup {
   /** The relations (or areas, spec 77b) the viewer sees: only their colors show (Decision 4). */
   colored: readonly { color: MapColor }[];
   /** `areas` on a geographic map: an area swatch per row and its own title (spec 77b Decisions 4, 8). */
   kind?: LegendKind;
   highlight: MapColor | null;
   onHighlight: (color: MapColor | null) => void;
+  /** Folded for a moment by the board, whatever the member chose for this map (`YieldingLegend`, ticket #506). */
+  yielding?: boolean;
+  /** The chip was pressed: the legend shows whole. */
+  onUnfold?: () => void;
 }
 
 /**
@@ -90,6 +94,8 @@ export function MapLegend({
   kind = 'relations',
   highlight,
   onHighlight,
+  yielding = false,
+  onUnfold,
 }: MapLegendProps) {
   const { t } = useTranslation();
   const rows = legendRows(meanings, colored);
@@ -181,10 +187,13 @@ export function MapLegend({
     );
   }
 
-  if (folded) {
+  if (folded || yielding) {
     return (
       <Chip
-        onClick={() => fold(false)}
+        onClick={() => {
+          if (folded) fold(false);
+          onUnfold?.();
+        }}
         label={chip}
         icon={<Dots colors={rows.map(([color]) => color)} />}
         trailing={<CaretUpIcon size={14} />}

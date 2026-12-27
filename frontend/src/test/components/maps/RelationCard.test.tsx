@@ -515,4 +515,68 @@ describe('RelationCard (ticket #499)', () => {
       '22px',
     ]);
   });
+
+  // Ticket #506, design "Si apre ridotta".
+  describe('folded', () => {
+    const fold = () => screen.getByRole('button', { name: 'Riduci' });
+    const unfold = () => screen.getByRole('button', { name: 'Mostra tutte le opzioni' });
+    /** The card's size on screen: 400 px high whole, 120 folded. */
+    const measured = (run: () => Promise<void> | void) => {
+      const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(292);
+      const inner = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(290);
+      const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.querySelector('[role="group"]') ? 400 : 120;
+      });
+      return Promise.resolve(run()).finally(() => [width, inner, height].forEach((spy) => spy.mockRestore()));
+    };
+    const low = {
+      board: { width: 600, height: 420 },
+      middle: { x: 300, y: 210 },
+      points: [{ x: 300, y: 210 }],
+      controls: [{ x: 280, y: 196, width: 40, height: 28 }],
+    };
+
+    it('opens with title, ends and label only where the board has no place for it clear of the controls', () =>
+      measured(async () => {
+        const { card, user, last } = renderCard({ locate: () => low });
+        expect(unfold()).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.getByText('Contessa Vareth → Padre Anselmo')).toBeInTheDocument();
+        expect(screen.queryByRole('group', { name: 'Tratto' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Etichette orizzontali' })).not.toBeInTheDocument();
+        // Placed as low as it now is: under the handle, 120 px high.
+        expect(card.style.top).toBe(`${210 + CARD_GAP}px`);
+        await user.type(screen.getByRole('textbox', { name: 'Etichetta' }), '!');
+        expect(last()).toEqual({ label: 'ricatta!' });
+
+        // Unfolded it holds every choice, pushed inside the board from where it was.
+        await user.click(unfold());
+        expect(fold()).toHaveAttribute('aria-expanded', 'true');
+        expect(group('Tratto')).toBeInTheDocument();
+        expect(card.style.top).toBe(`${420 - 400 - CARD_MARGIN}px`);
+        // Folded again, it goes back clear of the relation.
+        await user.click(fold());
+        expect(card.style.top).toBe(`${210 + CARD_GAP}px`);
+      }));
+
+    it('opens whole where there is a place, and folds by hand from there', () =>
+      measured(async () => {
+        const { card, user, locate } = renderCard();
+        expect(fold()).toBeInTheDocument();
+        expect(group('Tratto')).toBeInTheDocument();
+        await user.click(fold());
+        expect(screen.queryByRole('group', { name: 'Tratto' })).not.toBeInTheDocument();
+        expect(card.style.top).toBe(`${200 + CARD_GAP}px`);
+        expect(locate).toHaveBeenCalledTimes(2);
+      }));
+
+    it('puts the cursor in the label of a relation just drawn once only, not at each fold', () =>
+      measured(async () => {
+        const { user } = renderCard({ focusLabel: true, locate: () => low }, { ...arrow, label: null });
+        expect(screen.getByRole('textbox', { name: 'Etichetta' })).toHaveFocus();
+        await user.click(unfold());
+        await user.click(fold());
+        expect(unfold()).toHaveFocus();
+      }));
+  });
 });

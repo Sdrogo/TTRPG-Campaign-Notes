@@ -1474,6 +1474,9 @@
       "labelsAlong": "标签沿关系方向",
       "bendHandle": "弯曲箭头",
       "endHandle": "移动 {{name}} 上的端点",
+      "endKeys": "<key>←</key> <key>↑</key> <key>↓</key> <key>→</key> 选择边 · <key>Del</key> 自动端点",
+      "foldCard": "收起",
+      "unfoldCard": "显示全部选项",
       "lineStyle": "线型",
       "lineStyles": {
         "solid": "实线",
