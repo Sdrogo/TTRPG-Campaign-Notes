@@ -16,10 +16,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import require_membership
 from app.api.errors import http_error, translated_error
-from app.api.export_pdf_job import spawn
 from app.api.import_job import job_payload, load_import_context, run_import_job
 from app.api.rate_limits import Group, limit
 from app.auth.dependencies import CurrentUserDep
+from app.background import spawn
 from app.db import import_jobs_repo, import_staging, rooms_repo, storage
 from app.db import session as session_module
 from app.db.session import SessionDep

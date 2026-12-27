@@ -19,8 +19,8 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import get_visible_images, get_visible_images_for_documents
-from app.api.export_pdf_job import spawn
 from app.api.versions import record_revision
+from app.background import spawn
 from app.db import (
     clocks_repo,
     documents_repo,

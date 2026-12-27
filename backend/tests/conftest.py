@@ -1,7 +1,8 @@
 import os
-from collections.abc import AsyncIterator, Callable, Collection, Iterator
+from collections.abc import AsyncIterator, Callable, Collection, Coroutine, Iterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from urllib.parse import quote
 
 import jwt
@@ -13,7 +14,7 @@ from app.api import rate_limits
 from app.auth import tokens
 from app.config import settings
 from app.db import session as session_module
-from app.db import storage
+from app.db import storage, storage_cleanup
 from app.db.session import discard_after_commit, engine, get_session, run_after_commit
 from app.main import app
 
@@ -177,6 +178,17 @@ def split_shard[T](items: list[T], shard: str) -> tuple[list[T], list[T]]:
     kept = [item for n, item in enumerate(items) if n % count == index - 1]
     deselected = [item for n, item in enumerate(items) if n % count != index - 1]
     return kept, deselected
+
+
+@pytest.fixture(autouse=True)
+def _remove_objects_inline(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Storage removals run in the background in production; tests await them,
+    so a request leaves nothing running and its effect can be checked."""
+
+    async def inline(coroutine: Coroutine[Any, Any, None]) -> None:
+        await coroutine
+
+    monkeypatch.setattr(storage_cleanup, "spawn", inline)
 
 
 @pytest.fixture(autouse=True)

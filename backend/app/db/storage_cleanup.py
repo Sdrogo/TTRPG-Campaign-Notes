@@ -9,7 +9,8 @@ might end up unreferenced gets a `storage_cleanup` row first:
   row that references it. If that transaction never commits, the row stays and the
   sweep removes the orphaned object.
 - Delete/replace: the references are dropped and cleanup rows inserted in
-  the same transaction; the objects are removed only after it commits. A rollback
+  the same transaction; the objects are removed only after it commits, in
+  the background, so the response doesn't wait for Storage. A rollback
   restores the rows with their objects untouched; a failed removal keeps its
   cleanup row for the sweep to retry.
 
@@ -26,6 +27,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.background import spawn
 from app.db import session as session_module
 from app.db import storage
 from app.db.models import (
@@ -90,9 +92,20 @@ async def schedule_removal(session: AsyncSession, paths: Collection[str]) -> Non
 
 
 async def _remove_scheduled(session: AsyncSession) -> None:
-    """The after-commit callback of `schedule_removal`: removes the objects it
-    queued on this session."""
-    await _remove(session, session.info.pop(_SCHEDULED_KEY, []))
+    """The after-commit callback of `schedule_removal`: has the objects it
+    queued on this session removed in the background."""
+    await spawn(_remove_in_background(session.info.pop(_SCHEDULED_KEY, [])))
+
+
+async def _remove_in_background(paths: Collection[str]) -> None:
+    """Removes the objects at `paths` on a session of its own. Never raises
+    (nobody would see it): the sweep retries what is left, also after a
+    restart that cuts this off."""
+    try:
+        async with session_module.independent_session() as session:
+            await _remove(session, paths)
+    except Exception:
+        logger.exception("Could not remove objects from Storage; the sweep will retry")
 
 
 async def _referenced(session: AsyncSession, paths: Collection[str]) -> set[str]:
