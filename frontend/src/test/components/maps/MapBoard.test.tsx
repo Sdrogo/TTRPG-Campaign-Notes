@@ -205,7 +205,7 @@ function renderBoard({
 
 type Handler = (...args: unknown[]) => unknown;
 const call = (name: string, ...args: unknown[]) => act(() => (flow.props[name] as Handler)(...args) as void);
-const node = (id: string) => flow.props.nodes.find((candidate) => candidate.id === id)!;
+const node = (id: string) => flow.props.nodes.find((candidate) => candidate.id === id)! as (typeof flow.props.nodes)[number] & { width?: number; height?: number };
 
 beforeEach(() => {
   flow.reset();
@@ -880,6 +880,95 @@ describe('MapBoard', () => {
       setEditable(false);
       call('onNodeDragStop', null, null, [node('fire')]);
       expect(changes).toEqual([]);
+    });
+
+    describe('a second finger (ticket #525)', () => {
+      const touch = (kind: 'touchStart' | 'touchEnd', fingers: number) =>
+        act(() => {
+          fireEvent[kind](window, { touches: Array.from({ length: fingers }, () => ({})) });
+        });
+      beforeEach(() => {
+        vi.useFakeTimers();
+      });
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it.each([
+        ['a card', ['fire']],
+        ['several cards', ['fire', 'mira']],
+        ['a group with its cards', ['g', 'thorn']],
+      ])('puts %s being dragged back at once and saves nothing (AC8)', (_, ids) => {
+        const { changes } = renderSwitchable();
+        const before = places();
+        touch('touchStart', 1);
+        call('onNodeDragStart');
+        move(ids, 4, 600);
+        expect(places()).not.toEqual(before);
+        touch('touchStart', 2);
+        expect(places()).toEqual(before);
+        expect(guides()).toBe(0);
+        expect(flow.props.autoPanOnNodeDrag).toBe(false);
+        // The finger that dragged goes up: React Flow tells the end where it was.
+        touch('touchEnd', 1);
+        release(ids, 40, 640);
+        // The other one, on the same card, tells it again, and may even have begun a drag of its own.
+        call('onNodeDragStart');
+        expect(flow.props.autoPanOnNodeDrag).toBe(false);
+        move(ids, 60, 660);
+        touch('touchEnd', 0);
+        release(ids, 60, 660);
+        release(ids, 60, 660);
+        expect(places()).toEqual(before);
+        expect(changes).toEqual([]);
+
+        // The next drag is one like any other.
+        vi.runAllTimers();
+        touch('touchStart', 1);
+        call('onNodeDragStart');
+        move(ids, 800, 640);
+        touch('touchEnd', 0);
+        release(ids, 800, 640);
+        expect(changes.length).toBeGreaterThan(0);
+      });
+
+      it('gives a group being resized its frame back (AC8)', () => {
+        const { changes } = renderSwitchable();
+        change({ type: 'select', id: 'g', selected: true });
+        const frame = () => [node('g').width, node('g').height];
+        const handle = document.querySelector('[data-resize="handle-bottom-right"]')!;
+        const resize = (width: number, resizing: boolean) =>
+          change({ type: 'dimensions', id: 'g', resizing, setAttributes: true, dimensions: { width, height: 300 } });
+        touch('touchStart', 1);
+        fireEvent.pointerDown(handle);
+        resize(350, true);
+        expect(frame()).toEqual([350, 300]);
+        touch('touchStart', 2);
+        expect(frame()).toEqual([300, 300]);
+        resize(380, true);
+        touch('touchEnd', 1);
+        touch('touchEnd', 0);
+        fireEvent.click(handle);
+        resize(380, false);
+        expect(frame()).toEqual([300, 300]);
+        expect(changes).toEqual([]);
+        vi.runAllTimers();
+        // With the mouse, right after: nothing is held back.
+        fireEvent.pointerDown(handle);
+        fireEvent.click(handle);
+        expect(changes).toHaveLength(1);
+      });
+
+      it('changes nothing with no gesture going on, nor for the next one', () => {
+        const { changes } = renderSwitchable();
+        touch('touchStart', 2);
+        // One lifted finger was not heard of: the next touch is a new one all the same.
+        touch('touchStart', 1);
+        call('onNodeDragStart');
+        move(['fire'], 800, 640);
+        release(['fire'], 800, 640);
+        expect(changes).toHaveLength(1);
+      });
     });
 
     it.each([false, true])('gives a group being resized its frame back (editable again before the release: %s)', (again) => {

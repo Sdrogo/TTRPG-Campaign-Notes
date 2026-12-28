@@ -218,8 +218,9 @@ function BoardCanvas({
   // The guides of the drag going on (ticket #501), and how far they moved what is dragged.
   const [guides, setGuides] = useState<Guide[]>([]);
   const snapped = useRef<Point>({ x: 0, y: 0 });
-  // A drag or a resize the board turned read-only under is given up: nothing
-  // of it is shown or saved, whenever the pointer is released (ticket #523).
+  // A drag or a resize the board turned read-only under, or a second finger
+  // joined, is given up: nothing of it is shown or saved, whenever the pointer
+  // is released (tickets #523, #525).
   const drag = useBoardGesture(editable);
   const resize = useBoardGesture(editable);
   // Until the next drag, so that one given up does not scroll the board either.
@@ -320,12 +321,14 @@ function BoardCanvas({
 
   const [nodes, setNodes] = useState<MapNode[]>(() => toNodes([]));
   // The board is the truth: the nodes are rebuilt, during render, whenever it
-  // (or what the nodes show of it) changes.
-  const [drawn, setDrawn] = useState({ board, editable, roomId });
-  if (drawn.board !== board || drawn.editable !== editable || drawn.roomId !== roomId) {
-    setDrawn({ board, editable, roomId });
+  // (or what the nodes show of it) changes, or a second finger gives a gesture up.
+  const interruptions = drag.interruptions + resize.interruptions;
+  const [drawn, setDrawn] = useState({ board, editable, roomId, interruptions });
+  const interrupted = drawn.interruptions !== interruptions;
+  if (drawn.board !== board || drawn.editable !== editable || drawn.roomId !== roomId || interrupted) {
+    setDrawn({ board, editable, roomId, interruptions });
     setNodes(toNodes(nodes));
-    if (!editable) {
+    if (!editable || interrupted) {
       setGuides([]);
       setAutoPan(false);
     }
@@ -401,7 +404,7 @@ function BoardCanvas({
   const handleDragStart = () => {
     snapped.current = { x: 0, y: 0 };
     drag.start();
-    setAutoPan(true);
+    setAutoPan(drag.counts());
   };
 
   // The dragged nodes that move by themselves: a card dragged with its group follows it.
@@ -594,7 +597,7 @@ function BoardCanvas({
           const all = [...changes];
           all.filter(ofGivenUp).forEach((change) => changes.remove(change));
           setNodes((current) => changes.applyTo(current));
-          // Also said of a drag given up (a second finger), which has no drag stop.
+          // Also said of a drag React Flow gave up, which has no drag stop.
           if (all.some((change) => change.type === 'position' && change.dragging === false)) {
             drag.end();
             setGuides([]);
