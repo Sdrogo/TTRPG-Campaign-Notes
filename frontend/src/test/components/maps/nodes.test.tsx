@@ -767,9 +767,35 @@ describe('MapArrow', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('has a read-only label without a name', () => {
-    renderArrow({ ...arrow, direction: 'none', reverseLabel: null }, false);
-    expect(screen.getByRole('button')).toBeDisabled();
+  // Ticket #521: the board pans from a label it cannot move, so the label must let every press through.
+  it('has read-only labels that are text, stay where they are when dragged and leave the press to the board', () => {
+    const onEdit = vi.fn();
+    const onMoveLabel = vi.fn();
+    const press = vi.fn();
+    const pastEnd: Arrow = { ...arrow, reverseLabelPosition: 0, reverseLabelOffset: 60, reverseLabelPast: 180 };
+    renderArrow(pastEnd, false, onEdit, onMoveLabel);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    document.addEventListener('mousedown', press);
+    for (const text of ['alleata', 'alleato']) {
+      const label = screen.getByText(text).parentElement!;
+      const before = label.style.transform;
+      expect(before).toContain('translate(');
+      expect(label.closest('.nopan')).toBeNull();
+      expect(label.style.cursor).toBe('default');
+      fireEvent.pointerDown(label, { button: 0, pointerId: 1, clientX: 200, clientY: 25 });
+      fireEvent.mouseDown(label, { button: 0, clientX: 200, clientY: 25 });
+      fireEvent.pointerMove(label, { pointerId: 1, clientX: 250, clientY: 60 });
+      expect(label.style.transform).toBe(before);
+      fireEvent.pointerUp(label, { pointerId: 1, clientX: 250, clientY: 60 });
+      fireEvent.click(label);
+      fireEvent.doubleClick(label);
+      expect(label.style.transform).toBe(before);
+    }
+    document.removeEventListener('mousedown', press);
+    expect(press).toHaveBeenCalledTimes(2);
+    expect(onMoveLabel).not.toHaveBeenCalled();
+    expect(onEdit).not.toHaveBeenCalled();
+    expect(edgeClick).not.toHaveBeenCalled();
   });
 
   describe('bend handle (spec 67)', () => {

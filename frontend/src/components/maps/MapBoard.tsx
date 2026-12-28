@@ -200,6 +200,11 @@ function BoardCanvas({
   // What a mention map can't change: its cards and relations themselves.
   const shaping = editable && free;
   const boxSelect = shaping && !touch;
+  // Every change to a relation goes out through here: a control still at work
+  // when the board turns read-only (a drag, a field) saves nothing (ticket #521).
+  const changeRelation: MapBoardProps['onChange'] = (next, typing) => {
+    if (shaping) onChange(next, typing);
+  };
 
   const sizeOf = (id: string) => {
     const measured = flow.getNode(id)?.measured;
@@ -308,7 +313,7 @@ function BoardCanvas({
   // Enter and a click outside save what was typed; Escape leaves the label as it was.
   const endLabelEdit = (save: boolean) => {
     if (!labelEdit) return;
-    if (save) onChange(updateArrow(board, labelEdit.arrowId, arrowLabelPatch(labelEdit.which, labelEdit.text)));
+    if (save) changeRelation(updateArrow(board, labelEdit.arrowId, arrowLabelPatch(labelEdit.which, labelEdit.text)));
     setLabelEdit(null);
   };
 
@@ -336,7 +341,7 @@ function BoardCanvas({
       labelEdit: shaping && labelEdit?.arrowId === arrow.id ? labelEdit : null,
       fromName: nameOf(arrow.from),
       toName: nameOf(arrow.to),
-      onSide: (id, end, side) => onChange(updateArrow(board, id, end === 'from' ? { fromSide: side } : { toSide: side })),
+      onSide: (id, end, side) => changeRelation(updateArrow(board, id, end === 'from' ? { fromSide: side } : { toSide: side })),
       onEndKeys: setEndKeys,
       onEdit: selectArrow,
       onLabelEdit: (id, which) => {
@@ -346,9 +351,9 @@ function BoardCanvas({
       },
       onLabelEditChange: (text) => setLabelEdit((current) => current && { ...current, text }),
       onLabelEditEnd: endLabelEdit,
-      onBend: (id, bend) => onChange(setArrowBend(board, id, bend)),
+      onBend: (id, bend) => changeRelation(setArrowBend(board, id, bend)),
       onMoveLabel: (id, which, { position, offset, past }) =>
-        onChange(
+        changeRelation(
           updateArrow(
             board,
             id,
@@ -452,7 +457,7 @@ function BoardCanvas({
   const handleConnect = (connection: Connection) => {
     if (connection.source === connection.target) return;
     const [next, arrowId] = addArrow(board, endOf(board, connection.source), endOf(board, connection.target));
-    onChange(next);
+    changeRelation(next);
     setSelectedArrowId(arrowId);
     setDrawnArrowId(arrowId);
   };
@@ -473,7 +478,7 @@ function BoardCanvas({
     for (const edge of goneEdges) next = removeArrow(next, edge.id);
     next = removeCards(next, gone.filter((node) => node.type !== 'mapGroup').map((node) => node.id));
     for (const node of gone) if (node.type === 'mapGroup') next = removeGroup(next, node.id);
-    onChange(next);
+    changeRelation(next);
   };
 
   const selectedCardIds = nodes
@@ -788,11 +793,11 @@ function BoardCanvas({
           labelEdit={labelEdit?.arrowId === selectedArrow.id ? labelEdit : null}
           focusLabel={drawnArrowId === selectedArrow.id}
           locate={() => locateArrow(selectedArrow)}
-          onChange={(patch, typing) => onChange(updateArrow(board, selectedArrow.id, patch), typing)}
+          onChange={(patch, typing) => changeRelation(updateArrow(board, selectedArrow.id, patch), typing)}
           onLabelEditChange={(text) => setLabelEdit((current) => current && { ...current, text })}
-          onResetBend={() => onChange(setArrowBend(board, selectedArrow.id, null))}
+          onResetBend={() => changeRelation(setArrowBend(board, selectedArrow.id, null))}
           onDelete={() => {
-            onChange(removeArrow(board, selectedArrow.id));
+            changeRelation(removeArrow(board, selectedArrow.id));
             setSelectedArrowId(null);
           }}
           onClose={() => setSelectedArrowId(null)}
