@@ -153,6 +153,13 @@ export interface MapArrow {
   labelOffset: number | null;
   reverseLabelOffset: number | null;
   /**
+   * How far past the end its position names (0 or 1) a dragged label sits, in
+   * board pixels, straight on from the line between the two ends (ticket
+   * #519); null for a label that is not past an end.
+   */
+  labelPast: number | null;
+  reverseLabelPast: number | null;
+  /**
    * How far the curve's middle leaves the straight line, in board pixels, to
    * the right of the arrow's way (spec 67); null for the automatic curve.
    */

@@ -31,10 +31,11 @@ const BEND_HANDLE_CLEARANCE = 13;
 /** Which of an arrow's two labels: the one pointing at `to`, or the reverse one of a two-way arrow. */
 export type LabelWhich = 'label' | 'reverse';
 
-/** Where a label is along its relation (0 to 1) and how far to its side. */
+/** Where a label is along its relation (0 to 1), how far to its side, and how far past the end it is at, if it is. */
 export interface LabelSpot {
   position: number;
   offset: number;
+  past: number | null;
 }
 
 export interface PlacedLabel {
@@ -48,6 +49,8 @@ export interface PlacedLabel {
   box: Rect;
   /** From the curve to its box, when it was dragged far enough away (ticket #500 AC6). */
   leader: ReturnType<typeof labelLeader>;
+  /** Whether it was dropped past an end of the relation, where that end's card is (ticket #519). */
+  pastEnd: boolean;
 }
 
 /**
@@ -66,8 +69,8 @@ export function layoutRelation(
   dragging: ({ which: LabelWhich } & LabelSpot) | null = null,
 ): { labels: PlacedLabel[]; markAt: Point | null } {
   const { from, to } = curve;
-  const savedSpot = (position: number | null, offset: number | null): LabelSpot | null =>
-    position === null ? null : { position, offset: offset ?? 0 };
+  const savedSpot = (position: number | null, offset: number | null, past: number | null): LabelSpot | null =>
+    position === null ? null : { position, offset: offset ?? 0, past };
   const wanted: { which: LabelWhich; text: string; preferred: number; saved: LabelSpot | null }[] = [];
   if (arrow.direction === 'both') {
     if (arrow.label) {
@@ -75,7 +78,7 @@ export function layoutRelation(
         which: 'label',
         text: arrow.label,
         preferred: 0.75,
-        saved: savedSpot(arrow.labelPosition, arrow.labelOffset),
+        saved: savedSpot(arrow.labelPosition, arrow.labelOffset, arrow.labelPast),
       });
     }
     if (arrow.reverseLabel) {
@@ -83,7 +86,7 @@ export function layoutRelation(
         which: 'reverse',
         text: arrow.reverseLabel,
         preferred: 0.25,
-        saved: savedSpot(arrow.reverseLabelPosition, arrow.reverseLabelOffset),
+        saved: savedSpot(arrow.reverseLabelPosition, arrow.reverseLabelOffset, arrow.reverseLabelPast),
       });
     }
   } else if (arrow.label) {
@@ -91,7 +94,7 @@ export function layoutRelation(
       which: 'label',
       text: arrow.label,
       preferred: 0.5,
-      saved: savedSpot(arrow.labelPosition, arrow.labelOffset),
+      saved: savedSpot(arrow.labelPosition, arrow.labelOffset, arrow.labelPast),
     });
   }
   const avoid: Rect[] = [source, target];
@@ -122,12 +125,14 @@ export function layoutRelation(
   const reserve = (text: string, at: Point) => avoid.push(boxOf(text, at));
   // The labels that were dragged, which alone can have a leader line (AC7).
   const draggedLabels = new Set<LabelWhich>();
+  const pastEnd = new Set<LabelWhich>();
   for (const { which, text, saved } of wanted) {
     const spot = spotOf(which, saved);
     if (spot === null) continue;
-    const at = labelOnCurve(from, to, curve, spot.position, spot.offset);
+    const at = labelOnCurve(from, to, curve, spot.position, spot.offset, spot.past);
     placed.set(which, at);
     draggedLabels.add(which);
+    if (spot.past !== null) pastEnd.add(which);
     reserve(text, at);
   }
   // The Master-only mark owns the middle: a label placed by the board keeps clear of it.
@@ -150,6 +155,7 @@ export function layoutRelation(
       angle,
       box: boxOf(text, at, angle),
       leader: draggedLabels.has(which) ? labelLeader(curve, at, labelSize(text), angle) : null,
+      pastEnd: pastEnd.has(which),
     };
   });
   const labelBoxes = labels.map(({ box }) => box);

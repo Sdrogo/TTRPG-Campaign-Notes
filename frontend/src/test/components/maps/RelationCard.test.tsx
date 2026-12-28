@@ -19,6 +19,8 @@ const arrow: MapArrow = {
   reverseLabelPosition: null,
   labelOffset: 10,
   reverseLabelOffset: null,
+  labelPast: null,
+  reverseLabelPast: null,
   bend: null,
   lineStyle: 'solid',
   head: 'filled',
@@ -128,6 +130,7 @@ describe('RelationCard (ticket #499)', () => {
       reverseLabel: null,
       reverseLabelPosition: null,
       reverseLabelOffset: null,
+      reverseLabelPast: null,
     });
     expect(within(card).getByText('Contessa Vareth — Padre Anselmo')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: /^Punta/ })).not.toBeInTheDocument();
@@ -144,7 +147,7 @@ describe('RelationCard (ticket #499)', () => {
     expect(field).toHaveValue('ricatta e ');
     expect(last()).toEqual({ label: 'ricatta e' });
     await user.clear(field);
-    expect(last()).toEqual({ label: null, labelPosition: null, labelOffset: null });
+    expect(last()).toEqual({ label: null, labelPosition: null, labelOffset: null, labelPast: null });
   });
 
   it('follows a label typed on the map: the matching field shows it with the accent border', async () => {

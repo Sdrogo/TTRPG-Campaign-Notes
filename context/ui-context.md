@@ -1046,6 +1046,7 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   | Where | Wins | Why |
   | --- | --- | --- |
   | End handle over a label or the Master-only mark | the end handle | it is drawn after them in the labels' layer (DOM order, no z-index of its own) |
+  | Label dropped past an end, over a card (ticket #519) | the label: it is drawn just above the cards | under the card it would be lost; the relation's end handles go up with it and still win over it |
   | Double click on an end handle's area over a label (a short relation) | the label: it is edited; on the square of a fixed end, the end goes back to automatic | the area is not seen, the label under it is (ticket #506) |
   | End handle near the card's connection dot | each its own: the handle sits 22 px out on the line, the dot on the card's edge | they never overlap |
   | Connection dot and a relation ending on it (fixed to the right side) or raised over it | the dot, on its 12 px | its pressed twin is in a frame above the nodes, the relations and their labels' layer |
@@ -1065,8 +1066,9 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   the curve; it takes no press and fades with the relation under the
   legend highlight. A label the board places never has one. A dropped label
   lands under the pointer on a bent relation too (`labelSpotAt`, ticket
-  #506); past the ends of the relation it stays beside the nearer end, the
-  farthest place that can be saved. **Along the
+  #506), past an end of the relation too, up to 2000 px (`labelPast`, ticket
+  #519): it keeps its distance past that end and to the side when a card
+  moves. **Along the
   relation**: with the card's orientation choice both labels are turned to
   the curve's direction at their place (at the leader's point when dragged
   away), never upside down (`readableAngle`: -90 to 90 degrees); they are

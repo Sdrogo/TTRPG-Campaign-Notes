@@ -125,14 +125,22 @@ describe('revertStep (ticket #501)', () => {
   });
 
   it('takes back a label with its place, unless someone wrote another', () => {
-    const labelled = updateArrow(board, arrowId, { label: 'odia', labelPosition: 0.2, labelOffset: 5 });
-    const after = updateArrow(labelled, arrowId, { label: null, labelPosition: null, labelOffset: null });
+    const labelled = updateArrow(board, arrowId, { label: 'odia', labelPosition: 1, labelOffset: 5, labelPast: 90 });
+    const after = updateArrow(labelled, arrowId, { label: null, labelPosition: null, labelOffset: null, labelPast: null });
     const step = { before: labelled, after };
     expect(revertStep(after, step)).toEqual(labelled);
     const other = updateArrow(after, arrowId, { label: 'ama' });
     expect(revertStep(other, step)).toBe(other);
     const gone = removeArrow(after, arrowId);
     expect(revertStep(gone, step)).toBe(gone);
+  });
+
+  it('takes a label dropped past an end back and forth (ticket #519)', () => {
+    const before = updateArrow(board, arrowId, { label: 'odia', labelPosition: 1, labelOffset: 5, labelPast: 90 });
+    const after = updateArrow(before, arrowId, { labelPast: 200 });
+    const undone = revertStep(after, { before, after });
+    expect(undone).toEqual(before);
+    expect(revertStep(undone, { before: after, after: before })).toEqual(after);
   });
 
   it('knows its own text once the server has tidied its spaces', () => {

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useBoardHistory } from '../../../hooks/useBoardHistory';
 import { MapBoard } from '../../../components/maps/MapBoard';
 import type { LegendSetup } from '../../../components/maps/MapLegend';
+import type { LabelSpot } from '../../../lib/relationLayout';
 import type { Document } from '../../../types/document';
 import type { Board, MapCard } from '../../../types/map';
 import { flow } from '../../xyflowMock';
@@ -100,6 +101,8 @@ const initial: Board = {
       reverseLabelPosition: null,
       labelOffset: null,
       reverseLabelOffset: null,
+      labelPast: null,
+      reverseLabelPast: null,
       bend: null,
       lineStyle: 'solid',
       head: 'filled',
@@ -121,6 +124,8 @@ const initial: Board = {
       reverseLabelPosition: null,
       labelOffset: null,
       reverseLabelOffset: null,
+      labelPast: null,
+      reverseLabelPast: null,
       bend: null,
       lineStyle: 'solid',
       head: 'filled',
@@ -142,6 +147,8 @@ const initial: Board = {
       reverseLabelPosition: null,
       labelOffset: null,
       reverseLabelOffset: null,
+      labelPast: null,
+      reverseLabelPast: null,
       bend: null,
       lineStyle: 'solid',
       head: 'filled',
@@ -659,16 +666,16 @@ describe('MapBoard', () => {
       onMoveLabel: (
         id: string,
         which: 'label' | 'reverse',
-        position: number,
-        offset: number,
+        spot: LabelSpot,
       ) => void;
     };
-    act(() => data().onMoveLabel('both', 'label', 0.6, -15));
-    act(() => data().onMoveLabel('both', 'reverse', 0.2, 40));
+    act(() => data().onMoveLabel('both', 'label', { position: 0.6, offset: -15, past: null }));
+    act(() => data().onMoveLabel('both', 'reverse', { position: 0, offset: 40, past: 120 }));
     const moved = last().arrows.find((arrow) => arrow.id === 'both')!;
     expect(moved.labelPosition).toBe(0.6);
-    expect(moved.reverseLabelPosition).toBe(0.2);
+    expect(moved.reverseLabelPosition).toBe(0);
     expect([moved.labelOffset, moved.reverseLabelOffset]).toEqual([-15, 40]);
+    expect([moved.labelPast, moved.reverseLabelPast]).toEqual([null, 120]);
   });
 
   it('deletes only what was selected: a group leaves its cards behind', async () => {

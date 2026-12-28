@@ -99,6 +99,9 @@ export interface RawMapArrow {
   reverse_label_position: number | null;
   label_offset: number | null;
   reverse_label_offset: number | null;
+  /** Absent from a response cached before ticket #519: no label past an end. */
+  label_past?: number | null;
+  reverse_label_past?: number | null;
   bend: number | null;
   /** Absent from a response cached before ticket #499: solid, filled heads. */
   line_style?: LineStyle;
@@ -184,6 +187,8 @@ function toArrow(arrow: RawMapArrow): MapArrow {
     reverseLabelPosition: arrow.reverse_label_position,
     labelOffset: arrow.label_offset,
     reverseLabelOffset: arrow.reverse_label_offset,
+    labelPast: arrow.label_past ?? null,
+    reverseLabelPast: arrow.reverse_label_past ?? null,
     bend: arrow.bend,
     lineStyle: arrow.line_style ?? 'solid',
     head: arrow.head ?? 'filled',
@@ -377,6 +382,8 @@ export function toBoardBody(board: Board, baseRevision?: number) {
       label_offset: arrow.label ? arrow.labelOffset : null,
       reverse_label_offset:
         arrow.direction === 'both' && arrow.reverseLabel ? arrow.reverseLabelOffset : null,
+      label_past: arrow.label ? arrow.labelPast : null,
+      reverse_label_past: arrow.direction === 'both' && arrow.reverseLabel ? arrow.reverseLabelPast : null,
       bend: arrow.bend,
       line_style: arrow.lineStyle,
       head: arrow.head,
@@ -730,6 +737,8 @@ export function addArrow(board: Board, from: ArrowEnd, to: ArrowEnd): [Board, st
     reverseLabelPosition: null,
     labelOffset: null,
     reverseLabelOffset: null,
+    labelPast: null,
+    reverseLabelPast: null,
     bend: null,
     lineStyle: 'solid',
     head: 'filled',
@@ -759,10 +768,10 @@ export function updateArrow(board: Board, arrowId: string, patch: Partial<MapArr
 export function arrowLabelPatch(which: 'label' | 'reverse', text: string | null): Partial<MapArrow> {
   const cleaned = text?.trim() || null;
   if (which === 'label') {
-    return cleaned === null ? { label: null, labelPosition: null, labelOffset: null } : { label: cleaned };
+    return cleaned === null ? { label: null, labelPosition: null, labelOffset: null, labelPast: null } : { label: cleaned };
   }
   return cleaned === null
-    ? { reverseLabel: null, reverseLabelPosition: null, reverseLabelOffset: null }
+    ? { reverseLabel: null, reverseLabelPosition: null, reverseLabelOffset: null, reverseLabelPast: null }
     : { reverseLabel: cleaned };
 }
 
@@ -770,7 +779,13 @@ export function arrowLabelPatch(which: 'label' | 'reverse', text: string | null)
 export function arrowDirectionPatch(direction: ArrowDirection): Partial<MapArrow> {
   return direction === 'both'
     ? { direction }
-    : { direction, reverseLabel: null, reverseLabelPosition: null, reverseLabelOffset: null };
+    : {
+        direction,
+        reverseLabel: null,
+        reverseLabelPosition: null,
+        reverseLabelOffset: null,
+        reverseLabelPast: null,
+      };
 }
 
 /**
@@ -881,10 +896,23 @@ function round2(value: number): number {
 /**
  * Where a label sits: `position` along the curve, then `offset` to the side
  * of the straight line from `from` to `to` (spec 28 Decision 5 measured on
- * the curve, spec 62 Decision 5).
+ * the curve, spec 62 Decision 5). At one of the two ends, `past` moves it
+ * straight on past that end, along the same line (ticket #519; free maps
+ * only).
  */
-export function labelOnCurve(from: Point, to: Point, curve: Curve, position: number, offset: number | null): Point {
-  const base = pointOnCurve(curve, position);
+export function labelOnCurve(
+  from: Point,
+  to: Point,
+  curve: Curve,
+  position: number,
+  offset: number | null,
+  past: number | null = null,
+): Point {
+  const end = pointOnCurve(curve, position);
+  const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+  // `past` counts only at an end: 0 points back from the start, 1 on from the finish.
+  const onward = position === 1 ? (past ?? 0) : position === 0 ? -(past ?? 0) : 0;
+  const base = { x: end.x + ((to.x - from.x) / length) * onward, y: end.y + ((to.y - from.y) / length) * onward };
   const side = pointBeside(from, to, position, offset ?? 0);
   const straight = pointBeside(from, to, position, 0);
   return { x: base.x + side.x - straight.x, y: base.y + side.y - straight.y };
@@ -1598,6 +1626,8 @@ export function projectOnLine(from: Point, to: Point, p: Point): number {
 
 /** The farthest a label may be dragged from its relation, in board pixels (the backend refuses more). */
 export const MAX_LABEL_OFFSET = 2000;
+/** The farthest past an end of its relation a label may be dragged, in board pixels (the backend refuses more). */
+export const MAX_LABEL_PAST = 2000;
 
 /**
  * How far, in the same units as the points, `p` is to the side of the line
@@ -1628,23 +1658,41 @@ export function offsetFromCurve(curve: Curve, t: number, p: Point): number {
   return Math.max(-MAX_LABEL_OFFSET, Math.min(MAX_LABEL_OFFSET, offset));
 }
 
+/** How far along the line, in board pixels, a point of the curve may be from a dropped label and still be level with it. */
+const LEVEL = 0.5;
+
 /**
  * The place saved for a label dropped at `p` (ticket #506): the point of the
  * curve level with `p` along the line between the curve's ends, and the
  * offset across that line, so `labelOnCurve` puts the label back at `p`. The
  * curve's nearest point (`projectOnCurve`) is level with `p` only on a
  * straight relation: from it, a label dropped far from a bent one landed
- * tens of pixels away. Past both ends of the relation no point is level with
- * `p`: the label stays beside the nearer one. Rounded as it is saved.
+ * tens of pixels away. Past an end of the relation no point is level with
+ * `p`: the place is then that end and how far `past` it `p` is along the same
+ * line (ticket #519), null anywhere else. Rounded as it is saved.
  */
-export function labelSpotAt(curve: Curve, p: Point): { position: number; offset: number } {
+export function labelSpotAt(curve: Curve, p: Point): { position: number; offset: number; past: number | null } {
   const { from, to } = curve;
   const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
   const along = (at: Point) => ((at.x - p.x) * (to.x - from.x) + (at.y - p.y) * (to.y - from.y)) / length;
   // A curve that turns back on itself is level with `p` more than once: the nearer point then wins.
   const t = nearestOnCurve(curve, (at) => Math.abs(along(at)) + Math.hypot(at.x - p.x, at.y - p.y) / 1000);
+  if (Math.abs(along(pointOnCurve(curve, t))) > LEVEL) {
+    // Before the start the start is ahead of `p`, past the finish the finish is behind it.
+    const before = along(from);
+    const after = -along(to);
+    const past = Math.max(before, after);
+    if (past > 0) {
+      const end = before > after ? 0 : 1;
+      return {
+        position: end,
+        offset: Math.round(offsetFromCurve(curve, end, p)),
+        past: Math.min(MAX_LABEL_PAST, Math.round(past)),
+      };
+    }
+  }
   const position = Math.round(t * 1000) / 1000;
-  return { position, offset: Math.round(offsetFromCurve(curve, position, p)) };
+  return { position, offset: Math.round(offsetFromCurve(curve, position, p)), past: null };
 }
 
 /** The point `offset` to the side of the way `t` along the line (see `offsetFromLine`). */

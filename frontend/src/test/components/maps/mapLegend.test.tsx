@@ -29,6 +29,8 @@ function arrow(id: string, color: MapColor): MapArrow {
     reverseLabelPosition: null,
     labelOffset: null,
     reverseLabelOffset: null,
+    labelPast: null,
+    reverseLabelPast: null,
     bend: null,
     lineStyle: 'solid',
     head: 'filled',

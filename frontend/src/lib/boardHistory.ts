@@ -44,8 +44,8 @@ const CARD_FIELDS: (keyof MapCard)[][] = [
   ['struck'],
 ];
 const ARROW_FIELDS: (keyof MapArrow)[][] = [
-  ['label', 'labelPosition', 'labelOffset'],
-  ['direction', 'reverseLabel', 'reverseLabelPosition', 'reverseLabelOffset'],
+  ['label', 'labelPosition', 'labelOffset', 'labelPast'],
+  ['direction', 'reverseLabel', 'reverseLabelPosition', 'reverseLabelOffset', 'reverseLabelPast'],
   ['bend'],
   ['lineStyle'],
   ['head'],
