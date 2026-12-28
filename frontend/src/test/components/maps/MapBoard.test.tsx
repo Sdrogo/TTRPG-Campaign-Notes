@@ -998,6 +998,32 @@ describe('MapBoard', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('keeps its resize controls as they are when the board is drawn again, and saves on the newest board (ticket #525)', () => {
+    const changes: Board[] = [];
+    let setBoard: Dispatch<SetStateAction<Board>>;
+    function Harness() {
+      const [board, set] = useState(initial);
+      setBoard = set;
+      return (
+        <MapBoard roomId="room-1" board={board} editable isMaster documents={documents} tags={[]} onChange={(next) => changes.push(next)} />
+      );
+    }
+    renderWithProviders(<Harness />);
+    call('onNodesChange', new NodeChangeset([{ type: 'select', id: 'g', selected: true }]));
+    const handle = document.querySelector('[data-resize="handle-bottom-right"]')!;
+    const setUp = flow.resizersSetUp;
+    expect(setUp).toBeGreaterThan(0);
+    fireEvent.pointerDown(handle);
+    call('onNodesChange', new NodeChangeset([{ type: 'dimensions', id: 'g', resizing: true, setAttributes: true, dimensions: { width: 320, height: 310 } }]));
+    // Another member's save arrives during the resize.
+    act(() => setBoard((board) => ({ ...board, cards: board.cards.map((c) => (c.id === 'fire' ? { ...c, x: 77 } : c)) })));
+    expect(flow.resizersSetUp).toBe(setUp);
+    fireEvent.click(handle);
+    expect(changes).toHaveLength(1);
+    expect(changes[0].groups[0]).toMatchObject({ width: 400, height: 300 });
+    expect(changes[0].cards.find((c) => c.id === 'fire')).toMatchObject({ x: 77 });
+  });
+
   it('shows the image picked for a Document card, and its favorite again once unpicked', async () => {
     const images = [
       { id: 'a', url: 'http://img/a', isFavorite: true },

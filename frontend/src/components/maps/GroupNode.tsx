@@ -1,5 +1,5 @@
 import { Box, Group, Text } from '@mantine/core';
-import type { CSSProperties } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   NodeResizeControl,
   ResizeControlVariant,
@@ -65,6 +65,12 @@ const CORNER_OUT = {
  * The connection dot is at the middle of the right side, and has a frame of
  * its own as high as this one (`MapHandle`): the right line is in two parts,
  * above and below it, so a drag that starts on the dot draws a relation.
+ *
+ * React Flow sets a control up again whenever it is given another handler,
+ * and a finger's gesture is lost with it: d3 keeps a touch's listeners on the
+ * control itself, a mouse's on the window. So the controls keep one pair of
+ * handlers, which call the latest given, however often the board is drawn
+ * during a resize (ticket #525).
  */
 function GroupResizer({
   id,
@@ -75,6 +81,14 @@ function GroupResizer({
   onResizeStart: () => void;
   onResizeEnd: OnResizeEnd;
 }) {
+  const latest = useRef({ onResizeStart, onResizeEnd });
+  useLayoutEffect(() => {
+    latest.current = { onResizeStart, onResizeEnd };
+  });
+  const [handlers] = useState(() => ({
+    onResizeStart: () => latest.current.onResizeStart(),
+    onResizeEnd: ((event, frame) => latest.current.onResizeEnd(event, frame)) satisfies OnResizeEnd,
+  }));
   const { touch, onScreen } = useOnScreenSize();
   const lineGrab = onScreen(LINE_GRAB, TOUCH_GRAB);
   // As drawn from zoom 1 up, a pixel on screen below it.
@@ -82,7 +96,7 @@ function GroupResizer({
   // React Flow scales a corner handle up below zoom 1, to keep its size on
   // screen, and what is inside it with it: only above zoom 1 is there anything to undo.
   const cornerGrab = Math.min(touch ? TOUCH_GRAB : CORNER_GRAB, onScreen(CORNER_GRAB, TOUCH_GRAB));
-  const control = { nodeId: id, minWidth: MIN_GROUP_SIZE, minHeight: MIN_GROUP_SIZE, onResizeStart, onResizeEnd };
+  const control = { nodeId: id, minWidth: MIN_GROUP_SIZE, minHeight: MIN_GROUP_SIZE, ...handlers };
   const line = (key: string, position: ControlLinePosition, stretch?: CSSProperties) => {
     const upright = position === 'left' || position === 'right';
     return (
