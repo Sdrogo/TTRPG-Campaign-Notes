@@ -9,7 +9,7 @@ import type { LegendSetup } from '../../../components/maps/MapLegend';
 import type { LabelSpot } from '../../../lib/relationLayout';
 import type { Document } from '../../../types/document';
 import type { Board, MapCard } from '../../../types/map';
-import type { MapEdge } from '../../../types/mapNodes';
+import type { GroupNodeData, MapEdge } from '../../../types/mapNodes';
 import { flow } from '../../xyflowMock';
 import { renderWithProviders } from '../../utils';
 
@@ -746,6 +746,178 @@ describe('MapBoard', () => {
       act(() => data().onSide('both', 'from', 'left'));
       call('onConnect', { source: 'mira', target: 'fire' });
       expect(onChange).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('turned read-only while something is dragged or resized (ticket #523)', () => {
+    /** Mira, at (0, 0), and Fire far from her: Fire dragged near x 0 brings up a guide. */
+    const start: Board = {
+      ...initial,
+      cards: initial.cards.map((c) => (c.id === 'fire' ? { ...c, x: 700, y: 500 } : c)),
+    };
+    function renderSwitchable(mode?: 'mention') {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(-1000, -1000, 4000, 3000));
+      flow.measured = { mira: { width: 160, height: 100 }, fire: { width: 100, height: 50 } };
+      const changes: Board[] = [];
+      let setEditable: Dispatch<SetStateAction<boolean>>;
+      function Harness() {
+        const [board, setBoard] = useState(start);
+        const [editable, set] = useState(true);
+        setEditable = set;
+        return (
+          <MapBoard
+            roomId="room-1"
+            board={board}
+            editable={editable}
+            isMaster
+            documents={documents}
+            tags={[]}
+            onChange={(next) => {
+              changes.push(next);
+              setBoard(next);
+            }}
+            mode={mode}
+          />
+        );
+      }
+      const { unmount } = renderWithProviders(<Harness />);
+      return { changes, unmount, setEditable: (value: boolean) => act(() => setEditable(value)) };
+    }
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+    const change = (...changes: ConstructorParameters<typeof NodeChangeset>[0] & object) =>
+      call('onNodesChange', new NodeChangeset(changes));
+    const places = () => flow.props.nodes.map(({ id }) => [id, (node(id) as unknown as MapCard & { position: object }).position]);
+    const guides = () => document.querySelectorAll('[data-guide]').length;
+    /** React Flow's own order: the node moves, then the handler hears of it. */
+    const move = (ids: string[], x: number, y: number) => {
+      change(...ids.map((id) => ({ type: 'position' as const, id, position: { x, y }, dragging: true })));
+      const dragged = ids.map((id) => ({ ...node(id), position: { x, y } }));
+      call('onNodeDrag', { altKey: false }, dragged[0], dragged);
+    };
+    /** The release: with several selected cards both handlers are called. */
+    const release = (ids: string[], x: number, y: number) => {
+      change(...ids.map((id) => ({ type: 'position' as const, id, position: { x, y }, dragging: false })));
+      const dropped = ids.map((id) => ({ ...node(id), position: { x, y } }));
+      call('onNodeDragStop', null, dropped[0], dropped);
+      if (ids.length > 1) call('onSelectionDragStop', null, dropped);
+    };
+
+    it.each([
+      ['a card', ['fire'], undefined],
+      ['several cards', ['fire', 'mira'], undefined],
+      ['a group with its cards', ['g', 'thorn'], undefined],
+      ['a card of a mention map', ['fire'], 'mention' as const],
+    ])('puts %s back and saves nothing, on the release and after it', (_, ids, mode) => {
+      const { changes, setEditable } = renderSwitchable(mode);
+      const before = places();
+      call('onNodeDragStart');
+      move(ids, 4, 600);
+      expect(places()).not.toEqual(before);
+      setEditable(false);
+      expect(places()).toEqual(before);
+      expect(flow.props.autoPanOnNodeDrag).toBe(false);
+      // React Flow's own drag goes on until the release.
+      move(ids, 40, 640);
+      expect(places()).toEqual(before);
+      expect(guides()).toBe(0);
+      release(ids, 40, 640);
+      expect(places()).toEqual(before);
+      expect(changes).toEqual([]);
+    });
+
+    it('takes the guides off, and moves and saves the next drag once editable again (AC6)', () => {
+      const { changes, setEditable } = renderSwitchable();
+      call('onNodeDragStart');
+      move(['fire'], 4, 600);
+      expect(guides()).toBe(1);
+      setEditable(false);
+      expect(guides()).toBe(0);
+      release(['fire'], 4, 600);
+      setEditable(true);
+      call('onNodeDragStart');
+      expect(flow.props.autoPanOnNodeDrag).toBe(true);
+      move(['fire'], 800, 640);
+      expect(node('fire')).toMatchObject({ position: { x: 800, y: 640 } });
+      release(['fire'], 800, 640);
+      expect(changes).toHaveLength(1);
+      expect(changes[0].cards.find((c) => c.id === 'fire')).toMatchObject({ x: 800, y: 640 });
+    });
+
+    it('saves nothing even if the board is editable again before the release (AC5)', () => {
+      const { changes, setEditable } = renderSwitchable();
+      const before = places();
+      call('onNodeDragStart');
+      move(['fire', 'mira'], 4, 600);
+      setEditable(false);
+      setEditable(true);
+      move(['fire', 'mira'], 40, 640);
+      expect(places()).toEqual(before);
+      expect(guides()).toBe(0);
+      expect(flow.props.autoPanOnNodeDrag).toBe(false);
+      release(['fire', 'mira'], 40, 640);
+      expect(places()).toEqual(before);
+      expect(changes).toEqual([]);
+      // What else moves a node after the release, such as the arrow keys, is not held back.
+      change({ type: 'position', id: 'fire', position: { x: 705, y: 500 }, dragging: false });
+      expect(node('fire')).toMatchObject({ position: { x: 705, y: 500 } });
+    });
+
+    it('saves nothing when the page goes away during the drag, as when View As starts (AC4)', () => {
+      const { changes, unmount } = renderSwitchable();
+      call('onNodeDragStart');
+      move(['fire'], 4, 600);
+      const stop = flow.props.onNodeDragStop as Handler;
+      const dropped = node('fire');
+      unmount();
+      stop(null, dropped, [dropped]);
+      expect(changes).toEqual([]);
+    });
+
+    it('saves no move while it is not editable, whoever asks for it', () => {
+      const { changes, setEditable } = renderSwitchable();
+      setEditable(false);
+      call('onNodeDragStop', null, null, [node('fire')]);
+      expect(changes).toEqual([]);
+    });
+
+    it.each([false, true])('gives a group being resized its frame back (editable again before the release: %s)', (again) => {
+      const { changes, setEditable } = renderSwitchable();
+      change({ type: 'select', id: 'g', selected: true });
+      const frames = () => flow.props.nodes.map((n) => n as unknown as { width?: number; height?: number }).map(({ width, height }) => [width, height]);
+      const before = [places(), frames()];
+      const corner = document.querySelector('[data-resize="handle-top-left"]')!;
+      fireEvent.pointerDown(corner);
+      const resize = (x: number, resizing: boolean) =>
+        change(
+          { type: 'position', id: 'g', position: { x, y: 0 } },
+          { type: 'dimensions', id: 'g', resizing, setAttributes: true, dimensions: { width: 600 - x, height: 300 } },
+        );
+      resize(200, true);
+      expect([places(), frames()]).not.toEqual(before);
+      const { onResized } = node('g').data as GroupNodeData;
+      setEditable(false);
+      expect([places(), frames()]).toEqual(before);
+      if (again) setEditable(true);
+      resize(100, true);
+      expect([places(), frames()]).toEqual(before);
+      // The handle is gone, but React Flow still calls what it was given.
+      act(() => onResized('g', { x: 100, y: 0, width: 500, height: 300 }));
+      change({ type: 'dimensions', id: 'g', resizing: false, dimensions: { width: 500, height: 300 } });
+      // What React Flow measures by itself still counts.
+      change({ type: 'dimensions', id: 'fire', dimensions: { width: 120, height: 60 } });
+      expect(node('fire').measured).toEqual({ width: 120, height: 60 });
+      expect(node('g').measured).not.toEqual({ width: 500, height: 300 });
+      expect(places()).toEqual(before[0]);
+      expect(changes).toEqual([]);
+
+      setEditable(true);
+      const next = document.querySelector('[data-resize="handle-top-left"]')!;
+      fireEvent.pointerDown(next);
+      fireEvent.click(next);
+      expect(changes).toHaveLength(1);
+      expect(changes[0].groups[0]).toMatchObject({ x: 5, y: 6, width: 400, height: 300 });
     });
   });
 

@@ -1133,6 +1133,9 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   text, not a control: a drag that starts on it pans the board, with the
   default pointer. A label being dragged when the board turns read-only goes
   back to its place and nothing is saved.
+  So does a card or a group being dragged, and a group being resized
+  (ticket #523, `useBoardGesture`), a mention map's cards included, also if
+  the board can be edited again before the pointer is released.
 - **Undo and redo** (ticket #501; built without a mockup, on the product
   owner's word): two icon buttons at the end of the board's toolbar
   (`ArrowUUpLeftIcon` "Annulla l'ultima modifica", `ArrowUUpRightIcon`

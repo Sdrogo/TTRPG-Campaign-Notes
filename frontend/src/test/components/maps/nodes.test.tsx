@@ -245,7 +245,7 @@ describe('GroupNode', () => {
   const renderGroup = (selected = true, editable = true) =>
     renderWithProviders(
       <GroupNode
-        {...nodeProps<ComponentProps<typeof GroupNode>>('group-1', { group, editable, onEdit: vi.fn(), onResized: vi.fn() }, selected)}
+        {...nodeProps<ComponentProps<typeof GroupNode>>('group-1', { group, editable, onEdit: vi.fn(), onResizeStart: vi.fn(), onResized: vi.fn() }, selected)}
       />,
     );
   const onTouch = (run: () => void) => {
@@ -274,12 +274,17 @@ describe('GroupNode', () => {
 
   it('shows its title and, while editing, its resize and edit controls', async () => {
     const onEdit = vi.fn();
+    const onResizeStart = vi.fn();
     const onResized = vi.fn();
     renderWithProviders(
-      <GroupNode {...nodeProps<ComponentProps<typeof GroupNode>>('group-1', { group, editable: true, onEdit, onResized }, true)} />,
+      <GroupNode {...nodeProps<ComponentProps<typeof GroupNode>>('group-1', { group, editable: true, onEdit, onResizeStart, onResized }, true)} />,
     );
     expect(screen.getByText('Avversari e nemici')).toBeInTheDocument();
-    for (const control of controls()) fireEvent.click(control);
+    for (const control of controls()) {
+      fireEvent.pointerDown(control);
+      fireEvent.click(control);
+    }
+    expect(onResizeStart).toHaveBeenCalledTimes(9);
     expect(onResized).toHaveBeenCalledTimes(9);
     expect(onResized).toHaveBeenCalledWith('group-1', {
       x: 5,
@@ -299,7 +304,7 @@ describe('GroupNode', () => {
     flow.internal['group-1'] = { internals: { positionAbsolute: { x: 40, y: 60 } }, measured: { width: 320, height: 200 } };
     renderWithProviders(
       <GroupNode
-        {...nodeProps<ComponentProps<typeof GroupNode>>('group-1', { group, editable: true, onEdit: vi.fn(), onResized: vi.fn() }, true)}
+        {...nodeProps<ComponentProps<typeof GroupNode>>('group-1', { group, editable: true, onEdit: vi.fn(), onResizeStart: vi.fn(), onResized: vi.fn() }, true)}
       />,
     );
     const frame = screen.getByTestId('group-controls-group-1');
@@ -451,7 +456,7 @@ describe('GroupNode', () => {
     flow.internal['group-1'] = undefined;
     renderWithProviders(
       <GroupNode
-        {...nodeProps<ComponentProps<typeof GroupNode>>('group-1', { group, editable: true, onEdit: vi.fn(), onResized: vi.fn() })}
+        {...nodeProps<ComponentProps<typeof GroupNode>>('group-1', { group, editable: true, onEdit: vi.fn(), onResizeStart: vi.fn(), onResized: vi.fn() })}
       />,
     );
     expect(screen.getByText('Avversari e nemici')).toBeInTheDocument();
@@ -461,7 +466,7 @@ describe('GroupNode', () => {
   it('shows an untitled colored group without controls when read-only', () => {
     renderWithProviders(
       <GroupNode
-        {...nodeProps<ComponentProps<typeof GroupNode>>('group-1', { group: { ...group, title: null, color: 'blue' }, editable: false, onEdit: vi.fn(), onResized: vi.fn() })}
+        {...nodeProps<ComponentProps<typeof GroupNode>>('group-1', { group: { ...group, title: null, color: 'blue' }, editable: false, onEdit: vi.fn(), onResizeStart: vi.fn(), onResized: vi.fn() })}
       />,
     );
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
@@ -550,7 +555,7 @@ describe('MapHandle', () => {
       <>
         <DocumentCardNode {...nodeProps<ComponentProps<typeof DocumentCardNode>>('card-1', { card: documentCard, roomId: 'room-1', editable, onEdit: vi.fn() })} />
         <TextCardNode {...nodeProps<ComponentProps<typeof TextCardNode>>('card-2', { card: textCard, editable, onEdit: vi.fn() })} />
-        <GroupNode {...nodeProps<ComponentProps<typeof GroupNode>>('group-1', { group, editable, onEdit: vi.fn(), onResized: vi.fn() })} />
+        <GroupNode {...nodeProps<ComponentProps<typeof GroupNode>>('group-1', { group, editable, onEdit: vi.fn(), onResizeStart: vi.fn(), onResized: vi.fn() })} />
       </>
     );
     const { unmount } = renderWithProviders(nodes(true));

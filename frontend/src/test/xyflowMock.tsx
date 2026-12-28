@@ -91,13 +91,14 @@ export const xyflowMock = {
   Handle: ({ type, style }: { type: string; style?: CSSProperties }) => (
     <div data-handle={type} style={style} />
   ),
-  // One side line or corner handle of a node's resizer: a click on it ends a resize.
+  // One side line or corner handle of a node's resizer: pressing it starts a resize, a click ends it.
   NodeResizeControl: ({
     nodeId,
     position,
     variant = 'handle',
     style,
     children,
+    onResizeStart,
     onResizeEnd,
   }: {
     nodeId?: string;
@@ -105,12 +106,14 @@ export const xyflowMock = {
     variant?: string;
     style?: CSSProperties;
     children?: ReactNode;
+    onResizeStart: () => void;
     onResizeEnd: (event: unknown, frame: { x: number; y: number; width: number; height: number }) => void;
   }) => (
     <div
       data-resize={`${variant}-${position}`}
       data-resizes={nodeId}
       style={style}
+      onPointerDown={onResizeStart}
       onClick={() => onResizeEnd(null, { x: 5, y: 6, width: 400, height: 300 })}
     >
       {children}
