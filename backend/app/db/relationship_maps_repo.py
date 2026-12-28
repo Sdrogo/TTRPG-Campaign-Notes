@@ -141,6 +141,8 @@ def _arrow_from_row(row: RelationshipMapArrowRow) -> MapArrow:
         reverse_label_position=row.reverse_label_position,
         label_offset=row.label_offset,
         reverse_label_offset=row.reverse_label_offset,
+        label_past=row.label_past,
+        reverse_label_past=row.reverse_label_past,
         bend=row.bend,
         line_style=LineStyle(row.line_style),
         head=ArrowHead(row.head),
@@ -168,6 +170,8 @@ def _arrow_columns(arrow: MapArrow) -> dict[str, Any]:
         "reverse_label_position": arrow.reverse_label_position,
         "label_offset": arrow.label_offset,
         "reverse_label_offset": arrow.reverse_label_offset,
+        "label_past": arrow.label_past,
+        "reverse_label_past": arrow.reverse_label_past,
         "bend": arrow.bend,
         "line_style": arrow.line_style.value,
         "head": arrow.head.value,
@@ -180,16 +184,31 @@ def _arrow_columns(arrow: MapArrow) -> dict[str, Any]:
     }
 
 
+def _kept_content(arrow: MapArrow) -> dict[str, Any]:
+    """An arrow's columns as `relationship_map_lost_arrows` keeps them. The
+    two of ticket #519 are left out when null: the backend of before it fails
+    on a key it doesn't know, should it run again after a rollback while the
+    arrow is kept."""
+    return {
+        name: str(value) if isinstance(value, uuid.UUID) else value
+        for name, value in _arrow_columns(arrow).items()
+        if value is not None or name not in ("label_past", "reverse_label_past")
+    }
+
+
 def _lost_arrow_from_row(row: RelationshipMapLostArrowRow) -> LostArrow:
     """Maps a kept arrow back to the domain one. A column added to arrows
     later is missing from what was kept in the day before, so it needs its
-    default here."""
+    default here. A key that is no column, kept by a later backend before a
+    rollback, is left out."""
+    columns = RelationshipMapArrowRow.__table__.columns
+    content = {name: value for name, value in row.content.items() if name in columns}
     ends = {
         name: None if row.content[name] is None else uuid.UUID(row.content[name])
         for name in _ARROW_ENDS
     }
     return LostArrow(
-        arrow=_arrow_from_row(RelationshipMapArrowRow(id=row.id, **{**row.content, **ends})),
+        arrow=_arrow_from_row(RelationshipMapArrowRow(id=row.id, **{**content, **ends})),
         from_document_id=row.from_document_id,
         to_document_id=row.to_document_id,
         from_master_only=row.from_master_only,
@@ -548,10 +567,7 @@ async def _keep_lost_arrows(
                 "from_master_only": lost.from_master_only,
                 "to_master_only": lost.to_master_only,
                 "lost_by": lost.lost_by,
-                "content": {
-                    name: str(value) if isinstance(value, uuid.UUID) else value
-                    for name, value in _arrow_columns(lost.arrow).items()
-                },
+                "content": _kept_content(lost.arrow),
                 "lost_at": now,
             }
             for lost in lost_arrows
@@ -714,6 +730,8 @@ async def save_board(
                         "reverse_label_position",
                         "label_offset",
                         "reverse_label_offset",
+                        "label_past",
+                        "reverse_label_past",
                         "bend",
                         "line_style",
                         "head",

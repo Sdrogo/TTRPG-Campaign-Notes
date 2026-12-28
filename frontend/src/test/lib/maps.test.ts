@@ -146,6 +146,8 @@ function arrow(id: string, from: string, to: string, overrides: Partial<MapArrow
     reverseLabelPosition: null,
     labelOffset: null,
     reverseLabelOffset: null,
+    labelPast: null,
+    reverseLabelPast: null,
     bend: null,
     lineStyle: 'solid',
     head: 'filled',
@@ -221,6 +223,8 @@ describe('the wire shape', () => {
       reverseLabelPosition: null,
       labelOffset: null,
       reverseLabelOffset: null,
+      labelPast: null,
+      reverseLabelPast: null,
       bend: null,
       lineStyle: 'dashed',
       head: 'open',
@@ -288,6 +292,8 @@ describe('the wire shape', () => {
           reverse_label_position: 0.7,
           label_offset: -30,
           reverse_label_offset: 12,
+          label_past: 40,
+          reverse_label_past: 7,
         },
       ],
     } as unknown as RawMapDetail);
@@ -298,6 +304,8 @@ describe('the wire shape', () => {
     expect([kept.label_position, kept.reverse_label_position]).toEqual([0.2, 0.7]);
     expect([detail.arrows[0].labelOffset, detail.arrows[0].reverseLabelOffset]).toEqual([-30, 12]);
     expect([kept.label_offset, kept.reverse_label_offset]).toEqual([-30, 12]);
+    expect([detail.arrows[0].labelPast, detail.arrows[0].reverseLabelPast]).toEqual([40, 7]);
+    expect([kept.label_past, kept.reverse_label_past]).toEqual([40, 7]);
 
     const cleared = toBoardBody({
       ...detail,
@@ -894,11 +902,55 @@ describe('curved arrows (spec 62)', () => {
     }
   });
 
-  it('keeps a label dropped past the end of its relation beside that end', () => {
+  it('saves a label dropped past an end of its relation at that end, and how far past it (ticket #519)', () => {
     const curve = { from: { x: 0, y: 0 }, control: { x: 50, y: 40 }, to: { x: 100, y: 0 } };
-    expect(labelSpotAt(curve, { x: 150, y: 30 })).toEqual({ position: 1, offset: 30 });
+    expect(labelSpotAt(curve, { x: 150, y: 30 })).toEqual({ position: 1, offset: 30, past: 50 });
+    expect(labelSpotAt(curve, { x: -70, y: -20 })).toEqual({ position: 0, offset: -20, past: 70 });
+    // No farther than what can be saved.
+    expect(labelSpotAt(curve, { x: 1e6, y: 0 })).toMatchObject({ position: 1, past: 2000 });
+    // Level with an end, or on a relation with no length: not past anything.
+    expect(labelSpotAt(curve, { x: 100, y: 30 })).toEqual({ position: 1, offset: 30, past: null });
     const point = { x: 5, y: 5 };
-    expect(labelSpotAt({ from: point, control: point, to: point }, { x: 9, y: 9 }).offset).toBe(0);
+    expect(labelSpotAt({ from: point, control: point, to: point }, { x: 9, y: 9 })).toMatchObject({
+      offset: 0,
+      past: null,
+    });
+  });
+
+  // Ticket #519 AC1: a relation 150 px long, a label 200 px away past each end, straight on and diagonally.
+  it.each([
+    ['straight', { from: { x: 0, y: 0 }, control: { x: 75, y: 0 }, to: { x: 150, y: 0 } }],
+    ['bent', { from: { x: 20, y: 10 }, control: { x: 60, y: 130 }, to: { x: 155, y: 75 } }],
+    ['with fixed ends', { from: { x: 0, y: 0 }, control: { x: -80, y: 0 }, control2: { x: 150, y: -90 }, to: { x: 150, y: 0 } }],
+  ])('puts a label dropped past an end of a %s relation back under the pointer', (_, curve) => {
+    const chord = Math.atan2(curve.to.y - curve.from.y, curve.to.x - curve.from.x);
+    for (const [end, degrees] of [['from', 180], ['from', 135], ['from', 225], ['to', 0], ['to', 45], ['to', -45]] as const) {
+      const angle = chord + (degrees * Math.PI) / 180;
+      const dropped = { x: curve[end].x + 200 * Math.cos(angle), y: curve[end].y + 200 * Math.sin(angle) };
+      const { position, offset, past } = labelSpotAt(curve, dropped);
+      expect(position).toBe(end === 'from' ? 0 : 1);
+      const back = labelOnCurve(curve.from, curve.to, curve, position, offset, past);
+      expect(Math.hypot(back.x - dropped.x, back.y - dropped.y)).toBeLessThan(1);
+    }
+  });
+
+  it('never saves a label dropped between the ends as past one, however far the curve bends', () => {
+    // Two cards 10 px apart, bent as far as it goes: the only point level with
+    // the label is some 4000 px away, so an end wins while the label is not past it.
+    const curve = linkCurve({ x: 0, y: 0 }, { x: 10, y: 0 }, MAX_BEND);
+    const { position, offset, past } = labelSpotAt(curve, { x: 3, y: 0 });
+    expect({ position, past }).toEqual({ position: 0, past: null });
+    const back = labelOnCurve(curve.from, curve.to, curve, position, offset, past);
+    expect(Math.hypot(back.x - 3, back.y)).toBeLessThan(4);
+  });
+
+  it('uses the way past an end only at that end, and draws a place without one as before', () => {
+    const curve = { from: { x: 0, y: 0 }, control: { x: 50, y: 40 }, to: { x: 100, y: 0 } };
+    const at = (position: number, past?: number | null) => labelOnCurve(curve.from, curve.to, curve, position, 10, past);
+    expect(at(1, 60)).toEqual({ x: 160, y: 10 });
+    expect(at(0, 60)).toEqual({ x: -60, y: 10 });
+    expect(at(0.5, 60)).toEqual({ x: 50, y: 30 });
+    expect([at(0), at(0.5), at(1, null)]).toEqual([{ x: 0, y: 10 }, { x: 50, y: 30 }, { x: 100, y: 10 }]);
   });
 
   it('measures no offset on a curve whose ends meet, and caps a far one', () => {
@@ -1090,11 +1142,12 @@ describe("a relation's look (ticket #499)", () => {
   it('removes an emptied label with its place, and the second label of an arrow no longer two-way', () => {
     expect(arrowLabelPatch('label', '  teme ')).toEqual({ label: 'teme' });
     expect(arrowLabelPatch('reverse', 'serve')).toEqual({ reverseLabel: 'serve' });
-    expect(arrowLabelPatch('label', '   ')).toEqual({ label: null, labelPosition: null, labelOffset: null });
+    expect(arrowLabelPatch('label', '   ')).toEqual({ label: null, labelPosition: null, labelOffset: null, labelPast: null });
     expect(arrowLabelPatch('reverse', null)).toEqual({
       reverseLabel: null,
       reverseLabelPosition: null,
       reverseLabelOffset: null,
+      reverseLabelPast: null,
     });
     expect(arrowDirectionPatch('both')).toEqual({ direction: 'both' });
     expect(arrowDirectionPatch('none')).toEqual({
@@ -1102,6 +1155,7 @@ describe("a relation's look (ticket #499)", () => {
       reverseLabel: null,
       reverseLabelPosition: null,
       reverseLabelOffset: null,
+      reverseLabelPast: null,
     });
   });
 

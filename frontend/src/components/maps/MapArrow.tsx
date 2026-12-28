@@ -37,6 +37,7 @@ import {
   MARK_SIZE,
   layoutHandles,
   layoutRelation,
+  type LabelSpot,
   type LabelWhich,
   type PlacedBendHandle,
 } from '../../lib/relationLayout';
@@ -95,11 +96,9 @@ function rectOf(node: ReturnType<typeof useInternalNode>): Rect | null {
 export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
   const { t } = useTranslation();
   const flow = useReactFlow();
-  const [dragging, setDragging] = useState<{ which: LabelWhich; position: number; offset: number } | null>(
-    null,
-  );
+  const [dragging, setDragging] = useState<({ which: LabelWhich } & LabelSpot) | null>(null);
   // The press that may become a drag; a press that never moves is a click.
-  const press = useRef<{ which: LabelWhich; x: number; y: number; moved: { position: number; offset: number } | null } | null>(null);
+  const press = useRef<{ which: LabelWhich; x: number; y: number; moved: LabelSpot | null } | null>(null);
   const justDragged = useRef(false);
   // The bend the arrow showed when its handle was pressed: a press that never moves saves nothing.
   const shownBendAtPress = useRef<number | null>(null);
@@ -149,6 +148,10 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
   const { labels, markAt } = layoutRelation(arrow, curve, sourceRect, targetRect, dragging);
   const handles =
     selected && editable ? layoutHandles(curve, sourceRect, targetRect, { labels, markAt }, onScreen) : null;
+  // A label dropped past an end may lie on that end's card, which would hide it: it goes just
+  // above the cards, and the end handles with it, which win over a label (ticket #519).
+  const labelZ = (pastEnd: boolean) => (pastEnd ? raised + 1 : raised);
+  const endHandleZ = labelZ(labels.some(({ pastEnd }) => pastEnd));
   // While dragged, the bend handle stays where along the curve it was picked up, and as far beside it.
   const bendHandleSpot = bendDrag ?? handles?.bend ?? null;
 
@@ -168,7 +171,7 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
     const start = press.current;
     press.current = null;
     setDragging(null);
-    if (start?.moved) onMoveLabel(arrow.id, start.which, start.moved.position, start.moved.offset);
+    if (start?.moved) onMoveLabel(arrow.id, start.which, start.moved);
   };
 
   const moveBend = (event: React.PointerEvent) => {
@@ -479,7 +482,7 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
                   `translate(-50%, -50%) translate(${label.at.x}px, ${label.at.y}px)` +
                   (label.angle === 0 ? '' : ` rotate(${label.angle}deg)`),
                 pointerEvents: 'all',
-                zIndex: raised,
+                zIndex: labelZ(label.pastEnd),
                 // As wide as its text up to 200 px, then on several lines.
                 width: 'max-content',
                 maxWidth: LABEL_MAX_WIDTH,
@@ -508,7 +511,7 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
               color={color}
               name={t('maps.arrow.endHandle', { name })}
               onScreen={onScreen}
-              zIndex={raised}
+              zIndex={endHandleZ}
               onDrag={(at) => setSideDrag({ end, side: nearestSide(box, at, onScreen(SIDE_REACH)) })}
               onDragEnd={dropEnd}
               onSide={(side) => onSide(arrow.id, end, side)}

@@ -1,4 +1,5 @@
 import type { Edge, Node } from '@xyflow/react';
+import type { LabelSpot } from '../lib/relationLayout';
 import type { ArrowSide, MapArrow, MapCard, MapGroup } from './map';
 
 /** What every card and group node gets besides its own item. */
@@ -63,10 +64,10 @@ export type MapArrowData = {
    */
   onBend: (id: string, bend: number | null) => void;
   /**
-   * A label was dragged to a place along the arrow (0 at `from`, 1 at `to`)
-   * and a distance to the side of it, in board pixels.
+   * A label was dragged to a place along the arrow (0 at `from`, 1 at `to`),
+   * a distance to the side of it and, past an end, how far past it, in board pixels.
    */
-  onMoveLabel: (id: string, which: 'label' | 'reverse', position: number, offset: number) => void;
+  onMoveLabel: (id: string, which: 'label' | 'reverse', spot: LabelSpot) => void;
   editable: boolean;
 };
 

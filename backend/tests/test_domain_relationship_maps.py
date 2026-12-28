@@ -718,6 +718,53 @@ def test_a_label_farther_than_the_board_allows_is_refused() -> None:
             _plan(Board(), Board(cards=[a, b], arrows=[arrow]))
 
 
+def test_a_label_past_an_end_keeps_its_place_only_at_that_end() -> None:
+    # Ticket #519.
+    a, b = _text_card(), _text_card()
+    two_way = _arrow(
+        _card_end(a),
+        _card_end(b),
+        "Reliable",
+        direction=ArrowDirection.BOTH,
+        reverse_label="Brother",
+        label_position=1,
+        label_past=2000,
+        reverse_label_position=0,
+        reverse_label_past=120.5,
+    )
+    inside = _arrow(_card_end(a), _card_end(b), "x", label_position=0.5, label_past=30)
+    unplaced = _arrow(_card_end(a), _card_end(b), "x", label_past=30)
+    unlabeled = _arrow(_card_end(a), _card_end(b), None, label_position=1, label_past=30)
+
+    plan = _plan(Board(), Board(cards=[a, b], arrows=[two_way, inside, unplaced, unlabeled]))
+
+    assert [(arrow.label_past, arrow.reverse_label_past) for arrow in plan.arrows] == [
+        (2000, 120.5),
+        (None, None),
+        (None, None),
+        (None, None),
+    ]
+
+
+@pytest.mark.parametrize("past", [-1, 2000.5, float("inf"), float("nan")])
+def test_a_label_farther_past_an_end_than_the_board_allows_is_refused(past: float) -> None:
+    a, b = _text_card(), _text_card()
+    for fields in (
+        {"label_position": 1, "label_past": past},
+        {"reverse_label_position": 0, "reverse_label_past": past},
+    ):
+        arrow = _arrow(
+            _card_end(a),
+            _card_end(b),
+            "x",
+            direction=ArrowDirection.BOTH,
+            reverse_label="y",
+            **fields,
+        )
+        with pytest.raises(InvalidBoardError):
+            _plan(Board(), Board(cards=[a, b], arrows=[arrow]))
+
+
 def test_an_arrow_end_not_on_the_board_or_to_itself_is_refused() -> None:
     a, b = _text_card(), _text_card()
     group = _group()

@@ -582,6 +582,8 @@ describe('MapArrow', () => {
     reverseLabelPosition: null,
     labelOffset: null,
     reverseLabelOffset: null,
+    labelPast: null,
+    reverseLabelPast: null,
     bend: null,
     lineStyle: 'solid',
     head: 'filled',
@@ -665,7 +667,7 @@ describe('MapArrow', () => {
     fireEvent.pointerMove(button, { pointerId: 1, clientX: 250, clientY: 60 });
     fireEvent.pointerUp(button, { pointerId: 1, clientX: 250, clientY: 60 });
     fireEvent.click(button);
-    expect(onMoveLabel).toHaveBeenCalledWith('arrow-1', 'label', 0.75, -7);
+    expect(onMoveLabel).toHaveBeenCalledWith('arrow-1', 'label', { position: 0.75, offset: -7, past: null });
     expect(onEdit).not.toHaveBeenCalled();
     expect(edgeClick).not.toHaveBeenCalled();
   });
@@ -690,6 +692,30 @@ describe('MapArrow', () => {
         resolve();
       }, 10),
     );
+  });
+
+  it('keeps a label under the pointer past the end of its relation, while it is dragged and once dropped (ticket #519)', () => {
+    const onMoveLabel = vi.fn();
+    const oneWay: Arrow = { ...arrow, direction: 'forward', reverseLabel: null };
+    renderArrow(oneWay, true, vi.fn(), onMoveLabel);
+    const button = labelButton('alleata');
+    // The arrow ends at (300,49): the pointer goes 180 px on past it and 60 px below.
+    fireEvent.pointerDown(button, { button: 0, pointerId: 1, clientX: 200, clientY: 25 });
+    fireEvent.pointerMove(button, { pointerId: 1, clientX: 480, clientY: 109 });
+    expect(button.style.transform).toContain('translate(480px, 109px)');
+    fireEvent.pointerUp(button, { pointerId: 1, clientX: 480, clientY: 109 });
+    expect(onMoveLabel).toHaveBeenCalledWith('arrow-1', 'label', { position: 1, offset: 60, past: 180 });
+    cleanup();
+    renderArrow({ ...oneWay, labelPosition: 1, labelOffset: 60, labelPast: 180 });
+    expect(labelButton('alleata').style.transform).toContain('translate(480px, 109px)');
+    // Above the card it may lie on, which would hide it; a label anywhere else is not.
+    expect(labelButton('alleata').style.zIndex).toBe('1');
+    // Its leader line reaches the relation's end.
+    const line = screen.getByTestId('leader-arrow-1-label').querySelector('line')!;
+    expect(Number(line.getAttribute('x1'))).toBeCloseTo(300, 0);
+    cleanup();
+    renderArrow({ ...oneWay, labelPosition: 1, labelOffset: 60 });
+    expect(labelButton('alleata').style.zIndex).toBe('0');
   });
 
   it('ignores moves without a press and presses with another button', () => {

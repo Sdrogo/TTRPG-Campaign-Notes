@@ -347,14 +347,14 @@ function BoardCanvas({
       onLabelEditChange: (text) => setLabelEdit((current) => current && { ...current, text }),
       onLabelEditEnd: endLabelEdit,
       onBend: (id, bend) => onChange(setArrowBend(board, id, bend)),
-      onMoveLabel: (id, which, position, offset) =>
+      onMoveLabel: (id, which, { position, offset, past }) =>
         onChange(
           updateArrow(
             board,
             id,
             which === 'label'
-              ? { labelPosition: position, labelOffset: offset }
-              : { reverseLabelPosition: position, reverseLabelOffset: offset },
+              ? { labelPosition: position, labelOffset: offset, labelPast: past }
+              : { reverseLabelPosition: position, reverseLabelOffset: offset, reverseLabelPast: past },
           ),
         ),
     },

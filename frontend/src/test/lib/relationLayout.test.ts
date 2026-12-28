@@ -14,6 +14,8 @@ const arrow: MapArrow = {
   reverseLabelPosition: null,
   labelOffset: null,
   reverseLabelOffset: null,
+  labelPast: null,
+  reverseLabelPast: null,
   bend: null,
   lineStyle: 'solid',
   head: 'filled',
@@ -66,6 +68,13 @@ describe('what the selected relation shows to be pressed', () => {
       [248, 78, 44, 44],
       [178, 78, 44, 44],
     ]);
+  });
+
+  it('counts a label past an end of the relation where it is (ticket #519)', () => {
+    const past: MapArrow = { ...arrow, label: 'x', labelPosition: 1, labelOffset: 10, labelPast: 80 };
+    const label = relationControls(past, curve, source, target, mouse(1)).at(-1)!;
+    expect(label.x + label.width / 2).toBeCloseTo(curve.to.x + 80);
+    expect(label.y + label.height / 2).toBeCloseTo(curve.to.y + 10);
   });
 
   it('counts each label where it is, a dragged one included', () => {
