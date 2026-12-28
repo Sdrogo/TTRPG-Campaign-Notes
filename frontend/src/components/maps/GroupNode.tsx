@@ -66,7 +66,15 @@ const CORNER_OUT = {
  * its own as high as this one (`MapHandle`): the right line is in two parts,
  * above and below it, so a drag that starts on the dot draws a relation.
  */
-function GroupResizer({ id, onResizeEnd }: { id: string; onResizeEnd: OnResizeEnd }) {
+function GroupResizer({
+  id,
+  onResizeStart,
+  onResizeEnd,
+}: {
+  id: string;
+  onResizeStart: () => void;
+  onResizeEnd: OnResizeEnd;
+}) {
   const { touch, onScreen } = useOnScreenSize();
   const lineGrab = onScreen(LINE_GRAB, TOUCH_GRAB);
   // As drawn from zoom 1 up, a pixel on screen below it.
@@ -74,7 +82,7 @@ function GroupResizer({ id, onResizeEnd }: { id: string; onResizeEnd: OnResizeEn
   // React Flow scales a corner handle up below zoom 1, to keep its size on
   // screen, and what is inside it with it: only above zoom 1 is there anything to undo.
   const cornerGrab = Math.min(touch ? TOUCH_GRAB : CORNER_GRAB, onScreen(CORNER_GRAB, TOUCH_GRAB));
-  const control = { nodeId: id, minWidth: MIN_GROUP_SIZE, minHeight: MIN_GROUP_SIZE, onResizeEnd };
+  const control = { nodeId: id, minWidth: MIN_GROUP_SIZE, minHeight: MIN_GROUP_SIZE, onResizeStart, onResizeEnd };
   const line = (key: string, position: ControlLinePosition, stretch?: CSSProperties) => {
     const upright = position === 'left' || position === 'right';
     return (
@@ -149,7 +157,7 @@ function GroupResizer({ id, onResizeEnd }: { id: string; onResizeEnd: OnResizeEn
  */
 export function GroupNode({ id, data, selected }: NodeProps<GroupNodeType>) {
   const { t } = useTranslation();
-  const { group, editable, onEdit, onResized } = data;
+  const { group, editable, onEdit, onResizeStart, onResized } = data;
   const color = colorValue(group.color);
   const node = useInternalNode(id);
 
@@ -179,7 +187,7 @@ export function GroupNode({ id, data, selected }: NodeProps<GroupNodeType>) {
               zIndex: CONTROLS_Z_INDEX,
             }}
           >
-            {selected && <GroupResizer id={id} onResizeEnd={(_, frame) => onResized(id, frame)} />}
+            {selected && <GroupResizer id={id} onResizeStart={onResizeStart} onResizeEnd={(_, frame) => onResized(id, frame)} />}
             <LabeledActionIcon
               size="sm"
               variant="subtle"

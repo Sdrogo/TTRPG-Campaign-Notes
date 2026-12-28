@@ -9,6 +9,7 @@ import {
   SelectionMode,
   useReactFlow,
   type Connection,
+  type NodeChange,
   type OnNodeDrag,
   type OnNodesChange,
   type OnBeforeDelete,
@@ -49,6 +50,7 @@ import {
 } from '../../lib/maps';
 import type { RelationPlace } from '../../lib/relationCard';
 import { relationControls } from '../../lib/relationLayout';
+import { useBoardGesture } from '../../hooks/useBoardGesture';
 import { useOnScreenSize } from '../../hooks/useOnScreenSize';
 import { recordPress } from '../../hooks/usePressableSoon';
 import type { BoardHistoryControls } from '../../hooks/useBoardHistory';
@@ -216,7 +218,23 @@ function BoardCanvas({
   // The guides of the drag going on (ticket #501), and how far they moved what is dragged.
   const [guides, setGuides] = useState<Guide[]>([]);
   const snapped = useRef<Point>({ x: 0, y: 0 });
-  const dragging = useRef(false);
+  // A drag or a resize the board turned read-only under is given up: nothing
+  // of it is shown or saved, whenever the pointer is released (ticket #523).
+  const drag = useBoardGesture(editable);
+  const resize = useBoardGesture(editable);
+  // Until the next drag, so that one given up does not scroll the board either.
+  const [autoPan, setAutoPan] = useState(true);
+  const ofGivenUp = (change: NodeChange<MapNode>) => {
+    // A resize from the left or the top also moves the group and its cards; only a drag says `dragging`.
+    const dragged = change.type === 'position' && change.dragging !== undefined;
+    const resized = (change.type === 'position' && !dragged) || (change.type === 'dimensions' && change.resizing !== undefined);
+    return (dragged && drag.isGivenUp()) || (resized && resize.isGivenUp());
+  };
+  // Every move and resize goes out through here. Cards can be moved on a
+  // mention map too, so it asks for `editable`, not `shaping`.
+  const changeLayout = (next: Board) => {
+    if (editable) onChange(next);
+  };
 
   const timeTravel = (go: (() => void) | null) => {
     if (!go) return;
@@ -232,7 +250,7 @@ function BoardCanvas({
       if (!key || event.defaultPrevented || keepsUndoKeys(event.target)) return;
       // Also with nothing to undo: the browser would undo in a field left earlier.
       event.preventDefault();
-      if (!dragging.current) timeTravel(history[key]);
+      if (!drag.isGoing()) timeTravel(history[key]);
     };
     window.addEventListener('keydown', press);
     return () => window.removeEventListener('keydown', press);
@@ -267,7 +285,10 @@ function BoardCanvas({
             group,
             editable,
             onEdit: onEdit('group'),
-            onResized: (id, frame) => onChange(resizeGroup(board, id, frame, sizeOf)),
+            onResizeStart: resize.start,
+            onResized: (id, frame) => {
+              if (resize.counts()) changeLayout(resizeGroup(board, id, frame, sizeOf));
+            },
           },
           ...kept(group.id),
         }),
@@ -304,6 +325,10 @@ function BoardCanvas({
   if (drawn.board !== board || drawn.editable !== editable || drawn.roomId !== roomId) {
     setDrawn({ board, editable, roomId });
     setNodes(toNodes(nodes));
+    if (!editable) {
+      setGuides([]);
+      setAutoPan(false);
+    }
   }
 
   const selectArrow = (id: string) => {
@@ -375,7 +400,8 @@ function BoardCanvas({
 
   const handleDragStart = () => {
     snapped.current = { x: 0, y: 0 };
-    dragging.current = true;
+    drag.start();
+    setAutoPan(true);
   };
 
   // The dragged nodes that move by themselves: a card dragged with its group follows it.
@@ -387,7 +413,7 @@ function BoardCanvas({
   // While dragging (ticket #501): what is dragged, taken as one box, snaps to
   // the edges and centers of the other cards in view, and the guides show.
   const handleDrag: OnNodeDrag<MapNode> = (event, _, dragged) => {
-    if (!shaping) return;
+    if (!shaping || !drag.counts()) return;
     const moving = movers(dragged);
     const still = board.cards.filter((card) => !moving.has(card.id) && !(card.groupId && moving.has(card.groupId)));
     const box = boundingBox(
@@ -427,8 +453,9 @@ function BoardCanvas({
   };
 
   const handleDragStop = (dropped: MapNode[]) => {
-    dragging.current = false;
+    drag.end();
     setGuides([]);
+    if (!drag.counts()) return;
     // Dropped where it was seen: React Flow reports the place under the pointer, before the snap.
     const moving = movers(dropped);
     const { x, y } = snapped.current;
@@ -451,7 +478,7 @@ function BoardCanvas({
       const position = absolutePosition(next, { ...card, ...node.position });
       next = dropCard(next, node.id, position, sizeOf(node.id));
     }
-    onChange(next);
+    changeLayout(next);
   };
 
   const handleConnect = (connection: Connection) => {
@@ -564,12 +591,15 @@ function BoardCanvas({
         nodeTypes={NODE_TYPES}
         edgeTypes={EDGE_TYPES}
         onNodesChange={((changes) => {
+          const all = [...changes];
+          all.filter(ofGivenUp).forEach((change) => changes.remove(change));
           setNodes((current) => changes.applyTo(current));
           // Also said of a drag given up (a second finger), which has no drag stop.
-          if ([...changes].some((change) => change.type === 'position' && change.dragging === false)) {
-            dragging.current = false;
+          if (all.some((change) => change.type === 'position' && change.dragging === false)) {
+            drag.end();
             setGuides([]);
           }
+          if (all.some((change) => change.type === 'dimensions' && change.resizing === false)) resize.end();
         }) satisfies OnNodesChange<MapNode>}
         onNodeDragStart={handleDragStart}
         onNodeDrag={handleDrag}
@@ -586,6 +616,7 @@ function BoardCanvas({
         onBeforeDelete={handleBeforeDelete}
         onDelete={handleDelete}
         nodesDraggable={editable}
+        autoPanOnNodeDrag={autoPan}
         // With a mouse, dragging on empty space draws a selection box (any
         // card it touches is selected); the board is then moved with the
         // middle or right button, or with Space held.

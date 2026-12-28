@@ -21,6 +21,7 @@ export type DocumentCardNodeData = NodeActions & {
 export type TextCardNodeData = NodeActions & { card: MapCard };
 export type GroupNodeData = NodeActions & {
   group: MapGroup;
+  onResizeStart: () => void;
   onResized: (id: string, frame: { x: number; y: number; width: number; height: number }) => void;
 };
 export type MapArrowData = {
