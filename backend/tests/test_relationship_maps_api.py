@@ -1,4 +1,5 @@
 import io
+import json
 import uuid
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
@@ -736,6 +737,94 @@ async def test_a_dragged_label_keeps_its_place_and_a_place_outside_the_arrow_is_
         arrows=[{**arrow, "label_offset": 5000}],
     )
     assert too_far.status_code == 422
+
+
+def _past_arrow(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
+    """A two-way arrow with one label past each end (ticket #519)."""
+    return _arrow(
+        a["id"],
+        b["id"],
+        "ally of",
+        direction="both",
+        reverse_label="rival of",
+        label_position=1,
+        label_offset=-30,
+        label_past=200,
+        reverse_label_position=0,
+        reverse_label_offset=18,
+        reverse_label_past=75.5,
+    )
+
+
+async def test_a_label_past_an_end_is_kept_cleared_and_limited(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    # Ticket #519.
+    room = await _room(client, make_token)
+    map_id = (await _map(client, room))["id"]
+    a, b = _text_card("A"), _text_card("B")
+    arrow = _past_arrow(a, b)
+
+    async def save(**fields: Any) -> Any:
+        return await _save(
+            client, room, map_id, room.master, cards=[a, b], arrows=[{**arrow, **fields}]
+        )
+
+    saved = await save()
+    assert saved.status_code == 200, saved.text
+    (reloaded,) = (await _get(client, room, map_id, room.master))["arrows"]
+    assert (reloaded["label_past"], reloaded["reverse_label_past"]) == (200, 75.5)
+
+    # AC9: a place beyond the limit, or not a finite number.
+    for field in ("label_past", "reverse_label_past"):
+        for value in (-1, 2001, "far"):
+            assert (await save(**{field: value})).status_code == 422, (field, value)
+        for literal in ("NaN", "Infinity", "-Infinity", "1e999"):
+            body = json.dumps({"cards": [a, b], "arrows": [{**arrow, field: "@"}]})
+            refused = await client.put(
+                f"{room.map_url(map_id)}/board",
+                content=body.replace('"@"', literal),
+                headers={**room.master.headers, "content-type": "application/json"},
+            )
+            assert refused.status_code == 422, (field, literal)
+
+    cleared = (await save(label_past=None, reverse_label_past=None)).json()["arrows"][0]
+    assert (cleared["label_past"], cleared["reverse_label_past"]) == (None, None)
+
+
+async def test_a_page_of_before_the_ticket_leaves_a_label_past_its_end(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    # Ticket #519: such a page sends the arrow without the two fields.
+    room = await _room(client, make_token)
+    map_id = (await _map(client, room))["id"]
+    a, b = _text_card("A"), _text_card("B")
+    arrow = _past_arrow(a, b)
+    await _save(client, room, map_id, room.master, cards=[a, b], arrows=[arrow])
+    old = {name: value for name, value in arrow.items() if not name.endswith("_past")}
+
+    async def pasts(response: Any) -> tuple[float | None, float | None]:
+        assert response.status_code == 200, response.text
+        (kept,) = response.json()["arrows"]
+        return kept["label_past"], kept["reverse_label_past"]
+
+    # Anything else changed, in a whole save or in a save of the changes alone.
+    whole = await _save(
+        client, room, map_id, room.master, cards=[a, b], arrows=[{**old, "color": "red"}]
+    )
+    assert await pasts(whole) == (200, 75.5)
+    changes = f"{room.map_url(map_id)}/board"
+    recolored = {"arrows": [{**old, "color": "blue"}]}
+    patched = await client.patch(changes, json=recolored, headers=room.master.headers)
+    assert await pasts(patched) == (200, 75.5)
+
+    # A label it does move is where it put it; the other one stays.
+    moved = {"arrows": [{**old, "label_position": 1, "label_offset": 40}]}
+    patched = await client.patch(changes, json=moved, headers=room.master.headers)
+    assert await pasts(patched) == (None, 75.5)
+    moved = {"arrows": [{**old, "label_offset": 40, "reverse_label_position": 0.2}]}
+    patched = await client.patch(changes, json=moved, headers=room.master.headers)
+    assert await pasts(patched) == (None, None)
 
 
 async def test_an_arrows_bend_is_kept_cleared_and_limited(

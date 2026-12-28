@@ -312,6 +312,47 @@ def test_an_arrows_sides_orientation_and_long_label_survive_export_import_and_co
             read_map(broken)
 
 
+def test_a_label_past_an_end_survives_export_import_and_copy() -> None:
+    # Ticket #519 AC8.
+    a, b = _card(text="A"), _card(text="B")
+    arrow = replace(
+        _arrow(ArrowEnd(card_id=a.id), ArrowEnd(card_id=b.id)),
+        direction=ArrowDirection.BOTH,
+        label="x",
+        reverse_label="y",
+        label_position=1.0,
+        label_offset=-40.0,
+        label_past=200.0,
+        reverse_label_position=0.0,
+        reverse_label_offset=12.0,
+        reverse_label_past=75.5,
+    )
+    board = Board(cards=[a, b], arrows=[arrow])
+    exported = map_to_json(_map(), board, GeoBoard(), None, [])
+
+    def places(x: MapArrow) -> tuple[float | None, ...]:
+        return (
+            x.label_position,
+            x.label_offset,
+            x.label_past,
+            x.reverse_label_position,
+            x.reverse_label_offset,
+            x.reverse_label_past,
+        )
+
+    assert places(read_map(exported).board.arrows[0]) == places(arrow)
+    copied = copy_map(SourceMap(_map(), board), uuid.uuid4(), uuid.uuid4(), {}, {})
+    assert places(copied.board.arrows[0]) == places(arrow)
+
+    # A file from before the ticket has neither: the labels sit beside the ends.
+    del exported["arrows"][0]["label_past"], exported["arrows"][0]["reverse_label_past"]
+    assert places(read_map(exported).board.arrows[0]) == (1.0, -40.0, None, 0.0, 12.0, None)
+
+    exported["arrows"][0]["label_past"] = "far"
+    with pytest.raises(UnreadableMapError):
+        read_map(exported)
+
+
 def test_an_arrows_bend_survives_export_and_import_and_is_optional_in_files() -> None:
     a, b = _card(text="A"), _card(text="B")
     bent = replace(_arrow(ArrowEnd(card_id=a.id), ArrowEnd(card_id=b.id)), bend=-75.5)

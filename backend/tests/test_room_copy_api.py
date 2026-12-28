@@ -409,6 +409,9 @@ async def test_the_copy_holds_the_maps_pointing_into_it(
                     "from_side": "bottom",
                     "to_side": "right",
                     "label_orientation": "along",
+                    "label_position": 1,
+                    "label_offset": -40,
+                    "label_past": 200,
                 },
                 {
                     "id": str(uuid.uuid4()),
@@ -527,6 +530,11 @@ async def test_the_copy_holds_the_maps_pointing_into_it(
     assert {a.label: (a.line_style, a.head, a.reverse_head) for a in arrows} == {
         "knows": ("dashed", "dot", "open"),
         None: ("solid", "filled", "filled"),
+    }
+    # Ticket #519 AC8: and its label past the end.
+    assert {a.label: (a.label_position, a.label_offset, a.label_past) for a in arrows} == {
+        "knows": (1, -40, 200),
+        None: (None, None, None),
     }
     # Ticket #500 AC13: and its fixed sides and its labels' orientation.
     assert {a.label: (a.from_side, a.to_side, a.label_orientation) for a in arrows} == {

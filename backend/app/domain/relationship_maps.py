@@ -44,6 +44,8 @@ MAX_CAPTION_LINES = 2
 MAX_LABEL_LENGTH = 120
 # The farthest a dragged label may sit from its arrow, in board pixels.
 MAX_LABEL_OFFSET = 2000
+# The farthest past an end of its arrow a dragged label may sit, in board pixels.
+MAX_LABEL_PAST = 2000
 # How far an arrow's curve may bend away from the straight line, in board pixels.
 MAX_BEND = 5000.0
 MAX_GROUP_TITLE_LENGTH = 80
@@ -296,7 +298,10 @@ class MapArrow:
     along the arrow (0 at `from_end`, 1 at `to_end`), or None for the
     board's automatic placement. `label_offset` and `reverse_label_offset` are
     how far, in board pixels, a dragged label sits to the side of the arrow
-    (negative to the other side); they only exist with a position. `bend` is how
+    (negative to the other side); they only exist with a position. `label_past`
+    and `reverse_label_past` are how far, in board pixels, a dragged label sits
+    past the end its position names, straight on from the line between the two
+    ends (ticket #519); they only exist at position 0 or 1. `bend` is how
     far the curve's middle leaves the straight line, to the right of the way the
     arrow goes (negative to the left), or None for the automatic curve
     (spec 67). `line_style` is how the line is drawn, `head` the shape of the
@@ -319,6 +324,8 @@ class MapArrow:
     reverse_label_position: float | None = None
     label_offset: float | None = None
     reverse_label_offset: float | None = None
+    label_past: float | None = None
+    reverse_label_past: float | None = None
     bend: float | None = None
     line_style: LineStyle = LineStyle.SOLID
     head: ArrowHead = ArrowHead.FILLED
@@ -659,6 +666,40 @@ def clean_label_offset(offset: float | None, position: float | None) -> float | 
     return offset
 
 
+def clean_label_past(past: float | None, position: float | None) -> float | None:
+    """How far past an end of its arrow a label sits (ticket #519): 422
+    beyond the largest a board allows, and none for a label that is not at
+    one of the two ends."""
+    if past is None or position not in (0, 1):
+        return None
+    if not 0 <= past <= MAX_LABEL_PAST:
+        raise InvalidBoardError("errors.map.invalidBoard")
+    return past
+
+
+def keep_unsent_past(
+    arrow: MapArrow, stored: MapArrow | None, label_sent: bool, reverse_sent: bool
+) -> MapArrow:
+    """`arrow` as sent by a page loaded before ticket #519, which knows
+    nothing of `label_past` and leaves it out: a label it did not move (same
+    position and offset as `stored`) stays past its end, one it moved is
+    where it put it. `label_sent` and `reverse_sent` say which of the two
+    were in the request; those are left alone, null included."""
+    if stored is None:
+        return arrow
+    if not label_sent and (arrow.label_position, arrow.label_offset) == (
+        stored.label_position,
+        stored.label_offset,
+    ):
+        arrow = replace(arrow, label_past=stored.label_past)
+    if not reverse_sent and (arrow.reverse_label_position, arrow.reverse_label_offset) == (
+        stored.reverse_label_position,
+        stored.reverse_label_offset,
+    ):
+        arrow = replace(arrow, reverse_label_past=stored.reverse_label_past)
+    return arrow
+
+
 def clean_bend(bend: float | None) -> float | None:
     """An arrow's bend: 422 when not finite or beyond the largest allowed."""
     if bend is None:
@@ -692,6 +733,8 @@ def _clean_arrow(arrow: MapArrow) -> MapArrow:
         reverse_label_position=reverse_label_position,
         label_offset=clean_label_offset(arrow.label_offset, label_position),
         reverse_label_offset=clean_label_offset(arrow.reverse_label_offset, reverse_label_position),
+        label_past=clean_label_past(arrow.label_past, label_position),
+        reverse_label_past=clean_label_past(arrow.reverse_label_past, reverse_label_position),
         bend=clean_bend(arrow.bend),
         line_style=arrow.line_style,
         head=arrow.head,

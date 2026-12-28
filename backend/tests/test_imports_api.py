@@ -1463,6 +1463,11 @@ async def _seed_maps(
                     "from_side": "top",
                     "to_side": "left",
                     "label_orientation": "along",
+                    "label_position": 1,
+                    "label_offset": -40,
+                    "label_past": 200,
+                    "reverse_label_position": 0,
+                    "reverse_label_past": 75.5,
                 },
                 {
                     "id": str(uuid.uuid4()),
@@ -1604,6 +1609,11 @@ async def test_a_room_export_carries_its_maps_into_another_room(
         "rules": ("dotted", "open", "dot"),
         None: ("solid", "filled", "filled"),
     }
+    # Ticket #519 AC8: so do the labels past an end.
+    assert {
+        a["label"]: (a["label_offset"], a["label_past"], a["reverse_label_past"])
+        for a in court["arrows"]
+    } == {"rules": (-40, 200, 75.5), None: (None, None, None)}
     # Ticket #500 AC13: so do the fixed sides and the labels' orientation.
     assert {
         a["label"]: (a["from_side"], a["to_side"], a["label_orientation"]) for a in court["arrows"]

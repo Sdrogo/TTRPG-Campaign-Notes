@@ -55,6 +55,7 @@ from app.domain.models import Document, DocumentImage, DocumentVisibility, Membe
 from app.domain.relationship_maps import (
     MAX_BEND,
     MAX_LABEL_OFFSET,
+    MAX_LABEL_PAST,
     AreaLabels,
     ArrowDirection,
     ArrowEnd,
@@ -87,6 +88,7 @@ from app.domain.relationship_maps import (
     ensure_base_revision,
     ensure_room_for_another_map,
     is_map_visible,
+    keep_unsent_past,
     map_visibility_audit,
     merge_board_changes,
     plan_board_edit,
@@ -195,7 +197,11 @@ class ArrowBody(BaseModel):
     arrow or a line, the one pointing at `to` on a two-way arrow;
     `reverse_label` the one pointing at `from_end`, two-way only. The
     positions are where each label sits along the arrow (0 at `from_end`, 1 at
-    `to_end`), or null for the automatic placement. `line_style` (`solid`,
+    `to_end`), or null for the automatic placement; the offsets how far to the
+    side of it. `label_past` and `reverse_label_past` are how far past the end
+    a label at position 0 or 1 sits (ticket #519), ignored elsewhere; left out
+    by a page of before the ticket, a label it did not move keeps its own.
+    `line_style` (`solid`,
     `dashed`, `dotted`) is how the line is drawn; `head` and `reverse_head`
     (`filled`, `open`, `dot`) are the shapes of the arrowheads at `to_end`
     and at `from_end` (ticket #499). `from_side` and `to_side` (`top`,
@@ -216,6 +222,8 @@ class ArrowBody(BaseModel):
     reverse_label_offset: float | None = Field(
         default=None, ge=-MAX_LABEL_OFFSET, le=MAX_LABEL_OFFSET
     )
+    label_past: float | None = Field(default=None, ge=0, le=MAX_LABEL_PAST)
+    reverse_label_past: float | None = Field(default=None, ge=0, le=MAX_LABEL_PAST)
     bend: float | None = Field(default=None, ge=-MAX_BEND, le=MAX_BEND)
     line_style: LineStyle = LineStyle.SOLID
     head: ArrowHead = ArrowHead.FILLED
@@ -483,6 +491,8 @@ def arrow_body(arrow: MapArrow) -> ArrowBody:
         reverse_label_position=arrow.reverse_label_position,
         label_offset=arrow.label_offset,
         reverse_label_offset=arrow.reverse_label_offset,
+        label_past=arrow.label_past,
+        reverse_label_past=arrow.reverse_label_past,
         bend=arrow.bend,
         line_style=arrow.line_style,
         head=arrow.head,
@@ -906,6 +916,8 @@ def _submitted_board(body: BoardRequest | BoardChangesRequest) -> Board:
                 reverse_label_position=arrow.reverse_label_position,
                 label_offset=arrow.label_offset,
                 reverse_label_offset=arrow.reverse_label_offset,
+                label_past=arrow.label_past,
+                reverse_label_past=arrow.reverse_label_past,
                 bend=arrow.bend,
                 line_style=arrow.line_style,
                 head=arrow.head,
@@ -917,6 +929,27 @@ def _submitted_board(body: BoardRequest | BoardChangesRequest) -> Board:
                 master_only=arrow.master_only,
             )
             for arrow in body.arrows
+        ],
+    )
+
+
+def _with_unsent_pasts(
+    body: BoardRequest | BoardChangesRequest, sent: Board, shown: Board
+) -> Board:
+    """The sent board with the labels a page of before ticket #519 left
+    where they were still past their arrow's end (`keep_unsent_past`), going
+    by what the editor sees of the stored board."""
+    stored = {arrow.id: arrow for arrow in shown.arrows}
+    return replace(
+        sent,
+        arrows=[
+            keep_unsent_past(
+                arrow,
+                stored.get(arrow.id),
+                "label_past" in raw.model_fields_set,
+                "reverse_label_past" in raw.model_fields_set,
+            )
+            for arrow, raw in zip(sent.arrows, body.arrows, strict=True)
         ],
     )
 
@@ -961,6 +994,7 @@ async def _apply_board(
             membership,
         )
         shown = visible_board(current, visible_ids, membership.role)
+        sent = _with_unsent_pasts(body, sent, shown)
         submitted = (
             merge_board_changes(current, shown, sent, body.created_ids, body.deleted_ids)
             if isinstance(body, BoardChangesRequest)

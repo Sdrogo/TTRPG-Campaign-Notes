@@ -1265,6 +1265,15 @@ class RelationshipMapArrowRow(Base):
             name="ck_relationship_map_arrows_reverse_label_offset",
         ),
         CheckConstraint(
+            "label_past IS NULL OR (label_past >= 0 AND label_past <= 2000)",
+            name="ck_relationship_map_arrows_label_past",
+        ),
+        CheckConstraint(
+            "reverse_label_past IS NULL"
+            " OR (reverse_label_past >= 0 AND reverse_label_past <= 2000)",
+            name="ck_relationship_map_arrows_reverse_label_past",
+        ),
+        CheckConstraint(
             "bend IS NULL OR (bend >= -5000 AND bend <= 5000)",
             name="ck_relationship_map_arrows_bend",
         ),
@@ -1322,6 +1331,11 @@ class RelationshipMapArrowRow(Base):
     # (negative to the other side); only with a position.
     label_offset: Mapped[float | None] = mapped_column(Float)
     reverse_label_offset: Mapped[float | None] = mapped_column(Float)
+    # How far past the end its position names (0 or 1) the label sits, in
+    # board pixels, ticket #519. Not tied to the position by a check: a
+    # backend that doesn't know the columns may move the label without them.
+    label_past: Mapped[float | None] = mapped_column(Float)
+    reverse_label_past: Mapped[float | None] = mapped_column(Float)
     # How far the curve's middle leaves the straight line, in board pixels
     # (positive to the right of the arrow's way); null = the automatic curve.
     bend: Mapped[float | None] = mapped_column(Float)

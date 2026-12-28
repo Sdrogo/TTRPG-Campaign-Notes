@@ -149,6 +149,8 @@ async def insert_maps(
                 "reverse_label_position": arrow.reverse_label_position,
                 "label_offset": arrow.label_offset,
                 "reverse_label_offset": arrow.reverse_label_offset,
+                "label_past": arrow.label_past,
+                "reverse_label_past": arrow.reverse_label_past,
                 "bend": arrow.bend,
                 "line_style": arrow.line_style.value,
                 "head": arrow.head.value,
