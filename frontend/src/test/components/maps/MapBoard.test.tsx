@@ -9,6 +9,7 @@ import type { LegendSetup } from '../../../components/maps/MapLegend';
 import type { LabelSpot } from '../../../lib/relationLayout';
 import type { Document } from '../../../types/document';
 import type { Board, MapCard } from '../../../types/map';
+import type { MapEdge } from '../../../types/mapNodes';
 import { flow } from '../../xyflowMock';
 import { renderWithProviders } from '../../utils';
 
@@ -676,6 +677,76 @@ describe('MapBoard', () => {
     expect(moved.reverseLabelPosition).toBe(0);
     expect([moved.labelOffset, moved.reverseLabelOffset]).toEqual([-15, 40]);
     expect([moved.labelPast, moved.reverseLabelPast]).toEqual([null, 120]);
+  });
+
+  describe('on a board that is not editable (ticket #521)', () => {
+    /** A board whose `editable` the test switches, as a resized window or View As does. */
+    function renderSwitchable(startEditable: boolean) {
+      flow.internal.thorn = { internals: { positionAbsolute: { x: 400, y: 0 } }, measured: { width: 100, height: 50 } };
+      const onChange = vi.fn();
+      let setEditable: Dispatch<SetStateAction<boolean>>;
+      function Harness() {
+        const [editable, set] = useState(startEditable);
+        setEditable = set;
+        return (
+          <MapBoard
+            roomId="room-1"
+            board={initial}
+            editable={editable}
+            isMaster
+            documents={documents}
+            tags={[]}
+            onChange={onChange}
+          />
+        );
+      }
+      renderWithProviders(<Harness />);
+      return { onChange, setEditable: (value: boolean) => act(() => setEditable(value)) };
+    }
+    const label = (text: string) => screen.getByText(text).parentElement!;
+
+    it('neither moves nor saves a dragged label', () => {
+      const { onChange } = renderSwitchable(false);
+      for (const text of ['alleata', 'alleato']) {
+        const before = label(text).style.transform;
+        fireEvent.pointerDown(label(text), { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+        fireEvent.pointerMove(label(text), { pointerId: 1, clientX: 90, clientY: 60 });
+        fireEvent.pointerUp(label(text), { pointerId: 1, clientX: 90, clientY: 60 });
+        expect(label(text).style.transform).toBe(before);
+      }
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('gives up the drag of a label when the board turns read-only, for good', () => {
+      const { onChange, setEditable } = renderSwitchable(true);
+      const before = label('alleata').style.transform;
+      fireEvent.pointerDown(label('alleata'), { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(label('alleata'), { pointerId: 1, clientX: 90, clientY: 60 });
+      expect(label('alleata').style.transform).not.toBe(before);
+      setEditable(false);
+      expect(label('alleata').style.transform).toBe(before);
+      fireEvent.pointerUp(label('alleata'), { pointerId: 1, clientX: 90, clientY: 60 });
+      // Editable again, the pointer over the label does not take the old drag up.
+      setEditable(true);
+      fireEvent.pointerMove(label('alleata'), { pointerId: 1, clientX: 120, clientY: 80 });
+      fireEvent.pointerUp(label('alleata'), { pointerId: 1, clientX: 120, clientY: 80 });
+      expect(label('alleata').style.transform).toBe(before);
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('passes on no change to a relation, whichever control asks for it', () => {
+      const { onChange, setEditable } = renderSwitchable(true);
+      const data = () => flow.props.edges.find((edge) => edge.id === 'both')!.data as MapEdge['data'] & object;
+      // A label being typed when the board turns read-only is not saved either.
+      act(() => data().onLabelEdit('both', 'label'));
+      setEditable(false);
+      act(() => data().onLabelEditEnd(true));
+      act(() => data().onMoveLabel('both', 'label', { position: 0.6, offset: -15, past: null }));
+      act(() => data().onBend('both', 40));
+      act(() => data().onSide('both', 'from', 'left'));
+      call('onConnect', { source: 'mira', target: 'fire' });
+      expect(onChange).not.toHaveBeenCalled();
+    });
   });
 
   it('deletes only what was selected: a group leaves its cards behind', async () => {

@@ -92,8 +92,19 @@ function rectOf(node: ReturnType<typeof useInternalNode>): Rect | null {
  * away from its relation is joined to it by a thin leader line, which fades
  * with the relation; and with `labelOrientation` `along` both labels are
  * turned to the curve's direction at their place, never upside down.
+ *
+ * Ticket #521: where it can't be edited a label is plain text, which leaves
+ * every press to the board, so a drag that starts on it pans. A board that
+ * turns read-only during a drag (a window made narrow, View As) gives the
+ * drag up.
  */
-export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
+export function MapArrow(props: EdgeProps<MapEdge>) {
+  // Drawn anew when the board turns read-only or back: whatever was being
+  // dragged is forgotten with it, on the screen and in the press going on.
+  return <Relation key={props.data?.editable ? 'editable' : 'readOnly'} {...props} />;
+}
+
+function Relation({ id, source, target, data }: EdgeProps<MapEdge>) {
   const { t } = useTranslation();
   const flow = useReactFlow();
   const [dragging, setDragging] = useState<({ which: LabelWhich } & LabelSpot) | null>(null);
@@ -377,8 +388,38 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
             />
           </UnstyledButton>
         )}
-        {labels.map((label) =>
-          editingLabel?.which === label.which ? (
+        {labels.map((label) => {
+          const look: React.CSSProperties = {
+            position: 'absolute',
+            transform:
+              `translate(-50%, -50%) translate(${label.at.x}px, ${label.at.y}px)` +
+              (label.angle === 0 ? '' : ` rotate(${label.angle}deg)`),
+            pointerEvents: 'all',
+            zIndex: labelZ(label.pastEnd),
+            // As wide as its text up to 200 px, then on several lines.
+            width: 'max-content',
+            maxWidth: LABEL_MAX_WIDTH,
+            background: 'var(--bg-base)',
+            border: `1px solid ${color}`,
+            borderRadius: 'var(--mantine-radius-sm)',
+            padding: '1px 6px',
+            opacity,
+          };
+          const text = (
+            <Text size="xs" c={color} fw={500} ta="center" lh={LABEL_LINE_HEIGHT} style={{ overflowWrap: 'anywhere' }}>
+              {label.text}
+            </Text>
+          );
+          if (!editable) {
+            // Not a disabled button: that one swallows the press, and the board would not pan
+            // from it. No `nopan` either. A click still says nothing to the relation under it.
+            return (
+              <div key={label.which} onClick={(event) => event.stopPropagation()} style={{ ...look, cursor: 'default' }}>
+                {text}
+              </div>
+            );
+          }
+          return editingLabel?.which === label.which ? (
             <div
               key={label.which}
               className="nodrag nopan"
@@ -449,7 +490,6 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
             <UnstyledButton
               key={label.which}
               className="nodrag nopan"
-              disabled={!editable}
               onPointerDown={(event: React.PointerEvent<HTMLButtonElement>) => {
                 if (event.button !== 0) return;
                 event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -475,32 +515,13 @@ export function MapArrow({ id, source, target, data }: EdgeProps<MapEdge>) {
                 onEdit(arrow.id);
               }}
               onDoubleClick={() => data.onLabelEdit(arrow.id, label.which)}
-              aria-label={editable ? t('maps.editArrow', { label: label.text }) : undefined}
-              style={{
-                position: 'absolute',
-                transform:
-                  `translate(-50%, -50%) translate(${label.at.x}px, ${label.at.y}px)` +
-                  (label.angle === 0 ? '' : ` rotate(${label.angle}deg)`),
-                pointerEvents: 'all',
-                zIndex: labelZ(label.pastEnd),
-                // As wide as its text up to 200 px, then on several lines.
-                width: 'max-content',
-                maxWidth: LABEL_MAX_WIDTH,
-                background: 'var(--bg-base)',
-                border: `1px solid ${color}`,
-                borderRadius: 'var(--mantine-radius-sm)',
-                padding: '1px 6px',
-                cursor: editable ? 'grab' : 'default',
-                touchAction: 'none',
-                opacity,
-              }}
+              aria-label={t('maps.editArrow', { label: label.text })}
+              style={{ ...look, cursor: 'grab', touchAction: 'none' }}
             >
-              <Text size="xs" c={color} fw={500} ta="center" lh={LABEL_LINE_HEIGHT} style={{ overflowWrap: 'anywhere' }}>
-                {label.text}
-              </Text>
+              {text}
             </UnstyledButton>
-          ),
-        )}
+          );
+        })}
         {handles &&
           ends.map(({ end, box, stored, name }) => (
             <EndHandle

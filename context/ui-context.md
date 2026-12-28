@@ -1129,6 +1129,10 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   automatic; the header shows
   "Modifiche non salvate", "Salvataggio…", "Salvato", or the error with
   "Riprova". Below the `sm` breakpoint the board is read-only with a note.
+  On a board that can't be edited (ticket #521) a relation's label is plain
+  text, not a control: a drag that starts on it pans the board, with the
+  default pointer. A label being dragged when the board turns read-only goes
+  back to its place and nothing is saved.
 - **Undo and redo** (ticket #501; built without a mockup, on the product
   owner's word): two icon buttons at the end of the board's toolbar
   (`ArrowUUpLeftIcon` "Annulla l'ultima modifica", `ArrowUUpRightIcon`
