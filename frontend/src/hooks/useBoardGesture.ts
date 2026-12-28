@@ -8,6 +8,8 @@ export interface BoardGesture {
   isGoing: () => boolean;
   /** Whether what React Flow reports belongs to a gesture given up and not yet released. */
   isGivenUp: () => boolean;
+  /** Whether a pointer still holds it, given up or not. */
+  isHeld: () => boolean;
   /** Whether the last gesture may be saved: false for one given up, also after its release. */
   counts: () => boolean;
   /** How many gestures a second finger gave up: when it grows, the board puts everything back. */
@@ -82,6 +84,7 @@ export function useBoardGesture(editable: boolean): BoardGesture {
     },
     isGoing: () => going.current,
     isGivenUp: () => fate.current === 'givenUp',
+    isHeld: () => going.current || fate.current === 'givenUp',
     counts: () => fate.current === 'counts',
     interruptions,
   };

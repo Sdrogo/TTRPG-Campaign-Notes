@@ -859,9 +859,9 @@ describe('MapBoard', () => {
       release(['fire', 'mira'], 40, 640);
       expect(places()).toEqual(before);
       expect(changes).toEqual([]);
-      // What else moves a node after the release, such as the arrow keys, is not held back.
+      // The arrow keys, after the release, are not held back.
       change({ type: 'position', id: 'fire', position: { x: 705, y: 500 }, dragging: false });
-      expect(node('fire')).toMatchObject({ position: { x: 705, y: 500 } });
+      expect(changes).toHaveLength(1);
     });
 
     it('saves nothing when the page goes away during the drag, as when View As starts (AC4)', () => {
@@ -1506,6 +1506,80 @@ describe('MapBoard: undo, redo and alignment', () => {
       expect(guides()).toEqual([]);
       expect(node('fire')).toMatchObject({ position: { x: 0, y: 0 } });
       expect(screen.queryByRole('button', { name: 'Allinea' })).toBeNull();
+    });
+  });
+
+  describe('the arrow keys (ticket #525)', () => {
+    /** What React Flow says of a press: the new place of what is selected, and no drag. */
+    const moveByKeys = (...moved: [string, number, number][]) =>
+      call(
+        'onNodesChange',
+        new NodeChangeset(moved.map(([id, x, y]) => ({ type: 'position' as const, id, position: { x, y }, dragging: false }))),
+      );
+
+    it('saves a move by keys, five presses in a row being one step to undo (AC3, AC5)', () => {
+      const { shown } = renderHistory();
+      for (const x of [5, 10, 15, 20, 25]) moveByKeys(['fire', x, 0]);
+      expect(at(shown.board, 'fire')).toEqual({ x: 25, y: 0 });
+      press('z');
+      expect(at(shown.board, 'fire')).toEqual({ x: 0, y: 0 });
+      expect(undoButton()).toBeDisabled();
+      press('y');
+      expect(at(shown.board, 'fire')).toEqual({ x: 25, y: 0 });
+    });
+
+    it('begins another step for other cards, after a press on the board and after an undo', () => {
+      const { shown } = renderHistory();
+      moveByKeys(['fire', 5, 0]);
+      moveByKeys(['fire', 10, 0], ['mira', 5, 0]);
+      fireEvent.pointerDown(screen.getByTestId('flow'));
+      moveByKeys(['fire', 15, 0], ['mira', 10, 0]);
+      press('z');
+      expect(at(shown.board, 'fire')).toEqual({ x: 10, y: 0 });
+      moveByKeys(['fire', 10, 5], ['mira', 5, 5]);
+      press('z');
+      expect(at(shown.board, 'fire')).toEqual({ x: 10, y: 0 });
+      press('z');
+      expect(at(shown.board, 'fire')).toEqual({ x: 5, y: 0 });
+      press('z');
+      expect(at(shown.board, 'fire')).toEqual({ x: 0, y: 0 });
+      expect(undoButton()).toBeDisabled();
+    });
+
+    it('moves a group with its cards, and lets a card into a group or out of it (AC4, AC6)', () => {
+      const { shown } = renderHistory();
+      moveByKeys(['g', 305, 0]);
+      expect(shown.board.groups[0]).toMatchObject({ x: 305, y: 0 });
+      expect(at(shown.board, 'thorn')).toEqual({ x: 10, y: 50 });
+      const groupOf = (id: string) => shown.board.cards.find((c) => c.id === id)!.groupId;
+      moveByKeys(['fire', 310, 20]);
+      expect([groupOf('fire'), at(shown.board, 'fire')]).toEqual(['g', { x: 5, y: 20 }]);
+      moveByKeys(['thorn', 10, 900]);
+      expect([groupOf('thorn'), at(shown.board, 'thorn')]).toEqual([null, { x: 315, y: 900 }]);
+    });
+
+    it('saves a move by keys on a mention map (AC4)', () => {
+      const { changes } = renderBoard({ mode: 'mention' });
+      moveByKeys(['mira', 0, 5]);
+      expect(changes).toHaveLength(1);
+      expect(changes[0].cards[0]).toMatchObject({ id: 'mira', x: 0, y: 5 });
+    });
+
+    it('keeps the arrow keys from the cards while one is dragged, and only then', () => {
+      renderHistory();
+      const heard = vi.fn();
+      const flowBox = screen.getByTestId('flow');
+      const key = (name: string) => fireEvent.keyDown(flowBox, { key: name });
+      const listen = (event: Event) => heard((event as KeyboardEvent).key, event.defaultPrevented);
+      window.addEventListener('keydown', listen);
+      call('onNodeDragStart');
+      key('ArrowLeft');
+      key('a');
+      call('onNodeDragStop', null, node('fire'), [node('fire')]);
+      key('ArrowLeft');
+      window.removeEventListener('keydown', listen);
+      // Held back: React Flow never hears it, and the page does not scroll.
+      expect(heard.mock.calls).toEqual([['a', false], ['ArrowLeft', false]]);
     });
   });
 
