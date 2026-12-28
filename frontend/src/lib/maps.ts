@@ -1682,6 +1682,7 @@ export function labelSpotAt(curve: Curve, p: Point): { position: number; offset:
     const before = along(from);
     const after = -along(to);
     const past = Math.max(before, after);
+    // Not past either: a very bent short relation, whose level point is much farther than its end.
     if (past > 0) {
       const end = before > after ? 0 : 1;
       return {

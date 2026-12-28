@@ -202,6 +202,34 @@ async def test_the_player_gets_the_same_answers_with_and_without_a_hidden_relati
     assert answers[:2] == answers[2:]
 
 
+async def test_a_kept_relation_can_be_read_by_the_backend_of_before_and_of_after(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    # Ticket #519: a code rollback leaves what the later backend kept.
+    table = await _table(client, make_token)
+    x, y = _text_card("X"), _text_card("Y")
+    ends = {"card_id": x["id"]}, {"card_id": y["id"]}
+    plain = _arrow(*ends, master_only=True, label="a", label_position=1)
+    past = _arrow(*ends, master_only=True, label="b", label_position=1, label_past=150)
+    await table.patch(table.master, cards=[x, y], arrows=[plain, past])
+    before = await table.arrows(table.master)
+    await table.patch(table.player, x["id"])
+
+    rows = (await db_session.scalars(select(RelationshipMapLostArrowRow))).all()
+    kept = {str(row.id): row.content for row in rows}
+    # No key the backend of before doesn't know, but for a label past an end.
+    assert not {"label_past", "reverse_label_past"} & kept[plain["id"]].keys()
+    assert kept[past["id"]]["label_past"] == 150
+    assert "reverse_label_past" not in kept[past["id"]]
+
+    # A key of a later backend is no reason to fail.
+    for row in rows:
+        row.content = {**row.content, "column_of_a_later_ticket": 1}
+    await db_session.flush()
+    await table.patch(table.player, cards=[x])
+    assert await table.arrows(table.master) == before
+
+
 async def test_a_relation_stays_lost_without_its_other_end_or_after_a_day(
     db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
 ) -> None:

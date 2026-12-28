@@ -934,6 +934,16 @@ describe('curved arrows (spec 62)', () => {
     }
   });
 
+  it('never saves a label dropped between the ends as past one, however far the curve bends', () => {
+    // Two cards 10 px apart, bent as far as it goes: the only point level with
+    // the label is some 4000 px away, so an end wins while the label is not past it.
+    const curve = linkCurve({ x: 0, y: 0 }, { x: 10, y: 0 }, MAX_BEND);
+    const { position, offset, past } = labelSpotAt(curve, { x: 3, y: 0 });
+    expect({ position, past }).toEqual({ position: 0, past: null });
+    const back = labelOnCurve(curve.from, curve.to, curve, position, offset, past);
+    expect(Math.hypot(back.x - 3, back.y)).toBeLessThan(4);
+  });
+
   it('uses the way past an end only at that end, and draws a place without one as before', () => {
     const curve = { from: { x: 0, y: 0 }, control: { x: 50, y: 40 }, to: { x: 100, y: 0 } };
     const at = (position: number, past?: number | null) => labelOnCurve(curve.from, curve.to, curve, position, 10, past);
