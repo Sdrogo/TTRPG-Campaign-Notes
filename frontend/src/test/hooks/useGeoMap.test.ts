@@ -52,6 +52,8 @@ describe('the geographic map hooks (spec 38)', () => {
     expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/maps/map-1/geo', {
       method: 'PATCH',
       json: { base_revision: 3, areas: [], pins: [], links: [], created_ids: [], deleted_ids: [] },
+      // Also while a "View as" preview starts (ticket #527).
+      ignoreViewAs: true,
     });
     expect(queryClient.getQueryData(GEO_KEY)).toMatchObject({ name: 'Shibuya di notte' });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: LIST_KEY, exact: true });

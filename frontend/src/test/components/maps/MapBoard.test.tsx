@@ -198,9 +198,9 @@ function renderBoard({
       />
     );
   }
-  renderWithProviders(<Harness />);
+  const { unmount } = renderWithProviders(<Harness />);
   const last = () => changes[changes.length - 1];
-  return { changes, last, user: userEvent.setup() };
+  return { changes, last, unmount, user: userEvent.setup() };
 }
 
 type Handler = (...args: unknown[]) => unknown;
@@ -628,6 +628,16 @@ describe('MapBoard', () => {
       await user.click(within(card()).getByText('Tratto'));
       expect(arrowOf(last(), 'both')).toMatchObject({ label: null, labelPosition: null, labelOffset: null });
       expect(screen.queryByRole('button', { name: 'Modifica la relazione: alleata' })).not.toBeInTheDocument();
+    });
+
+    it('saves the label being typed on the map when the page is left (ticket #527)', async () => {
+      const { last, changes, user, unmount } = renderBoard();
+      await user.dblClick(screen.getByRole('button', { name: 'Modifica la relazione: alleato' }));
+      await user.type(within(screen.getByTestId('edge-both')).getByRole('textbox', { name: 'Etichetta' }), ' fedele');
+      expect(changes).toEqual([]);
+      unmount();
+      expect(changes).toHaveLength(1);
+      expect(arrowOf(last(), 'both').reverseLabel).toBe('alleato fedele');
     });
 
     it('starts typing a label that does not exist yet from an empty text', () => {

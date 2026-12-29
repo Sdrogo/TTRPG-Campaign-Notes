@@ -1129,6 +1129,12 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   automatic; the header shows
   "Modifiche non salvate", "Salvataggio…", "Salvato", or the error with
   "Riprova". Below the `sm` breakpoint the board is read-only with a note.
+  **Leaving with something unsaved** (ticket #527, all three kinds of map):
+  another page of the app, View As or another tab sends it at once, and
+  closing or reloading the tab has the browser ask first, in its own words
+  (never in the Demo). If the save sent on leaving fails, a red notification
+  says "Le ultime modifiche alla mappa non sono state salvate.". A label
+  still being typed on the map is saved too; a drag not released is not.
   On a board that can't be edited (ticket #521) a relation's label is plain
   text, not a control: a drag that starts on it pans the board, with the
   default pointer. A label being dragged when the board turns read-only goes

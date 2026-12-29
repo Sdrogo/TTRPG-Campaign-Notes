@@ -1411,6 +1411,7 @@
     "saving": "Speichern…",
     "saved": "Gespeichert",
     "saveError": "Nicht gespeichert",
+    "leftUnsaved": "Die letzten Änderungen an der Karte wurden nicht gespeichert.",
     "retry": "Erneut versuchen",
     "readOnlyOnPhone": "Auf einem so kleinen Bildschirm ist die Karte schreibgeschützt.",
     "playersCanEdit": "Player können die Karte bearbeiten",

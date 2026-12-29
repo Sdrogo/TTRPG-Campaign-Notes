@@ -1477,6 +1477,7 @@
     "saving": "Zapisywanie…",
     "saved": "Zapisano",
     "saveError": "Nie zapisano",
+    "leftUnsaved": "Ostatnie zmiany na mapie nie zostały zapisane.",
     "retry": "Spróbuj ponownie",
     "readOnlyOnPhone": "Na tak małym ekranie mapa jest tylko do odczytu.",
     "playersCanEdit": "Playerzy mogą edytować mapę",

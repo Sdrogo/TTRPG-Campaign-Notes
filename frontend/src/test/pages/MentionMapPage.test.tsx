@@ -199,6 +199,7 @@ describe('MentionMapPage', () => {
     expect(fetchMock).toHaveBeenCalledWith(`${DOC}/mention-map/cards`, {
       method: 'PUT',
       json: { cards: [{ document_id: 'doc-2', x: 999, y: 0, color: 'default' }] },
+      ignoreViewAs: true,
     });
   });
 
@@ -269,6 +270,7 @@ describe('MentionMapPage', () => {
     expect(fetchMock).toHaveBeenCalledWith(`${DOC}/mention-map/cards`, {
       method: 'PUT',
       json: { cards: [{ document_id: 'doc-2', x: 999, y: 0, color: 'default' }] },
+      ignoreViewAs: true,
     });
     await act(async () => finishSave({ ...theirs, revision: 3, cards: [theirs.cards[0], { ...raw.cards[1], x: 999 }] }));
     await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Salvato'));
@@ -296,6 +298,7 @@ describe('MentionMapPage', () => {
     expect(fetchMock).toHaveBeenLastCalledWith(`${DOC}/mention-map/cards`, {
       method: 'PUT',
       json: { cards: [{ document_id: 'doc-1', x: 555, y: 0, color: 'gold' }] },
+      ignoreViewAs: true,
     });
   });
 

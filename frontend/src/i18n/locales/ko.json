@@ -1378,6 +1378,7 @@
     "saving": "저장 중…",
     "saved": "저장됨",
     "saveError": "저장되지 않음",
+    "leftUnsaved": "지도의 마지막 변경 사항이 저장되지 않았습니다.",
     "retry": "다시 시도",
     "readOnlyOnPhone": "이렇게 작은 화면에서는 지도가 읽기 전용입니다.",
     "playersCanEdit": "Player도 지도를 편집할 수 있음",

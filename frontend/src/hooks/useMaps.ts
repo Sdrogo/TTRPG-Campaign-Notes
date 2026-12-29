@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../lib/apiClient';
 import { toChangesBody } from '../lib/boardChanges';
+import { forgetBoard } from '../lib/boardSaver';
 import {
   toBoardBody,
   toMap,
@@ -105,6 +106,7 @@ export function useDeleteMap(roomId: string, mapId: string) {
   return useMutation({
     mutationFn: () => apiFetch<void>(`${mapsPath(roomId)}/${mapId}`, { method: 'DELETE' }),
     onSuccess: () => {
+      forgetBoard(queryClient, mapId);
       queryClient.removeQueries({ queryKey: mapQueryKey(roomId, mapId) });
       return queryClient.invalidateQueries({ queryKey: mapsQueryKey(roomId), exact: true });
     },
@@ -125,6 +127,8 @@ export function useSaveBoard(roomId: string, mapId: string) {
         await apiFetch<RawMapDetail>(`${mapsPath(roomId)}/${mapId}/board`, {
           method: 'PATCH',
           json: toChangesBody(changes, toBoardBody, baseRevision),
+          // The editor's own save, also when it is sent as a "View as" preview starts (ticket #527).
+          ignoreViewAs: true,
         }),
       ),
     onSuccess: (detail) => {

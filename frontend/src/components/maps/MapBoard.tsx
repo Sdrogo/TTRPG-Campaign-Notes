@@ -349,6 +349,12 @@ function BoardCanvas({
     if (save) changeRelation(updateArrow(board, labelEdit.arrowId, arrowLabelPatch(labelEdit.which, labelEdit.text)));
     setLabelEdit(null);
   };
+  // Leaving the page with the field still open saves it too: no blur comes then (ticket #527).
+  const leaveLabelEdit = useRef(endLabelEdit);
+  useEffect(() => {
+    leaveLabelEdit.current = endLabelEdit;
+  });
+  useEffect(() => () => leaveLabelEdit.current(true), []);
 
   const nameOf = (end: Arrow['from']) => {
     const card = board.cards.find((candidate) => candidate.id === end.cardId);

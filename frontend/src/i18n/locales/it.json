@@ -1411,6 +1411,7 @@
     "saving": "Salvataggio…",
     "saved": "Salvato",
     "saveError": "Non salvato",
+    "leftUnsaved": "Le ultime modifiche alla mappa non sono state salvate.",
     "retry": "Riprova",
     "readOnlyOnPhone": "Su uno schermo così piccolo la mappa è in sola lettura.",
     "playersCanEdit": "I Player possono modificare la mappa",

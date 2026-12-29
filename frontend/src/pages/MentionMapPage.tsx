@@ -94,6 +94,7 @@ function MentionMapEditor({
     useSaveMentionCards(roomId, map.documentId),
     toMentionBody,
     (saved) => ({ groups: saved.groups, cards: saved.cards, arrows: saved.arrows }),
+    map.documentId,
   );
   const { saveState } = autosave;
 

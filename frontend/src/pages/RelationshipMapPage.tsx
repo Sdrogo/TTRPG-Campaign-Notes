@@ -147,6 +147,7 @@ function MapEditor({
     useSaveBoard(roomId, map.id),
     toBoardBody,
     (saved) => ({ groups: saved.groups, cards: saved.cards, arrows: saved.arrows }),
+    map.id,
   );
   const { change, history } = useBoardHistory(autosave.value, autosave.change);
   const [legendOpened, setLegendOpened] = useState(false);
@@ -207,6 +208,7 @@ function GeoMapEditor({
     useSaveGeo(roomId, map.id),
     toGeoBody,
     (saved) => ({ areas: saved.areas, pins: saved.pins, links: saved.links }),
+    map.id,
   );
   const [planeOpened, setPlaneOpened] = useState(false);
   const [legendOpened, setLegendOpened] = useState(false);

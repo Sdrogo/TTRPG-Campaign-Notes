@@ -55,6 +55,8 @@ export function useSaveGeo(roomId: string, mapId: string) {
         await apiFetch<RawGeoMapDetail>(`${mapPath(roomId, mapId)}/geo`, {
           method: 'PATCH',
           json: toChangesBody(changes, toGeoBody, baseRevision),
+          // The editor's own save, also when it is sent as a "View as" preview starts (ticket #527).
+          ignoreViewAs: true,
         }),
       ),
     onSuccess: store,

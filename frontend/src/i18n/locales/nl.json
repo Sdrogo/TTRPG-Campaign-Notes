@@ -1411,6 +1411,7 @@
     "saving": "Opslaan…",
     "saved": "Opgeslagen",
     "saveError": "Niet opgeslagen",
+    "leftUnsaved": "De laatste wijzigingen aan de kaart zijn niet opgeslagen.",
     "retry": "Opnieuw proberen",
     "readOnlyOnPhone": "Op zo'n klein scherm is de kaart alleen-lezen.",
     "playersCanEdit": "Player kunnen de kaart bewerken",
