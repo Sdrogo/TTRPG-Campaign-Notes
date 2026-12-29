@@ -475,6 +475,97 @@ def test_deleting_a_group_leaves_its_hidden_cards_where_they_were_drawn() -> Non
     ]
 
 
+def _hidden_card_after(before: MapGroup, *frames: dict[str, float]) -> MapCard | None:
+    """The hidden card at (30, 40) in `before`, as a Player's saves of the
+    group in each of `frames` rewrite it; None when they never do."""
+    hidden_id = uuid.uuid4()
+    shown_card = _text_card(group_id=before.id, x=60.0, y=50.0)
+    hidden_card = _doc_card(hidden_id, group_id=before.id, x=30.0, y=40.0)
+    current = Board(groups=[before], cards=[shown_card, hidden_card])
+    rewritten = None
+    for frame in frames:
+        group = replace(current.groups[0], **frame)  # type: ignore[arg-type]
+        plan = _plan(current, Board(groups=[group], cards=[shown_card]), RoomRole.PLAYER, set())
+        found = [card for card in plan.cards if card.id == hidden_card.id]
+        rewritten = found[0] if found else rewritten
+        current = Board(groups=[group], cards=[shown_card, rewritten or hidden_card])
+    return rewritten
+
+
+FRAME = {"x": 100.0, "y": 100.0, "width": 200.0, "height": 100.0}
+
+
+# Ticket #528: the hidden card is drawn at (130, 140).
+@pytest.mark.parametrize(
+    "frame",
+    [
+        {"x": 19.0, "width": 281.0},
+        {"x": 120.0, "width": 180.0},
+        {"y": 60.0, "height": 140.0},
+        {"x": 19.0, "y": 60.0, "width": 281.0, "height": 140.0},
+        {"y": 60.0, "width": 250.0, "height": 140.0},
+        {"x": 19.0, "width": 281.0, "height": 150.0},
+        # The card is left outside, and stays in the group.
+        {"x": 250.0, "y": 155.0, "width": 50.0, "height": 45.0},
+        # Both sides dragged before the page saved.
+        {"x": 90.0, "width": 240.0},
+        {"x": 110.0, "width": 150.0},
+    ],
+)
+def test_resizing_a_group_leaves_its_hidden_cards_where_they_were_drawn(
+    frame: dict[str, float],
+) -> None:
+    group = _group("Corte", **FRAME)
+    card = _hidden_card_after(group, frame)
+    after = {**FRAME, **frame}
+    assert card is not None
+    assert card.group_id == group.id
+    assert (after["x"] + card.x, after["y"] + card.y) == (130.0, 140.0)
+
+    # Undoing the resize puts it back exactly as it was.
+    undone = _hidden_card_after(group, frame, FRAME)
+    assert undone is not None
+    assert (undone.x, undone.y) == (30.0, 40.0)
+
+
+@pytest.mark.parametrize(
+    "frame",
+    [
+        {"title": "Primogeni"},
+        {"width": 260.0},
+        {"height": 160.0},
+        {"width": 150.0, "height": 60.0},
+        # Moved: the hidden card moves along, with no change of its own.
+        {"x": 170.0, "y": 30.0},
+        {"x": 100.1 + 0.2, "y": 0.1},
+        # Moved, then resized from the right.
+        {"x": 150.0, "width": 230.0},
+    ],
+)
+def test_moving_a_group_or_its_far_sides_does_not_rewrite_its_hidden_cards(
+    frame: dict[str, float],
+) -> None:
+    assert _hidden_card_after(_group("Corte", **FRAME), frame) is None
+
+
+def test_a_group_moved_and_resized_takes_its_hidden_cards_only_as_far_as_it_moved() -> None:
+    group = _group("Corte", **FRAME)
+    moved = {**FRAME, "x": 150.0, "y": 90.0}
+    resized = {"x": 170.0, "y": 90.0, "width": 180.0, "height": 100.0}
+    for card in (_hidden_card_after(group, moved, resized), _hidden_card_after(group, resized)):
+        assert card is not None
+        assert (170.0 + card.x, 90.0 + card.y) == (180.0, 130.0)
+
+
+def test_a_hidden_card_kept_in_place_never_passes_the_limits_of_the_board() -> None:
+    group = _group("Corte", x=100.0, width=19_000.0)
+    hidden_card = _doc_card(uuid.uuid4(), group_id=group.id, x=99_990.0)
+    current = Board(groups=[group], cards=[hidden_card])
+    wider = replace(group, x=-900.0, width=20_000.0)
+    plan = _plan(current, Board(groups=[wider]), RoomRole.PLAYER, set())
+    assert [card.x for card in plan.cards] == [100_000.0]
+
+
 @pytest.mark.parametrize("kind", ["group", "card", "arrow"])
 def test_a_repeated_id_is_refused(kind: str) -> None:
     a, b = _text_card(), _text_card()

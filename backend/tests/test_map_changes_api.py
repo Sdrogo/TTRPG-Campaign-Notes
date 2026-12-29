@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from typing import Any
 
+import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -242,3 +243,94 @@ async def test_a_geographic_map_takes_changes_and_each_route_its_own_kind(
     assert on_free.status_code == 409
     on_geo = await _patch(client, room, geo_id, room.master)
     assert on_geo.status_code == 409
+
+
+async def _group_map(
+    client: AsyncClient, room: _Room, title: str | None, *hidden: dict[str, Any]
+) -> tuple[str, dict[str, Any], dict[str, Any]]:
+    """An unlocked map with one group, holding a card the Player sees and the
+    Master's `hidden` ones."""
+    map_id = (await _map(client, room))["id"]
+    group = {"id": _id(), "title": title, "x": 100, "y": 100, "width": 200, "height": 100}
+    seen = _text_card(group_id=group["id"], x=60, y=50)
+    cards = [seen, *({**card, "group_id": group["id"]} for card in hidden)]
+    saved = await _save(client, room, map_id, room.master, groups=[group], cards=cards)
+    assert saved.status_code == 200, saved.text
+    await _unlock(client, room, map_id)
+    return map_id, group, seen
+
+
+@pytest.mark.parametrize("method", ["PUT", "PATCH"])
+@pytest.mark.parametrize("title", ["Corte", None])
+async def test_a_players_resize_leaves_hidden_cards_in_place_and_tells_nothing(
+    db_session: AsyncSession,
+    make_token: Callable[..., str],
+    client: AsyncClient,
+    method: str,
+    title: str | None,
+) -> None:
+    """Ticket #528: a hidden card stays where the Master put it when a Player
+    resizes its group, moves along when they move it, and every answer is the
+    one they get from a map without hidden cards."""
+    room = await _room(client, make_token)
+    secret = await _document(client, room, "Sire", "master")
+    note = _text_card("Father of", master_only=True, x=30, y=40)
+    sire = {"id": _id(), "document_id": secret, "x": 90, "y": 10}
+    map_id, group, seen = await _group_map(client, room, title, note, sire)
+    plain_id, plain_group, plain_seen = await _group_map(client, room, title)
+
+    def as_read(answer: dict[str, Any]) -> str:
+        """An answer with what differs between any two maps taken out."""
+        kept = {k: v for k, v in answer.items() if k not in ("created_at", "updated_at")}
+        text = str(kept)
+        for own, other in ((map_id, plain_id), (group["id"], plain_group["id"])):
+            text = text.replace(own, other)
+        return text.replace(seen["id"], plain_seen["id"])
+
+    async def change(frame: dict[str, int], corner: tuple[int, int]) -> None:
+        """The Player saves the group at `frame`, the card they see kept where
+        it is drawn, `corner` from the group's corner."""
+        answers = []
+        for url, held, card in (
+            (map_id, group, seen),
+            (plain_id, plain_group, plain_seen),
+        ):
+            board = {
+                "groups": [{**held, **frame}],
+                "cards": [{**card, "x": corner[0], "y": corner[1]}],
+            }
+            response = await client.request(
+                method, f"{room.map_url(url)}/board", json=board, headers=room.player.headers
+            )
+            assert response.status_code == 200, response.text
+            read = await _board(client, room, url, room.player)
+            answers.append((as_read(response.json()), as_read(read)))
+        assert answers[0] == answers[1]
+        assert note["id"] not in str(answers) and sire["id"] not in str(answers)
+        assert secret not in str(answers)
+
+    async def places() -> list[tuple[float, float]]:
+        """Where the Master finds the two hidden cards on the board."""
+        board = await _board(client, room, map_id, room.master)
+        frame = board["groups"][0]
+        cards = {card["id"]: card for card in board["cards"]}
+        assert len(cards) == 3
+        found = [cards[note["id"]], cards[sire["id"]]]
+        assert {card["group_id"] for card in found} == {group["id"]}
+        return [(frame["x"] + card["x"], frame["y"] + card["y"]) for card in found]
+
+    assert await places() == [(130, 140), (190, 110)]
+    await change({"x": 19, "y": 60, "width": 281, "height": 140}, (141, 90))
+    assert await places() == [(130, 140), (190, 110)]
+    # Undone, then resized until both are left outside the frame.
+    await change({}, (60, 50))
+    assert await places() == [(130, 140), (190, 110)]
+    await change({"x": 200, "y": 145, "width": 100, "height": 55}, (-40, 5))
+    assert await places() == [(130, 140), (190, 110)]
+    await change({"width": 260, "height": 160}, (60, 50))
+    assert await places() == [(130, 140), (190, 110)]
+    # Moved, then resized from the left: they moved along, and no further.
+    await change({"x": 150, "y": 90, "width": 260, "height": 160}, (60, 50))
+    assert await places() == [(180, 130), (240, 100)]
+    await change({"x": 120, "y": 90, "width": 290, "height": 160}, (90, 50))
+    assert await places() == [(180, 130), (240, 100)]
