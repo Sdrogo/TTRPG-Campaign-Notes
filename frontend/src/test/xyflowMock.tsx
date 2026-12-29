@@ -6,7 +6,7 @@
 // connection, a deletion) the way React Flow would.
 //
 // Use: vi.mock('@xyflow/react', async (original) => ({ ...(await original()), ...xyflowMock }))
-import type { ComponentType, CSSProperties, ReactNode } from 'react';
+import { useEffect, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 
 interface FakeNode {
   id: string;
@@ -38,12 +38,15 @@ export const flow = {
   connecting: false,
   /** The zoom of the view (`useViewportStore`'s `transform[2]`). */
   zoom: 1,
+  /** How many times a resize control was set up, which loses a finger's resize going on. */
+  resizersSetUp: 0,
   reset() {
     this.props = { nodes: [], edges: [] };
     this.internal = {};
     this.measured = {};
     this.connecting = false;
     this.zoom = 1;
+    this.resizersSetUp = 0;
   },
 };
 
@@ -92,7 +95,8 @@ export const xyflowMock = {
     <div data-handle={type} style={style} />
   ),
   // One side line or corner handle of a node's resizer: pressing it starts a resize, a click ends it.
-  NodeResizeControl: ({
+  // React Flow sets it up again for every new handler, and so does this one.
+  NodeResizeControl: function NodeResizeControl({
     nodeId,
     position,
     variant = 'handle',
@@ -108,7 +112,11 @@ export const xyflowMock = {
     children?: ReactNode;
     onResizeStart: () => void;
     onResizeEnd: (event: unknown, frame: { x: number; y: number; width: number; height: number }) => void;
-  }) => (
+  }) {
+    useEffect(() => {
+      flow.resizersSetUp += 1;
+    }, [onResizeStart, onResizeEnd]);
+    return (
     <div
       data-resize={`${variant}-${position}`}
       data-resizes={nodeId}
@@ -118,7 +126,8 @@ export const xyflowMock = {
     >
       {children}
     </div>
-  ),
+    );
+  },
   BaseEdge: ({
     id,
     path,

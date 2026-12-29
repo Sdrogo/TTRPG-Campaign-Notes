@@ -218,8 +218,9 @@ function BoardCanvas({
   // The guides of the drag going on (ticket #501), and how far they moved what is dragged.
   const [guides, setGuides] = useState<Guide[]>([]);
   const snapped = useRef<Point>({ x: 0, y: 0 });
-  // A drag or a resize the board turned read-only under is given up: nothing
-  // of it is shown or saved, whenever the pointer is released (ticket #523).
+  // A drag or a resize the board turned read-only under, or a second finger
+  // joined, is given up: nothing of it is shown or saved, whenever the pointer
+  // is released (tickets #523, #525).
   const drag = useBoardGesture(editable);
   const resize = useBoardGesture(editable);
   // Until the next drag, so that one given up does not scroll the board either.
@@ -232,12 +233,17 @@ function BoardCanvas({
   };
   // Every move and resize goes out through here. Cards can be moved on a
   // mention map too, so it asks for `editable`, not `shaping`.
-  const changeLayout = (next: Board) => {
-    if (editable) onChange(next);
+  const changeLayout: MapBoardProps['onChange'] = (next, typing) => {
+    if (editable) onChange(next, typing);
   };
+  // The arrow keys pressed in a row on the same cards and groups (ticket #525):
+  // one step to undo, as letters typed in a row are. A press on the board, an
+  // undo or a redo ends the run, and so does any other change (`recordStep`).
+  const keyRun = useRef<{ moved: string; typing: object } | null>(null);
 
   const timeTravel = (go: (() => void) | null) => {
     if (!go) return;
+    keyRun.current = null;
     // A relation this brings back doesn't open its card, nor take the cursor.
     setDrawnArrowId(null);
     setSelectedArrowId((id) => (board.arrows.some((arrow) => arrow.id === id) ? id : null));
@@ -320,12 +326,14 @@ function BoardCanvas({
 
   const [nodes, setNodes] = useState<MapNode[]>(() => toNodes([]));
   // The board is the truth: the nodes are rebuilt, during render, whenever it
-  // (or what the nodes show of it) changes.
-  const [drawn, setDrawn] = useState({ board, editable, roomId });
-  if (drawn.board !== board || drawn.editable !== editable || drawn.roomId !== roomId) {
-    setDrawn({ board, editable, roomId });
+  // (or what the nodes show of it) changes, or a second finger gives a gesture up.
+  const interruptions = drag.interruptions + resize.interruptions;
+  const [drawn, setDrawn] = useState({ board, editable, roomId, interruptions });
+  const interrupted = drawn.interruptions !== interruptions;
+  if (drawn.board !== board || drawn.editable !== editable || drawn.roomId !== roomId || interrupted) {
+    setDrawn({ board, editable, roomId, interruptions });
     setNodes(toNodes(nodes));
-    if (!editable) {
+    if (!editable || interrupted) {
       setGuides([]);
       setAutoPan(false);
     }
@@ -401,7 +409,7 @@ function BoardCanvas({
   const handleDragStart = () => {
     snapped.current = { x: 0, y: 0 };
     drag.start();
-    setAutoPan(true);
+    setAutoPan(drag.counts());
   };
 
   // The dragged nodes that move by themselves: a card dragged with its group follows it.
@@ -452,6 +460,23 @@ function BoardCanvas({
     );
   };
 
+  // The board with cards and groups put where React Flow says: a card joins the
+  // group it now stands in, or leaves its own.
+  const put = (moved: { id: string; position: Point }[]): Board => {
+    let next = board;
+    const isGroup = (id: string) => board.groups.some((group) => group.id === id);
+    // Groups first, so a card moved with its group lands in the moved frame.
+    for (const { id, position } of moved) {
+      if (isGroup(id)) next = updateGroup(next, id, { x: position.x, y: position.y });
+    }
+    for (const { id, position } of moved) {
+      if (isGroup(id)) continue;
+      const card = next.cards.find((candidate) => candidate.id === id)!;
+      next = dropCard(next, id, absolutePosition(next, { ...card, ...position }), sizeOf(id));
+    }
+    return next;
+  };
+
   const handleDragStop = (dropped: MapNode[]) => {
     drag.end();
     setGuides([]);
@@ -462,23 +487,15 @@ function BoardCanvas({
     const dragged = dropped.map((node) =>
       moving.has(node.id) ? { ...node, position: { x: node.position.x + x, y: node.position.y + y } } : node,
     );
-    let next = board;
-    // Groups first, so a card dragged with its group lands in the moved frame.
-    for (const node of dragged) {
-      if (node.type === 'mapGroup') {
-        next = updateGroup(next, node.id, {
-          x: node.position.x,
-          y: node.position.y,
-        });
-      }
-    }
-    for (const node of dragged) {
-      if (node.type === 'mapGroup') continue;
-      const card = next.cards.find((candidate) => candidate.id === node.id)!;
-      const position = absolutePosition(next, { ...card, ...node.position });
-      next = dropCard(next, node.id, position, sizeOf(node.id));
-    }
-    changeLayout(next);
+    changeLayout(put(dragged));
+  };
+
+  // React Flow moves what is selected at each press of an arrow key, and says
+  // so only with a change of place. The page's autosave waits for the last one.
+  const handleKeyMoves = (moved: { id: string; position: Point }[]) => {
+    const ids = moved.map(({ id }) => id).join();
+    if (keyRun.current?.moved !== ids) keyRun.current = { moved: ids, typing: {} };
+    changeLayout(put(moved), keyRun.current.typing);
   };
 
   const handleConnect = (connection: Connection) => {
@@ -579,7 +596,18 @@ function BoardCanvas({
       pos="relative"
       // Where the board was last pressed: a control that press brings up under
       // the pointer lets the second click of a double click through.
-      onPointerDownCapture={recordPress}
+      onPointerDownCapture={(event) => {
+        recordPress(event);
+        keyRun.current = null;
+      }}
+      // The arrow keys wait while a drag or a resize goes on: React Flow would
+      // move the cards under the pointer.
+      onKeyDownCapture={(event) => {
+        if (event.key.startsWith('Arrow') && (drag.isHeld() || resize.isHeld())) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}
       style={{
         border: '1px solid var(--border-default)',
         borderRadius: 'var(--mantine-radius-lg)',
@@ -592,14 +620,23 @@ function BoardCanvas({
         edgeTypes={EDGE_TYPES}
         onNodesChange={((changes) => {
           const all = [...changes];
+          // A place given outside a drag comes from the arrow keys.
+          const byKeys = drag.isHeld()
+            ? []
+            : all.flatMap((change) =>
+                change.type === 'position' && change.dragging === false
+                  ? [{ id: change.id, position: change.position! }]
+                  : [],
+              );
           all.filter(ofGivenUp).forEach((change) => changes.remove(change));
           setNodes((current) => changes.applyTo(current));
-          // Also said of a drag given up (a second finger), which has no drag stop.
+          // Also said of a drag React Flow gave up, which has no drag stop.
           if (all.some((change) => change.type === 'position' && change.dragging === false)) {
             drag.end();
             setGuides([]);
           }
           if (all.some((change) => change.type === 'dimensions' && change.resizing === false)) resize.end();
+          if (byKeys.length > 0) handleKeyMoves(byKeys);
         }) satisfies OnNodesChange<MapNode>}
         onNodeDragStart={handleDragStart}
         onNodeDrag={handleDrag}

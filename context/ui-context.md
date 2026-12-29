@@ -1136,13 +1136,20 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   So does a card or a group being dragged, and a group being resized
   (ticket #523, `useBoardGesture`), a mention map's cards included, also if
   the board can be edited again before the pointer is released.
+  **A second finger** (ticket #525) gives a drag or a resize up in the same
+  way, and the pinch zooms the board. **Arrow keys** (ticket #525) move the
+  selected cards and groups 5 px a press, 20 with Shift (React Flow's own
+  keys), and the move is saved; a card joins or leaves a group as when it is
+  dropped there. The keys do nothing during a drag or a resize.
 - **Undo and redo** (ticket #501; built without a mockup, on the product
   owner's word): two icon buttons at the end of the board's toolbar
   (`ArrowUUpLeftIcon` "Annulla l'ultima modifica", `ArrowUUpRightIcon`
   "Ripeti la modifica"; 30 px, 44 px on touch), each off when it has nothing
   to do; Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y (Cmd on a Mac) do the same, except
   in a text field, under an open dialog and during a drag. The letters typed
-  in one go in the relation card's label field are one step. A relation
+  in one go in the relation card's label field are one step, and so are the
+  arrow keys pressed in a row on the same cards, however slowly: a press on
+  the board, another change, an undo or a redo ends the run. A relation
   brought back does not open its card. A read-only board and a mention map
   have neither.
 - **Alignment** (ticket #501): "Allinea", beside "Raggruppa", is a menu with

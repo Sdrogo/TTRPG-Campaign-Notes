@@ -205,7 +205,7 @@ function renderBoard({
 
 type Handler = (...args: unknown[]) => unknown;
 const call = (name: string, ...args: unknown[]) => act(() => (flow.props[name] as Handler)(...args) as void);
-const node = (id: string) => flow.props.nodes.find((candidate) => candidate.id === id)!;
+const node = (id: string) => flow.props.nodes.find((candidate) => candidate.id === id)! as (typeof flow.props.nodes)[number] & { width?: number; height?: number };
 
 beforeEach(() => {
   flow.reset();
@@ -859,9 +859,9 @@ describe('MapBoard', () => {
       release(['fire', 'mira'], 40, 640);
       expect(places()).toEqual(before);
       expect(changes).toEqual([]);
-      // What else moves a node after the release, such as the arrow keys, is not held back.
+      // The arrow keys, after the release, are not held back.
       change({ type: 'position', id: 'fire', position: { x: 705, y: 500 }, dragging: false });
-      expect(node('fire')).toMatchObject({ position: { x: 705, y: 500 } });
+      expect(changes).toHaveLength(1);
     });
 
     it('saves nothing when the page goes away during the drag, as when View As starts (AC4)', () => {
@@ -880,6 +880,95 @@ describe('MapBoard', () => {
       setEditable(false);
       call('onNodeDragStop', null, null, [node('fire')]);
       expect(changes).toEqual([]);
+    });
+
+    describe('a second finger (ticket #525)', () => {
+      const touch = (kind: 'touchStart' | 'touchEnd', fingers: number) =>
+        act(() => {
+          fireEvent[kind](window, { touches: Array.from({ length: fingers }, () => ({})) });
+        });
+      beforeEach(() => {
+        vi.useFakeTimers();
+      });
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it.each([
+        ['a card', ['fire']],
+        ['several cards', ['fire', 'mira']],
+        ['a group with its cards', ['g', 'thorn']],
+      ])('puts %s being dragged back at once and saves nothing (AC8)', (_, ids) => {
+        const { changes } = renderSwitchable();
+        const before = places();
+        touch('touchStart', 1);
+        call('onNodeDragStart');
+        move(ids, 4, 600);
+        expect(places()).not.toEqual(before);
+        touch('touchStart', 2);
+        expect(places()).toEqual(before);
+        expect(guides()).toBe(0);
+        expect(flow.props.autoPanOnNodeDrag).toBe(false);
+        // The finger that dragged goes up: React Flow tells the end where it was.
+        touch('touchEnd', 1);
+        release(ids, 40, 640);
+        // The other one, on the same card, tells it again, and may even have begun a drag of its own.
+        call('onNodeDragStart');
+        expect(flow.props.autoPanOnNodeDrag).toBe(false);
+        move(ids, 60, 660);
+        touch('touchEnd', 0);
+        release(ids, 60, 660);
+        release(ids, 60, 660);
+        expect(places()).toEqual(before);
+        expect(changes).toEqual([]);
+
+        // The next drag is one like any other.
+        vi.runAllTimers();
+        touch('touchStart', 1);
+        call('onNodeDragStart');
+        move(ids, 800, 640);
+        touch('touchEnd', 0);
+        release(ids, 800, 640);
+        expect(changes.length).toBeGreaterThan(0);
+      });
+
+      it('gives a group being resized its frame back (AC8)', () => {
+        const { changes } = renderSwitchable();
+        change({ type: 'select', id: 'g', selected: true });
+        const frame = () => [node('g').width, node('g').height];
+        const handle = document.querySelector('[data-resize="handle-bottom-right"]')!;
+        const resize = (width: number, resizing: boolean) =>
+          change({ type: 'dimensions', id: 'g', resizing, setAttributes: true, dimensions: { width, height: 300 } });
+        touch('touchStart', 1);
+        fireEvent.pointerDown(handle);
+        resize(350, true);
+        expect(frame()).toEqual([350, 300]);
+        touch('touchStart', 2);
+        expect(frame()).toEqual([300, 300]);
+        resize(380, true);
+        touch('touchEnd', 1);
+        touch('touchEnd', 0);
+        fireEvent.click(handle);
+        resize(380, false);
+        expect(frame()).toEqual([300, 300]);
+        expect(changes).toEqual([]);
+        vi.runAllTimers();
+        // With the mouse, right after: nothing is held back.
+        fireEvent.pointerDown(handle);
+        fireEvent.click(handle);
+        expect(changes).toHaveLength(1);
+      });
+
+      it('changes nothing with no gesture going on, nor for the next one', () => {
+        const { changes } = renderSwitchable();
+        touch('touchStart', 2);
+        // One lifted finger was not heard of: the next touch is a new one all the same.
+        touch('touchStart', 1);
+        call('onNodeDragStart');
+        move(['fire'], 800, 640);
+        release(['fire'], 800, 640);
+        expect(changes).toHaveLength(1);
+      });
     });
 
     it.each([false, true])('gives a group being resized its frame back (editable again before the release: %s)', (again) => {
@@ -996,6 +1085,32 @@ describe('MapBoard', () => {
     await user.click(screen.getByRole('button', { name: 'Rimuovi il gruppo' }));
     expect(last().groups.map((g) => g.id)).toEqual(['h']);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps its resize controls as they are when the board is drawn again, and saves on the newest board (ticket #525)', () => {
+    const changes: Board[] = [];
+    let setBoard: Dispatch<SetStateAction<Board>>;
+    function Harness() {
+      const [board, set] = useState(initial);
+      setBoard = set;
+      return (
+        <MapBoard roomId="room-1" board={board} editable isMaster documents={documents} tags={[]} onChange={(next) => changes.push(next)} />
+      );
+    }
+    renderWithProviders(<Harness />);
+    call('onNodesChange', new NodeChangeset([{ type: 'select', id: 'g', selected: true }]));
+    const handle = document.querySelector('[data-resize="handle-bottom-right"]')!;
+    const setUp = flow.resizersSetUp;
+    expect(setUp).toBeGreaterThan(0);
+    fireEvent.pointerDown(handle);
+    call('onNodesChange', new NodeChangeset([{ type: 'dimensions', id: 'g', resizing: true, setAttributes: true, dimensions: { width: 320, height: 310 } }]));
+    // Another member's save arrives during the resize.
+    act(() => setBoard((board) => ({ ...board, cards: board.cards.map((c) => (c.id === 'fire' ? { ...c, x: 77 } : c)) })));
+    expect(flow.resizersSetUp).toBe(setUp);
+    fireEvent.click(handle);
+    expect(changes).toHaveLength(1);
+    expect(changes[0].groups[0]).toMatchObject({ width: 400, height: 300 });
+    expect(changes[0].cards.find((c) => c.id === 'fire')).toMatchObject({ x: 77 });
   });
 
   it('shows the image picked for a Document card, and its favorite again once unpicked', async () => {
@@ -1391,6 +1506,80 @@ describe('MapBoard: undo, redo and alignment', () => {
       expect(guides()).toEqual([]);
       expect(node('fire')).toMatchObject({ position: { x: 0, y: 0 } });
       expect(screen.queryByRole('button', { name: 'Allinea' })).toBeNull();
+    });
+  });
+
+  describe('the arrow keys (ticket #525)', () => {
+    /** What React Flow says of a press: the new place of what is selected, and no drag. */
+    const moveByKeys = (...moved: [string, number, number][]) =>
+      call(
+        'onNodesChange',
+        new NodeChangeset(moved.map(([id, x, y]) => ({ type: 'position' as const, id, position: { x, y }, dragging: false }))),
+      );
+
+    it('saves a move by keys, five presses in a row being one step to undo (AC3, AC5)', () => {
+      const { shown } = renderHistory();
+      for (const x of [5, 10, 15, 20, 25]) moveByKeys(['fire', x, 0]);
+      expect(at(shown.board, 'fire')).toEqual({ x: 25, y: 0 });
+      press('z');
+      expect(at(shown.board, 'fire')).toEqual({ x: 0, y: 0 });
+      expect(undoButton()).toBeDisabled();
+      press('y');
+      expect(at(shown.board, 'fire')).toEqual({ x: 25, y: 0 });
+    });
+
+    it('begins another step for other cards, after a press on the board and after an undo', () => {
+      const { shown } = renderHistory();
+      moveByKeys(['fire', 5, 0]);
+      moveByKeys(['fire', 10, 0], ['mira', 5, 0]);
+      fireEvent.pointerDown(screen.getByTestId('flow'));
+      moveByKeys(['fire', 15, 0], ['mira', 10, 0]);
+      press('z');
+      expect(at(shown.board, 'fire')).toEqual({ x: 10, y: 0 });
+      moveByKeys(['fire', 10, 5], ['mira', 5, 5]);
+      press('z');
+      expect(at(shown.board, 'fire')).toEqual({ x: 10, y: 0 });
+      press('z');
+      expect(at(shown.board, 'fire')).toEqual({ x: 5, y: 0 });
+      press('z');
+      expect(at(shown.board, 'fire')).toEqual({ x: 0, y: 0 });
+      expect(undoButton()).toBeDisabled();
+    });
+
+    it('moves a group with its cards, and lets a card into a group or out of it (AC4, AC6)', () => {
+      const { shown } = renderHistory();
+      moveByKeys(['g', 305, 0]);
+      expect(shown.board.groups[0]).toMatchObject({ x: 305, y: 0 });
+      expect(at(shown.board, 'thorn')).toEqual({ x: 10, y: 50 });
+      const groupOf = (id: string) => shown.board.cards.find((c) => c.id === id)!.groupId;
+      moveByKeys(['fire', 310, 20]);
+      expect([groupOf('fire'), at(shown.board, 'fire')]).toEqual(['g', { x: 5, y: 20 }]);
+      moveByKeys(['thorn', 10, 900]);
+      expect([groupOf('thorn'), at(shown.board, 'thorn')]).toEqual([null, { x: 315, y: 900 }]);
+    });
+
+    it('saves a move by keys on a mention map (AC4)', () => {
+      const { changes } = renderBoard({ mode: 'mention' });
+      moveByKeys(['mira', 0, 5]);
+      expect(changes).toHaveLength(1);
+      expect(changes[0].cards[0]).toMatchObject({ id: 'mira', x: 0, y: 5 });
+    });
+
+    it('keeps the arrow keys from the cards while one is dragged, and only then', () => {
+      renderHistory();
+      const heard = vi.fn();
+      const flowBox = screen.getByTestId('flow');
+      const key = (name: string) => fireEvent.keyDown(flowBox, { key: name });
+      const listen = (event: Event) => heard((event as KeyboardEvent).key, event.defaultPrevented);
+      window.addEventListener('keydown', listen);
+      call('onNodeDragStart');
+      key('ArrowLeft');
+      key('a');
+      call('onNodeDragStop', null, node('fire'), [node('fire')]);
+      key('ArrowLeft');
+      window.removeEventListener('keydown', listen);
+      // Held back: React Flow never hears it, and the page does not scroll.
+      expect(heard.mock.calls).toEqual([['a', false], ['ArrowLeft', false]]);
     });
   });
 
