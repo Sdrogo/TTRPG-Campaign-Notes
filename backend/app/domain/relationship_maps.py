@@ -364,11 +364,14 @@ class LostArrow:
 @dataclass(frozen=True)
 class BoardPlan:
     """What a board save writes: items to create or rewrite (`upsert`, the
-    editor's whole visible board, cleaned, plus any hidden card taken out of
-    a deleted group and any lost arrow that comes back) and ids to delete,
-    per kind. `lost_arrows` are the hidden arrows this save takes away, to be
-    kept; `settled_arrow_ids` the kept ones to forget: put back, or left out
-    for good."""
+    editor's whole visible board, cleaned, plus any lost arrow that comes
+    back) and ids to delete, per kind. `hidden_cards` are the cards the editor
+    doesn't see in the groups whose frame they change or that they delete, of
+    which only the place is written (ticket #528). It is None when they do
+    neither, and empty when there are none: what a save does must not tell
+    whether there are any. `lost_arrows` are the hidden arrows this save takes
+    away, to be kept; `settled_arrow_ids` the kept ones to forget: put back, or
+    left out for good."""
 
     groups: Sequence[MapGroup]
     cards: Sequence[MapCard]
@@ -376,6 +379,7 @@ class BoardPlan:
     delete_group_ids: Collection[uuid.UUID] = field(default_factory=frozenset)
     delete_card_ids: Collection[uuid.UUID] = field(default_factory=frozenset)
     delete_arrow_ids: Collection[uuid.UUID] = field(default_factory=frozenset)
+    hidden_cards: Sequence[MapCard] | None = None
     lost_arrows: Sequence[LostArrow] = ()
     settled_arrow_ids: Collection[uuid.UUID] = field(default_factory=frozenset)
 
@@ -834,7 +838,9 @@ def plan_board_edit(
     the part this editor sees (`visible_board`); `foreign_ids` the submitted
     ids already used by another map or kind. What the editor sees and didn't
     send is deleted; what they don't see is never touched, read or counted
-    as theirs, like Notes in `plan_note_order`. A hidden arrow whose end they
+    as theirs, like Notes in `plan_note_order`; only its place in a group is
+    worked out again, so that it stays where it was drawn when they delete or
+    resize the group (ticket #528). A hidden arrow whose end they
     delete goes with it, but is kept (`BoardPlan.lost_arrows`) and comes back
     when that end does, from this map's `lost_arrows` (ticket #508). The
     editor is told nothing of either, not even when the map is full and the
@@ -975,6 +981,18 @@ def plan_board_edit(
         for card in hidden_cards
         if card.group_id in delete_group_ids
     ]
+    # One in a group the editor moves or resizes keeps its group, and its
+    # place too when it is a resize (ticket #528).
+    reframed = {
+        group.id: (shown_groups[group.id], group)
+        for group in groups
+        if group.id in shown_groups and _frame(group) != _frame(shown_groups[group.id])
+    }
+    carried_cards = [
+        _carry_with_group(card, *reframed[card.group_id])
+        for card in hidden_cards
+        if card.group_id in reframed
+    ]
     withheld: list[MapArrow] = []
     if not is_master:
         released_ids = {card.id for card in released_cards}
@@ -988,11 +1006,12 @@ def plan_board_edit(
 
     return BoardPlan(
         groups=groups,
-        cards=[*cards, *released_cards],
+        cards=cards,
         arrows=[*arrows, *returning],
         delete_group_ids=delete_group_ids,
         delete_card_ids=frozenset(shown_cards.keys() - card_ids),
         delete_arrow_ids=frozenset(shown_arrows.keys() - {arrow.id for arrow in arrows}),
+        hidden_cards=[*released_cards, *carried_cards] if reframed or delete_group_ids else None,
         lost_arrows=newly_lost,
         settled_arrow_ids=frozenset(arrow.id for arrow in [*returning, *withheld, *forgotten])
         - {lost.arrow.id for lost in newly_lost},
@@ -1092,13 +1111,66 @@ def merge_board_changes(
     return Board(groups=groups, cards=cards, arrows=arrows)
 
 
+def _within_board(value: float) -> float:
+    """`value`, no further than a coordinate may be."""
+    return max(-MAX_COORDINATE, min(MAX_COORDINATE, value))
+
+
 def _release_from_group(card: MapCard, group: MapGroup) -> MapCard:
     """`card` taken out of `group`, at the same place on the board."""
+    return replace(
+        card,
+        group_id=None,
+        x=_within_board(group.x + card.x),
+        y=_within_board(group.y + card.y),
+    )
 
-    def absolute(offset: float, corner: float) -> float:
-        return max(-MAX_COORDINATE, min(MAX_COORDINATE, corner + offset))
 
-    return replace(card, group_id=None, x=absolute(card.x, group.x), y=absolute(card.y, group.y))
+def _corner_shift(start: float, length: float, new_start: float, new_length: float) -> float:
+    """How far a resize alone took a group's left (or top) side, from the
+    side's place and the group's width (or height) before and after. A move
+    takes both sides along, so what both moved by, the same way, is the move
+    and the rest is the resize. A move saved together with a resize that took
+    a side back past where it was looks like a resize alone."""
+    if new_length == length:
+        return 0.0
+    near = new_start - start
+    far = near + new_length - length
+    if near * far <= 0:
+        return near
+    return near - min(near, far, key=abs)
+
+
+def _carried(
+    offset: float, start: float, length: float, new_start: float, new_length: float
+) -> float:
+    """The distance from a group's left (or top) side of something at `offset`
+    from it, once the group is moved or resized: a move takes it along, a
+    resize leaves it where it was drawn. A move doesn't take it past the
+    board's limits, unless it was past them before or the group's frame, which
+    may reach past them itself, still holds it. The distance stays one that a
+    save may send."""
+    carried = offset - _corner_shift(start, length, new_start, new_length)
+    place = start + offset
+    if not 0 <= carried <= new_length:
+        lowest, highest = min(-MAX_COORDINATE, place), max(MAX_COORDINATE, place)
+        carried = max(lowest - new_start, min(highest - new_start, carried))
+    return _within_board(carried)
+
+
+def _frame(group: MapGroup) -> tuple[float, float, float, float]:
+    """Where a group is and how large."""
+    return group.x, group.y, group.width, group.height
+
+
+def _carry_with_group(card: MapCard, before: MapGroup, after: MapGroup) -> MapCard:
+    """`card`, which the editor doesn't see, in its group as they saved it
+    (ticket #528, `_carried`): still in the group even if outside the frame."""
+    return replace(
+        card,
+        x=_carried(card.x, before.x, before.width, after.x, after.width),
+        y=_carried(card.y, before.y, before.height, after.y, after.height),
+    )
 
 
 def document_card_counts(

@@ -9,8 +9,8 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, func, select, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import Double, delete, func, literal, select, update
+from sqlalchemy.dialects.postgresql import ARRAY, UUID, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import (
@@ -622,7 +622,12 @@ async def save_board(
     rewritten. A deleted card or group takes the arrows touching it with it,
     and leaves the cards it held outside any group; the ones the editor
     couldn't see are kept aside (`plan.lost_arrows`, ticket #508). Callers
-    hold the map's lock (`lock_map`)."""
+    hold the map's lock (`lock_map`).
+
+    The cards the editor doesn't see (`plan.hidden_cards`, ticket #528) get
+    their place alone, all in one statement that also runs for none of them:
+    the time of a save tells as little as can be of how many there are. One
+    deleted meanwhile, with its Document, stays deleted."""
     if plan.lost_arrows:
         await _keep_lost_arrows(session, map_id, plan.lost_arrows, now)
     if plan.settled_arrow_ids:
@@ -708,6 +713,25 @@ async def save_board(
                     )
                 },
             )
+        )
+    if plan.hidden_cards is not None:
+        placed = (
+            func.unnest(
+                literal([card.id for card in plan.hidden_cards], ARRAY(UUID(as_uuid=True))),
+                literal([card.x for card in plan.hidden_cards], ARRAY(Double)),
+                literal([card.y for card in plan.hidden_cards], ARRAY(Double)),
+            )
+            .table_valued("id", "x", "y", name="placed")
+            .render_derived()
+        )
+        await session.execute(
+            update(RelationshipMapCardRow)
+            .where(
+                RelationshipMapCardRow.map_id == map_id,
+                RelationshipMapCardRow.id == placed.c.id,
+            )
+            .values(x=placed.c.x, y=placed.c.y)
+            .execution_options(synchronize_session=False)
         )
     if plan.arrows:
         statement = insert(RelationshipMapArrowRow).values(

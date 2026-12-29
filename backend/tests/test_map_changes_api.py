@@ -7,10 +7,14 @@ from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from typing import Any
 
+import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db import relationship_maps_repo
+from app.domain.relationship_maps import BoardPlan
 from app.main import app
 
 
@@ -242,3 +246,163 @@ async def test_a_geographic_map_takes_changes_and_each_route_its_own_kind(
     assert on_free.status_code == 409
     on_geo = await _patch(client, room, geo_id, room.master)
     assert on_geo.status_code == 409
+
+
+async def _group_map(
+    client: AsyncClient, room: _Room, title: str | None, *hidden: dict[str, Any]
+) -> tuple[str, dict[str, Any], dict[str, Any]]:
+    """An unlocked map with one group, holding a card the Player sees and the
+    Master's `hidden` ones."""
+    map_id = (await _map(client, room))["id"]
+    group = {"id": _id(), "title": title, "x": 100, "y": 100, "width": 200, "height": 100}
+    seen = _text_card(group_id=group["id"], x=60, y=50)
+    cards = [seen, *({**card, "group_id": group["id"]} for card in hidden)]
+    saved = await _save(client, room, map_id, room.master, groups=[group], cards=cards)
+    assert saved.status_code == 200, saved.text
+    await _unlock(client, room, map_id)
+    return map_id, group, seen
+
+
+@pytest.mark.parametrize("method", ["PUT", "PATCH"])
+@pytest.mark.parametrize("title", ["Corte", None])
+async def test_a_players_resize_leaves_hidden_cards_in_place_and_tells_nothing(
+    db_session: AsyncSession,
+    make_token: Callable[..., str],
+    client: AsyncClient,
+    method: str,
+    title: str | None,
+) -> None:
+    """Ticket #528: a hidden card stays where the Master put it when a Player
+    resizes its group, moves along when they move it, and every answer is the
+    one they get from a map without hidden cards."""
+    room = await _room(client, make_token)
+    secret = await _document(client, room, "Sire", "master")
+    note = _text_card("Father of", master_only=True, x=30, y=40)
+    sire: dict[str, Any] = {"id": _id(), "document_id": secret, "x": 90, "y": 10}
+    map_id, group, seen = await _group_map(client, room, title, note, sire)
+    plain_id, plain_group, plain_seen = await _group_map(client, room, title)
+
+    def as_read(answer: dict[str, Any]) -> str:
+        """An answer with what differs between any two maps taken out."""
+        kept = {k: v for k, v in answer.items() if k not in ("created_at", "updated_at")}
+        text = str(kept)
+        for own, other in ((map_id, plain_id), (group["id"], plain_group["id"])):
+            text = text.replace(own, other)
+        return text.replace(seen["id"], plain_seen["id"])
+
+    async def change(frame: dict[str, int], corner: tuple[int, int]) -> None:
+        """The Player saves the group at `frame`, the card they see kept where
+        it is drawn, `corner` from the group's corner."""
+        answers = []
+        for url, held, card in (
+            (map_id, group, seen),
+            (plain_id, plain_group, plain_seen),
+        ):
+            board = {
+                "groups": [{**held, **frame}],
+                "cards": [{**card, "x": corner[0], "y": corner[1]}],
+            }
+            response = await client.request(
+                method, f"{room.map_url(url)}/board", json=board, headers=room.player.headers
+            )
+            assert response.status_code == 200, response.text
+            read = await _board(client, room, url, room.player)
+            answers.append((as_read(response.json()), as_read(read)))
+        assert answers[0] == answers[1]
+        assert note["id"] not in str(answers) and sire["id"] not in str(answers)
+        assert secret not in str(answers)
+
+    async def places() -> list[tuple[float, float]]:
+        """Where the Master finds the two hidden cards on the board."""
+        board = await _board(client, room, map_id, room.master)
+        frame = board["groups"][0]
+        cards = {card["id"]: card for card in board["cards"]}
+        assert len(cards) == 3
+        found = [cards[note["id"]], cards[sire["id"]]]
+        assert {card["group_id"] for card in found} == {group["id"]}
+        return [(frame["x"] + card["x"], frame["y"] + card["y"]) for card in found]
+
+    assert await places() == [(130, 140), (190, 110)]
+    await change({"x": 19, "y": 60, "width": 281, "height": 140}, (141, 90))
+    assert await places() == [(130, 140), (190, 110)]
+    # Undone, then resized until both are left outside the frame.
+    await change({}, (60, 50))
+    assert await places() == [(130, 140), (190, 110)]
+    await change({"x": 200, "y": 145, "width": 100, "height": 55}, (-40, 5))
+    assert await places() == [(130, 140), (190, 110)]
+    await change({"width": 260, "height": 160}, (60, 50))
+    assert await places() == [(130, 140), (190, 110)]
+    # Moved, then resized from the left: they moved along, and no further.
+    await change({"x": 150, "y": 90, "width": 260, "height": 160}, (60, 50))
+    assert await places() == [(180, 130), (240, 100)]
+    await change({"x": 120, "y": 90, "width": 290, "height": 160}, (90, 50))
+    assert await places() == [(180, 130), (240, 100)]
+
+
+async def test_a_players_save_runs_the_same_statements_however_many_cards_are_hidden(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    """Ticket #528, security review: the work a save does would tell that
+    cards are hidden, and about how many."""
+    room = await _room(client, make_token)
+    bind = (await db_session.connection()).sync_connection
+    assert bind is not None
+    seen: list[list[str]] = []
+
+    def record(
+        conn: Any, cursor: Any, statement: str, parameters: Any, context: Any, executemany: bool
+    ) -> None:
+        seen[-1].append(statement)
+
+    for frame in ({"x": 50, "width": 250}, {"x": 150}, {"width": 300}, None):
+        seen = []
+        for count in (0, 1, 30):
+            notes = [_text_card("?", master_only=True) for _ in range(count)]
+            map_id, group, card = await _group_map(client, room, "Corte", *notes)
+            loose = {"groups": [], "cards": [{**card, "group_id": None}]}
+            board = {"groups": [{**group, **frame}], "cards": [card]} if frame else loose
+            seen.append([])
+            event.listen(bind, "before_cursor_execute", record)
+            try:
+                saved = await _save(client, room, map_id, room.player, **board)
+            finally:
+                event.remove(bind, "before_cursor_execute", record)
+            assert saved.status_code == 200, saved.text
+        assert seen[0] == seen[1] == seen[2]
+        assert any(statement.startswith("UPDATE relationship_map_cards") for statement in seen[0])
+
+
+@pytest.mark.parametrize("deletes_group", [False, True])
+async def test_a_save_survives_a_hidden_document_deleted_meanwhile(
+    db_session: AsyncSession,
+    make_token: Callable[..., str],
+    client: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+    deletes_group: bool,
+) -> None:
+    """Ticket #528, security review: its card, read before, is gone when the
+    save writes. Nothing fails, and the card doesn't come back."""
+    room = await _room(client, make_token)
+    secret = await _document(client, room, "Sire", "master")
+    sire = {"id": _id(), "document_id": secret, "x": 90, "y": 10}
+    map_id, group, _ = await _group_map(client, room, "Corte", sire)
+    save_board = relationship_maps_repo.save_board
+
+    async def after_the_deletion(session: AsyncSession, *args: Any) -> None:
+        assert isinstance(args[1], BoardPlan)
+        deleted = await client.delete(
+            f"/rooms/{room.id}/documents/{secret}", headers=room.master.headers
+        )
+        assert deleted.status_code == 204, deleted.text
+        await save_board(session, *args)
+
+    monkeypatch.setattr(relationship_maps_repo, "save_board", after_the_deletion)
+    changes: dict[str, Any] = (
+        {"deleted_ids": [group["id"]]}
+        if deletes_group
+        else {"groups": [{**group, "x": 50, "width": 250}]}
+    )
+    saved = await _patch(client, room, map_id, room.player, **changes)
+    assert saved.status_code == 200, saved.text
+    board = await _board(client, room, map_id, room.master)
+    assert sire["id"] not in [card["id"] for card in board["cards"]]

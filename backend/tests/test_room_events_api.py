@@ -144,6 +144,34 @@ async def test_map_writes_reach_who_sees_the_map(
     assert heard_master == [*shared_events, _map_event(hidden["id"], secret.json()["revision"])]
 
 
+async def test_resizing_a_group_says_nothing_of_the_hidden_card_it_keeps_in_place(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    """Ticket #528: the hidden card is written again, and nobody is told."""
+    room = await _room(client, make_token)
+    shared = await _map(client, room, visibility="room")
+    url = f"{room.url}/maps/{shared['id']}"
+    group_id, card_id = str(uuid.uuid4()), str(uuid.uuid4())
+    group = {"id": group_id, "title": "Lega", "x": 100, "y": 0, "width": 200, "height": 100}
+    card = {"id": card_id, "text": "?", "master_only": True, "group_id": group_id, "x": 9, "y": 9}
+    await client.put(
+        f"{url}/board", json={"groups": [group], "cards": [card]}, headers=room.master.headers
+    )
+    await client.patch(url, json={"players_can_edit": True}, headers=room.master.headers)
+    player = await _listen(client, room, room.player)
+
+    resized = await client.patch(
+        f"{url}/board",
+        json={"groups": [{**group, "x": 60, "width": 240}]},
+        headers=room.player.headers,
+    )
+    assert resized.status_code == 200, resized.text
+    [heard] = await _heard(room, player)
+    assert heard == [_map_event(shared["id"], resized.json()["revision"])]
+    kept = (await client.get(url, headers=room.master.headers)).json()["cards"]
+    assert [(c["id"], c["x"], c["y"]) for c in kept] == [(card_id, 49, 9)]
+
+
 async def test_a_member_who_loses_a_map_hears_it_go(
     db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
 ) -> None:
