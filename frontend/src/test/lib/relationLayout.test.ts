@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { layoutHandles, layoutRelation, relationControls } from '../../lib/relationLayout';
-import { arrowCurve, overlaps, pointOnCurve, squareAt, type Curve, type Point, type Rect } from '../../lib/maps';
+import { arrowCurve, boardArrowCurve, overlaps, pointOnCurve, squareAt, type Curve, type Point, type Rect } from '../../lib/maps';
 import type { MapArrow } from '../../types/map';
 
 const arrow: MapArrow = {
@@ -305,16 +305,68 @@ describe('the sign of the card a label is towards', () => {
     expect(leader!.from.y).toBeCloseTo(center.y, 0);
   });
 
-  it('leaves the labels the board places clear of the cards and of each other', () => {
-    // In the last ones the cards are too close for the label: it goes above or below them.
-    for (const [dx, dy] of [[330, 0], [260, 120], [150, 200], [0, 200], [-300, 90], [180, 20], [110, 0], [-190, 40]]) {
-      for (const labelOrientation of ['horizontal', 'along'] as const) {
-        const [from, to] = [at(0, 0), at(dx, dy)];
-        const boxes = layout({ ...two, labelOrientation }, from, to).labels.map(({ box }) => box);
-        expect(overlaps(boxes[0], boxes[1], 0)).toBe(false);
-        for (const box of boxes) for (const end of [from, to]) expect(overlaps(box, end, 0)).toBe(false);
-      }
+  // How the board places the labels of tight arrangements; the places are the ones of before the sign.
+  const tall: Rect = { x: 0, y: 0, width: 200, height: 330 };
+  const long: MapArrow = { ...two, label: 'si fida di lui', reverseLabel: 'la protegge' };
+  // On the curve the board draws.
+  const lineOf = (value: MapArrow, from: Rect, to: Rect) => boardArrowCurve([value], value, from, to);
+  const onBoard = (value: MapArrow, from: Rect, to: Rect) => layoutRelation(value, lineOf(value, from, to), from, to);
+  const places = (value: MapArrow, from: Rect, to: Rect) =>
+    onBoard(value, from, to).labels.map(({ at: { x, y } }) => [x, y].map((v) => Math.round(v * 10) / 10));
+
+  it.each(['forward', 'none'] as const)('moves no label of a relation without signs: %s (AC7)', (direction) => {
+    const value: MapArrow = { ...arrow, direction, label: 'gli deve un favore da anni' };
+    const along: MapArrow = { ...value, labelOrientation: 'along' };
+    // Under both cards, for want of room.
+    expect(places(value, tall, { ...tall, x: 300, y: 20 })).toEqual([[247.6, 235.1]]);
+    expect(places(along, tall, { ...tall, x: 300, y: 20 })).toEqual([[247.6, 235.1]]);
+    const low = { ...tall, height: 44 };
+    expect(places(along, low, { ...low, x: 30, y: 104 })).toEqual([[96.7, 77.6]]);
+  });
+
+  it('leaves a label where it was when its sign fits, or when nothing close to its line is clear (AC12)', () => {
+    expect(places(long, at(0, 0), at(330, 0))).toEqual([[270.2, 70.2], [155.2, 69.1]]);
+    expect(places({ ...long, labelOrientation: 'along' }, at(0, 0), at(600, 0))).toEqual([[470, 95.2], [220, 92.8]]);
+    // Tall cards 100 px apart: the clear places are more than 100 px from the line.
+    expect(places(long, tall, { ...tall, x: 300, y: 20 })).toEqual([[273.2, 233.1], [223.2, 231.3]]);
+    // Two groups one on the other: the relation has no length.
+    expect(layout(long, tall, tall).labels).toHaveLength(2);
+  });
+
+  it('moves a label whose sign does not fit to a clear place close to its line', () => {
+    const cases: [Rect, Rect, number[][]][] = [
+      [at(0, 0), at(260, 120), [[197.3, 137.8], [111, 91]]],
+      [at(0, 0), at(-300, 90), [[-168.7, 49.7], [-57.2, 14.4]]],
+      [at(0, 0), at(180, 20), [[117.5, 68.1], [8.1, 68]]],
+      [at(0, 0), at(-190, 40), [[-77.7, 21.5], [-185.4, 19.5]]],
+      // Mirai and Lobn in the Demo.
+      [{ x: 0, y: 0, width: 160, height: 240 }, { x: 300, y: 120, width: 160, height: 240 }, [[236.3, 243.5], [213.2, 212.3]]],
+    ];
+    for (const [from, to, before] of cases) {
+      const line = lineOf(long, from, to);
+      const onLine = Array.from({ length: 201 }, (_, i) => pointOnCurve(line, i / 200));
+      const { labels } = onBoard(long, from, to);
+      expect(places(long, from, to)).not.toEqual(before);
+      labels.forEach(({ at: spot, box }, i) => {
+        for (const end of [from, to]) expect(overlaps(box, end, 0)).toBe(false);
+        // Never thrown far: about its own height from the line, and near where it was.
+        const toLine = onLine.map(({ x, y }) =>
+          Math.hypot(Math.max(box.x - x, x - box.x - box.width, 0), Math.max(box.y - y, y - box.y - box.height, 0)),
+        );
+        expect(Math.min(...toLine)).toBeLessThanOrEqual(24.5);
+        expect(Math.hypot(spot.x - before[i][0], spot.y - before[i][1])).toBeLessThan(45);
+      });
+      expect(overlaps(labels[0].box, labels[1].box, 0)).toBe(false);
     }
+  });
+
+  it('keeps a moved label off the Master-only mark, and turned with its relation', () => {
+    const [from, to] = [at(0, 0), at(200, 90)];
+    const value: MapArrow = { ...long, masterOnly: true, labelOrientation: 'along' };
+    const mark = squareAt(pointOnCurve(lineOf(value, from, to), 0.5), 22);
+    const { labels } = onBoard(value, from, to);
+    expect(labels.some(({ angle }) => angle !== 0)).toBe(true);
+    for (const { box } of labels) if (![from, to].some((end) => overlaps(box, end, 0))) expect(overlaps(box, mark, 0)).toBe(false);
   });
 
   it('is there for one label alone, and never on a one-way relation or a line (AC6, AC7)', () => {

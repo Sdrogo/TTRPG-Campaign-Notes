@@ -1084,8 +1084,10 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   box is what the leader line, the handles and the board's placing use
   (`layoutRelation`). Within 12 px of its own card's center a label has no
   direction, so the sign keeps the one from the other card. A label the board
-  places that has no room between the two cards goes above or below the line,
-  not under a card. None on one-way relations and plain lines. Screen readers
+  places is placed as on any relation, without its sign; where the sign then
+  touches a card or the other label, it goes to the nearest clear place on the
+  line or beside it, at most 24 px from it (`beside`, about a label's height),
+  and stays where it was if there is none, even under a card. None on one-way relations and plain lines. Screen readers
   are told the card's name instead ("alleata, verso Anna"), on a read-only
   board through hidden text. The relation card has the same sign (18 x 16 px,
   3 px radius) before "Etichetta verso <card>", turning with the one on the map.

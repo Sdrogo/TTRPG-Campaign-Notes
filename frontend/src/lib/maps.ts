@@ -1719,17 +1719,13 @@ export function pointBeside(from: Point, to: Point, t: number, offset: number): 
  * span), so it is never thrown past a card to the far side. When even that
  * finds no room, it stays at `preferred`. With `control`, "the line" is
  * the curve from `from` to `to` through it (spec 62 Decision 5), a cubic
- * one with `control2` (ticket #500). `size` is the label's box, centered on
- * the place, or what gives the box at a place (ticket #529: a sign is on one
- * side of the text). A label with a sign, which must be seen, has one more
- * chance before `preferred`: above or below the line, the least it takes,
- * also just past the cards' area.
+ * one with `control2` (ticket #500).
  */
 export function placeLabel(
   from: Point,
   to: Point,
   preferred: number,
-  size: Size | ((at: Point) => Rect),
+  size: { width: number; height: number },
   avoid: Rect[],
   within: Rect,
   control?: Point,
@@ -1742,28 +1738,30 @@ export function placeLabel(
   const GAP = 6;
   const SHIFT_STEP = 8;
   const MAX_SHIFT = 400;
-  const boxAt = (at: Point): Rect =>
-    typeof size === 'function' ? size(at) : { x: at.x - size.width / 2, y: at.y - size.height / 2, ...size };
-  const clearAt = (at: Point, upDown: boolean): boolean => {
-    if (at.x < within.x || at.x > within.x + within.width) return false;
-    if (!upDown && (at.y < within.y || at.y > within.y + within.height)) return false;
-    const box = boxAt(at);
+  const clearAt = (at: Point): boolean => {
+    if (
+      at.x < within.x ||
+      at.x > within.x + within.width ||
+      at.y < within.y ||
+      at.y > within.y + within.height
+    ) {
+      return false;
+    }
+    const box = { x: at.x - size.width / 2, y: at.y - size.height / 2, ...size };
     return !avoid.some((rect) => overlaps(box, rect, GAP));
   };
-  for (const upDown of typeof size === 'function' ? [false, true] : [false]) {
-    for (let shift = 0; shift <= MAX_SHIFT; shift += SHIFT_STEP) {
-      for (const by of shift === 0 ? [0] : [shift, -shift]) {
-        const spot = (t: number) => {
-          const at = along(t);
-          return upDown ? { x: at.x, y: at.y + by } : { x: at.x + by, y: at.y };
-        };
-        let best: number | null = null;
-        for (let i = 0; i <= STEPS; i += 1) {
-          const t = i / STEPS;
-          if (best !== null && Math.abs(t - preferred) >= Math.abs(best - preferred)) continue;
-          if (clearAt(spot(t), upDown)) best = t;
-        }
-        if (best !== null) return spot(best);
+  for (let shift = 0; shift <= MAX_SHIFT; shift += SHIFT_STEP) {
+    for (const dx of shift === 0 ? [0] : [shift, -shift]) {
+      let best: number | null = null;
+      for (let i = 0; i <= STEPS; i += 1) {
+        const t = i / STEPS;
+        if (best !== null && Math.abs(t - preferred) >= Math.abs(best - preferred)) continue;
+        const at = along(t);
+        if (clearAt({ x: at.x + dx, y: at.y })) best = t;
+      }
+      if (best !== null) {
+        const at = along(best);
+        return { x: at.x + dx, y: at.y };
       }
     }
   }
