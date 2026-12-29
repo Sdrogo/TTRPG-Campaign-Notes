@@ -10,12 +10,14 @@ import { fakeSession, rawDocument, rawMentionMap } from '../fixtures';
 import { createTestQueryClient, renderWithProviders } from '../utils';
 import { toMentionMap } from '../../lib/maps';
 import type { RoomEvent } from '../../lib/roomEvents';
+import { notifyError } from '../../lib/notify';
 import { MentionMapPage } from '../../pages/MentionMapPage';
 
 vi.mock('../../lib/apiClient', async (original) => ({
   ...(await original<typeof import('../../lib/apiClient')>()),
   apiFetch: vi.fn(),
 }));
+vi.mock('../../lib/notify', () => ({ notifyError: vi.fn() }));
 vi.mock('../../hooks/useSession', () => ({ useSession: vi.fn() }));
 
 // The Room stream (spec 52): open at once, its events sent by the tests.
@@ -199,6 +201,7 @@ describe('MentionMapPage', () => {
     expect(fetchMock).toHaveBeenCalledWith(`${DOC}/mention-map/cards`, {
       method: 'PUT',
       json: { cards: [{ document_id: 'doc-2', x: 999, y: 0, color: 'default' }] },
+      ignoreViewAs: true,
     });
   });
 
@@ -213,6 +216,21 @@ describe('MentionMapPage', () => {
     saveCards = () => Promise.resolve(rawMentionMap());
     await user.click(screen.getByRole('button', { name: 'Riprova' }));
     await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Salvato'));
+  });
+
+  // Ticket #527, QA: the manager loses the role while a change waits.
+  it('says that a change is lost once the viewer may no longer manage the map', async () => {
+    wideScreen();
+    saveCards = () => Promise.reject(new ApiError(500, 'Guasto'));
+    const { user } = render();
+    await user.click(await screen.findByRole('button', { name: 'move' }));
+    await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Guasto'), { timeout: 2000 });
+    expect(notifyError).not.toHaveBeenCalled();
+    map = () => Promise.resolve(rawMentionMap({ revision: 9, can_manage: false }));
+    act(() => stream.send?.({ topic: 'map', revision: 9, kind: 'changed', id: 'mention-map-1' }));
+    await vi.waitFor(() =>
+      expect(notifyError).toHaveBeenCalledExactlyOnceWith('Le ultime modifiche alla mappa non sono state salvate.'),
+    );
   });
 
   // Ticket #486: the title row does not wrap, so a long error took its room;
@@ -269,6 +287,7 @@ describe('MentionMapPage', () => {
     expect(fetchMock).toHaveBeenCalledWith(`${DOC}/mention-map/cards`, {
       method: 'PUT',
       json: { cards: [{ document_id: 'doc-2', x: 999, y: 0, color: 'default' }] },
+      ignoreViewAs: true,
     });
     await act(async () => finishSave({ ...theirs, revision: 3, cards: [theirs.cards[0], { ...raw.cards[1], x: 999 }] }));
     await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Salvato'));
@@ -296,6 +315,7 @@ describe('MentionMapPage', () => {
     expect(fetchMock).toHaveBeenLastCalledWith(`${DOC}/mention-map/cards`, {
       method: 'PUT',
       json: { cards: [{ document_id: 'doc-1', x: 555, y: 0, color: 'gold' }] },
+      ignoreViewAs: true,
     });
   });
 

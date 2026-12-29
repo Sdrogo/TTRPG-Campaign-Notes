@@ -9,6 +9,7 @@ import {
   type RawMentionMapPreview,
   toMentionCardsBody,
 } from '../lib/maps';
+import { forgetBoard } from '../lib/boardSaver';
 import type { ChangesSave } from '../types/boardChanges';
 import type { Board, MentionMap, MentionMapPreview, RelationshipMapDetail } from '../types/map';
 import { documentQueryKey } from './useDocuments';
@@ -86,7 +87,10 @@ export function useDeleteMentionMap(roomId: string, documentId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => apiFetch<void>(mentionMapPath(roomId, documentId), { method: 'DELETE' }),
-    onSuccess: () => queryClient.setQueryData(mentionMapQueryKey(roomId, documentId), null),
+    onSuccess: () => {
+      forgetBoard(queryClient, documentId);
+      queryClient.setQueryData(mentionMapQueryKey(roomId, documentId), null);
+    },
   });
 }
 
@@ -104,6 +108,8 @@ export function useSaveMentionCards(roomId: string, documentId: string) {
         await apiFetch<RawMentionMap>(`${mentionMapPath(roomId, documentId)}/cards`, {
           method: 'PUT',
           json: { cards: toMentionCardsBody(changes) },
+          // The editor's own save, also when it is sent as a "View as" preview starts (ticket #527).
+          ignoreViewAs: true,
         }),
       ),
     onSuccess: (map) => queryClient.setQueryData(mentionMapQueryKey(roomId, documentId), map),

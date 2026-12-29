@@ -1,29 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import type { UseMutationResult } from '@tanstack/react-query';
-import { applyChanges, diffBoard, isUnchanged } from '../lib/boardChanges';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useQueryClient, type UseMutationResult } from '@tanstack/react-query';
+import { boardSaver } from '../lib/boardSaver';
 import type { BoardBody, BoardShape, ChangesSave } from '../types/boardChanges';
 
-/** How long the board waits after the last change before saving it. */
-export const SAVE_DELAY_MS = 800;
-
-/** Where the page's copy of a board stands with the server. */
-export type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
-
-/**
- * A board the server sent, at the revision it was sent at. `seen` counts the
- * boards taken in, so one at the same revision but with other content (a
- * Document renamed, a mention written elsewhere) is still newer.
- */
-interface Known<B> {
-  board: B;
-  revision: number;
-  seen: number;
-}
-
-/** Whether `next` holds other lists than `known`: the query keeps a list that didn't change. */
-function differs<B extends object>(next: B, known: B): boolean {
-  return (Object.keys(next) as (keyof B)[]).some((kind) => next[kind] !== known[kind]);
-}
+export { SAVE_DELAY_MS, type SaveState } from '../lib/boardSaver';
 
 /** True while a finger or a mouse button is down anywhere on the page. */
 function usePointerHeld() {
@@ -63,118 +43,37 @@ function usePointerHeld() {
  * change taken back after it was sent (ticket #501, undo) looks like none from
  * the board of before, so what changed since it was sent is laid over the
  * answer too.
+ *
+ * Leaving the page or hiding it sends what is waiting at once, and closing the
+ * tab with something unsaved has the browser ask first (ticket #527), unless
+ * the save failed and the viewer has lost the right to it (a 403, or `mayEdit`,
+ * which is not the page being read-only for its width): then they are told
+ * once. The copy and its saves are a `BoardSaver`, which outlives the page
+ * until they are done; `mapKey` finds it again when the page comes back before
+ * that.
  */
 export function useBoardAutosave<B extends BoardShape<B>, S extends { revision: number }>(
   stored: B,
   storedRevision: number,
-  saver: UseMutationResult<S, Error, ChangesSave<B>>,
+  mutation: UseMutationResult<S, Error, ChangesSave<B>>,
   toBody: (board: B) => BoardBody<B>,
   boardOf: (saved: S) => B,
+  mapKey: string,
+  mayEdit: boolean,
 ) {
-  const [value, setValue] = useState<B>(stored);
-  const [saveState, setSaveState] = useState<SaveState>('idle');
-  const drawn = useRef(stored);
-  // Both refs start on one board, built once by a lazy state so that the
-  // second ref need not read the first during render.
-  const [initial] = useState<Known<B>>(() => ({
-    board: stored,
-    revision: storedRevision,
-    seen: 0,
-  }));
-  const base = useRef<Known<B>>(initial);
-  const latest = useRef<Known<B>>(initial);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const inFlight = useRef(false);
-  const queued = useRef(false);
-  // The copy as the last save sent it, until its answer is taken in.
-  const sent = useRef<B | null>(null);
-  const pointer = usePointerHeld();
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  const draw = (next: B) => {
-    drawn.current = next;
-    setValue(next);
-  };
-
-  // Rebases the copy on the newest board known, unless a pointer is down.
-  const sync = () => {
-    if (inFlight.current || pointer.held.current) return;
-    const since = sent.current && diffBoard(sent.current, drawn.current, toBody);
-    sent.current = null;
-    if (latest.current.seen <= base.current.seen) return;
-    const own = diffBoard(base.current.board, drawn.current, toBody);
-    base.current = latest.current;
-    const rebased = applyChanges(latest.current.board, own);
-    draw(since ? applyChanges(rebased, since) : rebased);
-  };
-
-  const learn = (board: B, revision: number) => {
-    const known = latest.current;
-    if (revision > known.revision || (revision === known.revision && differs(board, known.board))) {
-      latest.current = { board, revision, seen: known.seen + 1 };
-    }
-    sync();
-  };
+  const queryClient = useQueryClient();
+  const [saver] = useState(() => boardSaver<B, S>(queryClient, mapKey, stored, storedRevision));
+  const { held, released } = usePointerHeld();
+  useEffect(() => saver.wire({ send: mutation.mutateAsync, toBody, boardOf, mayEdit, held }));
+  const copy = useSyncExternalStore(saver.open, saver.read);
 
   useEffect(() => {
-    learn(stored, storedRevision);
+    saver.learn(stored, storedRevision);
     // A save that waited for the pointer, or for the answer to be taken in.
-    if (queued.current && !inFlight.current) {
-      queued.current = false;
-      save();
-    }
-    // `learn` reads refs only; it runs again when a pointer is released.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [stored, storedRevision, pointer.released]);
+    saver.resume();
+    // `stored` is built anew at every render: `learn` compares its lists. It
+    // runs again when a pointer is released.
+  }, [saver, stored, storedRevision, released]);
 
-  function save() {
-    // With an answer still to take in (a pointer is down) the board it would
-    // be compared with is the one of before that save.
-    if (inFlight.current || sent.current) {
-      queued.current = true;
-      return;
-    }
-    const changes = diffBoard(base.current.board, drawn.current, toBody);
-    if (isUnchanged(changes)) {
-      setSaveState('saved');
-      return;
-    }
-    inFlight.current = true;
-    sent.current = drawn.current;
-    setSaveState('saving');
-    saver.mutate(
-      { changes, baseRevision: latest.current.revision },
-      {
-        onSuccess: (saved) => {
-          inFlight.current = false;
-          learn(boardOf(saved), saved.revision);
-          if (queued.current) {
-            queued.current = false;
-            save();
-          } else {
-            setSaveState(timer.current === undefined ? 'saved' : 'pending');
-          }
-        },
-        onError: () => {
-          inFlight.current = false;
-          queued.current = false;
-          sent.current = null;
-          sync();
-          setSaveState('error');
-        },
-      },
-    );
-  }
-
-  const change = (next: B) => {
-    draw(next);
-    setSaveState('pending');
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      timer.current = undefined;
-      save();
-    }, SAVE_DELAY_MS);
-  };
-
-  return { value, saveState, change, retry: save, error: saver.error };
+  return { ...copy, change: saver.change, retry: saver.save };
 }

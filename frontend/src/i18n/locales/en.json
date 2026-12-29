@@ -1411,6 +1411,7 @@
     "saving": "Saving…",
     "saved": "Saved",
     "saveError": "Not saved",
+    "leftUnsaved": "The last changes to the map were not saved.",
     "retry": "Retry",
     "readOnlyOnPhone": "On a screen this small the map is read-only.",
     "playersCanEdit": "Players can edit the map",

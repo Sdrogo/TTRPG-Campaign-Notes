@@ -122,6 +122,8 @@ describe('the map mutations', () => {
     expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/maps/map-1/board', {
       method: 'PATCH',
       json: { base_revision: 3, groups: [], cards: [], arrows: [], created_ids: [], deleted_ids: ['card-9'] },
+      // Also while a "View as" preview starts (ticket #527).
+      ignoreViewAs: true,
     });
     expect(queryClient.getQueryData(DETAIL_KEY)).toBeDefined();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: LIST_KEY, exact: true });

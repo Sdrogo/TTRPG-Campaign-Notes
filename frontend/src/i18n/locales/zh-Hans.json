@@ -1378,6 +1378,7 @@
     "saving": "正在保存…",
     "saved": "已保存",
     "saveError": "未保存",
+    "leftUnsaved": "对地图的最后更改未保存。",
     "retry": "重试",
     "readOnlyOnPhone": "在这么小的屏幕上，地图为只读。",
     "playersCanEdit": "Player 可以编辑地图",
