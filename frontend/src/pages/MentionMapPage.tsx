@@ -95,6 +95,7 @@ function MentionMapEditor({
     toMentionBody,
     (saved) => ({ groups: saved.groups, cards: saved.cards, arrows: saved.arrows }),
     map.documentId,
+    map.canManage,
   );
   const { saveState } = autosave;
 

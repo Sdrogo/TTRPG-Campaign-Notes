@@ -2,6 +2,7 @@ import { act } from '@testing-library/react';
 import { useMutation, type QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SAVE_DELAY_MS, useBoardAutosave } from '../../hooks/useBoardAutosave';
+import { ApiError } from '../../lib/apiClient';
 import { forgetBoard } from '../../lib/boardSaver';
 import { setDemoMode } from '../../lib/demo/demoMode';
 import { notifyError } from '../../lib/notify';
@@ -29,10 +30,10 @@ const b = { id: 'b', x: 2 };
 let send: ReturnType<typeof vi.fn<(save: ChangesSave<Toy>) => Promise<Saved>>>;
 
 /** What the page passes in: the stored board and its revision. */
-let props: { stored: Toy; revision: number };
+let props: { stored: Toy; revision: number; mayEdit: boolean };
 
 function setup(stored: Toy = { items: [a] }, revision = 1, queryClient?: QueryClient) {
-  props = { stored, revision };
+  props = { stored, revision, mayEdit: true };
   const rendered = renderHookWithProviders(
     () =>
       useBoardAutosave<Toy, Saved>(
@@ -42,15 +43,21 @@ function setup(stored: Toy = { items: [a] }, revision = 1, queryClient?: QueryCl
         body,
         (saved) => ({ items: saved.items }),
         'map-1',
+        props.mayEdit,
       ),
     { queryClient },
   );
   /** The stored board moves on (a refresh, spec 43_2). */
   const store = (next: Toy, nextRevision: number) => {
-    props = { stored: next, revision: nextRevision };
+    props = { ...props, stored: next, revision: nextRevision };
     rendered.rerender();
   };
-  return { ...rendered, store };
+  /** The Master lets the viewer edit the map, or no longer does. */
+  const allow = (mayEdit: boolean) => {
+    props = { ...props, mayEdit };
+    rendered.rerender();
+  };
+  return { ...rendered, store, allow };
 }
 
 /** Lets the save delay pass and the save's answer land. */
@@ -511,5 +518,106 @@ describe('leaving the page (ticket #527)', () => {
     await settle();
     expect(send).not.toHaveBeenCalled();
     expect(notifyError).not.toHaveBeenCalled();
+  });
+
+  // The map closed to Players with a change of theirs waiting (QA of PR #530).
+  describe('once the viewer may no longer edit the map', () => {
+    const LOST = 'Le ultime modifiche alla mappa non sono state salvate.';
+
+    it('says once that the change is not saved, and no longer asks', async () => {
+      send.mockRejectedValue(new Error('refused'));
+      const { result, allow, unmount } = setup();
+      act(() => result.current.change(moved(5)));
+      await settle();
+      // A failure that may pass, as far as the page knows.
+      expect(closeTab()).toBe(true);
+      await act(async () => {});
+      expect(notifyError).not.toHaveBeenCalled();
+
+      allow(false);
+      expect(notifyError).toHaveBeenCalledExactlyOnceWith(LOST);
+      expect(closeTab()).toBe(false);
+      expect(result.current.saveState).toBe('error');
+
+      // Tried again by hand, then left: nothing new to say.
+      act(() => result.current.retry());
+      unmount();
+      await settle();
+      expect(send).toHaveBeenCalledTimes(3);
+      expect(notifyError).toHaveBeenCalledTimes(1);
+    });
+
+    it('takes a 403 for it, also when the page is not told of the lost right', async () => {
+      send.mockRejectedValue(new ApiError(403, 'Not a member'));
+      const { result, allow } = setup();
+      act(() => result.current.change(moved(5)));
+      await settle();
+      expect(notifyError).toHaveBeenCalledExactlyOnceWith(LOST);
+      expect(closeTab()).toBe(false);
+      act(() => result.current.retry());
+      await act(async () => {});
+      allow(false);
+      expect(notifyError).toHaveBeenCalledTimes(1);
+
+      // The right is back: the change can be saved, so closing asks again.
+      allow(true);
+      expect(closeTab()).toBe(true);
+      await act(async () => {});
+    });
+
+    it('still tries to save, and asks until that is refused', async () => {
+      const refused = heldSave();
+      const { result, allow } = setup();
+      act(() => result.current.change(moved(5)));
+      allow(false);
+      expect(closeTab()).toBe(true);
+      await act(async () => {});
+      expect(savedItems()).toEqual([[{ ...a, x: 5 }]]);
+      expect(notifyError).not.toHaveBeenCalled();
+      await act(async () => refused.refuse(new Error('refused')));
+      expect(notifyError).toHaveBeenCalledExactlyOnceWith(LOST);
+      expect(closeTab()).toBe(false);
+    });
+
+    it('says nothing when the save went through, or the change was taken back', async () => {
+      const { result, allow } = setup();
+      act(() => result.current.change(moved(5)));
+      allow(false);
+      await settle();
+      expect(result.current.saveState).toBe('saved');
+
+      allow(true);
+      send.mockRejectedValueOnce(new Error('refused'));
+      act(() => result.current.change(moved(9)));
+      act(() => void vi.advanceTimersByTime(SAVE_DELAY_MS));
+      act(() => result.current.change({ items: [{ ...a, x: 5 }] }));
+      await act(async () => {});
+      expect(result.current.saveState).toBe('error');
+      allow(false);
+      expect(notifyError).not.toHaveBeenCalled();
+    });
+
+    it('keeps the change for a map opened again: asks, and saves it on a retry', async () => {
+      send.mockRejectedValueOnce(new Error('refused'));
+      const { result, allow } = setup();
+      act(() => result.current.change(moved(5)));
+      allow(false);
+      await settle();
+      expect(closeTab()).toBe(false);
+
+      allow(true);
+      expect(result.current.value).toEqual(moved(5));
+      act(() => result.current.retry());
+      expect(closeTab()).toBe(true);
+      await act(async () => {});
+      expect(result.current.saveState).toBe('saved');
+
+      // A later change that is lost is told of too.
+      send.mockRejectedValueOnce(new Error('refused'));
+      act(() => result.current.change(moved(9)));
+      allow(false);
+      await settle();
+      expect(notifyError).toHaveBeenCalledTimes(2);
+    });
   });
 });

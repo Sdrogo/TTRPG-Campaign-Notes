@@ -45,9 +45,12 @@ function usePointerHeld() {
  * answer too.
  *
  * Leaving the page or hiding it sends what is waiting at once, and closing the
- * tab with something unsaved has the browser ask first (ticket #527). The copy
- * and its saves are a `BoardSaver`, which outlives the page until they are
- * done; `mapKey` finds it again when the page comes back before that.
+ * tab with something unsaved has the browser ask first (ticket #527), unless
+ * the save failed and the viewer has lost the right to it (a 403, or `mayEdit`,
+ * which is not the page being read-only for its width): then they are told
+ * once. The copy and its saves are a `BoardSaver`, which outlives the page
+ * until they are done; `mapKey` finds it again when the page comes back before
+ * that.
  */
 export function useBoardAutosave<B extends BoardShape<B>, S extends { revision: number }>(
   stored: B,
@@ -56,11 +59,12 @@ export function useBoardAutosave<B extends BoardShape<B>, S extends { revision: 
   toBody: (board: B) => BoardBody<B>,
   boardOf: (saved: S) => B,
   mapKey: string,
+  mayEdit: boolean,
 ) {
   const queryClient = useQueryClient();
   const [saver] = useState(() => boardSaver<B, S>(queryClient, mapKey, stored, storedRevision));
   const { held, released } = usePointerHeld();
-  useEffect(() => saver.wire({ send: mutation.mutateAsync, toBody, boardOf, held }));
+  useEffect(() => saver.wire({ send: mutation.mutateAsync, toBody, boardOf, mayEdit, held }));
   const copy = useSyncExternalStore(saver.open, saver.read);
 
   useEffect(() => {

@@ -380,6 +380,32 @@ describe('RelationshipMapPage', () => {
     await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Salvato'));
   });
 
+  // Ticket #527, QA: the map closed to Players while a change of theirs waits.
+  it.each([
+    ['a free map', (lost: boolean) => {
+      routes.map = () => Promise.resolve(rawMapDetail({ revision: lost ? 9 : 1, can_edit: !lost }));
+      routes.save = () => Promise.reject(new ApiError(500, 'Guasto'));
+    }],
+    ['a geographic map', (lost: boolean) => {
+      routes.map = () => Promise.resolve(rawMapDetail({ kind: 'geographic' }));
+      routes.geo = () => Promise.resolve(rawGeoMapDetail({ revision: lost ? 9 : 1, can_edit: !lost }));
+      routes.saveGeo = () => Promise.reject(new ApiError(500, 'Guasto'));
+    }],
+  ])('says that a change is lost on %s once the viewer may no longer edit it', async (_, serve) => {
+    wideScreen();
+    vi.mocked(notifyError).mockReset();
+    serve(false);
+    const { user } = render();
+    await user.click(await screen.findByRole('button', { name: 'change' }));
+    await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Guasto'), { timeout: 2000 });
+    expect(notifyError).not.toHaveBeenCalled();
+    serve(true);
+    act(() => stream.send?.({ topic: 'map', revision: 9, kind: 'changed', id: 'map-1' }));
+    await vi.waitFor(() =>
+      expect(notifyError).toHaveBeenCalledExactlyOnceWith('Le ultime modifiche alla mappa non sono state salvate.'),
+    );
+  });
+
   // Ticket #486: a long error (the Demo's read-only sentence) gets a line of
   // its own under the title row; the short states stay in the row.
   it('puts a save error and its retry on their own line under the title row', async () => {

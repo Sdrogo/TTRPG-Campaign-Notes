@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import i18n from '../i18n';
 import type { BoardBody, BoardShape, ChangesSave } from '../types/boardChanges';
+import { ApiError } from './apiClient';
 import { applyChanges, diffBoard, isUnchanged } from './boardChanges';
 import { isDemoMode } from './demo/demoMode';
 import { notifyError } from './notify';
@@ -35,6 +36,8 @@ export interface BoardWiring<B extends BoardShape<B>, S> {
   send: (save: ChangesSave<B>) => Promise<S>;
   toBody: (board: B) => BoardBody<B>;
   boardOf: (saved: S) => B;
+  /** Whether the viewer has the right to save, whatever the width of the page. */
+  mayEdit: boolean;
   /** Whether a finger or a mouse button is down on the page. */
   held: { readonly current: boolean };
 }
@@ -76,6 +79,10 @@ export class BoardSaver<B extends BoardShape<B>, S extends { revision: number }>
   private sent: B | null = null;
   /** Nobody misses what is unsaved: the Demo saves nothing, a deleted map has nowhere to save it. */
   private expendable = isDemoMode();
+  /** The last save was refused for want of the right to it: no live event says it to a demoted or removed member. */
+  private barred = false;
+  /** The viewer knows that the last change is not saved. */
+  private told = false;
 
   private readonly all: Map<string, unknown>;
   private readonly mapKey: string;
@@ -101,7 +108,10 @@ export class BoardSaver<B extends BoardShape<B>, S extends { revision: number }>
   read = (): BoardCopy<B> => this.copy;
 
   wire(wiring: BoardWiring<B, S>) {
+    // The map is opened again to the viewer.
+    if (wiring.mayEdit && this.wiring?.mayEdit === false) this.barred = false;
     this.wiring = wiring;
+    this.tellIfLost();
   }
 
   /** The stored board, read again or sent back by a save. */
@@ -122,6 +132,7 @@ export class BoardSaver<B extends BoardShape<B>, S extends { revision: number }>
   }
 
   change = (next: B) => {
+    this.told = false;
     this.draw({ value: next, saveState: 'pending' });
     clearTimeout(this.timer);
     if (!this.page) {
@@ -190,6 +201,7 @@ export class BoardSaver<B extends BoardShape<B>, S extends { revision: number }>
 
   private fail = (error: Error) => {
     this.inFlight = false;
+    this.barred = error instanceof ApiError && error.status === 403;
     // The page was left during this save: what it asked to send then is still to be tried.
     const again = this.queued && !this.page;
     this.queued = false;
@@ -197,15 +209,31 @@ export class BoardSaver<B extends BoardShape<B>, S extends { revision: number }>
     this.sync();
     if (again) this.save();
     else this.draw({ saveState: 'error', error });
-    if (!this.page && this.copy.saveState === 'error' && !this.expendable) {
-      notifyError(i18n.t('maps.leftUnsaved'));
-    }
+    this.tellIfLost();
     this.endIfLeft();
   };
 
+  /** Whether the viewer has no right to save. */
+  private isBarred(): boolean {
+    return this.barred || !this.wiring!.mayEdit;
+  }
+
+  /**
+   * Says that a change whose save failed is lost: the page was left, or the
+   * viewer may no longer edit the map. The second is said once; the change
+   * stays on the page, to be tried again if the map is opened again.
+   */
+  private tellIfLost() {
+    if (this.copy.saveState !== 'error' || this.expendable) return;
+    if (this.isBarred() ? this.told : this.page) return;
+    if (isUnchanged(this.own())) return;
+    this.told = true;
+    notifyError(i18n.t('maps.leftUnsaved'));
+  }
+
   /** Whether closing the page now would lose something. */
   private unsaved(): boolean {
-    if (this.expendable) return false;
+    if (this.expendable || (this.told && this.isBarred())) return false;
     if (this.inFlight) return true;
     this.sync(true);
     return !isUnchanged(this.own());
