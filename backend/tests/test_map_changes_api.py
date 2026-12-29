@@ -275,7 +275,7 @@ async def test_a_players_resize_leaves_hidden_cards_in_place_and_tells_nothing(
     room = await _room(client, make_token)
     secret = await _document(client, room, "Sire", "master")
     note = _text_card("Father of", master_only=True, x=30, y=40)
-    sire = {"id": _id(), "document_id": secret, "x": 90, "y": 10}
+    sire: dict[str, Any] = {"id": _id(), "document_id": secret, "x": 90, "y": 10}
     map_id, group, seen = await _group_map(client, room, title, note, sire)
     plain_id, plain_group, plain_seen = await _group_map(client, room, title)
 
