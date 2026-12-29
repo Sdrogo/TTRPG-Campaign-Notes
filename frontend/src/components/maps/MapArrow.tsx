@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -6,13 +6,14 @@ import {
   useReactFlow,
   type EdgeProps,
 } from '@xyflow/react';
-import { Kbd, Text, Textarea, Tooltip, UnstyledButton } from '@mantine/core';
+import { Kbd, Text, Textarea, Tooltip, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { EyeSlashIcon } from '@phosphor-icons/react';
 import { Trans, useTranslation } from 'react-i18next';
 import {
   ARROW_STROKE,
   LABEL_LINE_HEIGHT,
   LABEL_MAX_WIDTH,
+  LABEL_SIGN_WIDTH,
   MAX_ARROW_LABEL_LENGTH,
   arrowHeads,
   autoBend,
@@ -47,6 +48,7 @@ import type { ArrowSide } from '../../types/map';
 import type { MapEdge } from '../../types/mapNodes';
 import { ArrowHeadShape } from './ArrowLook';
 import { EndHandle, SideTargets } from './EndHandle';
+import { LabelSign } from './LabelSign';
 
 /** How near its card the pointer must be for a dragged end to take a side, on screen. */
 const SIDE_REACH = 48;
@@ -57,6 +59,15 @@ function rectOf(node: ReturnType<typeof useInternalNode>): Rect | null {
   return { x, y, width: node.measured.width ?? 0, height: node.measured.height ?? 0 };
 }
 
+/** Tells the board which way the signs point, whatever turns them: a label, a card or the bend being dragged. */
+function TellSigns({ label, reverse, onTell }: Record<LabelWhich, number> & {
+  onTell: (signs: Record<LabelWhich, number>) => void;
+}) {
+  // Before the browser draws, so that the relation card never shows the angles of before.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => onTell({ label, reverse }), [label, reverse]);
+  return null;
+}
 
 /**
  * An arrow of a map (spec 28 Decision 5), drawn as a gentle curve from edge to
@@ -97,6 +108,10 @@ function rectOf(node: ReturnType<typeof useInternalNode>): Rect | null {
  * every press to the board, so a drag that starts on it pans. A board that
  * turns read-only during a drag (a window made narrow, View As) gives the
  * drag up.
+ *
+ * Ticket #529: each label of a two-way relation shows which card it is
+ * towards (`LabelSign`), on the side of the label where that card is. The
+ * words stay on the label's place, so the box is off it by half the sign.
  */
 export function MapArrow(props: EdgeProps<MapEdge>) {
   // Drawn anew when the board turns read-only or back: whatever was being
@@ -156,7 +171,7 @@ function Relation({ id, source, target, data }: EdgeProps<MapEdge>) {
   const color = colorValue(arrow.color);
 
   // Where the labels and the Master-only mark are, then the selected relation's handles around them.
-  const { labels, markAt } = layoutRelation(arrow, curve, sourceRect, targetRect, dragging);
+  const { labels, markAt, signs } = layoutRelation(arrow, curve, sourceRect, targetRect, dragging);
   const handles =
     selected && editable ? layoutHandles(curve, sourceRect, targetRect, { labels, markAt }, onScreen) : null;
   // A label dropped past an end may lie on that end's card, which would hide it: it goes just
@@ -244,6 +259,7 @@ function Relation({ id, source, target, data }: EdgeProps<MapEdge>) {
 
   return (
     <>
+      {selected && signs && <TellSigns {...signs} onTell={(told) => data.onSigns(arrow.id, told)} />}
       {/* One group, so a faded relation fades as a whole: a head over its line would show twice otherwise. */}
       <g data-testid={`relation-${id}`} opacity={opacity}>
         {selected && (
@@ -389,26 +405,56 @@ function Relation({ id, source, target, data }: EdgeProps<MapEdge>) {
           </UnstyledButton>
         )}
         {labels.map((label) => {
+          const onLeft = label.sign?.side === 'left';
+          const name = label.which === 'label' ? data.toName : data.fromName;
           const look: React.CSSProperties = {
             position: 'absolute',
             transform:
               `translate(-50%, -50%) translate(${label.at.x}px, ${label.at.y}px)` +
-              (label.angle === 0 ? '' : ` rotate(${label.angle}deg)`),
+              (label.angle === 0 ? '' : ` rotate(${label.angle}deg)`) +
+              // The sign is added on the card's side: the words stay where they are without it.
+              (label.sign ? ` translateX(${(onLeft ? -LABEL_SIGN_WIDTH : LABEL_SIGN_WIDTH) / 2}px)` : ''),
             pointerEvents: 'all',
             zIndex: labelZ(label.pastEnd),
             // As wide as its text up to 200 px, then on several lines.
             width: 'max-content',
-            maxWidth: LABEL_MAX_WIDTH,
+            // The sign has room of its own, so the text wraps in the same places.
+            maxWidth: LABEL_MAX_WIDTH + (label.sign ? LABEL_SIGN_WIDTH : 0),
+            ...(label.sign && { display: 'flex', overflow: 'hidden' }),
             background: 'var(--bg-base)',
             border: `1px solid ${color}`,
             borderRadius: 'var(--mantine-radius-sm)',
             padding: '1px 6px',
             opacity,
           };
-          const text = (
-            <Text size="xs" c={color} fw={500} ta="center" lh={LABEL_LINE_HEIGHT} style={{ overflowWrap: 'anywhere' }}>
+          const words = (
+            <Text
+              size="xs"
+              c={color}
+              fw={500}
+              ta="center"
+              lh={LABEL_LINE_HEIGHT}
+              style={{ overflowWrap: 'anywhere' }}
+              // Read with the card's name instead: by the button's own name, or by the hidden text below.
+              aria-hidden={label.sign ? true : undefined}
+            >
               {label.text}
             </Text>
+          );
+          // Over the label's padding, up to its border, which has the same color.
+          const sign = label.sign && (
+            <LabelSign
+              angle={label.sign.angle - label.angle}
+              color={color}
+              style={onLeft ? { margin: '-1px 6px -1px -6px' } : { margin: '-1px -6px -1px 6px' }}
+            />
+          );
+          const text = (
+            <>
+              {onLeft && sign}
+              {words}
+              {!onLeft && sign}
+            </>
           );
           if (!editable) {
             // Not a disabled button: that one swallows the press, and the board would not pan
@@ -416,6 +462,9 @@ function Relation({ id, source, target, data }: EdgeProps<MapEdge>) {
             return (
               <div key={label.which} onClick={(event) => event.stopPropagation()} style={{ ...look, cursor: 'default' }}>
                 {text}
+                {label.sign && (
+                  <VisuallyHidden>{t('maps.arrow.labelRead', { label: label.text, name })}</VisuallyHidden>
+                )}
               </div>
             );
           }
@@ -515,7 +564,7 @@ function Relation({ id, source, target, data }: EdgeProps<MapEdge>) {
                 onEdit(arrow.id);
               }}
               onDoubleClick={() => data.onLabelEdit(arrow.id, label.which)}
-              aria-label={t('maps.editArrow', { label: label.text })}
+              aria-label={t(label.sign ? 'maps.editArrowTowards' : 'maps.editArrow', { label: label.text, name })}
               style={{ ...look, cursor: 'grab', touchAction: 'none' }}
             >
               {text}

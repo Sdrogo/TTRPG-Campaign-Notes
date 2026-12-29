@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { layoutHandles, layoutRelation, relationControls } from '../../lib/relationLayout';
-import { arrowCurve, overlaps, pointOnCurve, squareAt, type Curve, type Rect } from '../../lib/maps';
+import { arrowCurve, overlaps, pointOnCurve, squareAt, type Curve, type Point, type Rect } from '../../lib/maps';
 import type { MapArrow } from '../../types/map';
 
 const arrow: MapArrow = {
@@ -90,7 +90,8 @@ describe('what the selected relation shows to be pressed', () => {
     expect(boxes).toHaveLength(5);
     const [dragged, placed] = boxes.slice(3);
     // Dragged 60 px to a side of the middle of the line; one line of text is 24 px high.
-    expect(dragged.x + dragged.width / 2).toBeCloseTo(200);
+    // The sign, on the right, is in the box beside the words (ticket #529).
+    expect(dragged.x + (dragged.width - 18) / 2).toBeCloseTo(200);
     expect(Math.abs(dragged.y + dragged.height / 2 - 100)).toBeCloseTo(60);
     expect(dragged.height).toBe(24);
     // The other is on the line, between the cards, near the start.
@@ -193,5 +194,139 @@ describe('the handles of a short relation', () => {
     const { bend } = layout(...near(300), mouse(1), { ...arrow, masterOnly: true });
     expect(bend!.t).toBeGreaterThan(0.5);
     expect(bend!.off).toEqual({ x: 0, y: 0 });
+  });
+});
+
+// Ticket #529: which card each label of a two-way relation is towards.
+describe('the sign of the card a label is towards', () => {
+  const two: MapArrow = { ...arrow, direction: 'both', label: 'si fida', reverseLabel: 'protegge' };
+  const at = (x: number, y: number): Rect => ({ x, y, width: 100, height: 50 });
+  const layout = (value: MapArrow, from: Rect, to: Rect, bend = 0) =>
+    layoutRelation(value, arrowCurve(from, to, bend), from, to);
+  const signs = (value: MapArrow, from: Rect, to: Rect) =>
+    layout(value, from, to).labels.map(({ which, sign }) => [which, sign!.angle, sign!.side]);
+  const centerOf = (box: Rect): Point => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+
+  it.each([
+    ['side by side', at(0, 0), at(500, 0), 0, 180],
+    ['the other way round', at(500, 0), at(0, 0), 180, 0],
+    ['one above the other', at(0, 0), at(0, 400), 90, -90],
+    ['one below the other', at(0, 400), at(0, 0), -90, 90],
+    ['diagonal', at(0, 0), at(400, 400), 45, -135],
+    ['diagonal, the other way round', at(400, 400), at(0, 0), -135, 45],
+  ])('points from each label straight to its card: %s (AC2)', (_, from, to, label, reverse) => {
+    const left = (angle: number) => (Math.abs(angle) > 90 ? 'left' : 'right');
+    expect(signs(two, from, to)).toEqual([
+      ['label', label, left(label)],
+      ['reverse', reverse, left(reverse)],
+    ]);
+    expect(layout(two, from, to).signs).toEqual({ label, reverse });
+  });
+
+  it('keeps pointing to the card wherever the label is dragged (AC3)', () => {
+    const [from, to] = [at(0, 0), at(500, 0)];
+    // Over the middle and across the line; nearer to the other card; past the end of its own.
+    const dragged = (position: number, offset: number, past: number | null = null) =>
+      layout({ ...two, labelPosition: position, labelOffset: offset, labelPast: past }, from, to).labels[0].sign;
+    expect(dragged(0.5, -250)).toEqual({ angle: 45, side: 'right' });
+    expect(dragged(0, 0)).toEqual({ angle: 0, side: 'right' });
+    expect(dragged(1, 0, 150)).toEqual({ angle: 180, side: 'left' });
+    // The label being dragged right now, which the relation has nowhere yet.
+    const { labels } = layoutRelation(two, arrowCurve(from, to, 0), from, to, {
+      which: 'reverse',
+      position: 0.5,
+      offset: 250,
+      past: null,
+    });
+    expect(labels[1].sign).toEqual({ angle: -135, side: 'left' });
+  });
+
+  it('is on the right of a label almost straight above or below its card, and on the left only past that', () => {
+    const [from, to] = [at(0, 0), at(500, 0)];
+    const above = (past: number) =>
+      layout({ ...two, labelPosition: 1, labelOffset: -200, labelPast: past }, from, to).labels[0].sign!;
+    expect(above(50).angle).toBe(90);
+    expect(above(70)).toEqual({ angle: 96, side: 'right' });
+    expect(above(90)).toEqual({ angle: 101, side: 'left' });
+  });
+
+  it('holds still for a label on the center of its own card', () => {
+    const [from, to] = [at(0, 0), at(400, 400)];
+    const near = (dx: number, dy: number) => {
+      // On the diagonal line: so far along it and to its side.
+      const past = (dx + dy) / Math.SQRT2 + Math.hypot(25, 25);
+      const offset = (dy - dx) / Math.SQRT2;
+      return layout({ ...two, labelPosition: 1, labelOffset: offset, labelPast: past }, from, to).labels[0].sign!.angle;
+    };
+    expect([near(0, 0), near(5, 0), near(0, -5), near(-5, 5)]).toEqual([45, 45, 45, 45]);
+    expect(near(-40, 0)).toBe(0);
+    // Two groups one on the center of the other have no direction at all.
+    const bare = { ...two, label: null, reverseLabel: null };
+    expect(layout(bare, at(0, 0), at(0, 0)).signs).toEqual({ label: 0, reverse: 0 });
+  });
+
+  it('is turned with a label along the relation, and is on the side of the card as the label is read (AC5)', () => {
+    const along: MapArrow = { ...two, labelOrientation: 'along' };
+    // Up the line, read upward: the first card is behind the text, on its left.
+    const { labels } = layout(along, at(0, 400), at(0, 0));
+    expect(labels.map(({ angle, sign }) => [angle, sign])).toEqual([
+      [-90, { angle: -90, side: 'right' }],
+      [-90, { angle: 90, side: 'left' }],
+    ]);
+  });
+
+  it('is in the box of the label, which grows on that side alone (AC12)', () => {
+    const [from, to] = [at(0, 0), at(600, 0)];
+    const placed: MapArrow = {
+      ...two, labelPosition: 0.7, labelOffset: 60, reverseLabelPosition: 0.2, reverseLabelOffset: -60,
+    };
+    const { labels } = layout(placed, from, to);
+    const plain = layout({ ...placed, direction: 'forward' }, from, to).labels[0];
+    // The words stay on the saved place.
+    expect(labels[0].at).toEqual(plain.at);
+    expect(labels[0].box).toEqual({ ...plain.box, width: plain.box.width + 18 });
+    const reverse = labels[1];
+    expect(reverse.box.x + reverse.box.width - reverse.at.x).toBeCloseTo((reverse.box.width - 18) / 2);
+    // Turned, the box grows along the text.
+    const upright = layout({ ...placed, labelOrientation: 'along' }, at(0, 600), at(0, 0)).labels[0];
+    expect(upright.at.y - upright.box.y).toBeCloseTo(upright.box.height / 2 + 9);
+    expect(centerOf(upright.box).x).toBeCloseTo(upright.at.x);
+  });
+
+  it('counts for the leader line, which starts beside the words as before', () => {
+    const [from, to] = [at(0, 0), at(0, 600)];
+    // Right of a line going down: the first card is up on the left, so the sign faces the line.
+    const reverse = (offset: number) =>
+      layout({ ...two, reverseLabelPosition: 0.2, reverseLabelOffset: offset }, from, to).labels[1];
+    const words = (8 * 7 + 14) / 2;
+    expect(reverse(-(words + 18 + 17)).sign!.side).toBe('left');
+    expect(reverse(-(words + 18 + 15)).leader).toBeNull();
+    const { leader, at: center } = reverse(-(words + 18 + 17));
+    expect(leader!.from.y).toBeCloseTo(center.y, 0);
+  });
+
+  it('leaves the labels the board places clear of the cards and of each other', () => {
+    // In the last ones the cards are too close for the label: it goes above or below them.
+    for (const [dx, dy] of [[330, 0], [260, 120], [150, 200], [0, 200], [-300, 90], [180, 20], [110, 0], [-190, 40]]) {
+      for (const labelOrientation of ['horizontal', 'along'] as const) {
+        const [from, to] = [at(0, 0), at(dx, dy)];
+        const boxes = layout({ ...two, labelOrientation }, from, to).labels.map(({ box }) => box);
+        expect(overlaps(boxes[0], boxes[1], 0)).toBe(false);
+        for (const box of boxes) for (const end of [from, to]) expect(overlaps(box, end, 0)).toBe(false);
+      }
+    }
+  });
+
+  it('is there for one label alone, and never on a one-way relation or a line (AC6, AC7)', () => {
+    const [from, to] = [at(0, 0), at(500, 0)];
+    const alone = layout({ ...two, label: null }, from, to);
+    expect(alone.labels.map(({ which, sign }) => [which, sign!.angle])).toEqual([['reverse', 180]]);
+    // The field of the missing label is signed too: towards its card from the other one.
+    expect(alone.signs).toEqual({ label: 0, reverse: 180 });
+    for (const direction of ['forward', 'none'] as const) {
+      const { labels, signs: none } = layout({ ...two, direction, reverseLabel: null }, from, to);
+      expect(labels.map(({ sign }) => sign)).toEqual([null]);
+      expect(none).toBeNull();
+    }
   });
 });

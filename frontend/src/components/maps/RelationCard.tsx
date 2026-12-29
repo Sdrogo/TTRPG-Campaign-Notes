@@ -35,6 +35,7 @@ import { usePressableSoon } from '../../hooks/usePressableSoon';
 import { coversControls, keepInside, placeRelationCard, type RelationPlace } from '../../lib/relationCard';
 import type { ArrowDirection, ArrowHead, ColorMeanings, LabelOrientation, MapArrow, MapColor } from '../../types/map';
 import { ArrowHeadSample, LabelOrientationSample, LineStyleSample } from './ArrowLook';
+import { LabelSign } from './LabelSign';
 
 /** A label of the arrow being typed on the map: the card's matching field follows it. */
 export interface LabelEdit {
@@ -56,6 +57,8 @@ export interface RelationCardProps {
   meanings?: ColorMeanings;
   /** Whether the arrow has a bend of its own to give up (spec 67). */
   bent: boolean;
+  /** Which way the sign of each label of a two-way relation points on the map (ticket #529). */
+  signs?: { label: number; reverse: number };
   /** The label being typed on the map, if one of this arrow's is. */
   labelEdit: LabelEdit | null;
   /** Puts the cursor in the label field on opening: an arrow just drawn. */
@@ -108,6 +111,9 @@ function useLabelText(stored: string | null): [string, (text: string) => string 
  * and labels it opens folded (title, ends, first label field), placed at that
  * size. The caret beside the close button folds and unfolds it at any time;
  * folding places it clear of the relation again.
+ *
+ * Ticket #529: the two label fields of a two-way relation carry the signs of
+ * the labels on the map, turned with them.
  */
 export function RelationCard({
   arrow,
@@ -116,6 +122,7 @@ export function RelationCard({
   isMaster,
   meanings,
   bent,
+  signs,
   labelEdit,
   focusLabel = false,
   locate,
@@ -247,7 +254,16 @@ export function RelationCard({
         spellCheck
         style={{ flex: 1, minWidth: 0 }}
         size={touch ? 'md' : 'xs'}
-        label={both ? t('maps.arrow.labelTowards', { name: towards }) : t('maps.arrow.label')}
+        label={
+          both ? (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              {signs && <LabelSign angle={signs[which]} color={color} style={{ height: 16, borderRadius: 3 }} />}
+              {t('maps.arrow.labelTowards', { name: towards })}
+            </span>
+          ) : (
+            t('maps.arrow.label')
+          )
+        }
         value={typedOnMap ? labelEdit.text : which === 'label' ? label : reverseLabel}
         maxLength={MAX_ARROW_LABEL_LENGTH}
         ref={which === 'label' ? labelInput : undefined}

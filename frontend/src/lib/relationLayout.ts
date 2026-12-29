@@ -1,5 +1,6 @@
 import type { MapArrow } from '../types/map';
 import {
+  LABEL_SIGN_WIDTH,
   clearSpot,
   curveAngleAt,
   curveSpotFrom,
@@ -38,6 +39,19 @@ export interface LabelSpot {
   past: number | null;
 }
 
+/** How near the center of its card a label has no direction to it: a fixed one is shown (ticket #529). */
+const SIGN_STILL = 12;
+
+/**
+ * The sign of the card a label of a two-way relation is towards (ticket
+ * #529): the way to it on the map, in whole degrees (0 right, 90 down), and
+ * which side of the label's text it is on, the one the card is.
+ */
+export interface LabelSign {
+  angle: number;
+  side: 'left' | 'right';
+}
+
 export interface PlacedLabel {
   which: LabelWhich;
   text: string;
@@ -45,13 +59,19 @@ export interface PlacedLabel {
   at: Point;
   /** How far it is turned, in degrees: 0 unless the labels go along the relation. */
   angle: number;
-  /** The upright box it takes, turned or not. */
+  /** The upright box it takes, turned or not, its sign included: `at` is the middle of the words, not of the box. */
   box: Rect;
+  /** Which card it is towards, on a two-way relation. */
+  sign: LabelSign | null;
   /** From the curve to its box, when it was dragged far enough away (ticket #500 AC6). */
   leader: ReturnType<typeof labelLeader>;
   /** Whether it was dropped past an end of the relation, where that end's card is (ticket #519). */
   pastEnd: boolean;
 }
+
+const centerOf = (box: Rect): Point => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+/** The way from `a` to `b`, in whole degrees: 0 right, 90 down. Two equal points have none: 0. */
+const wayTo = (a: Point, b: Point) => Math.round((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI) + 0;
 
 /**
  * Where a relation's labels and its Master-only mark are (moved out of
@@ -60,6 +80,11 @@ export interface PlacedLabel {
  * `dragging` has it now; the others slide along the arrow until no card
  * covers them (nor another label, nor the mark). The mark owns the middle,
  * unless a label was dragged onto it.
+ *
+ * On a two-way relation (ticket #529) each label has the sign of the card it
+ * is towards beside its words, which stay where they would be without it.
+ * `signs` is the way to that card for both labels, a missing one included,
+ * for the relation card's fields; null on any other relation.
  */
 export function layoutRelation(
   arrow: MapArrow,
@@ -67,7 +92,7 @@ export function layoutRelation(
   source: Rect,
   target: Rect,
   dragging: ({ which: LabelWhich } & LabelSpot) | null = null,
-): { labels: PlacedLabel[]; markAt: Point | null } {
+): { labels: PlacedLabel[]; markAt: Point | null; signs: Record<LabelWhich, number> | null } {
   const { from, to } = curve;
   const savedSpot = (position: number | null, offset: number | null, past: number | null): LabelSpot | null =>
     position === null ? null : { position, offset: offset ?? 0, past };
@@ -117,12 +142,36 @@ export function layoutRelation(
   // To a tenth of a degree, so a label on a flat stretch is not turned at all.
   const turn = (t: number) => Math.round(readableAngle(curveAngleAt(curve, t)) * 10) / 10;
   const angleNear = (at: Point) => (along ? turn(projectOnCurve(curve, at)) : 0);
-  // The upright box a label takes at `at`: its wrapped box, turned with it.
-  const boxOf = (text: string, at: Point, angle = angleNear(at)): Rect => {
-    const size = turnedSize(labelSize(text), angle);
-    return { x: at.x - size.width / 2, y: at.y - size.height / 2, ...size };
+  const signed = arrow.direction === 'both';
+  // From the first card to the second, for a label with no place of its own to point from.
+  const across = { label: wayTo(centerOf(source), centerOf(target)), reverse: wayTo(centerOf(target), centerOf(source)) };
+  // Straight from the label to the center of its card, or, right on that center, the way from the other card.
+  const signAt = (which: LabelWhich, at: Point, labelAngle: number): LabelSign | null => {
+    if (!signed) return null;
+    const card = centerOf(which === 'label' ? target : source);
+    const angle = Math.hypot(card.x - at.x, card.y - at.y) < SIGN_STILL ? across[which] : wayTo(at, card);
+    // As the label is read: on the left only for a card clearly there, not almost straight above or below.
+    return { angle, side: Math.cos(((angle - labelAngle) * Math.PI) / 180) < -0.15 ? 'left' : 'right' };
   };
-  const reserve = (text: string, at: Point) => avoid.push(boxOf(text, at));
+  // A label's own box at `at`, before it is turned: its wrapped text, and its sign on one side.
+  const ownBox = (which: LabelWhich, text: string, at: Point, angle: number): { center: Point; size: Size } => {
+    const size = labelSize(text);
+    const sign = signAt(which, at, angle);
+    if (!sign) return { center: at, size };
+    const shift = ((sign.side === 'left' ? -1 : 1) * LABEL_SIGN_WIDTH) / 2;
+    const turned = (angle * Math.PI) / 180;
+    return {
+      center: { x: at.x + Math.cos(turned) * shift, y: at.y + Math.sin(turned) * shift },
+      size: { ...size, width: size.width + LABEL_SIGN_WIDTH },
+    };
+  };
+  // The upright box a label takes at `at`: its own, turned with it.
+  const boxOf = (which: LabelWhich, text: string, at: Point, angle = angleNear(at)): Rect => {
+    const own = ownBox(which, text, at, angle);
+    const size = turnedSize(own.size, angle);
+    return { x: own.center.x - size.width / 2, y: own.center.y - size.height / 2, ...size };
+  };
+  const reserve = (which: LabelWhich, text: string, at: Point) => avoid.push(boxOf(which, text, at));
   // The labels that were dragged, which alone can have a leader line (AC7).
   const draggedLabels = new Set<LabelWhich>();
   const pastEnd = new Set<LabelWhich>();
@@ -133,28 +182,31 @@ export function layoutRelation(
     placed.set(which, at);
     draggedLabels.add(which);
     if (spot.past !== null) pastEnd.add(which);
-    reserve(text, at);
+    reserve(which, text, at);
   }
   // The Master-only mark owns the middle: a label placed by the board keeps clear of it.
   if (arrow.masterOnly) avoid.push(squareAt(middle, MARK_SIZE));
   for (const { which, text, preferred, saved } of wanted) {
     if (spotOf(which, saved) !== null) continue;
     // Placed with the room it takes turned the way the curve goes at its preferred place.
-    const room = turnedSize(labelSize(text), along ? turn(preferred) : 0);
+    const angle = along ? turn(preferred) : 0;
+    const room = (at: Point) => boxOf(which, text, at, angle);
     const at = placeLabel(from, to, preferred, room, avoid, within, curve.control, curve.control2);
     placed.set(which, at);
-    reserve(text, at);
+    reserve(which, text, at);
   }
   const labels = wanted.map(({ which, text }): PlacedLabel => {
     const at = placed.get(which)!;
     const angle = angleNear(at);
+    const own = ownBox(which, text, at, angle);
     return {
       which,
       text,
       at,
       angle,
-      box: boxOf(text, at, angle),
-      leader: draggedLabels.has(which) ? labelLeader(curve, at, labelSize(text), angle) : null,
+      box: boxOf(which, text, at, angle),
+      sign: signAt(which, at, angle),
+      leader: draggedLabels.has(which) ? labelLeader(curve, own.center, own.size, angle, at) : null,
       pastEnd: pastEnd.has(which),
     };
   });
@@ -163,7 +215,8 @@ export function layoutRelation(
   const markAt = arrow.masterOnly
     ? pointOnCurve(curve, clearSpot(curve, labelBoxes, MARK_SIZE / 2 + 4, -1))
     : null;
-  return { labels, markAt };
+  const signOf = (which: LabelWhich) => labels.find((label) => label.which === which)?.sign?.angle ?? across[which];
+  return { labels, markAt, signs: signed ? { label: signOf('label'), reverse: signOf('reverse') } : null };
 }
 
 /** An end handle: where on the curve, and its pressable area, centered there, in map units. */

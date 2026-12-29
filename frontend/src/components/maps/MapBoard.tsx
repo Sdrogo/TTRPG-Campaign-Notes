@@ -175,6 +175,8 @@ function BoardCanvas({
   const [labelEdit, setLabelEdit] = useState<{ arrowId: string; which: 'label' | 'reverse'; text: string } | null>(
     null,
   );
+  // Which way the signs of the selected two-way relation point on the map, for its card (ticket #529).
+  const [signs, setSigns] = useState<{ arrowId: string; label: number; reverse: number } | null>(null);
   // An end handle has the keyboard focus: its keys show in place of the board's hint (ticket #506).
   const [endKeys, setEndKeys] = useState(false);
   useEffect(() => {
@@ -382,6 +384,7 @@ function BoardCanvas({
       toName: nameOf(arrow.to),
       onSide: (id, end, side) => changeRelation(updateArrow(board, id, end === 'from' ? { fromSide: side } : { toSide: side })),
       onEndKeys: setEndKeys,
+      onSigns: (id, told) => setSigns({ arrowId: id, ...told }),
       onEdit: selectArrow,
       onLabelEdit: (id, which) => {
         if (!shaping) return;
@@ -864,6 +867,7 @@ function BoardCanvas({
           isMaster={isMaster}
           meanings={legend?.meanings}
           bent={ownBend(board.arrows, selectedArrow) !== null}
+          signs={signs?.arrowId === selectedArrow.id ? signs : undefined}
           labelEdit={labelEdit?.arrowId === selectedArrow.id ? labelEdit : null}
           focusLabel={drawnArrowId === selectedArrow.id}
           locate={() => locateArrow(selectedArrow)}

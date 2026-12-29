@@ -1490,6 +1490,8 @@ export function pointAlong(from: Point, to: Point, t: number): Point {
 export const LABEL_MAX_WIDTH = 200;
 /** A label's line height (ticket #500). */
 export const LABEL_LINE_HEIGHT = 1.35;
+/** How wide the sign of the card a label is towards is, beside the label's text (ticket #529). */
+export const LABEL_SIGN_WIDTH = 18;
 /** The gap between a dragged label and its relation past which a leader line joins them, in pixels. */
 export const LEADER_GAP = 16;
 
@@ -1567,13 +1569,15 @@ export function turnedSize(size: Size, degrees: number): Size {
  * from the point of the curve nearest to the label's box (of `size`,
  * centered on `center` and turned by `degrees`) to the nearest point of that
  * box, when the gap between them is more than `LEADER_GAP`; null for a label
- * on or next to its relation.
+ * on or next to its relation. The line is drawn on to `aim`, the middle of
+ * the words, which is not the box's where the label has a sign (ticket #529).
  */
 export function labelLeader(
   curve: Curve,
   center: Point,
   size: Size,
   degrees = 0,
+  aim = center,
 ): { from: Point; to: Point } | null {
   const angle = (degrees * Math.PI) / 180;
   const cos = Math.cos(angle);
@@ -1592,10 +1596,10 @@ export function labelLeader(
       at: { x: center.x + on.x * cos - on.y * sin, y: center.y + on.x * sin + on.y * cos },
     };
   };
-  // Among the points of the curve as near to the box, the one nearest to its center: the line goes straight in.
+  // Among the points of the curve as near to the box, the one nearest to `aim`: the line goes straight in.
   const from = pointOnCurve(
     curve,
-    nearestOnCurve(curve, (at) => nearestOnBox(at).gap + Math.hypot(at.x - center.x, at.y - center.y) / 1000),
+    nearestOnCurve(curve, (at) => nearestOnBox(at).gap + Math.hypot(at.x - aim.x, at.y - aim.y) / 1000),
   );
   const { gap, at } = nearestOnBox(from);
   return gap > LEADER_GAP ? { from, to: at } : null;
@@ -1715,13 +1719,17 @@ export function pointBeside(from: Point, to: Point, t: number, offset: number): 
  * span), so it is never thrown past a card to the far side. When even that
  * finds no room, it stays at `preferred`. With `control`, "the line" is
  * the curve from `from` to `to` through it (spec 62 Decision 5), a cubic
- * one with `control2` (ticket #500).
+ * one with `control2` (ticket #500). `size` is the label's box, centered on
+ * the place, or what gives the box at a place (ticket #529: a sign is on one
+ * side of the text). A label with a sign, which must be seen, has one more
+ * chance before `preferred`: above or below the line, the least it takes,
+ * also just past the cards' area.
  */
 export function placeLabel(
   from: Point,
   to: Point,
   preferred: number,
-  size: { width: number; height: number },
+  size: Size | ((at: Point) => Rect),
   avoid: Rect[],
   within: Rect,
   control?: Point,
@@ -1734,30 +1742,28 @@ export function placeLabel(
   const GAP = 6;
   const SHIFT_STEP = 8;
   const MAX_SHIFT = 400;
-  const clearAt = (at: Point): boolean => {
-    if (
-      at.x < within.x ||
-      at.x > within.x + within.width ||
-      at.y < within.y ||
-      at.y > within.y + within.height
-    ) {
-      return false;
-    }
-    const box = { x: at.x - size.width / 2, y: at.y - size.height / 2, ...size };
+  const boxAt = (at: Point): Rect =>
+    typeof size === 'function' ? size(at) : { x: at.x - size.width / 2, y: at.y - size.height / 2, ...size };
+  const clearAt = (at: Point, upDown: boolean): boolean => {
+    if (at.x < within.x || at.x > within.x + within.width) return false;
+    if (!upDown && (at.y < within.y || at.y > within.y + within.height)) return false;
+    const box = boxAt(at);
     return !avoid.some((rect) => overlaps(box, rect, GAP));
   };
-  for (let shift = 0; shift <= MAX_SHIFT; shift += SHIFT_STEP) {
-    for (const dx of shift === 0 ? [0] : [shift, -shift]) {
-      let best: number | null = null;
-      for (let i = 0; i <= STEPS; i += 1) {
-        const t = i / STEPS;
-        if (best !== null && Math.abs(t - preferred) >= Math.abs(best - preferred)) continue;
-        const at = along(t);
-        if (clearAt({ x: at.x + dx, y: at.y })) best = t;
-      }
-      if (best !== null) {
-        const at = along(best);
-        return { x: at.x + dx, y: at.y };
+  for (const upDown of typeof size === 'function' ? [false, true] : [false]) {
+    for (let shift = 0; shift <= MAX_SHIFT; shift += SHIFT_STEP) {
+      for (const by of shift === 0 ? [0] : [shift, -shift]) {
+        const spot = (t: number) => {
+          const at = along(t);
+          return upDown ? { x: at.x, y: at.y + by } : { x: at.x + by, y: at.y };
+        };
+        let best: number | null = null;
+        for (let i = 0; i <= STEPS; i += 1) {
+          const t = i / STEPS;
+          if (best !== null && Math.abs(t - preferred) >= Math.abs(best - preferred)) continue;
+          if (clearAt(spot(t), upDown)) best = t;
+        }
+        if (best !== null) return spot(best);
       }
     }
   }

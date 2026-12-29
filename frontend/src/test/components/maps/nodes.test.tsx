@@ -634,6 +634,7 @@ describe('MapArrow', () => {
         onLabelEditEnd: vi.fn(),
         fromName: 'Mira',
         toName: 'Thorn',
+        onSigns: vi.fn(),
         onSide: vi.fn(),
         onEndKeys: vi.fn(),
         ...extra,
@@ -648,7 +649,9 @@ describe('MapArrow', () => {
     return onEdit;
   }
 
-  const labelButton = (name: string) => screen.getByRole('button', { name: `Modifica la relazione: ${name}` });
+  // A label of a two-way relation is read with the card it is towards (ticket #529).
+  const labelButton = (name: string) =>
+    screen.getByRole('button', { name: new RegExp(`^Modifica la relazione: ${name}(, verso (Mira|Thorn))?$`) });
 
   it('draws a two-way arrow as a curve edge to edge with a label near each end', async () => {
     // Open arrowheads: the line runs to both tips (a filled one hides its last pixels).
@@ -656,7 +659,7 @@ describe('MapArrow', () => {
     expect(screen.getByTestId('path-arrow-1')).toHaveAttribute('d', 'M 100,49 Q 200,97 300,49');
     // Ticket #499: Master only is no longer a dashed line.
     expect(screen.getByTestId('path-arrow-1')).not.toHaveAttribute('stroke-dasharray');
-    await userEvent.click(screen.getByRole('button', { name: 'Modifica la relazione: alleato' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Modifica la relazione: alleato, verso Mira' }));
     expect(onEdit).toHaveBeenCalledWith('arrow-1');
     expect(screen.getByText('alleata')).toBeInTheDocument();
   });
@@ -1471,7 +1474,7 @@ describe('MapArrow', () => {
       return { x: Number(x), y: Number(y) };
     };
     const turnOf = (element: HTMLElement) => {
-      const turn = element.style.transform.match(/rotate\((-?[\d.]+)deg\)$/);
+      const turn = element.style.transform.match(/rotate\((-?[\d.]+)deg\)/);
       return turn ? Number(turn[1]) : null;
     };
 
