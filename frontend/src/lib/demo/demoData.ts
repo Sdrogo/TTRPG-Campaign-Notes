@@ -546,7 +546,13 @@ Valgono quelle della Stanza, nella pagina Lines & Veils.`,
     arrows: [
       arrow(521, uid(512), uid(511), t('wants it back', 'lo rivuole')),
       arrow(525, uid(511), uid(512), t('owes her', 'le deve'), { color: 'blue' }),
-      arrow(522, uid(512), uid(513), t('trusts', 'si fida di'), { color: 'green', line_style: 'dashed' }),
+      // A two-way relation: each label shows the card it is towards (ticket #529).
+      arrow(522, uid(512), uid(513), t('trusts him', 'si fida di lui'), {
+        color: 'green',
+        line_style: 'dashed',
+        direction: 'both',
+        reverse_label: t('protects her', 'la protegge'),
+      }),
       arrow(523, uid(514), uid(511), t('holds it', 'lo tiene'), { color: 'red', master_only: true }),
       arrow(524, uid(515), uid(511), t('sold the secret', 'ha venduto il segreto'), { head: 'dot' }),
     ],

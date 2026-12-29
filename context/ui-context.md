@@ -1073,6 +1073,24 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   the curve's direction at their place (at the leader's point when dragged
   away), never upside down (`readableAngle`: -90 to 90 degrees); they are
   still dragged and double-clicked the same way.
+  **Which card a label is towards** (ticket #529, `LabelSign.tsx`): each
+  label of a two-way relation carries a sign, 18 px wide and as tall as the
+  label, on a ground of the relation's color, with an `ArrowRightIcon` (13 px,
+  bold, `--bg-base`) turned straight to the center of that card or group. It is
+  on the left of the words when the card is there, else on the right, also for
+  a card almost straight above or below; on a label along the relation both
+  are measured as the label is read. The words stay on the label's place and
+  wrap where they do without it: only the box grows, on that side, and that
+  box is what the leader line, the handles and the board's placing use
+  (`layoutRelation`). Within 12 px of its own card's center a label has no
+  direction, so the sign keeps the one from the other card. A label the board
+  places is placed as on any relation, without its sign; where the sign then
+  touches a card or the other label, it goes to the nearest clear place on the
+  line or beside it, at most 24 px from it (`beside`, about a label's height),
+  and stays where it was if there is none, even under a card. None on one-way relations and plain lines. Screen readers
+  are told the card's name instead ("alleata, verso Anna"), on a read-only
+  board through hidden text. The relation card has the same sign (18 x 16 px,
+  3 px radius) before "Etichetta verso <card>", turning with the one on the map.
 - **Relation card** (ticket #499, `RelationCard.tsx`): a click on an arrow,
   its label or its mark selects it and opens a floating card on the board
   (292 px, 324 px on touch; `--bg-raised`, 1 px `dark.4` border, `md`

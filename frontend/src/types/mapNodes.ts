@@ -1,5 +1,5 @@
 import type { Edge, Node } from '@xyflow/react';
-import type { LabelSpot } from '../lib/relationLayout';
+import type { LabelSpot, LabelWhich } from '../lib/relationLayout';
 import type { ArrowSide, MapArrow, MapCard, MapGroup } from './map';
 
 /** What every card and group node gets besides its own item. */
@@ -69,6 +69,8 @@ export type MapArrowData = {
    * a distance to the side of it and, past an end, how far past it, in board pixels.
    */
   onMoveLabel: (id: string, which: 'label' | 'reverse', spot: LabelSpot) => void;
+  /** Which way the signs of the selected two-way relation point now, for its card to show the same (ticket #529). */
+  onSigns: (id: string, signs: Record<LabelWhich, number>) => void;
   editable: boolean;
 };
 

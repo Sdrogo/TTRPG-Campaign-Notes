@@ -1490,6 +1490,8 @@ export function pointAlong(from: Point, to: Point, t: number): Point {
 export const LABEL_MAX_WIDTH = 200;
 /** A label's line height (ticket #500). */
 export const LABEL_LINE_HEIGHT = 1.35;
+/** How wide the sign of the card a label is towards is, beside the label's text (ticket #529). */
+export const LABEL_SIGN_WIDTH = 18;
 /** The gap between a dragged label and its relation past which a leader line joins them, in pixels. */
 export const LEADER_GAP = 16;
 
@@ -1567,13 +1569,15 @@ export function turnedSize(size: Size, degrees: number): Size {
  * from the point of the curve nearest to the label's box (of `size`,
  * centered on `center` and turned by `degrees`) to the nearest point of that
  * box, when the gap between them is more than `LEADER_GAP`; null for a label
- * on or next to its relation.
+ * on or next to its relation. The line is drawn on to `aim`, the middle of
+ * the words, which is not the box's where the label has a sign (ticket #529).
  */
 export function labelLeader(
   curve: Curve,
   center: Point,
   size: Size,
   degrees = 0,
+  aim = center,
 ): { from: Point; to: Point } | null {
   const angle = (degrees * Math.PI) / 180;
   const cos = Math.cos(angle);
@@ -1592,10 +1596,10 @@ export function labelLeader(
       at: { x: center.x + on.x * cos - on.y * sin, y: center.y + on.x * sin + on.y * cos },
     };
   };
-  // Among the points of the curve as near to the box, the one nearest to its center: the line goes straight in.
+  // Among the points of the curve as near to the box, the one nearest to `aim`: the line goes straight in.
   const from = pointOnCurve(
     curve,
-    nearestOnCurve(curve, (at) => nearestOnBox(at).gap + Math.hypot(at.x - center.x, at.y - center.y) / 1000),
+    nearestOnCurve(curve, (at) => nearestOnBox(at).gap + Math.hypot(at.x - aim.x, at.y - aim.y) / 1000),
   );
   const { gap, at } = nearestOnBox(from);
   return gap > LEADER_GAP ? { from, to: at } : null;

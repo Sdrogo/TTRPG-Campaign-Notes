@@ -122,6 +122,27 @@ describe('RelationCard (ticket #499)', () => {
     expect(pressed('Punta verso Contessa Vareth')).toEqual(['Pallino']);
   });
 
+  it('signs both label fields of a two-way relation as the labels on the map (ticket #529, AC8, AC9)', async () => {
+    const { card, user } = renderCard({ signs: { label: 20, reverse: -160 } });
+    const turns = () =>
+      [...card.querySelectorAll<HTMLElement>('[data-label-sign]')].map((sign) => [
+        sign.closest('label')!.textContent,
+        sign.querySelector('svg')!.style.transform,
+      ]);
+    expect(turns()).toEqual([]);
+    await user.click(screen.getByText('In entrambi'));
+    const [towardsTo, towardsFrom] = [
+      ['Etichetta verso Padre Anselmo', 'rotate(20deg)'],
+      ['Etichetta verso Contessa Vareth', 'rotate(-160deg)'],
+    ];
+    expect(turns()).toEqual([towardsTo, towardsFrom]);
+    await user.click(screen.getByRole('button', { name: 'Riduci' }));
+    expect(turns()).toEqual([towardsTo]);
+    await user.click(screen.getByRole('button', { name: 'Mostra tutte le opzioni' }));
+    await user.click(screen.getByText('Solo linea'));
+    expect(turns()).toEqual([]);
+  });
+
   it('offers no arrowhead on a line, and a relation no longer two-way gives up its second label (AC8)', async () => {
     const { last, card, user } = renderCard({}, { ...arrow, direction: 'both', reverseLabel: 'teme' });
     await user.click(screen.getByText('Solo linea'));

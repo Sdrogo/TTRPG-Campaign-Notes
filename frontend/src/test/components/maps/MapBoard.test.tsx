@@ -450,7 +450,7 @@ describe('MapBoard', () => {
 
     it('opens from a label of the relation', async () => {
       const { user } = renderBoard();
-      await user.click(screen.getByRole('button', { name: 'Modifica la relazione: alleato' }));
+      await user.click(screen.getByRole('button', { name: 'Modifica la relazione: alleato, verso Mira' }));
       expect(card()).toBeInTheDocument();
       expect(edgeData('both').selected).toBe(true);
     });
@@ -466,7 +466,7 @@ describe('MapBoard', () => {
         .mockReturnValue({ left: 0, top: 0, width: 40, height: 40, right: 40, bottom: 40 } as DOMRect);
       try {
         renderBoard();
-        const label = () => screen.getByRole('button', { name: 'Modifica la relazione: alleato' });
+        const label = () => screen.getByRole('button', { name: 'Modifica la relazione: alleato, verso Mira' });
         const shown = () =>
           [card(), ...screen.getAllByRole('button', { name: /^Sposta l'estremità/ })].map(
             (control) => control.style.pointerEvents,
@@ -597,7 +597,7 @@ describe('MapBoard', () => {
 
     it('types a label on the map: Enter saves, Escape leaves it, an empty one is removed (AC4)', async () => {
       const { last, changes, user } = renderBoard();
-      await user.dblClick(screen.getByRole('button', { name: 'Modifica la relazione: alleato' }));
+      await user.dblClick(screen.getByRole('button', { name: 'Modifica la relazione: alleato, verso Mira' }));
       expect(edgeData('both').labelEdit).toMatchObject({ which: 'reverse', text: 'alleato' });
       expect(edgeData('forward').labelEdit).toBeNull();
       const onMap = () => within(screen.getByTestId('edge-both')).getByRole('textbox', { name: 'Etichetta' });
@@ -612,7 +612,7 @@ describe('MapBoard', () => {
 
       // Escape leaves the label as it was, and the relation selected.
       const saved = changes.length;
-      await user.dblClick(screen.getByRole('button', { name: 'Modifica la relazione: alleata' }));
+      await user.dblClick(screen.getByRole('button', { name: 'Modifica la relazione: alleata, verso Thorn' }));
       await user.type(onMap(), 'xyz');
       await user.keyboard('{Escape}');
       expect(changes).toHaveLength(saved);
@@ -622,17 +622,17 @@ describe('MapBoard', () => {
       expect(changes).toHaveLength(saved);
 
       // The card's field types into the same text; emptied and left with a click outside, the label goes.
-      await user.dblClick(screen.getByRole('button', { name: 'Modifica la relazione: alleata' }));
+      await user.dblClick(screen.getByRole('button', { name: 'Modifica la relazione: alleata, verso Thorn' }));
       fireEvent.change(within(card()).getByRole('textbox', { name: 'Etichetta verso Thorn' }), { target: { value: '  ' } });
       expect(onMap()).toHaveValue('  ');
       await user.click(within(card()).getByText('Tratto'));
       expect(arrowOf(last(), 'both')).toMatchObject({ label: null, labelPosition: null, labelOffset: null });
-      expect(screen.queryByRole('button', { name: 'Modifica la relazione: alleata' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Modifica la relazione: alleata, verso Thorn' })).not.toBeInTheDocument();
     });
 
     it('saves the label being typed on the map when the page is left (ticket #527)', async () => {
       const { last, changes, user, unmount } = renderBoard();
-      await user.dblClick(screen.getByRole('button', { name: 'Modifica la relazione: alleato' }));
+      await user.dblClick(screen.getByRole('button', { name: 'Modifica la relazione: alleato, verso Mira' }));
       await user.type(within(screen.getByTestId('edge-both')).getByRole('textbox', { name: 'Etichetta' }), ' fedele');
       expect(changes).toEqual([]);
       unmount();
@@ -687,6 +687,67 @@ describe('MapBoard', () => {
     expect(moved.reverseLabelPosition).toBe(0);
     expect([moved.labelOffset, moved.reverseLabelOffset]).toEqual([-15, 40]);
     expect([moved.labelPast, moved.reverseLabelPast]).toEqual([null, 120]);
+  });
+
+  describe('the sign of the card a label is towards (ticket #529)', () => {
+    const label = (text: string) => screen.getByText(text).parentElement!;
+    const sign = (element: Element) => element.querySelector<HTMLElement>('[data-label-sign]');
+    const turn = (element: Element) => sign(element)!.querySelector('svg')!.style.transform;
+    beforeEach(() => {
+      flow.internal.thorn = { internals: { positionAbsolute: { x: 500, y: 0 } }, measured: { width: 100, height: 50 } };
+    });
+
+    it('is on both labels, on the side of the card, and is read with its name (AC1, AC11)', () => {
+      renderBoard();
+      const [thorn, mira] = [
+        screen.getByRole('button', { name: 'Modifica la relazione: alleata, verso Thorn' }),
+        screen.getByRole('button', { name: 'Modifica la relazione: alleato, verso Mira' }),
+      ];
+      // The words stay on the label's place: only the box moves, by half the sign.
+      expect(thorn.style.transform).toMatch(/translateX\(9px\)$/);
+      expect(sign(thorn)).toBe(thorn.lastElementChild);
+      expect(mira.style.transform).toMatch(/translateX\(-9px\)$/);
+      expect(sign(mira)).toBe(mira.firstElementChild);
+      expect(sign(mira)).toHaveAttribute('aria-hidden', 'true');
+      // The text wraps where it did: the sign has room of its own.
+      expect(thorn.style.maxWidth).toContain('218');
+    });
+
+    it('is there on a read-only board too, with the name for a screen reader (AC1, AC11)', () => {
+      renderBoard({ editable: false });
+      expect(sign(label('alleata'))).not.toBeNull();
+      expect(sign(label('alleato'))).not.toBeNull();
+      expect(screen.getByText('alleata, verso Thorn')).toBeInTheDocument();
+      expect(screen.getByText('alleato, verso Mira')).toBeInTheDocument();
+      expect(screen.getByText('alleata')).toHaveAttribute('aria-hidden', 'true');
+    });
+
+    it('turns with the label during a drag, in the relation card too (AC3, AC9)', () => {
+      renderBoard();
+      call('onEdgeClick', null, { id: 'both' });
+      const field = () => screen.getByText('Etichetta verso Thorn');
+      const before = turn(label('alleata'));
+      expect(turn(field())).toBe(before);
+      fireEvent.pointerDown(label('alleata'), { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(label('alleata'), { pointerId: 1, clientX: 550, clientY: 300 });
+      expect(turn(label('alleata'))).toBe('rotate(-90deg)');
+      expect(turn(field())).toBe('rotate(-90deg)');
+      fireEvent.pointerCancel(label('alleata'), { pointerId: 1 });
+      expect(turn(label('alleata'))).toBe(before);
+      expect(turn(field())).toBe(before);
+    });
+
+    it('comes and goes with the direction chosen in the relation card (AC7, AC8)', async () => {
+      const { user } = renderBoard();
+      call('onEdgeClick', null, { id: 'both' });
+      await user.click(screen.getByText('In un senso'));
+      expect(document.querySelector('[data-label-sign]')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Modifica la relazione: alleata' }).style.maxWidth).toContain('200');
+      await user.click(screen.getByText('In entrambi'));
+      // One label is left, and the card has both fields.
+      expect(sign(label('alleata'))).not.toBeNull();
+      expect(document.querySelectorAll('[data-label-sign]')).toHaveLength(3);
+    });
   });
 
   describe('on a board that is not editable (ticket #521)', () => {
