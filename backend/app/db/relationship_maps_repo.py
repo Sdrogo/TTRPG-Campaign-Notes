@@ -6,10 +6,11 @@ import uuid
 from collections import defaultdict
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta
+from typing import Any
 
-from sqlalchemy import delete, func, select, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import Double, delete, func, literal, select, update
+from sqlalchemy.dialects.postgresql import ARRAY, UUID, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import (
@@ -18,16 +19,23 @@ from app.db.models import (
     RelationshipMapCardRow,
     RelationshipMapGrantRow,
     RelationshipMapGroupRow,
+    RelationshipMapLostArrowRow,
     RelationshipMapRow,
 )
 from app.domain.models import DocumentVisibility
 from app.domain.relationship_maps import (
+    MAX_ARROWS_PER_MAP,
     AreaLabels,
     ArrowDirection,
     ArrowEnd,
+    ArrowHead,
+    ArrowSide,
     Board,
     BoardPlan,
     CardSize,
+    LabelOrientation,
+    LineStyle,
+    LostArrow,
     MapArrow,
     MapCard,
     MapColor,
@@ -35,6 +43,12 @@ from app.domain.relationship_maps import (
     MapKind,
     RelationshipMap,
 )
+
+# How long an arrow lost with its end can come back (ticket #508): an undo
+# lasts as long as the page stays open.
+LOST_ARROWS_KEPT = timedelta(days=1)
+
+_ARROW_ENDS = ("from_card_id", "from_group_id", "to_card_id", "to_group_id")
 
 
 def map_from_row(row: RelationshipMapRow) -> RelationshipMap:
@@ -127,9 +141,79 @@ def _arrow_from_row(row: RelationshipMapArrowRow) -> MapArrow:
         reverse_label_position=row.reverse_label_position,
         label_offset=row.label_offset,
         reverse_label_offset=row.reverse_label_offset,
+        label_past=row.label_past,
+        reverse_label_past=row.reverse_label_past,
         bend=row.bend,
+        line_style=LineStyle(row.line_style),
+        head=ArrowHead(row.head),
+        reverse_head=ArrowHead(row.reverse_head),
+        from_side=None if row.from_side is None else ArrowSide(row.from_side),
+        to_side=None if row.to_side is None else ArrowSide(row.to_side),
+        label_orientation=LabelOrientation(row.label_orientation),
         color=MapColor(row.color),
         master_only=row.master_only,
+    )
+
+
+def _arrow_columns(arrow: MapArrow) -> dict[str, Any]:
+    """An arrow as its row's columns, besides its id and map: the reverse of
+    `_arrow_from_row`."""
+    return {
+        "from_card_id": arrow.from_end.card_id,
+        "from_group_id": arrow.from_end.group_id,
+        "to_card_id": arrow.to_end.card_id,
+        "to_group_id": arrow.to_end.group_id,
+        "direction": arrow.direction.value,
+        "label": arrow.label,
+        "reverse_label": arrow.reverse_label,
+        "label_position": arrow.label_position,
+        "reverse_label_position": arrow.reverse_label_position,
+        "label_offset": arrow.label_offset,
+        "reverse_label_offset": arrow.reverse_label_offset,
+        "label_past": arrow.label_past,
+        "reverse_label_past": arrow.reverse_label_past,
+        "bend": arrow.bend,
+        "line_style": arrow.line_style.value,
+        "head": arrow.head.value,
+        "reverse_head": arrow.reverse_head.value,
+        "from_side": None if arrow.from_side is None else arrow.from_side.value,
+        "to_side": None if arrow.to_side is None else arrow.to_side.value,
+        "label_orientation": arrow.label_orientation.value,
+        "color": arrow.color.value,
+        "master_only": arrow.master_only,
+    }
+
+
+def _kept_content(arrow: MapArrow) -> dict[str, Any]:
+    """An arrow's columns as `relationship_map_lost_arrows` keeps them. The
+    two of ticket #519 are left out when null: the backend of before it fails
+    on a key it doesn't know, should it run again after a rollback while the
+    arrow is kept."""
+    return {
+        name: str(value) if isinstance(value, uuid.UUID) else value
+        for name, value in _arrow_columns(arrow).items()
+        if value is not None or name not in ("label_past", "reverse_label_past")
+    }
+
+
+def _lost_arrow_from_row(row: RelationshipMapLostArrowRow) -> LostArrow:
+    """Maps a kept arrow back to the domain one. A column added to arrows
+    later is missing from what was kept in the day before, so it needs its
+    default here. A key that is no column, kept by a later backend before a
+    rollback, is left out."""
+    columns = RelationshipMapArrowRow.__table__.columns
+    content = {name: value for name, value in row.content.items() if name in columns}
+    ends = {
+        name: None if row.content[name] is None else uuid.UUID(row.content[name])
+        for name in _ARROW_ENDS
+    }
+    return LostArrow(
+        arrow=_arrow_from_row(RelationshipMapArrowRow(id=row.id, **{**content, **ends})),
+        from_document_id=row.from_document_id,
+        to_document_id=row.to_document_id,
+        from_master_only=row.from_master_only,
+        to_master_only=row.to_master_only,
+        lost_by=row.lost_by,
     )
 
 
@@ -450,13 +534,109 @@ async def find_foreign_ids(
     return found
 
 
-async def save_board(session: AsyncSession, map_id: uuid.UUID, plan: BoardPlan) -> None:
+async def list_lost_arrows(
+    session: AsyncSession, map_id: uuid.UUID, now: datetime
+) -> list[LostArrow]:
+    """The arrows of this map that can still come back (ticket #508), the
+    last lost first. For `plan_board_edit` only: whoever saves may not see
+    them."""
+    result = await session.execute(
+        select(RelationshipMapLostArrowRow)
+        .where(
+            RelationshipMapLostArrowRow.map_id == map_id,
+            RelationshipMapLostArrowRow.lost_at >= now - LOST_ARROWS_KEPT,
+        )
+        .order_by(RelationshipMapLostArrowRow.lost_at.desc(), RelationshipMapLostArrowRow.id)
+        .limit(MAX_ARROWS_PER_MAP)
+    )
+    return [_lost_arrow_from_row(row) for row in result.scalars()]
+
+
+async def _keep_lost_arrows(
+    session: AsyncSession, map_id: uuid.UUID, lost_arrows: Sequence[LostArrow], now: datetime
+) -> None:
+    """Keeps the arrows a save takes away from someone who can't see them,
+    and of the map's only the last `MAX_ARROWS_PER_MAP`: no more fit on it."""
+    statement = insert(RelationshipMapLostArrowRow).values(
+        [
+            {
+                "id": lost.arrow.id,
+                "map_id": map_id,
+                "from_document_id": lost.from_document_id,
+                "to_document_id": lost.to_document_id,
+                "from_master_only": lost.from_master_only,
+                "to_master_only": lost.to_master_only,
+                "lost_by": lost.lost_by,
+                "content": _kept_content(lost.arrow),
+                "lost_at": now,
+            }
+            for lost in lost_arrows
+        ]
+    )
+    await session.execute(
+        statement.on_conflict_do_update(
+            index_elements=["map_id", "id"],
+            set_={
+                column: statement.excluded[column]
+                for column in (
+                    "from_document_id",
+                    "to_document_id",
+                    "from_master_only",
+                    "to_master_only",
+                    "lost_by",
+                    "content",
+                    "lost_at",
+                )
+            },
+        )
+    )
+    too_many = (
+        select(RelationshipMapLostArrowRow.id)
+        .where(RelationshipMapLostArrowRow.map_id == map_id)
+        .order_by(RelationshipMapLostArrowRow.lost_at.desc(), RelationshipMapLostArrowRow.id)
+        .offset(MAX_ARROWS_PER_MAP)
+    )
+    await session.execute(
+        delete(RelationshipMapLostArrowRow).where(
+            RelationshipMapLostArrowRow.map_id == map_id,
+            RelationshipMapLostArrowRow.id.in_(too_many),
+        )
+    )
+
+
+async def remove_old_lost_arrows(session: AsyncSession, now: datetime) -> None:
+    """Deletes the kept arrows of every map that can no longer come back."""
+    await session.execute(
+        delete(RelationshipMapLostArrowRow).where(
+            RelationshipMapLostArrowRow.lost_at < now - LOST_ARROWS_KEPT
+        )
+    )
+
+
+async def save_board(
+    session: AsyncSession, map_id: uuid.UUID, plan: BoardPlan, now: datetime
+) -> None:
     """Applies a board save (`plan_board_edit`): deletions first, so a
     Document taken off and put back in one save doesn't collide with its old
     card, then the groups, cards and arrows the editor sent, created or
     rewritten. A deleted card or group takes the arrows touching it with it,
-    and leaves the cards it held outside any group. Callers hold the map's
-    lock (`lock_map`)."""
+    and leaves the cards it held outside any group; the ones the editor
+    couldn't see are kept aside (`plan.lost_arrows`, ticket #508). Callers
+    hold the map's lock (`lock_map`).
+
+    The cards the editor doesn't see (`plan.hidden_cards`, ticket #528) get
+    their place alone, all in one statement that also runs for none of them:
+    the time of a save tells as little as can be of how many there are. One
+    deleted meanwhile, with its Document, stays deleted."""
+    if plan.lost_arrows:
+        await _keep_lost_arrows(session, map_id, plan.lost_arrows, now)
+    if plan.settled_arrow_ids:
+        await session.execute(
+            delete(RelationshipMapLostArrowRow).where(
+                RelationshipMapLostArrowRow.map_id == map_id,
+                RelationshipMapLostArrowRow.id.in_(list(plan.settled_arrow_ids)),
+            )
+        )
     for model, ids in (
         (RelationshipMapArrowRow, plan.delete_arrow_ids),
         (RelationshipMapCardRow, plan.delete_card_ids),
@@ -534,29 +714,28 @@ async def save_board(session: AsyncSession, map_id: uuid.UUID, plan: BoardPlan) 
                 },
             )
         )
+    if plan.hidden_cards is not None:
+        placed = (
+            func.unnest(
+                literal([card.id for card in plan.hidden_cards], ARRAY(UUID(as_uuid=True))),
+                literal([card.x for card in plan.hidden_cards], ARRAY(Double)),
+                literal([card.y for card in plan.hidden_cards], ARRAY(Double)),
+            )
+            .table_valued("id", "x", "y", name="placed")
+            .render_derived()
+        )
+        await session.execute(
+            update(RelationshipMapCardRow)
+            .where(
+                RelationshipMapCardRow.map_id == map_id,
+                RelationshipMapCardRow.id == placed.c.id,
+            )
+            .values(x=placed.c.x, y=placed.c.y)
+            .execution_options(synchronize_session=False)
+        )
     if plan.arrows:
         statement = insert(RelationshipMapArrowRow).values(
-            [
-                {
-                    "id": arrow.id,
-                    "map_id": map_id,
-                    "from_card_id": arrow.from_end.card_id,
-                    "from_group_id": arrow.from_end.group_id,
-                    "to_card_id": arrow.to_end.card_id,
-                    "to_group_id": arrow.to_end.group_id,
-                    "direction": arrow.direction.value,
-                    "label": arrow.label,
-                    "reverse_label": arrow.reverse_label,
-                    "label_position": arrow.label_position,
-                    "reverse_label_position": arrow.reverse_label_position,
-                    "label_offset": arrow.label_offset,
-                    "reverse_label_offset": arrow.reverse_label_offset,
-                    "bend": arrow.bend,
-                    "color": arrow.color.value,
-                    "master_only": arrow.master_only,
-                }
-                for arrow in plan.arrows
-            ]
+            [{"id": arrow.id, "map_id": map_id, **_arrow_columns(arrow)} for arrow in plan.arrows]
         )
         await session.execute(
             statement.on_conflict_do_update(
@@ -575,7 +754,15 @@ async def save_board(session: AsyncSession, map_id: uuid.UUID, plan: BoardPlan) 
                         "reverse_label_position",
                         "label_offset",
                         "reverse_label_offset",
+                        "label_past",
+                        "reverse_label_past",
                         "bend",
+                        "line_style",
+                        "head",
+                        "reverse_head",
+                        "from_side",
+                        "to_side",
+                        "label_orientation",
                         "color",
                         "master_only",
                     )

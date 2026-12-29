@@ -529,9 +529,20 @@ jobs:
           # PyPI's advisory API is sometimes slow from the runners (2026-11-18:
           # three failures in a row on the default 15 s read timeout), so
           # allow 60 s and one more try before failing the check.
+          # Ignored findings, each with why and until when (Decision 14):
+          # - CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9, pillow, published
+          #   2026-12-22): ImageMath's integer divide and modulo crash the
+          #   process on INT32_MIN and -1. Every release up to 13.0.0, the
+          #   latest, is affected and none has the fix yet. Neither the app
+          #   nor any dependency imports ImageMath: the app only opens,
+          #   transposes, fits and thumbnails (app/domain/images.py,
+          #   app/pdf/media.py). Until pillow ships the fix: then raise the
+          #   pin in pyproject.toml and drop this flag. Drop it at once if
+          #   ImageMath is ever used.
           audit() {
             /tmp/audit/bin/pip-audit -r /tmp/requirements.txt --require-hashes --disable-pip \
-              --progress-spinner off --timeout 60
+              --progress-spinner off --timeout 60 \
+              --ignore-vuln CVE-2026-137940
           }
           audit || { echo "pip-audit failed, trying once more in 30 s"; sleep 30; audit; }
 

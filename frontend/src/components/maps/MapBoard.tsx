@@ -3,61 +3,77 @@ import {
   Background,
   ConnectionMode,
   Controls,
-  MarkerType,
   Panel,
   ReactFlow,
   ReactFlowProvider,
   SelectionMode,
   useReactFlow,
   type Connection,
-  type EdgeMarker,
+  type NodeChange,
+  type OnNodeDrag,
   type OnNodesChange,
   type OnBeforeDelete,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { Box, Button, Group, Text } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
-import { BoundingBoxIcon, FileTextIcon, PlusIcon } from '@phosphor-icons/react';
+import { Box, Button, Group, Kbd, Text } from '@mantine/core';
+import { ArrowUUpLeftIcon, ArrowUUpRightIcon, BoundingBoxIcon, FileTextIcon, PlusIcon } from '@phosphor-icons/react';
 import { useFillHeight } from '../../hooks/useFillHeight';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import {
   DEFAULT_CARD_SIZE,
   absolutePosition,
   addArrow,
   parallelShift,
   arrowFan,
+  arrowLabelPatch,
+  boardArrowCurve,
   addDocumentCards,
   addTextCard,
   cardImage,
-  colorValue,
   dropCard,
   endId,
   endOf,
   groupCards,
+  overlaps,
   ownBend,
+  pointOnCurve,
   removeArrow,
   removeCards,
   removeGroup,
+  resizeGroup,
   setArrowBend,
   updateArrow,
   updateCard,
   updateGroup,
   type Point,
+  type Rect,
 } from '../../lib/maps';
+import type { RelationPlace } from '../../lib/relationCard';
+import { relationControls } from '../../lib/relationLayout';
+import { useBoardGesture } from '../../hooks/useBoardGesture';
+import { useOnScreenSize } from '../../hooks/useOnScreenSize';
+import { recordPress } from '../../hooks/usePressableSoon';
+import type { BoardHistoryControls } from '../../hooks/useBoardHistory';
+import { SNAP_DISTANCE, alignCards, boundingBox, distributeCards, snapToCards, type Guide } from '../../lib/alignment';
+import { keepsUndoKeys, undoKey } from '../../lib/undoKeys';
 import type { Document } from '../../types/document';
 import type { Board, MapArrow as Arrow, MapColor } from '../../types/map';
 import type { MapEdge, MapNode } from '../../types/mapNodes';
 import type { Tag } from '../../types/tag';
+import { LabeledActionIcon } from '../LabeledActionIcon';
 import { AddDocumentsPanel } from './AddDocumentsPanel';
-import { ArrowDialog } from './ArrowDialog';
+import { AlignMenu } from './AlignMenu';
+import { AlignmentGuides } from './AlignmentGuides';
 import { CardColorDialog } from './CardColorDialog';
 import { CardDialog } from './CardDialog';
 import { DocumentCardNode } from './DocumentCardNode';
 import { GroupDialog } from './GroupDialog';
 import { GroupNode } from './GroupNode';
 import { MapArrow } from './MapArrow';
-import { MapLegend, type LegendSetup } from './MapLegend';
+import type { LegendSetup } from './MapLegend';
+import { RelationCard } from './RelationCard';
 import { TextCardNode } from './TextCardNode';
+import { YieldingLegend } from './YieldingLegend';
 
 // Defined once, outside any render: React Flow warns about new objects.
 const NODE_TYPES = {
@@ -76,7 +92,10 @@ export interface MapBoardProps {
   /** The Room's Documents the viewer sees, for the picker. */
   documents: Document[];
   tags: Tag[];
-  onChange: (board: Board) => void;
+  /** `typing`: the same object for the letters typed in one go, undone together (ticket #501). */
+  onChange: (board: Board, typing?: object) => void;
+  /** A free map's undo and redo (ticket #501); without it the board has neither buttons nor keys. */
+  history?: BoardHistoryControls;
   /**
    * `mention`: a Document's mention map (spec 36 Decision 9), whose Documents
    * and relations come from the mentions: editing only moves and recolors
@@ -95,16 +114,28 @@ export interface MapBoardProps {
 }
 
 type Editing =
-  | { kind: 'card' | 'group' | 'arrow'; id: string }
+  | { kind: 'card' | 'group'; id: string }
   | { kind: 'newText' }
   | null;
 
 /**
  * The board of a map (spec 28 Decision 9), on React Flow: pan and zoom for
  * everyone; while editing, drag cards and groups, draw an arrow by dragging
- * from a card's handle onto another, click an arrow to edit it, select cards
- * to frame them in a group, Delete to remove what is selected. Every change
- * goes out through `onChange` as the whole board.
+ * from a card's handle onto another, click an arrow to select it, select
+ * cards to frame them in a group, Delete to remove what is selected. Every
+ * change goes out through `onChange` as the whole board.
+ *
+ * A selected arrow of a free map (ticket #499) shows its bend handle and the
+ * `RelationCard` beside it, in place of the dialog of before; Escape or a
+ * click on the empty board deselects it. A mention map's relations and a
+ * board that can't be edited select nothing. The selected arrow also shows
+ * a handle per end (ticket #500), which fixes that end to a side of its card,
+ * by dragging or with the arrow keys (ticket #506, a hint says so while one has
+ * the keyboard focus). The Legend folds while it lies on those handles.
+ *
+ * A free map being edited also has undo and redo (ticket #501), by button and
+ * by key; guides a dragged card or group snaps to, except with Alt held; and
+ * a menu that aligns and distributes the selected cards.
  */
 export function MapBoard(props: MapBoardProps) {
   return (
@@ -112,15 +143,6 @@ export function MapBoard(props: MapBoardProps) {
       <BoardCanvas {...props} />
     </ReactFlowProvider>
   );
-}
-
-function marker(arrow: Arrow): EdgeMarker {
-  return {
-    type: MarkerType.ArrowClosed,
-    color: colorValue(arrow.color),
-    width: 18,
-    height: 18,
-  };
 }
 
 function BoardCanvas({
@@ -131,6 +153,7 @@ function BoardCanvas({
   documents,
   tags,
   onChange,
+  history,
   mode = 'free',
   onSelectDocument,
   height: heightProp,
@@ -144,8 +167,26 @@ function BoardCanvas({
   const height = heightProp ?? fill;
   const [editing, setEditing] = useState<Editing>(null);
   const [addOpened, setAddOpened] = useState(false);
-  // The arrow whose bend handle is showing (spec 67).
-  const [bendingId, setBendingId] = useState<string | null>(null);
+  // The selected arrow (ticket #499): its card and its bend handle (spec 67) show.
+  const [selectedArrowId, setSelectedArrowId] = useState<string | null>(null);
+  // An arrow just drawn: its card opens with the cursor in the label field.
+  const [drawnArrowId, setDrawnArrowId] = useState<string | null>(null);
+  // The label being typed on the map (ticket #499 AC4), saved when typing ends.
+  const [labelEdit, setLabelEdit] = useState<{ arrowId: string; which: 'label' | 'reverse'; text: string } | null>(
+    null,
+  );
+  // Which way the signs of the selected two-way relation point on the map, for its card (ticket #529).
+  const [signs, setSigns] = useState<{ arrowId: string; label: number; reverse: number } | null>(null);
+  // An end handle has the keyboard focus: its keys show in place of the board's hint (ticket #506).
+  const [endKeys, setEndKeys] = useState(false);
+  useEffect(() => {
+    if (!selectedArrowId) return;
+    const deselect = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelectedArrowId(null);
+    };
+    window.addEventListener('keydown', deselect);
+    return () => window.removeEventListener('keydown', deselect);
+  }, [selectedArrowId]);
   // The color a legend row highlights: the other relations step back (spec 68 Decision 9).
   const [highlight, setHighlight] = useState<MapColor | null>(null);
   useEffect(() => {
@@ -158,11 +199,75 @@ function BoardCanvas({
   }, [highlight]);
   // A finger has no middle button or Space to pan with, so on touch a drag on
   // empty canvas keeps panning and there is no selection box.
-  const touch = useMediaQuery('(pointer: coarse)');
+  const { touch, onScreen } = useOnScreenSize();
   const free = mode === 'free';
   // What a mention map can't change: its cards and relations themselves.
   const shaping = editable && free;
   const boxSelect = shaping && !touch;
+  // Every change to a relation goes out through here: a control still at work
+  // when the board turns read-only (a drag, a field) saves nothing (ticket #521).
+  const changeRelation: MapBoardProps['onChange'] = (next, typing) => {
+    if (shaping) onChange(next, typing);
+  };
+
+  const sizeOf = (id: string) => {
+    const measured = flow.getNode(id)?.measured;
+    return measured?.width && measured.height
+      ? { width: measured.width, height: measured.height }
+      : DEFAULT_CARD_SIZE;
+  };
+
+  // The guides of the drag going on (ticket #501), and how far they moved what is dragged.
+  const [guides, setGuides] = useState<Guide[]>([]);
+  const snapped = useRef<Point>({ x: 0, y: 0 });
+  // A drag or a resize the board turned read-only under, or a second finger
+  // joined, is given up: nothing of it is shown or saved, whenever the pointer
+  // is released (tickets #523, #525).
+  const drag = useBoardGesture(editable);
+  const resize = useBoardGesture(editable);
+  // Until the next drag, so that one given up does not scroll the board either.
+  const [autoPan, setAutoPan] = useState(true);
+  const ofGivenUp = (change: NodeChange<MapNode>) => {
+    // A resize from the left or the top also moves the group and its cards; only a drag says `dragging`.
+    const dragged = change.type === 'position' && change.dragging !== undefined;
+    const resized = (change.type === 'position' && !dragged) || (change.type === 'dimensions' && change.resizing !== undefined);
+    return (dragged && drag.isGivenUp()) || (resized && resize.isGivenUp());
+  };
+  // Every move and resize goes out through here. Cards can be moved on a
+  // mention map too, so it asks for `editable`, not `shaping`.
+  const changeLayout: MapBoardProps['onChange'] = (next, typing) => {
+    if (editable) onChange(next, typing);
+  };
+  // The arrow keys pressed in a row on the same cards and groups (ticket #525):
+  // one step to undo, as letters typed in a row are. A press on the board, an
+  // undo or a redo ends the run, and so does any other change (`recordStep`).
+  const keyRun = useRef<{ moved: string; typing: object } | null>(null);
+
+  const timeTravel = (go: (() => void) | null) => {
+    if (!go) return;
+    keyRun.current = null;
+    // A relation this brings back doesn't open its card, nor take the cursor.
+    setDrawnArrowId(null);
+    setSelectedArrowId((id) => (board.arrows.some((arrow) => arrow.id === id) ? id : null));
+    go();
+  };
+  useEffect(() => {
+    if (!shaping || !history) return;
+    const press = (event: KeyboardEvent) => {
+      const key = undoKey(event);
+      if (!key || event.defaultPrevented || keepsUndoKeys(event.target)) return;
+      // Also with nothing to undo: the browser would undo in a field left earlier.
+      event.preventDefault();
+      if (!drag.isGoing()) timeTravel(history[key]);
+    };
+    window.addEventListener('keydown', press);
+    return () => window.removeEventListener('keydown', press);
+  });
+
+  const sizeOfGroup = (id: string) => {
+    const { width, height } = board.groups.find((group) => group.id === id)!;
+    return { width, height };
+  };
 
   const toNodes = (current: MapNode[]): MapNode[] => {
     const previous = new Map(current.map((node) => [node.id, node]));
@@ -188,7 +293,10 @@ function BoardCanvas({
             group,
             editable,
             onEdit: onEdit('group'),
-            onResized: (id, frame) => onChange(updateGroup(board, id, frame)),
+            onResizeStart: resize.start,
+            onResized: (id, frame) => {
+              if (resize.counts()) changeLayout(resizeGroup(board, id, frame, sizeOf));
+            },
           },
           ...kept(group.id),
         }),
@@ -220,12 +328,41 @@ function BoardCanvas({
 
   const [nodes, setNodes] = useState<MapNode[]>(() => toNodes([]));
   // The board is the truth: the nodes are rebuilt, during render, whenever it
-  // (or what the nodes show of it) changes.
-  const [drawn, setDrawn] = useState({ board, editable, roomId });
-  if (drawn.board !== board || drawn.editable !== editable || drawn.roomId !== roomId) {
-    setDrawn({ board, editable, roomId });
+  // (or what the nodes show of it) changes, or a second finger gives a gesture up.
+  const interruptions = drag.interruptions + resize.interruptions;
+  const [drawn, setDrawn] = useState({ board, editable, roomId, interruptions });
+  const interrupted = drawn.interruptions !== interruptions;
+  if (drawn.board !== board || drawn.editable !== editable || drawn.roomId !== roomId || interrupted) {
+    setDrawn({ board, editable, roomId, interruptions });
     setNodes(toNodes(nodes));
+    if (!editable || interrupted) {
+      setGuides([]);
+      setAutoPan(false);
+    }
   }
+
+  const selectArrow = (id: string) => {
+    setSelectedArrowId(id);
+    setDrawnArrowId(null);
+  };
+  // Enter and a click outside save what was typed; Escape leaves the label as it was.
+  const endLabelEdit = (save: boolean) => {
+    if (!labelEdit) return;
+    if (save) changeRelation(updateArrow(board, labelEdit.arrowId, arrowLabelPatch(labelEdit.which, labelEdit.text)));
+    setLabelEdit(null);
+  };
+  // Leaving the page with the field still open saves it too: no blur comes then (ticket #527).
+  const leaveLabelEdit = useRef(endLabelEdit);
+  useEffect(() => {
+    leaveLabelEdit.current = endLabelEdit;
+  });
+  useEffect(() => () => leaveLabelEdit.current(true), []);
+
+  const nameOf = (end: Arrow['from']) => {
+    const card = board.cards.find((candidate) => candidate.id === end.cardId);
+    if (card) return card.document?.name ?? card.text!;
+    return board.groups.find((group) => group.id === end.groupId)?.title ?? t('maps.group.untitled');
+  };
 
   // A highlighted color no relation has any more highlights nothing.
   const shownHighlight = board.arrows.some((arrow) => arrow.color === highlight) ? highlight : null;
@@ -234,26 +371,37 @@ function BoardCanvas({
     source: endId(arrow.from),
     target: endId(arrow.to),
     type: 'mapArrow',
-    markerEnd: arrow.direction === 'none' ? undefined : marker(arrow),
-    markerStart: arrow.direction === 'both' ? marker(arrow) : undefined,
     data: {
       arrow,
       shift: parallelShift(board.arrows, arrow),
       fan: arrowFan(board.arrows, arrow),
       bend: ownBend(board.arrows, arrow),
-      bending: shaping && bendingId === arrow.id,
+      selected: shaping && selectedArrowId === arrow.id,
       faded: shownHighlight !== null && arrow.color !== shownHighlight,
       editable: shaping,
-      onEdit: (id) => setEditing({ kind: 'arrow', id }),
-      onBend: (id, bend) => onChange(setArrowBend(board, id, bend)),
-      onMoveLabel: (id, which, position, offset) =>
-        onChange(
+      labelEdit: shaping && labelEdit?.arrowId === arrow.id ? labelEdit : null,
+      fromName: nameOf(arrow.from),
+      toName: nameOf(arrow.to),
+      onSide: (id, end, side) => changeRelation(updateArrow(board, id, end === 'from' ? { fromSide: side } : { toSide: side })),
+      onEndKeys: setEndKeys,
+      onSigns: (id, told) => setSigns({ arrowId: id, ...told }),
+      onEdit: selectArrow,
+      onLabelEdit: (id, which) => {
+        if (!shaping) return;
+        selectArrow(id);
+        setLabelEdit({ arrowId: id, which, text: (which === 'label' ? arrow.label : arrow.reverseLabel) ?? '' });
+      },
+      onLabelEditChange: (text) => setLabelEdit((current) => current && { ...current, text }),
+      onLabelEditEnd: endLabelEdit,
+      onBend: (id, bend) => changeRelation(setArrowBend(board, id, bend)),
+      onMoveLabel: (id, which, { position, offset, past }) =>
+        changeRelation(
           updateArrow(
             board,
             id,
             which === 'label'
-              ? { labelPosition: position, labelOffset: offset }
-              : { reverseLabelPosition: position, reverseLabelOffset: offset },
+              ? { labelPosition: position, labelOffset: offset, labelPast: past }
+              : { reverseLabelPosition: position, reverseLabelOffset: offset, reverseLabelPast: past },
           ),
         ),
     },
@@ -267,38 +415,104 @@ function BoardCanvas({
     });
   };
 
-  const sizeOf = (id: string) => {
-    const measured = flow.getNode(id)?.measured;
-    return measured?.width && measured.height
-      ? { width: measured.width, height: measured.height }
-      : DEFAULT_CARD_SIZE;
+  const handleDragStart = () => {
+    snapped.current = { x: 0, y: 0 };
+    drag.start();
+    setAutoPan(drag.counts());
   };
 
-  const handleDragStop = (dragged: MapNode[]) => {
+  // The dragged nodes that move by themselves: a card dragged with its group follows it.
+  const movers = (dragged: MapNode[]) => {
+    const ids = new Set(dragged.map((node) => node.id));
+    return new Set(dragged.filter((node) => !ids.has(node.parentId ?? '')).map((node) => node.id));
+  };
+
+  // While dragging (ticket #501): what is dragged, taken as one box, snaps to
+  // the edges and centers of the other cards in view, and the guides show.
+  const handleDrag: OnNodeDrag<MapNode> = (event, _, dragged) => {
+    if (!shaping || !drag.counts()) return;
+    const moving = movers(dragged);
+    const still = board.cards.filter((card) => !moving.has(card.id) && !(card.groupId && moving.has(card.groupId)));
+    const box = boundingBox(
+      dragged
+        .filter((node) => moving.has(node.id))
+        .map((node) => {
+          if (node.type === 'mapGroup') return { ...node.position, ...sizeOfGroup(node.id) };
+          const card = board.cards.find((candidate) => candidate.id === node.id);
+          return { ...absolutePosition(board, { ...card!, ...node.position }), ...sizeOf(node.id) };
+        }),
+    );
+    const frame = wrapper.current!.getBoundingClientRect();
+    const corner = flow.screenToFlowPosition({ x: frame.left, y: frame.top });
+    const opposite = flow.screenToFlowPosition({ x: frame.right, y: frame.bottom });
+    const inView = still
+      .map((card) => ({ ...absolutePosition(board, card), ...sizeOf(card.id) }))
+      .filter(
+        (other) =>
+          other.x < opposite.x &&
+          other.x + other.width > corner.x &&
+          other.y < opposite.y &&
+          other.y + other.height > corner.y,
+      );
+    const { shift, guides: shown } = event.altKey
+      ? { shift: { x: 0, y: 0 }, guides: [] }
+      : snapToCards(box, inView, onScreen(SNAP_DISTANCE));
+    snapped.current = shift;
+    setGuides(shown);
+    const at = new Map(dragged.map((node) => [node.id, node.position]));
+    setNodes((current) =>
+      current.map((node) =>
+        moving.has(node.id)
+          ? { ...node, position: { x: at.get(node.id)!.x + shift.x, y: at.get(node.id)!.y + shift.y } }
+          : node,
+      ),
+    );
+  };
+
+  // The board with cards and groups put where React Flow says: a card joins the
+  // group it now stands in, or leaves its own.
+  const put = (moved: { id: string; position: Point }[]): Board => {
     let next = board;
-    // Groups first, so a card dragged with its group lands in the moved frame.
-    for (const node of dragged) {
-      if (node.type === 'mapGroup') {
-        next = updateGroup(next, node.id, {
-          x: node.position.x,
-          y: node.position.y,
-        });
-      }
+    const isGroup = (id: string) => board.groups.some((group) => group.id === id);
+    // Groups first, so a card moved with its group lands in the moved frame.
+    for (const { id, position } of moved) {
+      if (isGroup(id)) next = updateGroup(next, id, { x: position.x, y: position.y });
     }
-    for (const node of dragged) {
-      if (node.type === 'mapGroup') continue;
-      const card = next.cards.find((candidate) => candidate.id === node.id)!;
-      const position = absolutePosition(next, { ...card, ...node.position });
-      next = dropCard(next, node.id, position, sizeOf(node.id));
+    for (const { id, position } of moved) {
+      if (isGroup(id)) continue;
+      const card = next.cards.find((candidate) => candidate.id === id)!;
+      next = dropCard(next, id, absolutePosition(next, { ...card, ...position }), sizeOf(id));
     }
-    onChange(next);
+    return next;
+  };
+
+  const handleDragStop = (dropped: MapNode[]) => {
+    drag.end();
+    setGuides([]);
+    if (!drag.counts()) return;
+    // Dropped where it was seen: React Flow reports the place under the pointer, before the snap.
+    const moving = movers(dropped);
+    const { x, y } = snapped.current;
+    const dragged = dropped.map((node) =>
+      moving.has(node.id) ? { ...node, position: { x: node.position.x + x, y: node.position.y + y } } : node,
+    );
+    changeLayout(put(dragged));
+  };
+
+  // React Flow moves what is selected at each press of an arrow key, and says
+  // so only with a change of place. The page's autosave waits for the last one.
+  const handleKeyMoves = (moved: { id: string; position: Point }[]) => {
+    const ids = moved.map(({ id }) => id).join();
+    if (keyRun.current?.moved !== ids) keyRun.current = { moved: ids, typing: {} };
+    changeLayout(put(moved), keyRun.current.typing);
   };
 
   const handleConnect = (connection: Connection) => {
     if (connection.source === connection.target) return;
     const [next, arrowId] = addArrow(board, endOf(board, connection.source), endOf(board, connection.target));
-    onChange(next);
-    setEditing({ kind: 'arrow', id: arrowId });
+    changeRelation(next);
+    setSelectedArrowId(arrowId);
+    setDrawnArrowId(arrowId);
   };
 
   // Deleting a group with the keyboard removes the frame, not the cards in it
@@ -317,7 +531,7 @@ function BoardCanvas({
     for (const edge of goneEdges) next = removeArrow(next, edge.id);
     next = removeCards(next, gone.filter((node) => node.type !== 'mapGroup').map((node) => node.id));
     for (const node of gone) if (node.type === 'mapGroup') next = removeGroup(next, node.id);
-    onChange(next);
+    changeRelation(next);
   };
 
   const selectedCardIds = nodes
@@ -331,25 +545,78 @@ function BoardCanvas({
     setEditing({ kind: 'group', id: groupId! });
   };
 
-  const nameOf = (end: Arrow['from']) => {
-    const card = board.cards.find((candidate) => candidate.id === end.cardId);
-    if (card) return card.document?.name ?? card.text!;
-    return board.groups.find((group) => group.id === end.groupId)?.title ?? t('maps.group.untitled');
-  };
-
   const editedCard = editing?.kind === 'card' ? board.cards.find((c) => c.id === editing.id) : undefined;
   // The edited Document card's Document images, for its choice of image.
   const editedImages = documents.find((d) => d.id === editedCard?.documentId)?.images ?? [];
   const editedGroup = editing?.kind === 'group' ? board.groups.find((g) => g.id === editing.id) : undefined;
-  const editedArrow = editing?.kind === 'arrow' ? board.arrows.find((a) => a.id === editing.id) : undefined;
+  const selectedArrow = shaping ? board.arrows.find((a) => a.id === selectedArrowId) : undefined;
   const close = () => setEditing(null);
-  const bendingArrow = shaping ? board.arrows.find((a) => a.id === bendingId) : undefined;
+
+  // Where the selected arrow is, in the board's own pixels, for its card to open beside it.
+  const locateArrow = (arrow: Arrow): RelationPlace => {
+    const frame = wrapper.current!.getBoundingClientRect();
+    const size = { width: frame.width, height: frame.height };
+    const boxOf = (end: Arrow['from']): Rect | null => {
+      const node = flow.getInternalNode(endId(end));
+      if (!node) return null;
+      const { x, y } = node.internals.positionAbsolute;
+      return { x, y, width: node.measured.width ?? 0, height: node.measured.height ?? 0 };
+    };
+    const source = boxOf(arrow.from);
+    const target = boxOf(arrow.to);
+    const center = { x: size.width / 2, y: size.height / 2 };
+    // An end not laid out yet: the card opens under the middle of the board.
+    if (!source || !target) return { board: size, middle: center, points: [center] };
+    const curve = boardArrowCurve(board.arrows, arrow, source, target);
+    const onBoard = (t: number) => {
+      const at = flow.flowToScreenPosition(pointOnCurve(curve, t));
+      return { x: at.x - frame.left, y: at.y - frame.top };
+    };
+    // What the selected relation shows to be pressed: the card opens clear of it.
+    const inBoard = (box: Rect): Rect => {
+      const corner = flow.flowToScreenPosition({ x: box.x, y: box.y });
+      const opposite = flow.flowToScreenPosition({ x: box.x + box.width, y: box.y + box.height });
+      return {
+        x: corner.x - frame.left,
+        y: corner.y - frame.top,
+        width: opposite.x - corner.x,
+        height: opposite.y - corner.y,
+      };
+    };
+    return {
+      board: size,
+      middle: onBoard(0.5),
+      points: Array.from({ length: 21 }, (_, i) => onBoard(i / 20)),
+      controls: relationControls(arrow, curve, source, target, onScreen).map(inBoard),
+      ends: [source, target].map(inBoard),
+    };
+  };
+  const onControls = (box: Rect): boolean => {
+    const frame = wrapper.current!.getBoundingClientRect();
+    const { controls = [] } = locateArrow(selectedArrow!);
+    return controls.some((control) => overlaps({ ...box, x: box.x - frame.left, y: box.y - frame.top }, control, 0));
+  };
 
   return (
     <Box
       ref={wrapper}
       h={height}
       mih={free ? 420 : undefined}
+      pos="relative"
+      // Where the board was last pressed: a control that press brings up under
+      // the pointer lets the second click of a double click through.
+      onPointerDownCapture={(event) => {
+        recordPress(event);
+        keyRun.current = null;
+      }}
+      // The arrow keys wait while a drag or a resize goes on: React Flow would
+      // move the cards under the pointer.
+      onKeyDownCapture={(event) => {
+        if (event.key.startsWith('Arrow') && (drag.isHeld() || resize.isHeld())) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}
       style={{
         border: '1px solid var(--border-default)',
         borderRadius: 'var(--mantine-radius-lg)',
@@ -360,23 +627,42 @@ function BoardCanvas({
         edges={edges}
         nodeTypes={NODE_TYPES}
         edgeTypes={EDGE_TYPES}
-        onNodesChange={((changes) =>
-          setNodes((current) => changes.applyTo(current))) satisfies OnNodesChange<MapNode>}
+        onNodesChange={((changes) => {
+          const all = [...changes];
+          // A place given outside a drag comes from the arrow keys.
+          const byKeys = drag.isHeld()
+            ? []
+            : all.flatMap((change) =>
+                change.type === 'position' && change.dragging === false
+                  ? [{ id: change.id, position: change.position! }]
+                  : [],
+              );
+          all.filter(ofGivenUp).forEach((change) => changes.remove(change));
+          setNodes((current) => changes.applyTo(current));
+          // Also said of a drag React Flow gave up, which has no drag stop.
+          if (all.some((change) => change.type === 'position' && change.dragging === false)) {
+            drag.end();
+            setGuides([]);
+          }
+          if (all.some((change) => change.type === 'dimensions' && change.resizing === false)) resize.end();
+          if (byKeys.length > 0) handleKeyMoves(byKeys);
+        }) satisfies OnNodesChange<MapNode>}
+        onNodeDragStart={handleDragStart}
+        onNodeDrag={handleDrag}
         onNodeDragStop={(_, __, dragged) => handleDragStop(dragged)}
         onSelectionDragStop={(_, dragged) => handleDragStop(dragged)}
         onConnect={handleConnect}
         onEdgeClick={(_, edge) => {
-          if (!shaping) return;
-          setBendingId(null);
-          setEditing({ kind: 'arrow', id: edge.id });
+          if (shaping) selectArrow(edge.id);
         }}
         onPaneClick={() => {
-          setBendingId(null);
+          setSelectedArrowId(null);
           setHighlight(null);
         }}
         onBeforeDelete={handleBeforeDelete}
         onDelete={handleDelete}
         nodesDraggable={editable}
+        autoPanOnNodeDrag={autoPan}
         // With a mouse, dragging on empty space draws a selection box (any
         // card it touches is selected); the board is then moved with the
         // middle or right button, or with Space held.
@@ -397,6 +683,7 @@ function BoardCanvas({
       >
         <Background gap={24} color="var(--border-default)" />
         <Controls showInteractive={false} />
+        <AlignmentGuides guides={guides} />
         {shaping && (
           <Panel position="top-left">
             <Group gap="xs">
@@ -420,35 +707,69 @@ function BoardCanvas({
               >
                 {t('maps.groupSelected')}
               </Button>
-            </Group>
-          </Panel>
-        )}
-        {bendingArrow && (
-          <Panel position="bottom-center">
-            <Group gap="xs" wrap="nowrap" align="center">
-              <Text size="xs" c="dimmed">
-                {t('maps.arrow.bendHint')}
-              </Text>
-              <Button
-                size="xs"
-                variant="default"
-                disabled={ownBend(board.arrows, bendingArrow) === null}
-                onClick={() => onChange(setArrowBend(board, bendingArrow.id, null))}
-              >
-                {t('maps.arrow.resetBend')}
-              </Button>
-              <Button size="xs" onClick={() => setBendingId(null)}>
-                {t('maps.arrow.bendDone')}
-              </Button>
+              <AlignMenu
+                count={selectedCardIds.length}
+                onAlign={(edge) => onChange(alignCards(board, selectedCardIds, edge, sizeOf))}
+                onDistribute={(direction) => onChange(distributeCards(board, selectedCardIds, direction, sizeOf))}
+              />
+              {history && (
+                <Group gap={4} wrap="nowrap">
+                  <LabeledActionIcon
+                    variant="default"
+                    size={touch ? 44 : 30}
+                    aria-label={t('maps.undo')}
+                    aria-keyshortcuts="Control+Z Meta+Z"
+                    disabled={!history.undo}
+                    onClick={() => timeTravel(history.undo)}
+                  >
+                    <ArrowUUpLeftIcon size={16} />
+                  </LabeledActionIcon>
+                  <LabeledActionIcon
+                    variant="default"
+                    size={touch ? 44 : 30}
+                    aria-label={t('maps.redo')}
+                    aria-keyshortcuts="Control+Shift+Z Control+Y Meta+Shift+Z Meta+Y"
+                    disabled={!history.redo}
+                    onClick={() => timeTravel(history.redo)}
+                  >
+                    <ArrowUUpRightIcon size={16} />
+                  </LabeledActionIcon>
+                </Group>
+              )}
             </Group>
           </Panel>
         )}
         {legend && (
           <Panel position="bottom-right">
-            <MapLegend {...legend} colored={board.arrows} highlight={shownHighlight} onHighlight={setHighlight} />
+            <YieldingLegend
+              {...legend}
+              colored={board.arrows}
+              highlight={shownHighlight}
+              onHighlight={setHighlight}
+              relationId={selectedArrow?.id ?? null}
+              covers={onControls}
+            />
           </Panel>
         )}
-        {boxSelect && !bendingArrow && (
+        {endKeys && (
+          <Panel
+            position="bottom-left"
+            style={{
+              // Beside the zoom controls.
+              marginLeft: 56,
+              pointerEvents: 'none',
+              background: 'var(--bg-raised)',
+              border: '1px solid var(--mantine-color-dark-4)',
+              borderRadius: 'var(--mantine-radius-sm)',
+              padding: '6px 10px',
+            }}
+          >
+            <Text size="sm" role="status">
+              <Trans i18nKey="maps.arrow.endKeys" components={{ key: <Kbd size="xs" /> }} />
+            </Text>
+          </Panel>
+        )}
+        {boxSelect && !endKeys && (
           <Panel position="bottom-center">
             <Text size="xs" c="dimmed">
               {t('maps.selectHint')}
@@ -537,27 +858,27 @@ function BoardCanvas({
           }}
         />
       )}
-      {editedArrow && (
-        <ArrowDialog
-          key={editedArrow.id}
-          arrow={editedArrow}
-          fromName={nameOf(editedArrow.from)}
-          toName={nameOf(editedArrow.to)}
+      {selectedArrow && (
+        <RelationCard
+          key={selectedArrow.id}
+          arrow={selectedArrow}
+          fromName={nameOf(selectedArrow.from)}
+          toName={nameOf(selectedArrow.to)}
           isMaster={isMaster}
           meanings={legend?.meanings}
-          onClose={close}
-          onAdjust={() => {
-            setBendingId(editedArrow.id);
-            close();
-          }}
-          onSave={(patch) => {
-            onChange(updateArrow(board, editedArrow.id, patch));
-            close();
-          }}
+          bent={ownBend(board.arrows, selectedArrow) !== null}
+          signs={signs?.arrowId === selectedArrow.id ? signs : undefined}
+          labelEdit={labelEdit?.arrowId === selectedArrow.id ? labelEdit : null}
+          focusLabel={drawnArrowId === selectedArrow.id}
+          locate={() => locateArrow(selectedArrow)}
+          onChange={(patch, typing) => changeRelation(updateArrow(board, selectedArrow.id, patch), typing)}
+          onLabelEditChange={(text) => setLabelEdit((current) => current && { ...current, text })}
+          onResetBend={() => changeRelation(setArrowBend(board, selectedArrow.id, null))}
           onDelete={() => {
-            onChange(removeArrow(board, editedArrow.id));
-            close();
+            changeRelation(removeArrow(board, selectedArrow.id));
+            setSelectedArrowId(null);
           }}
+          onClose={() => setSelectedArrowId(null)}
         />
       )}
     </Box>

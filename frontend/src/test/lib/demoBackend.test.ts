@@ -38,6 +38,14 @@ describe('demoData', () => {
   });
 });
 
+describe('the sample relationship map', () => {
+  it.each(['it', 'en', 'de'])('has a two-way relation with a label each way (ticket #529): %s', (language) => {
+    const [map] = demoData(language).maps as unknown as { arrows: Record<string, unknown>[] }[];
+    const labels = map.arrows.filter((arrow) => arrow.direction === 'both').map((arrow) => [arrow.label, arrow.reverse_label]);
+    expect(labels).toEqual([language === 'it' ? ['si fida di lui', 'la protegge'] : ['trusts him', 'protects her']]);
+  });
+});
+
 describe('demoFetch', () => {
   it('answers the signed-in user routes as the sample Room Master', async () => {
     expect((await get('/rooms')).body).toEqual([expect.objectContaining({ role: 'master', room: expect.objectContaining({ id: 'demo' }) })]);

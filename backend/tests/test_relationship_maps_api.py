@@ -1,4 +1,5 @@
 import io
+import json
 import uuid
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
@@ -9,7 +10,7 @@ import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from PIL import Image
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import account_repo, relationship_maps_repo
@@ -738,6 +739,94 @@ async def test_a_dragged_label_keeps_its_place_and_a_place_outside_the_arrow_is_
     assert too_far.status_code == 422
 
 
+def _past_arrow(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
+    """A two-way arrow with one label past each end (ticket #519)."""
+    return _arrow(
+        a["id"],
+        b["id"],
+        "ally of",
+        direction="both",
+        reverse_label="rival of",
+        label_position=1,
+        label_offset=-30,
+        label_past=200,
+        reverse_label_position=0,
+        reverse_label_offset=18,
+        reverse_label_past=75.5,
+    )
+
+
+async def test_a_label_past_an_end_is_kept_cleared_and_limited(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    # Ticket #519.
+    room = await _room(client, make_token)
+    map_id = (await _map(client, room))["id"]
+    a, b = _text_card("A"), _text_card("B")
+    arrow = _past_arrow(a, b)
+
+    async def save(**fields: Any) -> Any:
+        return await _save(
+            client, room, map_id, room.master, cards=[a, b], arrows=[{**arrow, **fields}]
+        )
+
+    saved = await save()
+    assert saved.status_code == 200, saved.text
+    (reloaded,) = (await _get(client, room, map_id, room.master))["arrows"]
+    assert (reloaded["label_past"], reloaded["reverse_label_past"]) == (200, 75.5)
+
+    # AC9: a place beyond the limit, or not a finite number.
+    for field in ("label_past", "reverse_label_past"):
+        for value in (-1, 2001, "far"):
+            assert (await save(**{field: value})).status_code == 422, (field, value)
+        for literal in ("NaN", "Infinity", "-Infinity", "1e999"):
+            body = json.dumps({"cards": [a, b], "arrows": [{**arrow, field: "@"}]})
+            refused = await client.put(
+                f"{room.map_url(map_id)}/board",
+                content=body.replace('"@"', literal),
+                headers={**room.master.headers, "content-type": "application/json"},
+            )
+            assert refused.status_code == 422, (field, literal)
+
+    cleared = (await save(label_past=None, reverse_label_past=None)).json()["arrows"][0]
+    assert (cleared["label_past"], cleared["reverse_label_past"]) == (None, None)
+
+
+async def test_a_page_of_before_the_ticket_leaves_a_label_past_its_end(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    # Ticket #519: such a page sends the arrow without the two fields.
+    room = await _room(client, make_token)
+    map_id = (await _map(client, room))["id"]
+    a, b = _text_card("A"), _text_card("B")
+    arrow = _past_arrow(a, b)
+    await _save(client, room, map_id, room.master, cards=[a, b], arrows=[arrow])
+    old = {name: value for name, value in arrow.items() if not name.endswith("_past")}
+
+    async def pasts(response: Any) -> tuple[float | None, float | None]:
+        assert response.status_code == 200, response.text
+        (kept,) = response.json()["arrows"]
+        return kept["label_past"], kept["reverse_label_past"]
+
+    # Anything else changed, in a whole save or in a save of the changes alone.
+    whole = await _save(
+        client, room, map_id, room.master, cards=[a, b], arrows=[{**old, "color": "red"}]
+    )
+    assert await pasts(whole) == (200, 75.5)
+    changes = f"{room.map_url(map_id)}/board"
+    recolored = {"arrows": [{**old, "color": "blue"}]}
+    patched = await client.patch(changes, json=recolored, headers=room.master.headers)
+    assert await pasts(patched) == (200, 75.5)
+
+    # A label it does move is where it put it; the other one stays.
+    moved = {"arrows": [{**old, "label_position": 1, "label_offset": 40}]}
+    patched = await client.patch(changes, json=moved, headers=room.master.headers)
+    assert await pasts(patched) == (None, 75.5)
+    moved = {"arrows": [{**old, "label_offset": 40, "reverse_label_position": 0.2}]}
+    patched = await client.patch(changes, json=moved, headers=room.master.headers)
+    assert await pasts(patched) == (None, None)
+
+
 async def test_an_arrows_bend_is_kept_cleared_and_limited(
     db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
 ) -> None:
@@ -778,6 +867,218 @@ async def test_an_arrows_bend_is_kept_cleared_and_limited(
         arrows=[{**arrow, "bend": 5001}],
     )
     assert too_far.status_code == 422
+
+
+async def test_an_arrows_line_style_and_heads_are_saved_defaulted_and_checked(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    # Ticket #499 AC2, AC7, AC8.
+    room = await _room(client, make_token)
+    relationship_map = await _map(client, room)
+    a, b = _text_card("A"), _text_card("B")
+    plain = _arrow(a["id"], b["id"], "ally of")
+    styled = _arrow(
+        b["id"],
+        a["id"],
+        "rival of",
+        direction="both",
+        line_style="dotted",
+        head="open",
+        reverse_head="dot",
+    )
+
+    saved = await _save(
+        client, room, relationship_map["id"], room.master, cards=[a, b], arrows=[plain, styled]
+    )
+    assert saved.status_code == 200, saved.text
+    reloaded = await _get(client, room, relationship_map["id"], room.master)
+    looks = {
+        arrow["label"]: (arrow["line_style"], arrow["head"], arrow["reverse_head"])
+        for arrow in reloaded["arrows"]
+    }
+    assert looks == {
+        "ally of": ("solid", "filled", "filled"),
+        "rival of": ("dotted", "open", "dot"),
+    }
+
+    for field, value in (("line_style", "wavy"), ("head", "square"), ("reverse_head", "")):
+        refused = await _save(
+            client,
+            room,
+            relationship_map["id"],
+            room.master,
+            cards=[a, b],
+            arrows=[{**plain, field: value}],
+        )
+        assert refused.status_code == 422, field
+
+
+async def test_an_arrows_sides_and_label_orientation_are_saved_defaulted_and_checked(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    # Ticket #500 AC2, AC9, AC13, AC15.
+    room = await _room(client, make_token)
+    relationship_map = await _map(client, room, visibility="room")
+    a, b = _text_card("A"), _text_card("B")
+    plain = _arrow(a["id"], b["id"], "ally of")
+    fixed = _arrow(
+        b["id"],
+        a["id"],
+        "rival of",
+        from_side="top",
+        to_side="left",
+        label_orientation="along",
+    )
+
+    saved = await _save(
+        client, room, relationship_map["id"], room.master, cards=[a, b], arrows=[plain, fixed]
+    )
+    assert saved.status_code == 200, saved.text
+    expected = {
+        "ally of": (None, None, "horizontal"),
+        "rival of": ("top", "left", "along"),
+    }
+    # What a save answers, and what the Master and a Player then read.
+    for body in (
+        saved.json(),
+        await _get(client, room, relationship_map["id"], room.master),
+        await _get(client, room, relationship_map["id"], room.player),
+    ):
+        assert {
+            arrow["label"]: (arrow["from_side"], arrow["to_side"], arrow["label_orientation"])
+            for arrow in body["arrows"]
+        } == expected
+
+    # Giving an end back to the board.
+    again = await _save(
+        client,
+        room,
+        relationship_map["id"],
+        room.master,
+        cards=[a, b],
+        arrows=[plain, {**fixed, "from_side": None, "label_orientation": "horizontal"}],
+    )
+    assert again.status_code == 200, again.text
+    reloaded = await _get(client, room, relationship_map["id"], room.master)
+    assert {
+        arrow["label"]: (arrow["from_side"], arrow["to_side"], arrow["label_orientation"])
+        for arrow in reloaded["arrows"]
+    } == {"ally of": (None, None, "horizontal"), "rival of": (None, "left", "horizontal")}
+
+    for field, value in (
+        ("from_side", "middle"),
+        ("to_side", ""),
+        ("to_side", 2),
+        ("label_orientation", "vertical"),
+        ("label_orientation", None),
+    ):
+        refused = await _save(
+            client,
+            room,
+            relationship_map["id"],
+            room.master,
+            cards=[a, b],
+            arrows=[{**plain, field: value}],
+        )
+        assert refused.status_code == 422, (field, value)
+
+
+async def test_an_arrows_label_of_120_characters_is_saved_and_a_longer_one_refused(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    # Ticket #500 AC8: 120 characters reach the database, in both labels.
+    room = await _room(client, make_token)
+    relationship_map = await _map(client, room)
+    a, b = _text_card("A"), _text_card("B")
+    longest = "z" * 120
+    arrow = _arrow(a["id"], b["id"], longest, direction="both", reverse_label=longest)
+
+    saved = await _save(
+        client, room, relationship_map["id"], room.master, cards=[a, b], arrows=[arrow]
+    )
+    assert saved.status_code == 200, saved.text
+    (reloaded,) = (await _get(client, room, relationship_map["id"], room.master))["arrows"]
+    assert (reloaded["label"], reloaded["reverse_label"]) == (longest, longest)
+
+    for field in ("label", "reverse_label"):
+        refused = await _save(
+            client,
+            room,
+            relationship_map["id"],
+            room.master,
+            cards=[a, b],
+            arrows=[{**arrow, field: "z" * 121}],
+        )
+        assert refused.status_code == 422, field
+
+
+async def test_an_arrow_written_before_the_side_columns_has_automatic_ends(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    # Ticket #500 AC15: the migration adds nullable sides and a defaulted
+    # orientation, so an arrow of before (and one written by the old backend
+    # while the migration runs) has automatic ends and horizontal labels.
+    room = await _room(client, make_token)
+    relationship_map = await _map(client, room)
+    a, b = _text_card("A"), _text_card("B")
+    saved = await _save(client, room, relationship_map["id"], room.master, cards=[a, b])
+    assert saved.status_code == 200, saved.text
+    await db_session.execute(
+        text(
+            "INSERT INTO relationship_map_arrows"
+            " (id, map_id, from_card_id, to_card_id, direction, color, master_only)"
+            " VALUES (:id, :map_id, :from_id, :to_id, 'forward', 'red', false)"
+        ),
+        {
+            "id": uuid.uuid4(),
+            "map_id": uuid.UUID(relationship_map["id"]),
+            "from_id": uuid.UUID(a["id"]),
+            "to_id": uuid.UUID(b["id"]),
+        },
+    )
+
+    (arrow,) = (await _get(client, room, relationship_map["id"], room.master))["arrows"]
+    assert (arrow["from_side"], arrow["to_side"], arrow["label_orientation"]) == (
+        None,
+        None,
+        "horizontal",
+    )
+
+
+async def test_an_arrow_written_before_the_look_columns_stays_master_only_and_solid(
+    db_session: AsyncSession, make_token: Callable[..., str], client: AsyncClient
+) -> None:
+    # Ticket #499 AC10 and AC11: the migration only adds columns with a
+    # default, so a Master-only arrow of before (and one written by the old
+    # backend while the migration runs) is still Master only, now solid, and
+    # a Player still doesn't receive it.
+    room = await _room(client, make_token)
+    relationship_map = await _map(client, room, visibility="room")
+    a, b = _text_card("A"), _text_card("B")
+    saved = await _save(client, room, relationship_map["id"], room.master, cards=[a, b])
+    assert saved.status_code == 200, saved.text
+    await db_session.execute(
+        text(
+            "INSERT INTO relationship_map_arrows"
+            " (id, map_id, from_card_id, to_card_id, direction, color, master_only)"
+            " VALUES (:id, :map_id, :from_id, :to_id, 'forward', 'red', true)"
+        ),
+        {
+            "id": uuid.uuid4(),
+            "map_id": uuid.UUID(relationship_map["id"]),
+            "from_id": uuid.UUID(a["id"]),
+            "to_id": uuid.UUID(b["id"]),
+        },
+    )
+
+    (arrow,) = (await _get(client, room, relationship_map["id"], room.master))["arrows"]
+    assert (arrow["master_only"], arrow["line_style"], arrow["head"], arrow["reverse_head"]) == (
+        True,
+        "solid",
+        "filled",
+        "filled",
+    )
+    assert (await _get(client, room, relationship_map["id"], room.player))["arrows"] == []
 
 
 async def test_reloading_keeps_every_place_group_and_arrow(

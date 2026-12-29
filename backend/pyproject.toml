@@ -3,7 +3,7 @@ name = "ex-libris-backend"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi>=0.168.1",
+    "fastapi>=0.168.4",
     "uvicorn[standard]>=0.58.0",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
@@ -13,15 +13,15 @@ dependencies = [
     "alembic>=1.20.1",
     "httpx>=0.29.0",
     # Signs the requests to the S3 bucket (ticket 73 step 4: Garage).
-    "botocore>=1.45.2",
+    "botocore>=1.45.8",
     "pillow>=13.0.0",
-    "python-multipart>=0.0.34",
+    "python-multipart>=0.0.37",
     # The Room PDF (spec 23b): WeasyPrint renders it (needs Pango, so the
     # deploy is a Docker image, see Dockerfile), Jinja2 writes its HTML and pypdf
     # merges PDF Attachments (`crypto` reads owner-locked ones, AES included).
     "weasyprint>=70",
     "jinja2>=3.1",
-    "pypdf[crypto]>=7.4.0",
+    "pypdf[crypto]>=7.4.2",
     # Markdown in Document descriptions and Notes (spec 48): read for the PDF
     # and for plain search excerpts; HTML in the text is never passed through.
     "markdown-it-py>=4.4.0",
@@ -36,7 +36,7 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "pytest-cov>=6.0",
     "mypy>=2.5.0",
-    "ruff>=0.17.7",
+    "ruff>=0.17.8",
 ]
 
 # Installed from uv.lock (with hashes) before our own package is built

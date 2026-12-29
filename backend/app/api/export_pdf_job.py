@@ -13,7 +13,7 @@ import os
 import tempfile
 import time
 import uuid
-from collections.abc import Callable, Coroutine, Iterable
+from collections.abc import Callable, Iterable
 from concurrent.futures import ProcessPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
@@ -73,21 +73,12 @@ _render_slot = asyncio.Semaphore(1)
 # killed for memory fails only its job instead of taking the backend with it.
 # Tests switch it off to replace the renderer with a fake.
 _ISOLATE_RENDER = True
-_tasks: set["asyncio.Task[None]"] = set()
 
 
 class ExportRefusedError(Exception):
     """The job can't run any more as asked: the requester left the Room, the
     member to view as did, the Room is gone, or the one Document it is the
     PDF of (spec 27b) is gone or no longer visible to them."""
-
-
-async def spawn(coroutine: Coroutine[Any, Any, None]) -> None:
-    """Runs `coroutine` in the background, keeping a reference so it isn't
-    collected while it runs. Tests replace this with one that awaits it."""
-    task = asyncio.create_task(coroutine)
-    _tasks.add(task)
-    task.add_done_callback(_tasks.discard)
 
 
 async def run_export_job(job_id: uuid.UUID) -> None:

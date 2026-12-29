@@ -1,6 +1,7 @@
 """Database sessions. A request gets one session and one transaction
-(`SessionDep`): committed when the handler returns, rolled back if it raises.
-Work that must wait for the commit is queued with `on_commit`."""
+(`SessionDep`): committed when the handler returns and before the response is
+sent, rolled back if it raises. Work that must wait for the commit is queued
+with `on_commit`."""
 
 import logging
 from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
@@ -29,7 +30,8 @@ _AFTER_COMMIT_KEY = "after_commit"
 def on_commit(session: AsyncSession, callback: AfterCommit) -> None:
     """Queues work that must happen only once the request's transaction has
     committed - e.g. deleting Storage objects, which a rollback couldn't
-    bring back. Dropped if the request fails."""
+    bring back. Dropped if the request fails. The response waits for it: hand
+    anything slow to `app.background.spawn`."""
     callbacks: list[AfterCommit] = session.info.setdefault(_AFTER_COMMIT_KEY, [])
     if callback not in callbacks:
         callbacks.append(callback)
@@ -52,13 +54,15 @@ async def run_after_commit(session: AsyncSession) -> None:
             logger.exception("After-commit work failed; it will be retried by the sweep")
 
 
-async def get_session() -> AsyncGenerator[AsyncSession, None]:  # pragma: no cover - real DB only
-    """The request's session, as a FastAPI dependency. Commits once the
-    handler returns, rolls back if it raises, and only then runs the
-    after-commit work.
+async def get_session() -> AsyncGenerator[AsyncSession, None]:
+    """The request's session, as a FastAPI dependency (always through
+    `SessionDep`, whose scope puts the commit before the response). Commits
+    once the handler returns, rolls back if it raises, and only then runs
+    the after-commit work.
 
-    Every test overrides this with its own savepoint-bound session
-    (tests/conftest.py::db_session), so it never runs itself in the suite."""
+    Tests of the routes override this with their own savepoint-bound session
+    (tests/conftest.py::db_session); tests/test_request_transaction.py runs it
+    as it is."""
     async with async_session_factory() as session:
         try:
             yield session
@@ -81,4 +85,7 @@ async def independent_session() -> AsyncIterator[AsyncSession]:  # pragma: no co
         yield session
 
 
-SessionDep = Annotated[AsyncSession, Depends(get_session)]
+# "function", not FastAPI's default "request", which runs what follows the
+# `yield` after the response was sent: a client told "saved" could then read
+# the old data, or never hear that the commit failed (ticket #512).
+SessionDep = Annotated[AsyncSession, Depends(get_session, scope="function")]

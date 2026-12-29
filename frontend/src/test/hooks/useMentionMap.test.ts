@@ -114,6 +114,8 @@ describe('the mention map mutations', () => {
     expect(fetchMock).toHaveBeenCalledWith(`${PATH}/cards`, {
       method: 'PUT',
       json: { cards: [{ document_id: 'doc-2', x: 1, y: 2, color: 'red' }] },
+      // Also while a "View as" preview starts (ticket #527).
+      ignoreViewAs: true,
     });
     expect(queryClient.getQueryData(KEY)).toBeTruthy();
   });

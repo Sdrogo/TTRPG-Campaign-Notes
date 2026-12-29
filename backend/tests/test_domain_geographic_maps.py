@@ -227,6 +227,16 @@ def test_a_save_cleans_texts_and_keeps_document_items_plain_of_them() -> None:
     )
 
 
+def test_a_links_label_stays_at_60_characters() -> None:
+    # Ticket #500 raised the limit of a free map's arrows only.
+    a, b = _pin(), _pin()
+    kept = _link(a, b, label="x" * 60)
+    assert _plan(GeoBoard(pins=[a, b], links=[kept])).links[0].label == "x" * 60
+    with pytest.raises(MapTextTooLongError) as error:
+        _plan(GeoBoard(pins=[a, b], links=[_link(a, b, label="x" * 61)]))
+    assert error.value.params == {"field": "@errors.map.fields.label", "max": 60}
+
+
 def test_a_two_way_link_keeps_its_reverse_label() -> None:
     a, b = _pin(), _pin()
     link = _link(a, b, direction=ArrowDirection.BOTH, reverse_label="ritorno")

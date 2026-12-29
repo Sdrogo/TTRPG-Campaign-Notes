@@ -1,5 +1,6 @@
 """Writes the request statistics and server errors of ticket 75 to the
 database, and removes old ones: statistics after 90 days, errors after 30.
+The same hourly cleanup drops the map arrows kept for an undo (ticket #508).
 
 The middleware (app/api/request_metrics.py, with app/domain/request_stats.py)
 counts in memory; `run_flusher` writes those counts every minute, adding to
@@ -16,6 +17,7 @@ from sqlalchemy import delete, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db import relationship_maps_repo
 from app.db import session as session_module
 from app.db.models import ErrorEventRow, RequestStatsHourlyRow
 from app.domain import request_stats
@@ -109,7 +111,9 @@ async def _flush_once(cleanup: bool) -> None:  # pragma: no cover - wraps flush/
         async with session_module.async_session_factory() as session:
             await flush(session)
             if cleanup:
-                await remove_old(session, datetime.now(UTC))
+                now = datetime.now(UTC)
+                await remove_old(session, now)
+                await relationship_maps_repo.remove_old_lost_arrows(session, now)
             await session.commit()
     except Exception:
         logger.exception("Request statistics flush failed")

@@ -1265,8 +1265,41 @@ class RelationshipMapArrowRow(Base):
             name="ck_relationship_map_arrows_reverse_label_offset",
         ),
         CheckConstraint(
+            "label_past IS NULL OR (label_past >= 0 AND label_past <= 2000)",
+            name="ck_relationship_map_arrows_label_past",
+        ),
+        CheckConstraint(
+            "reverse_label_past IS NULL"
+            " OR (reverse_label_past >= 0 AND reverse_label_past <= 2000)",
+            name="ck_relationship_map_arrows_reverse_label_past",
+        ),
+        CheckConstraint(
             "bend IS NULL OR (bend >= -5000 AND bend <= 5000)",
             name="ck_relationship_map_arrows_bend",
+        ),
+        CheckConstraint(
+            "line_style IN ('solid', 'dashed', 'dotted')",
+            name="ck_relationship_map_arrows_line_style",
+        ),
+        CheckConstraint(
+            "head IN ('filled', 'open', 'dot')",
+            name="ck_relationship_map_arrows_head",
+        ),
+        CheckConstraint(
+            "reverse_head IN ('filled', 'open', 'dot')",
+            name="ck_relationship_map_arrows_reverse_head",
+        ),
+        CheckConstraint(
+            "from_side IS NULL OR from_side IN ('top', 'right', 'bottom', 'left')",
+            name="ck_relationship_map_arrows_from_side",
+        ),
+        CheckConstraint(
+            "to_side IS NULL OR to_side IN ('top', 'right', 'bottom', 'left')",
+            name="ck_relationship_map_arrows_to_side",
+        ),
+        CheckConstraint(
+            "label_orientation IN ('horizontal', 'along')",
+            name="ck_relationship_map_arrows_label_orientation",
         ),
     )
 
@@ -1287,8 +1320,9 @@ class RelationshipMapArrowRow(Base):
         UUID(as_uuid=True), ForeignKey("relationship_map_groups.id", ondelete="CASCADE")
     )
     direction: Mapped[str] = mapped_column(String(10))
-    label: Mapped[str | None] = mapped_column(String(60))
-    reverse_label: Mapped[str | None] = mapped_column(String(60))
+    # 120 characters since ticket #500 (60 before).
+    label: Mapped[str | None] = mapped_column(String(120))
+    reverse_label: Mapped[str | None] = mapped_column(String(120))
     # Where the label sits along the arrow, 0 at `from_end` to 1 at `to_end`;
     # null leaves it to the board's automatic placement.
     label_position: Mapped[float | None] = mapped_column(Float)
@@ -1297,11 +1331,62 @@ class RelationshipMapArrowRow(Base):
     # (negative to the other side); only with a position.
     label_offset: Mapped[float | None] = mapped_column(Float)
     reverse_label_offset: Mapped[float | None] = mapped_column(Float)
+    # How far past the end its position names (0 or 1) the label sits, in
+    # board pixels, ticket #519. Not tied to the position by a check: a
+    # backend that doesn't know the columns may move the label without them.
+    label_past: Mapped[float | None] = mapped_column(Float)
+    reverse_label_past: Mapped[float | None] = mapped_column(Float)
     # How far the curve's middle leaves the straight line, in board pixels
     # (positive to the right of the arrow's way); null = the automatic curve.
     bend: Mapped[float | None] = mapped_column(Float)
+    # How the line is drawn and the shape of the arrowhead at `to` (`head`)
+    # and at `from` (`reverse_head`), ticket #499. The database fills the
+    # defaults in for a writer that doesn't know the columns.
+    line_style: Mapped[str] = mapped_column(String(10), default="solid", server_default="solid")
+    head: Mapped[str] = mapped_column(String(10), default="filled", server_default="filled")
+    reverse_head: Mapped[str] = mapped_column(String(10), default="filled", server_default="filled")
+    # The side of its card or group each end is fixed to (null = the board
+    # picks the point) and how both labels are turned, ticket #500.
+    from_side: Mapped[str | None] = mapped_column(String(10))
+    to_side: Mapped[str | None] = mapped_column(String(10))
+    label_orientation: Mapped[str] = mapped_column(
+        String(10), default="horizontal", server_default="horizontal"
+    )
     color: Mapped[str] = mapped_column(String(10))
     master_only: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class RelationshipMapLostArrowRow(Base):
+    """An arrow deleted with a card or group by someone who couldn't see it,
+    kept for a day so it comes back when that card or group does (ticket
+    #508). Backend only: no route returns it or says it exists. The ends are
+    cards and groups that may be gone, so nothing references those. `content` is
+    the arrow's columns besides its id and map
+    (`relationship_maps_repo._arrow_columns`)."""
+
+    __tablename__ = "relationship_map_lost_arrows"
+
+    # With the arrow's own id, which it takes back: the same id lost on
+    # another map is another row.
+    map_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("relationship_maps.id", ondelete="CASCADE"), primary_key=True
+    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    # The Documents its ends showed, null for a text card or a group; the
+    # arrow can't come back without them, so it goes when they are deleted.
+    from_document_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    to_document_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    from_master_only: Mapped[bool] = mapped_column(Boolean)
+    to_master_only: Mapped[bool] = mapped_column(Boolean)
+    # Who deleted the end: a group's id brings the arrow back only for them
+    # or a Master (ticket #510). Null = not known, kept before the column.
+    lost_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    content: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    lost_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
 class RelationshipMapAreaRow(Base):

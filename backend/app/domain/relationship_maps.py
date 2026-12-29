@@ -40,9 +40,12 @@ MAX_MAP_DESCRIPTION_LENGTH = 1000
 MAX_TEXT_CARD_LENGTH = 300
 MAX_CAPTION_LENGTH = 80
 MAX_CAPTION_LINES = 2
-MAX_LABEL_LENGTH = 60
+# 60 until ticket #500, which made room for labels on several lines.
+MAX_LABEL_LENGTH = 120
 # The farthest a dragged label may sit from its arrow, in board pixels.
 MAX_LABEL_OFFSET = 2000
+# The farthest past an end of its arrow a dragged label may sit, in board pixels.
+MAX_LABEL_PAST = 2000
 # How far an arrow's curve may bend away from the straight line, in board pixels.
 MAX_BEND = 5000.0
 MAX_GROUP_TITLE_LENGTH = 80
@@ -116,6 +119,42 @@ class ArrowDirection(StrEnum):
     FORWARD = "forward"
     BOTH = "both"
     NONE = "none"
+
+
+class LineStyle(StrEnum):
+    """How an arrow's line is drawn (ticket #499): a look only, with no
+    meaning of its own (a dashed line no longer says "Master only")."""
+
+    SOLID = "solid"
+    DASHED = "dashed"
+    DOTTED = "dotted"
+
+
+class ArrowHead(StrEnum):
+    """The shape of an arrowhead (ticket #499): a filled arrow, an open one
+    or a dot."""
+
+    FILLED = "filled"
+    OPEN = "open"
+    DOT = "dot"
+
+
+class ArrowSide(StrEnum):
+    """The side of a card or group an arrow's end is fixed to (ticket #500):
+    the end touches the middle of that side wherever the two cards are."""
+
+    TOP = "top"
+    RIGHT = "right"
+    BOTTOM = "bottom"
+    LEFT = "left"
+
+
+class LabelOrientation(StrEnum):
+    """How an arrow's labels are turned (ticket #500): horizontal, or along
+    the arrow at the label's place. One choice for both labels of an arrow."""
+
+    HORIZONTAL = "horizontal"
+    ALONG = "along"
 
 
 class MapNameRequiredError(DomainError):
@@ -259,10 +298,19 @@ class MapArrow:
     along the arrow (0 at `from_end`, 1 at `to_end`), or None for the
     board's automatic placement. `label_offset` and `reverse_label_offset` are
     how far, in board pixels, a dragged label sits to the side of the arrow
-    (negative to the other side); they only exist with a position. `bend` is how
+    (negative to the other side); they only exist with a position. `label_past`
+    and `reverse_label_past` are how far, in board pixels, a dragged label sits
+    past the end its position names, straight on from the line between the two
+    ends (ticket #519); they only exist at position 0 or 1. `bend` is how
     far the curve's middle leaves the straight line, to the right of the way the
     arrow goes (negative to the left), or None for the automatic curve
-    (spec 67)."""
+    (spec 67). `line_style` is how the line is drawn, `head` the shape of the
+    arrowhead at `to_end` and `reverse_head` of the one at `from_end` (ticket
+    #499); the direction alone says which ends have an arrowhead, so a shape
+    is kept, undrawn, for an end that has none. `from_side` and `to_side` are
+    the sides of their card or group the two ends are fixed to, or None where
+    the board picks the point; `label_orientation` turns both labels (ticket
+    #500)."""
 
     id: uuid.UUID
     from_end: ArrowEnd
@@ -276,7 +324,15 @@ class MapArrow:
     reverse_label_position: float | None = None
     label_offset: float | None = None
     reverse_label_offset: float | None = None
+    label_past: float | None = None
+    reverse_label_past: float | None = None
     bend: float | None = None
+    line_style: LineStyle = LineStyle.SOLID
+    head: ArrowHead = ArrowHead.FILLED
+    reverse_head: ArrowHead = ArrowHead.FILLED
+    from_side: ArrowSide | None = None
+    to_side: ArrowSide | None = None
+    label_orientation: LabelOrientation = LabelOrientation.HORIZONTAL
 
 
 @dataclass(frozen=True)
@@ -289,10 +345,33 @@ class Board:
 
 
 @dataclass(frozen=True)
+class LostArrow:
+    """An arrow hidden from the editor whose end they deleted, kept for a
+    while so it can come back with that end (ticket #508). The Documents its
+    ends showed (None for a text card or a group) and whether they were
+    Master-only are kept too: a card's id doesn't make it the same card. A
+    group has no such mark, so `lost_by`, the editor, is kept for it (ticket
+    #510); None (not known) counts as somebody else."""
+
+    arrow: MapArrow
+    from_document_id: uuid.UUID | None = None
+    to_document_id: uuid.UUID | None = None
+    from_master_only: bool = False
+    to_master_only: bool = False
+    lost_by: uuid.UUID | None = None
+
+
+@dataclass(frozen=True)
 class BoardPlan:
     """What a board save writes: items to create or rewrite (`upsert`, the
-    editor's whole visible board, cleaned, plus any hidden card taken out of
-    a deleted group) and ids to delete, per kind."""
+    editor's whole visible board, cleaned, plus any lost arrow that comes
+    back) and ids to delete, per kind. `hidden_cards` are the cards the editor
+    doesn't see in the groups whose frame they change or that they delete, of
+    which only the place is written (ticket #528). It is None when they do
+    neither, and empty when there are none: what a save does must not tell
+    whether there are any. `lost_arrows` are the hidden arrows this save takes
+    away, to be kept; `settled_arrow_ids` the kept ones to forget: put back, or
+    left out for good."""
 
     groups: Sequence[MapGroup]
     cards: Sequence[MapCard]
@@ -300,6 +379,9 @@ class BoardPlan:
     delete_group_ids: Collection[uuid.UUID] = field(default_factory=frozenset)
     delete_card_ids: Collection[uuid.UUID] = field(default_factory=frozenset)
     delete_arrow_ids: Collection[uuid.UUID] = field(default_factory=frozenset)
+    hidden_cards: Sequence[MapCard] | None = None
+    lost_arrows: Sequence[LostArrow] = ()
+    settled_arrow_ids: Collection[uuid.UUID] = field(default_factory=frozenset)
 
 
 # --- Who may do what ----------------------------------------------------------
@@ -588,6 +670,40 @@ def clean_label_offset(offset: float | None, position: float | None) -> float | 
     return offset
 
 
+def clean_label_past(past: float | None, position: float | None) -> float | None:
+    """How far past an end of its arrow a label sits (ticket #519): 422
+    beyond the largest a board allows, and none for a label that is not at
+    one of the two ends."""
+    if past is None or position not in (0, 1):
+        return None
+    if not 0 <= past <= MAX_LABEL_PAST:
+        raise InvalidBoardError("errors.map.invalidBoard")
+    return past
+
+
+def keep_unsent_past(
+    arrow: MapArrow, stored: MapArrow | None, label_sent: bool, reverse_sent: bool
+) -> MapArrow:
+    """`arrow` as sent by a page loaded before ticket #519, which knows
+    nothing of `label_past` and leaves it out: a label it did not move (same
+    position and offset as `stored`) stays past its end, one it moved is
+    where it put it. `label_sent` and `reverse_sent` say which of the two
+    were in the request; those are left alone, null included."""
+    if stored is None:
+        return arrow
+    if not label_sent and (arrow.label_position, arrow.label_offset) == (
+        stored.label_position,
+        stored.label_offset,
+    ):
+        arrow = replace(arrow, label_past=stored.label_past)
+    if not reverse_sent and (arrow.reverse_label_position, arrow.reverse_label_offset) == (
+        stored.reverse_label_position,
+        stored.reverse_label_offset,
+    ):
+        arrow = replace(arrow, reverse_label_past=stored.reverse_label_past)
+    return arrow
+
+
 def clean_bend(bend: float | None) -> float | None:
     """An arrow's bend: 422 when not finite or beyond the largest allowed."""
     if bend is None:
@@ -621,7 +737,15 @@ def _clean_arrow(arrow: MapArrow) -> MapArrow:
         reverse_label_position=reverse_label_position,
         label_offset=clean_label_offset(arrow.label_offset, label_position),
         reverse_label_offset=clean_label_offset(arrow.reverse_label_offset, reverse_label_position),
+        label_past=clean_label_past(arrow.label_past, label_position),
+        reverse_label_past=clean_label_past(arrow.reverse_label_past, reverse_label_position),
         bend=clean_bend(arrow.bend),
+        line_style=arrow.line_style,
+        head=arrow.head,
+        reverse_head=arrow.reverse_head,
+        from_side=arrow.from_side,
+        to_side=arrow.to_side,
+        label_orientation=arrow.label_orientation,
     )
 
 
@@ -632,6 +756,72 @@ def _ensure_unique_ids(items: Sequence[MapGroup] | Sequence[MapCard] | Sequence[
         raise InvalidBoardError("errors.map.invalidBoard")
 
 
+def _returning_arrows(
+    lost_arrows: Iterable[LostArrow],
+    cards: Iterable[MapCard],
+    group_ids: Collection[uuid.UUID],
+    created_ids: Collection[uuid.UUID],
+    taken_ids: Collection[uuid.UUID],
+) -> list[MapArrow]:
+    """Ticket #508: the lost arrows that come back with a save leaving these
+    `cards` and groups on the map: one of their ends is among `created_ids`,
+    and both are there again, as the same kind of thing and for the same
+    Document (else an id could be reused to show the arrow to someone who
+    never saw that end). Unless the arrow is Master-only itself, an end that
+    was Master-only must still be. An arrow whose own id is in use
+    (`taken_ids`) stays lost."""
+    by_id = {card.id: card for card in cards}
+
+    def is_back(
+        end: ArrowEnd, document_id: uuid.UUID | None, master_only: bool, arrow: MapArrow
+    ) -> bool:
+        """Whether the card or group that end was on is on the map."""
+        if end.card_id is None:
+            return end.group_id in group_ids
+        card = by_id.get(end.card_id)
+        return (
+            card is not None
+            and card.document_id == document_id
+            and (arrow.master_only or card.master_only or not master_only)
+        )
+
+    return [
+        lost.arrow
+        for lost in lost_arrows
+        if lost.arrow.id not in taken_ids
+        and (lost.arrow.from_end.id in created_ids or lost.arrow.to_end.id in created_ids)
+        and is_back(lost.arrow.from_end, lost.from_document_id, lost.from_master_only, lost.arrow)
+        and is_back(lost.arrow.to_end, lost.to_document_id, lost.to_master_only, lost.arrow)
+    ]
+
+
+def _arrows_of_reused_groups(
+    lost_arrows: Iterable[LostArrow],
+    deleted_group_ids: Collection[uuid.UUID],
+    created_group_ids: Collection[uuid.UUID],
+    editor_id: uuid.UUID | None,
+    editor_role: RoomRole,
+) -> list[MapArrow]:
+    """Ticket #510: the lost arrows to forget because a group end is no
+    longer sure to be the group they were on, whose id any member who once
+    saw it may send again, and who sees a group depends on its cards. So: a
+    group still on the map when the arrow was lost, deleted now; and a group
+    brought back by anyone but the member who deleted it or a Master.
+    Master-only arrows are safe: they show to nobody new."""
+
+    def is_forgotten(lost: LostArrow) -> bool:
+        """Whether one of its ends is such a group."""
+        ends = {lost.arrow.from_end.group_id, lost.arrow.to_end.group_id} - {None}
+        if not ends.isdisjoint(deleted_group_ids):
+            return True
+        may_bring_back = editor_role == RoomRole.MASTER or (
+            lost.lost_by is not None and lost.lost_by == editor_id
+        )
+        return not may_bring_back and not ends.isdisjoint(created_group_ids)
+
+    return [lost.arrow for lost in lost_arrows if not lost.arrow.master_only and is_forgotten(lost)]
+
+
 def plan_board_edit(
     current: Board,
     shown: Board,
@@ -640,13 +830,25 @@ def plan_board_edit(
     editor_visible_document_ids: Collection[uuid.UUID],
     foreign_ids: Collection[uuid.UUID] = frozenset(),
     editor_visible_image_ids: Mapping[uuid.UUID, Collection[uuid.UUID]] | None = None,
+    lost_arrows: Sequence[LostArrow] = (),
+    editor_id: uuid.UUID | None = None,
 ) -> BoardPlan:
     """Decision 12: applies the board an editor sends (`submitted`, the whole
     of what they see) to the map. `current` is everything on the map, `shown`
     the part this editor sees (`visible_board`); `foreign_ids` the submitted
     ids already used by another map or kind. What the editor sees and didn't
     send is deleted; what they don't see is never touched, read or counted
-    as theirs, like Notes in `plan_note_order`.
+    as theirs, like Notes in `plan_note_order`; only its place in a group is
+    worked out again, so that it stays where it was drawn when they delete or
+    resize the group (ticket #528). A hidden arrow whose end they
+    delete goes with it, but is kept (`BoardPlan.lost_arrows`) and comes back
+    when that end does, from this map's `lost_arrows` (ticket #508). The
+    editor is told nothing of either, not even when the map is full and the
+    arrow stays out. One that a non-Master editor would now see (its other
+    end was shown to them meanwhile) is lost for good: it was never theirs to
+    see, and the Master, who no longer saw it, couldn't tell it would show. So
+    is one whose group may not be the same any more, going by `editor_id`
+    (`_arrows_of_reused_groups`, ticket #510).
 
     Refused: an id of something hidden from the editor or of another map
     (422, so a hidden item can't be overwritten by guessing its id); a card
@@ -731,7 +933,7 @@ def plan_board_edit(
             raise MasterOnlyNotAllowedError("errors.map.masterOnly")
 
     # A hidden arrow whose shown end the editor deletes goes with it (the
-    # database cascades); it no longer counts.
+    # database cascades); it no longer counts, but is kept as lost.
     kept_ids = card_ids | group_ids | {card.id for card in hidden_cards}
     kept_ids |= {group.id for group in hidden_groups}
     surviving_hidden_arrows = [
@@ -745,23 +947,74 @@ def plan_board_edit(
         raise MapLimitError("errors.map.tooManyGroups", max=MAX_GROUPS_PER_MAP)
     if len(arrows) + len(surviving_hidden_arrows) > MAX_ARROWS_PER_MAP:
         raise MapLimitError("errors.map.tooManyArrows", max=MAX_ARROWS_PER_MAP)
+    surviving_ids = {arrow.id for arrow in surviving_hidden_arrows}
+    documents = {card.id: card.document_id for card in current.cards}
+    master_only_ids = {card.id for card in current.cards if card.master_only}
+    newly_lost = [
+        LostArrow(
+            arrow,
+            documents.get(arrow.from_end.id),
+            documents.get(arrow.to_end.id),
+            arrow.from_end.id in master_only_ids,
+            arrow.to_end.id in master_only_ids,
+            editor_id,
+        )
+        for arrow in hidden_arrows
+        if arrow.id not in surviving_ids
+    ]
+    delete_group_ids = frozenset(shown_groups.keys() - group_ids)
+    forgotten = _arrows_of_reused_groups(
+        lost_arrows, delete_group_ids, group_ids - every_id, editor_id, editor_role
+    )
+    returning = _returning_arrows(
+        [lost for lost in lost_arrows if lost.arrow not in forgotten],
+        [*cards, *hidden_cards],
+        group_ids | {group.id for group in hidden_groups},
+        (card_ids | group_ids) - every_id,
+        every_id | set(sent_ids) | set(foreign_ids),
+    )
 
     # A hidden card in a group the editor deletes stays where it was drawn:
     # its position was relative to the group, so it becomes absolute.
-    delete_group_ids = frozenset(shown_groups.keys() - group_ids)
     released_cards = [
         _release_from_group(card, shown_groups[card.group_id])
         for card in hidden_cards
         if card.group_id in delete_group_ids
     ]
+    # One in a group the editor moves or resizes keeps its group, and its
+    # place too when it is a resize (ticket #528).
+    reframed = {
+        group.id: (shown_groups[group.id], group)
+        for group in groups
+        if group.id in shown_groups and _frame(group) != _frame(shown_groups[group.id])
+    }
+    carried_cards = [
+        _carry_with_group(card, *reframed[card.group_id])
+        for card in hidden_cards
+        if card.group_id in reframed
+    ]
+    withheld: list[MapArrow] = []
+    if not is_master:
+        released_ids = {card.id for card in released_cards}
+        held_cards = [card for card in hidden_cards if card.id not in released_ids]
+        drawn_groups = visible_groups([*groups, *hidden_groups], [*cards, *held_cards], cards)
+        withheld = visible_arrows(
+            returning, card_ids, {group.id for group in drawn_groups}, editor_role
+        )
+        returning = [arrow for arrow in returning if arrow not in withheld]
+    returning = returning[: MAX_ARROWS_PER_MAP - len(arrows) - len(surviving_hidden_arrows)]
 
     return BoardPlan(
         groups=groups,
-        cards=[*cards, *released_cards],
-        arrows=arrows,
+        cards=cards,
+        arrows=[*arrows, *returning],
         delete_group_ids=delete_group_ids,
         delete_card_ids=frozenset(shown_cards.keys() - card_ids),
         delete_arrow_ids=frozenset(shown_arrows.keys() - {arrow.id for arrow in arrows}),
+        hidden_cards=[*released_cards, *carried_cards] if reframed or delete_group_ids else None,
+        lost_arrows=newly_lost,
+        settled_arrow_ids=frozenset(arrow.id for arrow in [*returning, *withheld, *forgotten])
+        - {lost.arrow.id for lost in newly_lost},
     )
 
 
@@ -858,13 +1111,66 @@ def merge_board_changes(
     return Board(groups=groups, cards=cards, arrows=arrows)
 
 
+def _within_board(value: float) -> float:
+    """`value`, no further than a coordinate may be."""
+    return max(-MAX_COORDINATE, min(MAX_COORDINATE, value))
+
+
 def _release_from_group(card: MapCard, group: MapGroup) -> MapCard:
     """`card` taken out of `group`, at the same place on the board."""
+    return replace(
+        card,
+        group_id=None,
+        x=_within_board(group.x + card.x),
+        y=_within_board(group.y + card.y),
+    )
 
-    def absolute(offset: float, corner: float) -> float:
-        return max(-MAX_COORDINATE, min(MAX_COORDINATE, corner + offset))
 
-    return replace(card, group_id=None, x=absolute(card.x, group.x), y=absolute(card.y, group.y))
+def _corner_shift(start: float, length: float, new_start: float, new_length: float) -> float:
+    """How far a resize alone took a group's left (or top) side, from the
+    side's place and the group's width (or height) before and after. A move
+    takes both sides along, so what both moved by, the same way, is the move
+    and the rest is the resize. A move saved together with a resize that took
+    a side back past where it was looks like a resize alone."""
+    if new_length == length:
+        return 0.0
+    near = new_start - start
+    far = near + new_length - length
+    if near * far <= 0:
+        return near
+    return near - min(near, far, key=abs)
+
+
+def _carried(
+    offset: float, start: float, length: float, new_start: float, new_length: float
+) -> float:
+    """The distance from a group's left (or top) side of something at `offset`
+    from it, once the group is moved or resized: a move takes it along, a
+    resize leaves it where it was drawn. A move doesn't take it past the
+    board's limits, unless it was past them before or the group's frame, which
+    may reach past them itself, still holds it. The distance stays one that a
+    save may send."""
+    carried = offset - _corner_shift(start, length, new_start, new_length)
+    place = start + offset
+    if not 0 <= carried <= new_length:
+        lowest, highest = min(-MAX_COORDINATE, place), max(MAX_COORDINATE, place)
+        carried = max(lowest - new_start, min(highest - new_start, carried))
+    return _within_board(carried)
+
+
+def _frame(group: MapGroup) -> tuple[float, float, float, float]:
+    """Where a group is and how large."""
+    return group.x, group.y, group.width, group.height
+
+
+def _carry_with_group(card: MapCard, before: MapGroup, after: MapGroup) -> MapCard:
+    """`card`, which the editor doesn't see, in its group as they saved it
+    (ticket #528, `_carried`): still in the group even if outside the frame."""
+    return replace(
+        card,
+        x=_carried(card.x, before.x, before.width, after.x, after.width),
+        y=_carried(card.y, before.y, before.height, after.y, after.height),
+    )
 
 
 def document_card_counts(

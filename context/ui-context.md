@@ -947,7 +947,43 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   under the board says so. On a touch screen (`pointer: coarse`) and on a
   read-only board a plain drag pans, and there is no selection box nor hint.
 - **Groups**: a tinted frame with an optional title, resizable while
-  editing; dragging a card into a group puts it in that group.
+  editing; dragging a card into a group puts it in that group. The frame is
+  drawn under the cards and the relations (`zIndex: -1`); its pencil and
+  resize handles are in a frame of their own in React Flow's
+  `ViewportPortal`, above everything, so a relation passing by (its click
+  area is wide, and constant on screen) never takes their clicks. What an
+  arrow draws in the labels' layer (labels, mark, handle) takes the z-index
+  React Flow gives the line when an end is selected or in a selected group.
+  **Resizing** (ticket #503, `GroupResizer` in `GroupNode.tsx`): React
+  Flow's `NodeResizeControl`s one by one, not its `NodeResizer`. Each side
+  line is drawn 1 px thick on screen below zoom 1 and has a grab area 10 px
+  across with a mouse, 44 px on touch, whatever the zoom; each corner handle
+  a grab area of 12 px, 44 px on touch (`useOnScreenSize`, shared with the
+  relation's bend handle and click area). **Every grab area lies outside
+  the frame** (a side's along the border, a corner's away from the box):
+  the controls are above the group's cards, title and pencil, and inside
+  the frame they would take their presses. Out there, while the group is
+  selected, they win over a card or relation that close to the border; the
+  board's panels are above them. The right side line is in two parts that
+  stop 2 px on screen (never less than a board unit) above and below the
+  connection dot. **The dot is pressed above everything** (ticket #500
+  after QA, `MapHandle.tsx`): the dot in the box is doubled by a second one
+  drawn exactly over it in a frame of its own in the `ViewportPortal`
+  (`CONTROLS_Z_INDEX` in `lib/maps.ts`, 5000, the z-index of the group's
+  controls' frame too; the frame takes no press, the dot does), for cards,
+  text cards and groups, because a relation fixed to the right side ends
+  on the dot and its click area (wide, constant on screen, raised with a
+  selected end) took the press. A drag that starts on a dot always draws a
+  relation, selected or not, at any zoom; a read-only board and a mention
+  map have neither dot. **Except under a card** (QA re-check): while
+  another card drawn above lies on the dot (`dotCovered` in `lib/maps.ts`:
+  a higher z-index, or the same and later in the drawing order; touching
+  the dot's 12 px box is enough; a group's frame covers nothing) the second
+  dot is left out, so the card hides the dot and takes the press there,
+  as it hides anything under it. A resize changes only the frame
+  (`resizeGroup`): the cards keep their place on the map, also when the
+  left or top side moves, and a card whose center the frame no longer holds
+  leaves the group as one dragged out of it does (`dropCard`).
 - **Arrows**: gentle curves edge to edge between cards or groups (spec 62,
   the geographic map's curve: the middle 12% of the length to the right of
   the arrow's way), drawn by dragging from a card's handle and dropping
@@ -956,26 +992,213 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   a bundle share one curve as 7 px lanes. Ends leave the cards toward the
   curve, arrowheads follow it, labels ride it (dragging one finds the
   nearest point of the curve), and the click area follows the curve.
-  **Adjustable arc** (spec 67): the arrow's dialog has "Regola l'arco",
-  which closes it and shows a round handle (44 px to touch on a phone) on
-  the middle of the curve; dragging it bends the curve through the pointer
-  (either side, 0 is straight), double-click or the "Reimposta arco" button
-  of the hint bar at the bottom of the board gives the automatic curve back,
-  "Fatto" or a click on the empty board ends. An arrow with its own bend
-  leaves the fan; a bundle of plain lines bends as one. Anyone who may move
-  a card may bend an arrow; mention maps keep the automatic curve.
-  One-way, two-way (a label near each end) or a plain line; Master-only
-  arrows are dashed. A new arrow opens its dialog straight away; its label
-  fields are plain text inputs, with no suggestions of earlier labels.
-- **Editing**: each item has a small pencil button that opens its dialog
-  (card, text, group, arrow). Saving is automatic; the header shows
+  **Adjustable arc** (spec 67): the selected arrow shows a round handle
+  (14 px, 20 px in a 44 px touch area on a touch screen; the handle, its
+  pressable area and the line's keep their size on screen whatever
+  the zoom) on its curve, at
+  the middle or just past a label or the Master-only mark sitting there
+  (toward the end, else toward the start). **Beside the line** (ticket
+  #506): where its area would lie on an end handle's or under a card, it
+  sits beside the middle of the line instead, joined by a 1 px stem in the
+  relation's color at 75%, and the curve follows it at the same distance;
+  dragging it bends the curve through the pointer (either side, 0 is
+  straight), double-click or the card's "Reimposta arco" gives the
+  automatic curve back. An arrow with its own bend leaves the fan; a bundle
+  of plain lines bends as one. Anyone who may move a card may bend an
+  arrow; mention maps keep the automatic curve.
+  One-way, two-way (a label near each end) or a plain line.
+  **Look** (ticket #499): the line is 2 px with round caps, solid, dashed
+  (`9 6`) or dotted (`0.1 6.5`); each end that has an arrowhead has its
+  own shape, 15 px: filled triangle (default), open chevron or dot. The
+  heads are drawn by `MapArrow` itself (`ArrowLook.tsx`), not React Flow
+  markers. **Master only is a mark, not a line style**: a 22 px round
+  badge with the crossed eye (`EyeSlashIcon`, tooltip "Visibile solo ai
+  Master") on the middle of the arrow, which a label gives room to (and
+  the mark moves beside a label dragged onto the middle). The selected
+  arrow has a 9 px halo under it (`--text-primary` at 28%).
+  **Ends on a side** (ticket #500, `EndHandle.tsx`): the selected arrow of
+  a board that can be edited shows a square handle per end (12 px, 2 px
+  radius, in a 28 px area; 16 px in 44 px on touch; named "Sposta
+  l'estremità su <card>") on the line, 22 px from the card (30 px on
+  touch). Hollow = the map chooses where the end touches (the default),
+  filled = fixed to a side. Dragged within 48 px of its own card or group
+  it shows four side targets (10 px discs, the nearest one 14 px with a
+  3 px line along its side; a picture only, drawn above the cards through
+  React Flow's `ViewportPortal`, taking no press) and the relation follows
+  the nearest side; dropped there the end is fixed to the middle of that
+  side, dropped farther away nothing changes. A double click on a filled
+  handle, or "Reimposta > Estremità automatiche" in the card, gives the end
+  back to the map. A relation with a fixed end is a cubic curve
+  (`sideCurve` in `lib/maps.ts`) that leaves the side going outward and
+  goes round its own card when the other end is behind it; with no fixed
+  end the curve is the one it always was. **Room and size** (ticket #506,
+  `layoutHandles` in `lib/relationLayout.ts`): the square keeps its size on
+  screen at any zoom, and the handle slides along the line until its whole
+  area is off both cards, the two areas never on each other; on a line with
+  no room for both (under 56 px on screen, 88 px on touch) the areas are cut
+  to share it. **Keyboard** (ticket #506): Tab reaches both end handles; the
+  focused one has a 2 px `--accent-primary` ring round its square and shows
+  the four side targets, the lit one being the side it is fixed to; an arrow
+  key fixes the end to that side, Delete or Backspace gives it back to the
+  map, and a hint beside the zoom controls names the keys in place of the
+  hint about selecting. Who wins where controls meet:
+
+  | Where | Wins | Why |
+  | --- | --- | --- |
+  | End handle over a label or the Master-only mark | the end handle | it is drawn after them in the labels' layer (DOM order, no z-index of its own) |
+  | Label dropped past an end, over a card (ticket #519) | the label: it is drawn just above the cards | under the card it would be lost; the relation's end handles go up with it and still win over it |
+  | Double click on an end handle's area over a label (a short relation) | the label: it is edited; on the square of a fixed end, the end goes back to automatic | the area is not seen, the label under it is (ticket #506) |
+  | End handle near the card's connection dot | each its own: the handle sits 22 px out on the line, the dot on the card's edge | they never overlap |
+  | Connection dot and a relation ending on it (fixed to the right side) or raised over it | the dot, on its 12 px | its pressed twin is in a frame above the nodes, the relations and their labels' layer |
+  | Connection dot and another card lying on it | the card: the dot is hidden and not pressed there | the twin is left out while a card drawn above covers the dot (`dotCovered`) |
+  | Second click of a double click on a label, with a handle or the relation card just shown under the pointer | the label: it is edited | a handle or card that appears where the board was just pressed (8 px of slack with a mouse, 12 px with a finger; 40 px until ticket #506 held back handles 23 px from the finger) takes no press until 500 ms after that press (`usePressableSoon`; `MapBoard` records every press) |
+  | A handle pressed right after the relation is selected | the handle, unless it came up under the pointer | only what appears under the selecting press waits |
+  | Bend handle and end handles on a short relation | each its own: the bend handle moves beside the line | their areas never overlap (ticket #506) |
+  | Side targets over a card while dragging | nothing: they take no press | the drag belongs to the handle |
+  | Bend with a fixed end | both: the bend moves the middle of the fixed-side curve, the fan spreads from 0 | a fixed end does not leave the fan |
+
+  **Labels** (ticket #500): a label is as wide as its text up to 200 px,
+  then wraps (centered, line height 1.35), up to 120 characters. A label
+  dragged away is joined to its relation by a **leader line** when the gap
+  between its box and the curve is more than 16 px (measured on the gap,
+  not on the stored offset): 1 px on screen at any zoom, solid whatever
+  the relation's style, the relation's color at 75%, with a 5 px dot on
+  the curve; it takes no press and fades with the relation under the
+  legend highlight. A label the board places never has one. A dropped label
+  lands under the pointer on a bent relation too (`labelSpotAt`, ticket
+  #506), past an end of the relation too, up to 2000 px (`labelPast`, ticket
+  #519): it keeps its distance past that end and to the side when a card
+  moves. **Along the
+  relation**: with the card's orientation choice both labels are turned to
+  the curve's direction at their place (at the leader's point when dragged
+  away), never upside down (`readableAngle`: -90 to 90 degrees); they are
+  still dragged and double-clicked the same way.
+  **Which card a label is towards** (ticket #529, `LabelSign.tsx`): each
+  label of a two-way relation carries a sign, 18 px wide and as tall as the
+  label, on a ground of the relation's color, with an `ArrowRightIcon` (13 px,
+  bold, `--bg-base`) turned straight to the center of that card or group. It is
+  on the left of the words when the card is there, else on the right, also for
+  a card almost straight above or below; on a label along the relation both
+  are measured as the label is read. The words stay on the label's place and
+  wrap where they do without it: only the box grows, on that side, and that
+  box is what the leader line, the handles and the board's placing use
+  (`layoutRelation`). Within 12 px of its own card's center a label has no
+  direction, so the sign keeps the one from the other card. A label the board
+  places is placed as on any relation, without its sign; where the sign then
+  touches a card or the other label, it goes to the nearest clear place on the
+  line or beside it, at most 24 px from it (`beside`, about a label's height),
+  and stays where it was if there is none, even under a card. None on one-way relations and plain lines. Screen readers
+  are told the card's name instead ("alleata, verso Anna"), on a read-only
+  board through hidden text. The relation card has the same sign (18 x 16 px,
+  3 px radius) before "Etichetta verso <card>", turning with the one on the map.
+- **Relation card** (ticket #499, `RelationCard.tsx`): a click on an arrow,
+  its label or its mark selects it and opens a floating card on the board
+  (292 px, 324 px on touch; `--bg-raised`, 1 px `dark.4` border, `md`
+  radius, shadow; not a `Modal`, the board behind stays usable). **Where it
+  opens** (`placeRelationCard` in `lib/relationCard.ts`; ticket #500 after
+  QA): where it covers none of the relation's own controls (the two end
+  handles, the bend handle, the labels: `relationControls` in
+  `lib/relationLayout.ts`, the layout `MapArrow` draws) and none of its
+  line, trying below the middle, below the whole relation, above the
+  middle, above the whole relation, then the same beside it, the freer
+  side first; it prefers a place that leaves the two joined cards or groups
+  in view too (ticket #506). **Folded** (ticket #506): with no place clear of
+  the controls it opens folded (title, ends, first label field, without the
+  orientation buttons) and is placed at that size, where it covers the
+  fewest controls, then the fewest joined cards, then the least of the
+  line. The caret beside the close button ("Riduci" / "Mostra tutte le
+  opzioni", 44 px on touch) is always there; unfolded, the card stays where
+  it is as far as the board lets it, folded it is placed clear again. Always inside the board, dragged by its
+  header and never out of it. Opened under the pointer, it takes no press
+  until 500 ms after the press that opened it (`usePressableSoon`, like
+  the handles): the second click of a double click on a label goes to the
+  label, never to a control of the card; opened anywhere else it is
+  pressed at once. Taller than the board it scrolls, and grows by the
+  scrollbar's width so nothing is cut. It is measured and placed as wide
+  as it is seen: the touch width is read in the first render
+  (`getInitialValueInEffect: false`) and the scrollbar's width is settled
+  before the place is chosen. Every choice is in view and applies at once, with no Save: the
+  two ends, direction (`SegmentedControl`), label (two fields "Etichetta
+  verso <card>" when two-way), color (6 swatches + "Altri"; 22 px discs, on touch 32 px discs in 44 px
+  targets, six to a row, "Altri" / "Meno" 44 px wide too; the legend's
+  meaning under them), "Tratto" and "Punta" as rows of three 38 px buttons
+  with a drawn sample (44 px on touch; one "Punta verso <card>" row per
+  arrowhead, none for a plain line), the Master-only `Switch` (Master
+  only), and a footer with a "Reimposta" menu ("Reimposta arco", off for
+  the automatic curve, and "Estremità automatiche", off when both ends are
+  automatic; the button itself is off when both are) and "Elimina la
+  relazione". Right of the first label field, two joined icon buttons
+  (30 px, 44 px on touch, `aria-pressed`, tooltips "Etichette orizzontali"
+  / "Etichette lungo la relazione"; `LabelOrientationSample` in
+  `ArrowLook.tsx`: a slanted line with a bar level or along it) turn both
+  labels (ticket #500), so the card is no taller.
+  The close button, Esc and a click on the empty board close it. A new
+  arrow opens its card with the cursor in the label (set once the card is
+  placed and visible, not with `autoFocus`: a browser gives no focus to a
+  hidden field), so typing goes into the label at once. **Label in place**: a
+  double click on a label turns it into a field on the map (2 px accent
+  ring, hint "Invio salva · Esc annulla"); Enter or a click outside
+  saves, Esc gives the label back, an emptied label is removed. The field
+  wraps like the label (up to 200 px wide, no line break: Enter saves) and
+  is horizontal while typed. Geographic links still use `ArrowDialog`,
+  and keep their 60 characters.
+- **Editing**: cards, texts and groups have a small pencil button that
+  opens their dialog; a relation has its card (above). Saving is
+  automatic; the header shows
   "Modifiche non salvate", "Salvataggio…", "Salvato", or the error with
   "Riprova". Below the `sm` breakpoint the board is read-only with a note.
+  **Leaving with something unsaved** (ticket #527, all three kinds of map):
+  another page of the app, View As or another tab sends it at once, and
+  closing or reloading the tab has the browser ask first, in its own words
+  (never in the Demo). If the save sent on leaving fails, a red notification
+  says "Le ultime modifiche alla mappa non sono state salvate.". A label
+  still being typed on the map is saved too; a drag not released is not.
+  A viewer who has lost the right to edit (the map closed to Players, a role
+  changed) gets that notification once, on the page, when the save fails; the
+  browser no longer asks. The change stays drawn, with "Riprova", and can be
+  saved if the map is opened again before the page is left. A narrow window
+  takes no right away: a waiting change is still saved.
+  On a board that can't be edited (ticket #521) a relation's label is plain
+  text, not a control: a drag that starts on it pans the board, with the
+  default pointer. A label being dragged when the board turns read-only goes
+  back to its place and nothing is saved.
+  So does a card or a group being dragged, and a group being resized
+  (ticket #523, `useBoardGesture`), a mention map's cards included, also if
+  the board can be edited again before the pointer is released.
+  **A second finger** (ticket #525) gives a drag or a resize up in the same
+  way, and the pinch zooms the board. **Arrow keys** (ticket #525) move the
+  selected cards and groups 5 px a press, 20 with Shift (React Flow's own
+  keys), and the move is saved; a card joins or leaves a group as when it is
+  dropped there. The keys do nothing during a drag or a resize.
+- **Undo and redo** (ticket #501; built without a mockup, on the product
+  owner's word): two icon buttons at the end of the board's toolbar
+  (`ArrowUUpLeftIcon` "Annulla l'ultima modifica", `ArrowUUpRightIcon`
+  "Ripeti la modifica"; 30 px, 44 px on touch), each off when it has nothing
+  to do; Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y (Cmd on a Mac) do the same, except
+  in a text field, under an open dialog and during a drag. The letters typed
+  in one go in the relation card's label field are one step, and so are the
+  arrow keys pressed in a row on the same cards, however slowly: a press on
+  the board, another change, an undo or a redo ends the run. A relation
+  brought back does not open its card. A read-only board and a mention map
+  have neither.
+- **Alignment** (ticket #501): "Allinea", beside "Raggruppa", is a menu with
+  six ways to line up the selected cards and two to space them evenly; off
+  with fewer than two cards, the last two items with fewer than three. A
+  group's frame does not count as a card. A dragged card, group or selection
+  (as one box) snaps within 6 px on screen to another card in view, edge to
+  edge or center to center; **guide** = a line 1 px thick on screen in
+  `--text-primary` (the accent is the color of selected cards), 12 px longer
+  at both ends than what stands on it (`AlignmentGuides.tsx`), one per axis.
+  Alt held: no guide, no snap.
 - **Color legend** (spec 68): a free map's relation colors can each carry a
   meaning ("Rosso: Avversario"). The board shows a "Legenda" panel
   bottom-right (250 px, one row per color in use with a meaning: a short
   curved sample in the color and the meaning), foldable to a pill chip with
-  colored dots, remembered per map in `localStorage`. Clicking a row
+  colored dots, remembered per map in `localStorage`. **It gives way to
+  the selected relation** (ticket #506, `YieldingLegend.tsx`): while it lies
+  on one of that relation's handles or labels it folds to the chip, and is
+  whole again once the relation is closed; nothing is remembered, and opened
+  from the chip meanwhile it stays open until then. Clicking a row
   highlights its relations (the others fade to 20%); clicking it again, the
   empty board or `Esc` clears it. On a phone and on the small linked-map
   board of a Document page the legend is only the chip, opening a bottom

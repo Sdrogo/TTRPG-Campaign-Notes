@@ -52,7 +52,7 @@ function DragGrip() {
  * press anywhere drags it (ticket #484). Elsewhere (the small boards on a
  * Document's page, no split pane) the name goes to the Document.
  */
-export function DocumentCardNode({ data, selected }: NodeProps<DocumentCardNodeType>) {
+export function DocumentCardNode({ id, data, selected }: NodeProps<DocumentCardNodeType>) {
   const { t } = useTranslation();
   const { card, roomId, editable, connectable, onEdit, onSelect } = data;
   // Only the Documents the viewer sees reach the board, each with its look.
@@ -98,7 +98,7 @@ export function DocumentCardNode({ data, selected }: NodeProps<DocumentCardNodeT
         position: 'relative',
       }}
     >
-      <MapHandle visible={editable && connectable !== false} />
+      <MapHandle id={id} visible={editable && connectable !== false} />
       {document.image && (
         // The image is clipped on its own layer: clipping the whole card would
         // cut the arrow handle on the card's edge in half.

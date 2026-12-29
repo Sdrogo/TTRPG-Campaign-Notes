@@ -1,5 +1,6 @@
 import math
 import uuid
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 
@@ -18,12 +19,17 @@ from app.domain.relationship_maps import (
     MAX_MAPS_PER_ROOM,
     ArrowDirection,
     ArrowEnd,
+    ArrowHead,
+    ArrowSide,
     Board,
     BoardDocumentNotFoundError,
     BoardImageNotFoundError,
     BoardPlan,
     CardSize,
     InvalidBoardError,
+    LabelOrientation,
+    LineStyle,
+    LostArrow,
     MapArrow,
     MapCard,
     MapColor,
@@ -342,6 +348,8 @@ def _plan(
     visible: set[uuid.UUID] | None = None,
     foreign: frozenset[uuid.UUID] = frozenset(),
     images: dict[uuid.UUID, set[uuid.UUID]] | None = None,
+    lost: Sequence[LostArrow] = (),
+    editor: uuid.UUID = OTHER,
 ) -> BoardPlan:
     documents = (
         visible
@@ -349,7 +357,9 @@ def _plan(
         else {card.document_id for card in [*current.cards, *submitted.cards] if card.document_id}
     )
     shown = visible_board(current, documents, role)
-    return plan_board_edit(current, shown, submitted, role, documents, foreign, images)
+    return plan_board_edit(
+        current, shown, submitted, role, documents, foreign, images, lost, editor
+    )
 
 
 def test_a_card_may_show_one_of_its_documents_images_the_editor_sees() -> None:
@@ -458,11 +468,156 @@ def test_deleting_a_group_leaves_its_hidden_cards_where_they_were_drawn() -> Non
     plan = _plan(current, Board(cards=[released]), RoomRole.PLAYER, {seen})
 
     assert plan.delete_group_ids == {group.id, far.id}
-    assert plan.cards == [
-        released,
+    assert plan.cards == [released]
+    assert plan.hidden_cards == [
         replace(hidden_card, group_id=None, x=340.0, y=10.0),
         replace(hidden_far, group_id=None, x=100_000.0, y=0.0),
     ]
+
+
+def _hidden_card_after(
+    before: MapGroup, *frames: dict[str, float], at: tuple[float, float] = (30.0, 40.0)
+) -> MapCard:
+    """The hidden card `at` this distance from `before`'s corner, after a
+    Player's saves of the group in each of `frames`."""
+    shown_card = _text_card(group_id=before.id, x=60.0, y=50.0)
+    hidden_card = _doc_card(uuid.uuid4(), group_id=before.id, x=at[0], y=at[1])
+    group = before
+    for frame in frames:
+        current = Board(groups=[group], cards=[shown_card, hidden_card])
+        group = replace(group, **frame)  # type: ignore[arg-type]
+        plan = _plan(current, Board(groups=[group], cards=[shown_card]), RoomRole.PLAYER, set())
+        assert plan.cards == [shown_card]
+        assert plan.hidden_cards is not None
+        [hidden_card] = plan.hidden_cards
+        assert hidden_card.group_id == group.id
+    return hidden_card
+
+
+FRAME = {"x": 100.0, "y": 100.0, "width": 200.0, "height": 100.0}
+
+
+# Ticket #528: the hidden card is drawn at (130, 140).
+@pytest.mark.parametrize(
+    "frame",
+    [
+        {"x": 19.0, "width": 281.0},
+        {"x": 120.0, "width": 180.0},
+        {"y": 60.0, "height": 140.0},
+        {"x": 19.0, "y": 60.0, "width": 281.0, "height": 140.0},
+        {"y": 60.0, "width": 250.0, "height": 140.0},
+        {"x": 19.0, "width": 281.0, "height": 150.0},
+        # The card is left outside, and stays in the group.
+        {"x": 250.0, "y": 155.0, "width": 50.0, "height": 45.0},
+        # Both sides dragged before the page saved.
+        {"x": 90.0, "width": 240.0},
+        {"x": 110.0, "width": 150.0},
+    ],
+)
+def test_resizing_a_group_leaves_its_hidden_cards_where_they_were_drawn(
+    frame: dict[str, float],
+) -> None:
+    group = _group("Corte", **FRAME)
+    card = _hidden_card_after(group, frame)
+    after = {**FRAME, **frame}
+    assert (after["x"] + card.x, after["y"] + card.y) == (130.0, 140.0)
+
+    # Undoing the resize puts it back exactly as it was.
+    undone = _hidden_card_after(group, frame, FRAME)
+    assert (undone.x, undone.y) == (30.0, 40.0)
+
+
+@pytest.mark.parametrize(
+    "frame",
+    [
+        {"width": 260.0},
+        {"height": 160.0},
+        {"width": 150.0, "height": 60.0},
+        # Moved: the hidden card moves along, at the same distance.
+        {"x": 170.0, "y": 30.0},
+        {"x": 100.1 + 0.2, "y": 0.1},
+        # Moved, then resized from the right.
+        {"x": 150.0, "width": 230.0},
+    ],
+)
+def test_moving_a_group_or_its_far_sides_keeps_its_hidden_cards_at_their_distance(
+    frame: dict[str, float],
+) -> None:
+    card = _hidden_card_after(_group("Corte", **FRAME), frame)
+    assert (card.x, card.y) == (30.0, 40.0)
+
+
+def test_a_group_moved_and_resized_takes_its_hidden_cards_only_as_far_as_it_moved() -> None:
+    group = _group("Corte", **FRAME)
+    moved = {**FRAME, "x": 150.0, "y": 90.0}
+    resized = {"x": 170.0, "y": 90.0, "width": 180.0, "height": 100.0}
+    for card in (_hidden_card_after(group, moved, resized), _hidden_card_after(group, resized)):
+        assert (170.0 + card.x, 90.0 + card.y) == (180.0, 130.0)
+
+
+def test_hidden_cards_are_planned_for_by_what_the_editor_sees_alone() -> None:
+    """Ticket #528, security review: whether the plan places hidden cards
+    never tells that there are any."""
+    group, other = _group("Corte", **FRAME), _group("Altra")
+    hidden = [_doc_card(uuid.uuid4(), group_id=group.id), _doc_card(uuid.uuid4())]
+    hidden.append(_doc_card(uuid.uuid4(), group_id=other.id))
+
+    def placed(groups: list[MapGroup], cards: list[MapCard]) -> list[uuid.UUID] | None:
+        current = Board(groups=[group, other], cards=cards)
+        plan = _plan(current, Board(groups=groups), RoomRole.PLAYER, set())
+        if plan.hidden_cards is None:
+            return None
+        return [card.id for card in plan.hidden_cards]
+
+    renamed = replace(group, title="Primogeni")
+    assert placed([renamed, other], hidden) is None
+    assert placed([renamed, other], []) is None
+    assert placed([replace(group, width=300.0), other], hidden) == [hidden[0].id]
+    assert placed([replace(group, width=300.0), other], []) == []
+    assert placed([other], hidden) == [hidden[0].id]
+    assert placed([other], []) == []
+
+
+@pytest.mark.parametrize("axis", ["x", "y"])
+def test_no_saves_carry_a_hidden_card_past_the_limits_of_the_board(axis: str) -> None:
+    """Ticket #528, security review: a frame walked away from the hidden card
+    and then moved to the other edge would take it along."""
+    size = "width" if axis == "x" else "height"
+    for side in (1, -1):
+        frames: list[dict[str, float]] = []
+        for step in range(5):
+            # Grown on one side, then taken in from the other.
+            low, high = sorted((side * -19_000.0 * step, side * -19_000.0 * (step + 1)))
+            frames.append({axis: low, size: high - low + 200.0})
+            frames.append({axis: side * -19_000.0 * (step + 1), size: 200.0})
+        group = _group("Corte", **{axis: 0.0, size: 200.0})
+        walked = _hidden_card_after(group, *frames)
+        assert frames[-1][axis] + getattr(walked, axis) == {"x": 30.0, "y": 40.0}[axis]
+        carried = _hidden_card_after(group, *frames, {axis: side * 100_000.0})
+        assert side * 100_000.0 + getattr(carried, axis) == side * 100_000.0
+
+
+def test_a_hidden_card_stays_put_near_the_edge_as_the_ones_in_sight_do() -> None:
+    """Inside the frame of a group at the very edge a card is past the limit
+    by its distance from the corner: no save pulls it back."""
+    group = _group("Corte", x=99_800.0, y=-100_000.0)
+    resized = {"x": 99_700.0, "width": 300.0, "y": -99_990.0, "height": 90.0}
+    card = _hidden_card_after(group, resized, at=(250.0, 5.0))
+    assert (card.x, card.y) == (350.0, -5.0)
+    undone = {"x": 99_800.0, "width": 200.0, "y": -100_000.0, "height": 100.0}
+    card = _hidden_card_after(group, resized, undone, at=(250.0, 5.0))
+    assert (card.x, card.y) == (250.0, 5.0)
+
+    # Moved to the edge and back with the group that frames it.
+    to_edge, back = {"x": 100_000.0}, {"x": 99_800.0}
+    assert _hidden_card_after(group, to_edge, at=(150.0, 5.0)).x == 150.0
+    assert _hidden_card_after(group, to_edge, back, at=(150.0, 5.0)).x == 150.0
+
+
+def test_a_hidden_card_never_ends_further_from_its_group_than_a_save_may_send() -> None:
+    group = _group("Corte", x=100.0, width=19_000.0)
+    wider = {"x": -900.0, "width": 20_000.0}
+    assert _hidden_card_after(group, wider, at=(99_990.0, 0.0)).x == 100_000.0
 
 
 @pytest.mark.parametrize("kind", ["group", "card", "arrow"])
@@ -622,10 +777,135 @@ def test_an_arrows_bend_is_kept_within_the_limit_and_refused_beyond_it() -> None
             _plan(Board(), Board(cards=[a, b], arrows=[arrow]))
 
 
+def test_an_arrows_line_style_and_heads_default_and_are_kept() -> None:
+    # Ticket #499: a relation is solid with filled arrowheads unless chosen
+    # otherwise, and the choice of each end survives a save whatever the
+    # direction (the direction says which heads are drawn).
+    a, b = _text_card(), _text_card()
+    plain = _arrow(_card_end(a), _card_end(b), None)
+    styled = _arrow(
+        _card_end(b),
+        _card_end(a),
+        None,
+        direction=ArrowDirection.NONE,
+        line_style=LineStyle.DOTTED,
+        head=ArrowHead.OPEN,
+        reverse_head=ArrowHead.DOT,
+    )
+
+    plan = _plan(Board(), Board(cards=[a, b], arrows=[plain, styled]))
+
+    assert (plan.arrows[0].line_style, plan.arrows[0].head, plan.arrows[0].reverse_head) == (
+        LineStyle.SOLID,
+        ArrowHead.FILLED,
+        ArrowHead.FILLED,
+    )
+    assert (plan.arrows[1].line_style, plan.arrows[1].head, plan.arrows[1].reverse_head) == (
+        LineStyle.DOTTED,
+        ArrowHead.OPEN,
+        ArrowHead.DOT,
+    )
+    assert {style.value for style in LineStyle} == {"solid", "dashed", "dotted"}
+    assert {head.value for head in ArrowHead} == {"filled", "open", "dot"}
+
+
+def test_an_arrows_sides_and_label_orientation_default_and_are_kept() -> None:
+    # Ticket #500: both ends are automatic and the labels horizontal unless
+    # chosen otherwise; each end keeps its own side, on a card and on a group.
+    a, b = _text_card(), _text_card()
+    group = _group("G")
+    plain = _arrow(_card_end(a), _card_end(b), "ally of")
+    fixed = _arrow(
+        _card_end(b),
+        _group_end(group),
+        "rival of",
+        from_side=ArrowSide.TOP,
+        to_side=ArrowSide.LEFT,
+        label_orientation=LabelOrientation.ALONG,
+    )
+    one_end = _arrow(_group_end(group), _card_end(a), None, to_side=ArrowSide.BOTTOM)
+
+    plan = _plan(Board(), Board(groups=[group], cards=[a, b], arrows=[plain, fixed, one_end]))
+
+    assert [(x.from_side, x.to_side, x.label_orientation) for x in plan.arrows] == [
+        (None, None, LabelOrientation.HORIZONTAL),
+        (ArrowSide.TOP, ArrowSide.LEFT, LabelOrientation.ALONG),
+        (None, ArrowSide.BOTTOM, LabelOrientation.HORIZONTAL),
+    ]
+    assert {side.value for side in ArrowSide} == {"top", "right", "bottom", "left"}
+    assert {way.value for way in LabelOrientation} == {"horizontal", "along"}
+
+
+def test_an_arrows_label_takes_120_characters_and_no_more() -> None:
+    # Ticket #500 AC8: the limit of spec 28 went from 60 to 120, for both
+    # labels of a two-way arrow.
+    assert MAX_LABEL_LENGTH == 120
+    a, b = _text_card(), _text_card()
+    longest = "x" * 120
+    arrow = _arrow(
+        _card_end(a), _card_end(b), longest, direction=ArrowDirection.BOTH, reverse_label=longest
+    )
+    (kept,) = _plan(Board(), Board(cards=[a, b], arrows=[arrow])).arrows
+    assert (kept.label, kept.reverse_label) == (longest, longest)
+
+    too_long = "x" * 121
+    for longer in (replace(arrow, label=too_long), replace(arrow, reverse_label=too_long)):
+        with pytest.raises(MapTextTooLongError) as error:
+            _plan(Board(), Board(cards=[a, b], arrows=[longer]))
+        assert error.value.params == {"field": "@errors.map.fields.label", "max": 120}
+
+
 def test_a_label_farther_than_the_board_allows_is_refused() -> None:
     a, b = _text_card(), _text_card()
     for offset in (-2000.5, 2001):
         arrow = _arrow(_card_end(a), _card_end(b), "x", label_position=0.5, label_offset=offset)
+        with pytest.raises(InvalidBoardError):
+            _plan(Board(), Board(cards=[a, b], arrows=[arrow]))
+
+
+def test_a_label_past_an_end_keeps_its_place_only_at_that_end() -> None:
+    # Ticket #519.
+    a, b = _text_card(), _text_card()
+    two_way = _arrow(
+        _card_end(a),
+        _card_end(b),
+        "Reliable",
+        direction=ArrowDirection.BOTH,
+        reverse_label="Brother",
+        label_position=1,
+        label_past=2000,
+        reverse_label_position=0,
+        reverse_label_past=120.5,
+    )
+    inside = _arrow(_card_end(a), _card_end(b), "x", label_position=0.5, label_past=30)
+    unplaced = _arrow(_card_end(a), _card_end(b), "x", label_past=30)
+    unlabeled = _arrow(_card_end(a), _card_end(b), None, label_position=1, label_past=30)
+
+    plan = _plan(Board(), Board(cards=[a, b], arrows=[two_way, inside, unplaced, unlabeled]))
+
+    assert [(arrow.label_past, arrow.reverse_label_past) for arrow in plan.arrows] == [
+        (2000, 120.5),
+        (None, None),
+        (None, None),
+        (None, None),
+    ]
+
+
+@pytest.mark.parametrize("past", [-1, 2000.5, float("inf"), float("nan")])
+def test_a_label_farther_past_an_end_than_the_board_allows_is_refused(past: float) -> None:
+    a, b = _text_card(), _text_card()
+    for fields in (
+        {"label_position": 1, "label_past": past},
+        {"reverse_label_position": 0, "reverse_label_past": past},
+    ):
+        arrow = _arrow(
+            _card_end(a),
+            _card_end(b),
+            "x",
+            direction=ArrowDirection.BOTH,
+            reverse_label="y",
+            **fields,
+        )
         with pytest.raises(InvalidBoardError):
             _plan(Board(), Board(cards=[a, b], arrows=[arrow]))
 
@@ -739,3 +1019,190 @@ def test_map_colors_fit_their_column_and_include_the_extended_palette() -> None:
     values = {color.value for color in MapColor}
     assert {"orange", "midnight", "champagne", "lime"} <= values
     assert all(len(value) <= 10 for value in values)
+
+
+# --- Relations lost with an end the editor deletes (ticket #508) ----------------
+
+
+def test_a_hidden_arrow_is_lost_with_its_end_and_comes_back_with_it() -> None:
+    seen = uuid.uuid4()
+    mira, rook = _doc_card(seen), _doc_card(uuid.uuid4())
+    x = _text_card()
+    group = _group("Coterie")
+    secret = _arrow(_card_end(x), _card_end(mira), "sire", master_only=True, bend=40.0)
+    to_hidden_card = _arrow(_card_end(rook), _card_end(x))
+    from_group = _arrow(_group_end(group), _card_end(rook))
+    shown = _arrow(_card_end(x), _group_end(group))
+    full = Board(
+        groups=[group],
+        cards=[mira, rook, x],
+        arrows=[secret, to_hidden_card, from_group, shown],
+    )
+
+    # The Player deletes the text card and the group.
+    lost_plan = _plan(full, Board(cards=[mira]), RoomRole.PLAYER, {seen})
+    assert lost_plan.lost_arrows == [
+        LostArrow(secret, None, mira.document_id, lost_by=OTHER),
+        LostArrow(to_hidden_card, rook.document_id, None, lost_by=OTHER),
+        LostArrow(from_group, None, rook.document_id, lost_by=OTHER),
+    ]
+    assert lost_plan.arrows == []
+
+    # Undoing it brings back what they saw; the rest follows.
+    after = Board(cards=[mira, rook])
+    back = _plan(
+        after,
+        Board(groups=[group], cards=[mira, x], arrows=[shown]),
+        RoomRole.PLAYER,
+        {seen},
+        lost=lost_plan.lost_arrows,
+    )
+    assert list(back.arrows) == [shown, secret, to_hidden_card, from_group]
+    assert back.settled_arrow_ids == {secret.id, to_hidden_card.id, from_group.id}
+    assert back.lost_arrows == []
+
+
+def test_a_lost_arrow_stays_lost_until_both_ends_are_back() -> None:
+    a, b, new = _text_card("a"), _text_card("b"), _text_card("new")
+    lost = [LostArrow(_arrow(_card_end(a), _card_end(b), master_only=True))]
+
+    one_end = _plan(Board(cards=[new]), Board(cards=[new, a]), RoomRole.PLAYER, lost=lost)
+    assert one_end.arrows == []
+    other_end = _plan(Board(cards=[a]), Board(cards=[a, b]), RoomRole.PLAYER, lost=lost)
+    assert other_end.settled_arrow_ids == {lost[0].arrow.id}
+    # Only a save that brings an end back looks for them.
+    unrelated = _plan(Board(cards=[a, b]), Board(cards=[a, b, new]), RoomRole.PLAYER, lost=lost)
+    assert unrelated.arrows == []
+
+
+def test_an_end_reused_for_something_else_brings_nothing_back() -> None:
+    document, other = uuid.uuid4(), uuid.uuid4()
+    x, y = _doc_card(document), _text_card()
+    lost = [LostArrow(_arrow(_card_end(x), _card_end(y), master_only=True), document, None)]
+    current = Board(cards=[y])
+
+    for submitted in (
+        Board(cards=[y, replace(x, document_id=other)]),
+        Board(cards=[y, _text_card(id=x.id)]),
+        Board(groups=[_group(id=x.id)], cards=[y]),
+    ):
+        plan = _plan(current, submitted, RoomRole.PLAYER, {document, other}, lost=lost)
+        assert plan.arrows == []
+    assert _plan(current, Board(cards=[y, x]), RoomRole.PLAYER, {document}, lost=lost).arrows
+
+
+def test_a_lost_arrow_whose_id_is_in_use_stays_lost() -> None:
+    a, b = _text_card(), _text_card()
+    arrow = _arrow(_card_end(a), _card_end(b), "old")
+    lost = [LostArrow(arrow)]
+    sent_again = replace(arrow, label="new")
+
+    plan = _plan(Board(cards=[a]), Board(cards=[a, b], arrows=[sent_again]), lost=lost)
+    assert list(plan.arrows) == [sent_again]
+    on_another_map = _plan(
+        Board(cards=[a]), Board(cards=[a, b]), foreign=frozenset({arrow.id}), lost=lost
+    )
+    assert on_another_map.arrows == []
+
+
+def test_a_full_map_leaves_the_lost_arrow_out_without_an_error() -> None:
+    a, b, x = _text_card(), _text_card(), _text_card()
+    arrows = [_arrow(_card_end(a), _card_end(b)) for _ in range(MAX_ARROWS_PER_MAP - 1)]
+    lost = [LostArrow(_arrow(_card_end(a), _card_end(x), master_only=True)) for _ in range(2)]
+
+    plan = _plan(
+        Board(cards=[a, b], arrows=arrows),
+        Board(cards=[a, b, x], arrows=arrows),
+        RoomRole.PLAYER,
+        lost=lost,
+    )
+
+    assert len(plan.arrows) == MAX_ARROWS_PER_MAP
+    assert plan.settled_arrow_ids == {lost[0].arrow.id}
+
+
+def test_a_lost_arrow_the_editor_would_now_see_stays_lost() -> None:
+    m, y = _text_card("M", master_only=True), _text_card("Y")
+    arrow = _arrow(_card_end(m), _card_end(y), "secret")
+    lost = _plan(Board(cards=[m, y], arrows=[arrow]), Board(), RoomRole.PLAYER).lost_arrows
+    assert lost == [LostArrow(arrow, from_master_only=True, lost_by=OTHER)]
+
+    # The Master shows M meanwhile, or the Player sends M's id again.
+    shown = replace(m, master_only=False)
+    for current, submitted in (
+        (Board(cards=[shown]), Board(cards=[shown, y])),
+        (Board(), Board(cards=[shown, y])),
+    ):
+        assert _plan(current, submitted, RoomRole.PLAYER, lost=lost).arrows == []
+    # Nor does it come back when a Master restores Y beside that other M.
+    assert _plan(Board(cards=[shown]), Board(cards=[shown, y]), lost=lost).arrows == []
+
+    assert _plan(Board(cards=[m]), Board(cards=[y]), RoomRole.PLAYER, lost=lost).arrows == [arrow]
+    # A Master-only relation shows to nobody new.
+    secret = [replace(lost[0], arrow=replace(arrow, master_only=True))]
+    assert _plan(Board(cards=[shown]), Board(cards=[shown, y]), RoomRole.PLAYER, lost=secret).arrows
+
+
+def test_a_lost_arrow_of_a_group_the_editor_now_sees_stays_lost() -> None:
+    group, y = _group(), _text_card("Y")
+    held = _text_card("held", master_only=True, group_id=group.id)
+    arrow = _arrow(_group_end(group), _card_end(y), "secret")
+    lost = _plan(
+        Board(groups=[group], cards=[held, y], arrows=[arrow]), Board(), RoomRole.PLAYER
+    ).lost_arrows
+    assert lost == [LostArrow(arrow, lost_by=OTHER)]
+
+    reused = _plan(Board(), Board(groups=[group], cards=[y]), RoomRole.PLAYER, lost=lost)
+    assert reused.arrows == []
+    assert reused.settled_arrow_ids == {arrow.id}
+    still_hidden = Board(groups=[group], cards=[held])
+    assert _plan(still_hidden, Board(cards=[y]), RoomRole.PLAYER, lost=lost).arrows == [arrow]
+
+
+def test_a_deleted_group_takes_along_the_arrows_already_lost_on_it() -> None:
+    group, y = _group(), _text_card("Y")
+    held = _text_card("held", master_only=True, group_id=group.id)
+    open_arrow = _arrow(_group_end(group), _card_end(y), "secret")
+    secret = _arrow(_group_end(group), _card_end(y), master_only=True)
+    lost = _plan(
+        Board(groups=[group], cards=[held, y], arrows=[open_arrow, secret]),
+        Board(),
+        RoomRole.PLAYER,
+    ).lost_arrows
+
+    # The Master deletes the group while its arrows are lost.
+    deleted = _plan(Board(groups=[group], cards=[held]), Board(), lost=lost)
+
+    assert deleted.settled_arrow_ids == {open_arrow.id}
+    # An arrow lost in this very save is kept, whatever was kept under its id.
+    hidden = _doc_card(uuid.uuid4())
+    again = _arrow(_group_end(group), _card_end(hidden), id=open_arrow.id)
+    relost = _plan(
+        Board(groups=[group], cards=[hidden], arrows=[again]),
+        Board(),
+        RoomRole.PLAYER,
+        set(),
+        lost=lost,
+    )
+    assert [kept.arrow for kept in relost.lost_arrows] == [again]
+    assert relost.settled_arrow_ids == frozenset()
+
+
+def test_a_group_id_brings_an_arrow_back_only_for_who_deleted_the_group() -> None:
+    hidden = _doc_card(uuid.uuid4())
+    group = _group()
+    arrow = _arrow(_group_end(group), _card_end(hidden), "secret")
+    before = Board(groups=[group], cards=[hidden], arrows=[arrow])
+    lost = _plan(before, Board(), RoomRole.PLAYER, set()).lost_arrows
+    after = Board(cards=[hidden])
+    back = Board(groups=[group])
+
+    assert _plan(after, back, RoomRole.PLAYER, set(), lost=lost).arrows == [arrow]
+    assert _plan(after, Board(groups=[group], cards=[hidden]), lost=lost, editor=CREATOR).arrows
+    for kept in (lost, [replace(lost[0], lost_by=None)]):
+        reused = _plan(after, back, RoomRole.PLAYER, set(), lost=kept, editor=CREATOR)
+        assert reused.arrows == []
+        assert reused.settled_arrow_ids == {arrow.id}
+    # A Master-only arrow comes back whoever restores the group.
+    secret = [replace(lost[0], arrow=replace(arrow, master_only=True))]
+    assert _plan(after, back, RoomRole.PLAYER, set(), lost=secret, editor=CREATOR).arrows

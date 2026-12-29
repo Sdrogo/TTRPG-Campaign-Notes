@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Response, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
@@ -25,6 +26,7 @@ from app.api.clocks import router as clocks_router
 from app.api.comments import router as comments_router
 from app.api.document_files import router as document_files_router
 from app.api.documents import router as documents_router
+from app.api.errors import refused_request
 from app.api.events import router as events_router
 from app.api.export import router as export_router
 from app.api.export_pdf import router as export_pdf_router
@@ -126,6 +128,7 @@ add_cors(app, settings)
 # Added after CORS, so it is the outer one and also times and counts the
 # preflights and the responses CORS refuses (ticket 75).
 app.add_middleware(RequestMetricsMiddleware)
+app.exception_handler(RequestValidationError)(refused_request)
 
 app.include_router(auth_router)
 app.include_router(admin_router)

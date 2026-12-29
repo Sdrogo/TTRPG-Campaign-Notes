@@ -55,14 +55,19 @@ from app.domain.models import Document, DocumentImage, DocumentVisibility, Membe
 from app.domain.relationship_maps import (
     MAX_BEND,
     MAX_LABEL_OFFSET,
+    MAX_LABEL_PAST,
     AreaLabels,
     ArrowDirection,
     ArrowEnd,
+    ArrowHead,
+    ArrowSide,
     Board,
     BoardDocumentNotFoundError,
     BoardImageNotFoundError,
     CardSize,
     InvalidBoardError,
+    LabelOrientation,
+    LineStyle,
     MapArrow,
     MapCard,
     MapColor,
@@ -83,6 +88,7 @@ from app.domain.relationship_maps import (
     ensure_base_revision,
     ensure_room_for_another_map,
     is_map_visible,
+    keep_unsent_past,
     map_visibility_audit,
     merge_board_changes,
     plan_board_edit,
@@ -191,7 +197,18 @@ class ArrowBody(BaseModel):
     arrow or a line, the one pointing at `to` on a two-way arrow;
     `reverse_label` the one pointing at `from_end`, two-way only. The
     positions are where each label sits along the arrow (0 at `from_end`, 1 at
-    `to_end`), or null for the automatic placement."""
+    `to_end`), or null for the automatic placement; the offsets how far to the
+    side of it. `label_past` and `reverse_label_past` are how far past the end
+    a label at position 0 or 1 sits (ticket #519), ignored elsewhere; left out
+    by a page of before the ticket, a label it did not move keeps its own.
+    `line_style` (`solid`,
+    `dashed`, `dotted`) is how the line is drawn; `head` and `reverse_head`
+    (`filled`, `open`, `dot`) are the shapes of the arrowheads at `to_end`
+    and at `from_end` (ticket #499). `from_side` and `to_side` (`top`,
+    `right`, `bottom`, `left`) fix an end to the middle of that side of its
+    card or group, null leaves the point to the board; `label_orientation`
+    (`horizontal`, `along`) turns both labels (ticket #500). An unknown value
+    is 422."""
 
     id: uuid.UUID
     from_end: ArrowEndBody
@@ -205,7 +222,15 @@ class ArrowBody(BaseModel):
     reverse_label_offset: float | None = Field(
         default=None, ge=-MAX_LABEL_OFFSET, le=MAX_LABEL_OFFSET
     )
+    label_past: float | None = Field(default=None, ge=0, le=MAX_LABEL_PAST)
+    reverse_label_past: float | None = Field(default=None, ge=0, le=MAX_LABEL_PAST)
     bend: float | None = Field(default=None, ge=-MAX_BEND, le=MAX_BEND)
+    line_style: LineStyle = LineStyle.SOLID
+    head: ArrowHead = ArrowHead.FILLED
+    reverse_head: ArrowHead = ArrowHead.FILLED
+    from_side: ArrowSide | None = None
+    to_side: ArrowSide | None = None
+    label_orientation: LabelOrientation = LabelOrientation.HORIZONTAL
     color: MapColor = MapColor.DEFAULT
     master_only: bool = False
 
@@ -466,7 +491,15 @@ def arrow_body(arrow: MapArrow) -> ArrowBody:
         reverse_label_position=arrow.reverse_label_position,
         label_offset=arrow.label_offset,
         reverse_label_offset=arrow.reverse_label_offset,
+        label_past=arrow.label_past,
+        reverse_label_past=arrow.reverse_label_past,
         bend=arrow.bend,
+        line_style=arrow.line_style,
+        head=arrow.head,
+        reverse_head=arrow.reverse_head,
+        from_side=arrow.from_side,
+        to_side=arrow.to_side,
+        label_orientation=arrow.label_orientation,
         color=arrow.color,
         master_only=arrow.master_only,
     )
@@ -883,11 +916,40 @@ def _submitted_board(body: BoardRequest | BoardChangesRequest) -> Board:
                 reverse_label_position=arrow.reverse_label_position,
                 label_offset=arrow.label_offset,
                 reverse_label_offset=arrow.reverse_label_offset,
+                label_past=arrow.label_past,
+                reverse_label_past=arrow.reverse_label_past,
                 bend=arrow.bend,
+                line_style=arrow.line_style,
+                head=arrow.head,
+                reverse_head=arrow.reverse_head,
+                from_side=arrow.from_side,
+                to_side=arrow.to_side,
+                label_orientation=arrow.label_orientation,
                 color=arrow.color,
                 master_only=arrow.master_only,
             )
             for arrow in body.arrows
+        ],
+    )
+
+
+def _with_unsent_pasts(
+    body: BoardRequest | BoardChangesRequest, sent: Board, shown: Board
+) -> Board:
+    """The sent board with the labels a page of before ticket #519 left
+    where they were still past their arrow's end (`keep_unsent_past`), going
+    by what the editor sees of the stored board."""
+    stored = {arrow.id: arrow for arrow in shown.arrows}
+    return replace(
+        sent,
+        arrows=[
+            keep_unsent_past(
+                arrow,
+                stored.get(arrow.id),
+                "label_past" in raw.model_fields_set,
+                "reverse_label_past" in raw.model_fields_set,
+            )
+            for arrow, raw in zip(sent.arrows, body.arrows, strict=True)
         ],
     )
 
@@ -915,7 +977,10 @@ async def _apply_board(
     stored board (`merge_board_changes`). A card for a Document they don't
     see, or of another Room, is 404; an id of something hidden from them or
     of another map is 422; the caps (409) count every item on the map.
-    Callers hold the map's lock."""
+    An arrow hidden from them that goes with a card or group they delete is
+    kept, and comes back when that card or group does (ticket #508); nothing
+    in the answer tells. Callers hold the map's lock."""
+    now = _now()
     current = (await relationship_maps_repo.get_boards(session, [map_id]))[map_id]
     try:
         sent = _submitted_board(body)
@@ -929,6 +994,7 @@ async def _apply_board(
             membership,
         )
         shown = visible_board(current, visible_ids, membership.role)
+        sent = _with_unsent_pasts(body, sent, shown)
         submitted = (
             merge_board_changes(current, shown, sent, body.created_ids, body.deleted_ids)
             if isinstance(body, BoardChangesRequest)
@@ -938,6 +1004,20 @@ async def _apply_board(
             {group.id for group in submitted.groups}
             | {card.id for card in submitted.cards}
             | {arrow.id for arrow in submitted.arrows}
+        )
+        # Something new on the map may be a card or group brought back, and
+        # a deleted group takes its kept arrows along (ticket #510).
+        created_ids = (
+            sent_ids
+            - {group.id for group in current.groups}
+            - {card.id for card in current.cards}
+            - {arrow.id for arrow in current.arrows}
+        )
+        lost_arrows = (
+            await relationship_maps_repo.list_lost_arrows(session, map_id, now)
+            if created_ids
+            or {group.id for group in shown.groups} - {group.id for group in submitted.groups}
+            else []
         )
         # Only a visible Document's images can be chosen.
         choosing = [
@@ -952,16 +1032,20 @@ async def _apply_board(
             submitted,
             membership.role,
             visible_ids,
-            await relationship_maps_repo.find_foreign_ids(session, map_id, sent_ids),
+            await relationship_maps_repo.find_foreign_ids(
+                session, map_id, sent_ids | {lost.arrow.id for lost in lost_arrows}
+            ),
             {
                 document_id: [image.id for image in images]
                 for document_id, images in visible_images.items()
             },
+            lost_arrows,
+            membership.user_id,
         )
     except tuple(_BOARD_ERROR_STATUS) as exc:
         raise translated_error(_BOARD_ERROR_STATUS[type(exc)], exc, locale) from exc
 
-    await relationship_maps_repo.save_board(session, map_id, plan)
+    await relationship_maps_repo.save_board(session, map_id, plan, now)
 
 
 async def _with_legend(
