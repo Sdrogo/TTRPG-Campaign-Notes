@@ -364,11 +364,14 @@ class LostArrow:
 @dataclass(frozen=True)
 class BoardPlan:
     """What a board save writes: items to create or rewrite (`upsert`, the
-    editor's whole visible board, cleaned, plus any hidden card taken out of
-    a deleted group or kept in place in a resized one, and any lost arrow that
-    comes back) and ids to delete, per kind. `lost_arrows` are the hidden
-    arrows this save takes away, to be kept; `settled_arrow_ids` the kept ones
-    to forget: put back, or left out for good."""
+    editor's whole visible board, cleaned, plus any lost arrow that comes
+    back) and ids to delete, per kind. `hidden_cards` are the cards the editor
+    doesn't see in the groups whose frame they change or that they delete, of
+    which only the place is written (ticket #528). It is None when they do
+    neither, and empty when there are none: what a save does must not tell
+    whether there are any. `lost_arrows` are the hidden arrows this save takes
+    away, to be kept; `settled_arrow_ids` the kept ones to forget: put back, or
+    left out for good."""
 
     groups: Sequence[MapGroup]
     cards: Sequence[MapCard]
@@ -376,6 +379,7 @@ class BoardPlan:
     delete_group_ids: Collection[uuid.UUID] = field(default_factory=frozenset)
     delete_card_ids: Collection[uuid.UUID] = field(default_factory=frozenset)
     delete_arrow_ids: Collection[uuid.UUID] = field(default_factory=frozenset)
+    hidden_cards: Sequence[MapCard] | None = None
     lost_arrows: Sequence[LostArrow] = ()
     settled_arrow_ids: Collection[uuid.UUID] = field(default_factory=frozenset)
 
@@ -977,16 +981,17 @@ def plan_board_edit(
         for card in hidden_cards
         if card.group_id in delete_group_ids
     ]
-    # One in a group the editor resizes from the left or the top stays there
-    # too, and keeps its group (ticket #528).
-    groups_after = {group.id: group for group in groups}
-    kept_cards = [
-        kept
+    # One in a group the editor moves or resizes keeps its group, and its
+    # place too when it is a resize (ticket #528).
+    reframed = {
+        group.id: (shown_groups[group.id], group)
+        for group in groups
+        if group.id in shown_groups and _frame(group) != _frame(shown_groups[group.id])
+    }
+    carried_cards = [
+        _carry_with_group(card, *reframed[card.group_id])
         for card in hidden_cards
-        if card.group_id in groups_after
-        and card.group_id in shown_groups
-        and (kept := _keep_in_place(card, shown_groups[card.group_id], groups_after[card.group_id]))
-        is not card
+        if card.group_id in reframed
     ]
     withheld: list[MapArrow] = []
     if not is_master:
@@ -1001,11 +1006,12 @@ def plan_board_edit(
 
     return BoardPlan(
         groups=groups,
-        cards=[*cards, *released_cards, *kept_cards],
+        cards=cards,
         arrows=[*arrows, *returning],
         delete_group_ids=delete_group_ids,
         delete_card_ids=frozenset(shown_cards.keys() - card_ids),
         delete_arrow_ids=frozenset(shown_arrows.keys() - {arrow.id for arrow in arrows}),
+        hidden_cards=[*released_cards, *carried_cards] if reframed or delete_group_ids else None,
         lost_arrows=newly_lost,
         settled_arrow_ids=frozenset(arrow.id for arrow in [*returning, *withheld, *forgotten])
         - {lost.arrow.id for lost in newly_lost},
@@ -1135,16 +1141,36 @@ def _corner_shift(start: float, length: float, new_start: float, new_length: flo
     return near - min(near, far, key=abs)
 
 
-def _keep_in_place(card: MapCard, before: MapGroup, after: MapGroup) -> MapCard:
+def _carried(
+    offset: float, start: float, length: float, new_start: float, new_length: float
+) -> float:
+    """The distance from a group's left (or top) side of something at `offset`
+    from it, once the group is moved or resized: a move takes it along, a
+    resize leaves it where it was drawn. A move doesn't take it past the
+    board's limits, unless it was past them before or the group's frame, which
+    may reach past them itself, still holds it. The distance stays one that a
+    save may send."""
+    carried = offset - _corner_shift(start, length, new_start, new_length)
+    place = start + offset
+    if not 0 <= carried <= new_length:
+        lowest, highest = min(-MAX_COORDINATE, place), max(MAX_COORDINATE, place)
+        carried = max(lowest - new_start, min(highest - new_start, carried))
+    return _within_board(carried)
+
+
+def _frame(group: MapGroup) -> tuple[float, float, float, float]:
+    """Where a group is and how large."""
+    return group.x, group.y, group.width, group.height
+
+
+def _carry_with_group(card: MapCard, before: MapGroup, after: MapGroup) -> MapCard:
     """`card`, which the editor doesn't see, in its group as they saved it
-    (ticket #528): it follows the group's move, and a resize leaves it where
-    it was drawn, still in the group even if outside the frame. The very same
-    card when only a move, or the right or bottom side, changed."""
-    x = _corner_shift(before.x, before.width, after.x, after.width)
-    y = _corner_shift(before.y, before.height, after.y, after.height)
-    if not x and not y:
-        return card
-    return replace(card, x=_within_board(card.x - x), y=_within_board(card.y - y))
+    (ticket #528, `_carried`): still in the group even if outside the frame."""
+    return replace(
+        card,
+        x=_carried(card.x, before.x, before.width, after.x, after.width),
+        y=_carried(card.y, before.y, before.height, after.y, after.height),
+    )
 
 
 def document_card_counts(

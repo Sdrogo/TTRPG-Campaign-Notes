@@ -468,28 +468,30 @@ def test_deleting_a_group_leaves_its_hidden_cards_where_they_were_drawn() -> Non
     plan = _plan(current, Board(cards=[released]), RoomRole.PLAYER, {seen})
 
     assert plan.delete_group_ids == {group.id, far.id}
-    assert plan.cards == [
-        released,
+    assert plan.cards == [released]
+    assert plan.hidden_cards == [
         replace(hidden_card, group_id=None, x=340.0, y=10.0),
         replace(hidden_far, group_id=None, x=100_000.0, y=0.0),
     ]
 
 
-def _hidden_card_after(before: MapGroup, *frames: dict[str, float]) -> MapCard | None:
-    """The hidden card at (30, 40) in `before`, as a Player's saves of the
-    group in each of `frames` rewrite it; None when they never do."""
-    hidden_id = uuid.uuid4()
+def _hidden_card_after(
+    before: MapGroup, *frames: dict[str, float], at: tuple[float, float] = (30.0, 40.0)
+) -> MapCard:
+    """The hidden card `at` this distance from `before`'s corner, after a
+    Player's saves of the group in each of `frames`."""
     shown_card = _text_card(group_id=before.id, x=60.0, y=50.0)
-    hidden_card = _doc_card(hidden_id, group_id=before.id, x=30.0, y=40.0)
-    current = Board(groups=[before], cards=[shown_card, hidden_card])
-    rewritten = None
+    hidden_card = _doc_card(uuid.uuid4(), group_id=before.id, x=at[0], y=at[1])
+    group = before
     for frame in frames:
-        group = replace(current.groups[0], **frame)  # type: ignore[arg-type]
+        current = Board(groups=[group], cards=[shown_card, hidden_card])
+        group = replace(group, **frame)  # type: ignore[arg-type]
         plan = _plan(current, Board(groups=[group], cards=[shown_card]), RoomRole.PLAYER, set())
-        found = [card for card in plan.cards if card.id == hidden_card.id]
-        rewritten = found[0] if found else rewritten
-        current = Board(groups=[group], cards=[shown_card, rewritten or hidden_card])
-    return rewritten
+        assert plan.cards == [shown_card]
+        assert plan.hidden_cards is not None
+        [hidden_card] = plan.hidden_cards
+        assert hidden_card.group_id == group.id
+    return hidden_card
 
 
 FRAME = {"x": 100.0, "y": 100.0, "width": 200.0, "height": 100.0}
@@ -518,34 +520,31 @@ def test_resizing_a_group_leaves_its_hidden_cards_where_they_were_drawn(
     group = _group("Corte", **FRAME)
     card = _hidden_card_after(group, frame)
     after = {**FRAME, **frame}
-    assert card is not None
-    assert card.group_id == group.id
     assert (after["x"] + card.x, after["y"] + card.y) == (130.0, 140.0)
 
     # Undoing the resize puts it back exactly as it was.
     undone = _hidden_card_after(group, frame, FRAME)
-    assert undone is not None
     assert (undone.x, undone.y) == (30.0, 40.0)
 
 
 @pytest.mark.parametrize(
     "frame",
     [
-        {"title": "Primogeni"},
         {"width": 260.0},
         {"height": 160.0},
         {"width": 150.0, "height": 60.0},
-        # Moved: the hidden card moves along, with no change of its own.
+        # Moved: the hidden card moves along, at the same distance.
         {"x": 170.0, "y": 30.0},
         {"x": 100.1 + 0.2, "y": 0.1},
         # Moved, then resized from the right.
         {"x": 150.0, "width": 230.0},
     ],
 )
-def test_moving_a_group_or_its_far_sides_does_not_rewrite_its_hidden_cards(
+def test_moving_a_group_or_its_far_sides_keeps_its_hidden_cards_at_their_distance(
     frame: dict[str, float],
 ) -> None:
-    assert _hidden_card_after(_group("Corte", **FRAME), frame) is None
+    card = _hidden_card_after(_group("Corte", **FRAME), frame)
+    assert (card.x, card.y) == (30.0, 40.0)
 
 
 def test_a_group_moved_and_resized_takes_its_hidden_cards_only_as_far_as_it_moved() -> None:
@@ -553,17 +552,72 @@ def test_a_group_moved_and_resized_takes_its_hidden_cards_only_as_far_as_it_move
     moved = {**FRAME, "x": 150.0, "y": 90.0}
     resized = {"x": 170.0, "y": 90.0, "width": 180.0, "height": 100.0}
     for card in (_hidden_card_after(group, moved, resized), _hidden_card_after(group, resized)):
-        assert card is not None
         assert (170.0 + card.x, 90.0 + card.y) == (180.0, 130.0)
 
 
-def test_a_hidden_card_kept_in_place_never_passes_the_limits_of_the_board() -> None:
+def test_hidden_cards_are_planned_for_by_what_the_editor_sees_alone() -> None:
+    """Ticket #528, security review: whether the plan places hidden cards
+    never tells that there are any."""
+    group, other = _group("Corte", **FRAME), _group("Altra")
+    hidden = [_doc_card(uuid.uuid4(), group_id=group.id), _doc_card(uuid.uuid4())]
+    hidden.append(_doc_card(uuid.uuid4(), group_id=other.id))
+
+    def placed(groups: list[MapGroup], cards: list[MapCard]) -> list[uuid.UUID] | None:
+        current = Board(groups=[group, other], cards=cards)
+        plan = _plan(current, Board(groups=groups), RoomRole.PLAYER, set())
+        if plan.hidden_cards is None:
+            return None
+        return [card.id for card in plan.hidden_cards]
+
+    renamed = replace(group, title="Primogeni")
+    assert placed([renamed, other], hidden) is None
+    assert placed([renamed, other], []) is None
+    assert placed([replace(group, width=300.0), other], hidden) == [hidden[0].id]
+    assert placed([replace(group, width=300.0), other], []) == []
+    assert placed([other], hidden) == [hidden[0].id]
+    assert placed([other], []) == []
+
+
+@pytest.mark.parametrize("axis", ["x", "y"])
+def test_no_saves_carry_a_hidden_card_past_the_limits_of_the_board(axis: str) -> None:
+    """Ticket #528, security review: a frame walked away from the hidden card
+    and then moved to the other edge would take it along."""
+    size = "width" if axis == "x" else "height"
+    for side in (1, -1):
+        frames: list[dict[str, float]] = []
+        for step in range(5):
+            # Grown on one side, then taken in from the other.
+            low, high = sorted((side * -19_000.0 * step, side * -19_000.0 * (step + 1)))
+            frames.append({axis: low, size: high - low + 200.0})
+            frames.append({axis: side * -19_000.0 * (step + 1), size: 200.0})
+        group = _group("Corte", **{axis: 0.0, size: 200.0})
+        walked = _hidden_card_after(group, *frames)
+        assert frames[-1][axis] + getattr(walked, axis) == {"x": 30.0, "y": 40.0}[axis]
+        carried = _hidden_card_after(group, *frames, {axis: side * 100_000.0})
+        assert side * 100_000.0 + getattr(carried, axis) == side * 100_000.0
+
+
+def test_a_hidden_card_stays_put_near_the_edge_as_the_ones_in_sight_do() -> None:
+    """Inside the frame of a group at the very edge a card is past the limit
+    by its distance from the corner: no save pulls it back."""
+    group = _group("Corte", x=99_800.0, y=-100_000.0)
+    resized = {"x": 99_700.0, "width": 300.0, "y": -99_990.0, "height": 90.0}
+    card = _hidden_card_after(group, resized, at=(250.0, 5.0))
+    assert (card.x, card.y) == (350.0, -5.0)
+    undone = {"x": 99_800.0, "width": 200.0, "y": -100_000.0, "height": 100.0}
+    card = _hidden_card_after(group, resized, undone, at=(250.0, 5.0))
+    assert (card.x, card.y) == (250.0, 5.0)
+
+    # Moved to the edge and back with the group that frames it.
+    to_edge, back = {"x": 100_000.0}, {"x": 99_800.0}
+    assert _hidden_card_after(group, to_edge, at=(150.0, 5.0)).x == 150.0
+    assert _hidden_card_after(group, to_edge, back, at=(150.0, 5.0)).x == 150.0
+
+
+def test_a_hidden_card_never_ends_further_from_its_group_than_a_save_may_send() -> None:
     group = _group("Corte", x=100.0, width=19_000.0)
-    hidden_card = _doc_card(uuid.uuid4(), group_id=group.id, x=99_990.0)
-    current = Board(groups=[group], cards=[hidden_card])
-    wider = replace(group, x=-900.0, width=20_000.0)
-    plan = _plan(current, Board(groups=[wider]), RoomRole.PLAYER, set())
-    assert [card.x for card in plan.cards] == [100_000.0]
+    wider = {"x": -900.0, "width": 20_000.0}
+    assert _hidden_card_after(group, wider, at=(99_990.0, 0.0)).x == 100_000.0
 
 
 @pytest.mark.parametrize("kind", ["group", "card", "arrow"])
