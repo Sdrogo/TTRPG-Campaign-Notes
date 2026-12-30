@@ -32,7 +32,7 @@ from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 from itertools import batched
 
-from sqlalchemy import delete, func, select, tuple_
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -69,9 +69,10 @@ _SCHEDULED_KEY = "storage_paths_to_remove"
 
 
 async def _insert(session: AsyncSession, paths: Collection[str]) -> None:
-    """Adds cleanup rows for `paths`. One that already exists is dated now, so
-    that a removal which found the object still in use, and is about to drop
-    the row, leaves it to this transaction (`_settle_referenced`)."""
+    """Adds cleanup rows for `paths`. One that already exists is dated now,
+    which also locks it: a removal going on elsewhere then leaves it to this
+    transaction, or has dropped it before and it is added again
+    (`_lock_rows`)."""
     if paths:
         # Sorted, so two transactions with the same paths can't deadlock.
         statement = pg_insert(StorageCleanupRow).values(
@@ -170,29 +171,27 @@ async def _referenced(session: AsyncSession, paths: Collection[str]) -> set[str]
     }
 
 
-async def _settle_referenced(paths: Collection[str]) -> set[str]:
-    """Which of `paths` are still in use; their cleanup rows are dropped. A row
-    dated again meanwhile stays: another transaction has just dropped its own
-    reference and needs it."""
+async def _lock_rows(session: AsyncSession, paths: Collection[str]) -> list[str]:
+    """Those of `paths` whose cleanup row this transaction now holds. A row held
+    by another is left out rather than waited for: that transaction is dropping
+    its own reference to the object, and will see to it."""
+    rows = await session.scalars(
+        select(StorageCleanupRow.storage_path)
+        .where(StorageCleanupRow.storage_path.in_(paths))
+        .with_for_update(skip_locked=True)
+    )
+    return list(rows)
+
+
+async def _settle_referenced(paths: Collection[str]) -> list[str]:
+    """Drops the cleanup rows of those of `paths` that are still in use, and
+    returns the ones to remove from Storage."""
     async with session_module.independent_session() as session:
-        rows = await session.execute(
-            select(StorageCleanupRow.storage_path, StorageCleanupRow.created_at).where(
-                StorageCleanupRow.storage_path.in_(paths)
-            )
-        )
-        dated = [(path, created_at) for path, created_at in rows]
-        referenced = await _referenced(session, paths)
-        settled = [row for row in dated if row[0] in referenced]
-        if settled:
-            await session.execute(
-                delete(StorageCleanupRow).where(
-                    tuple_(StorageCleanupRow.storage_path, StorageCleanupRow.created_at).in_(
-                        settled
-                    )
-                )
-            )
+        held = await _lock_rows(session, paths)
+        referenced = await _referenced(session, held)
+        await confirm_uploads(session, referenced)
         await session.commit()
-    return referenced
+    return [path for path in held if path not in referenced]
 
 
 async def _remove(paths: Collection[str]) -> None:
@@ -210,11 +209,8 @@ async def _remove(paths: Collection[str]) -> None:
 
 async def _remove_batch(paths: Collection[str]) -> None:
     """`_remove` for up to `_BATCH` different paths."""
-    referenced = await _settle_referenced(paths)
     removed: list[str] = []
-    for path in paths:
-        if path in referenced:
-            continue
+    for path in await _settle_referenced(paths):
         try:
             async with _removals:
                 await storage.remove(path)
@@ -225,7 +221,7 @@ async def _remove_batch(paths: Collection[str]) -> None:
         removed.append(path)
     if removed:
         async with session_module.independent_session() as session:
-            await confirm_uploads(session, removed)
+            await confirm_uploads(session, await _lock_rows(session, removed))
             await session.commit()
 
 

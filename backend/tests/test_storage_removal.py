@@ -227,14 +227,19 @@ async def test_a_sweep_holds_no_connection_either(
     monkeypatch.setattr(storage, "remove", stuck.remove)
 
     later = datetime.now(UTC) + storage_cleanup.SWEEP_GRACE + timedelta(minutes=1)
-    work = asyncio.gather(storage_cleanup.sweep(now=later), storage_cleanup.remove_staged(job))
-    async with asyncio.timeout(5):
-        while stuck.waiting < 2:
-            await asyncio.sleep(0.01)
+    work: list[asyncio.Task[None]] = []
+    # One after the other: a row the sweep has locked is left to it.
+    for number, removal in enumerate(
+        [storage_cleanup.sweep(now=later), storage_cleanup.remove_staged(job)], start=1
+    ):
+        work.append(asyncio.create_task(removal))
+        async with asyncio.timeout(5):
+            while stuck.waiting < number:
+                await asyncio.sleep(0.01)
     assert running_app.engine.pool.checkedout() == 0  # type: ignore[attr-defined]
 
     stuck.open.set()
-    await work
+    await asyncio.gather(*work)
     assert await running_app.cleanup_rows(paths) == set()
 
 
@@ -282,29 +287,38 @@ async def test_a_removal_that_did_not_finish_is_retried_by_the_sweep(
     assert await running_app.cleanup_rows(paths) == set()
 
 
-async def test_a_row_dated_again_outlives_the_removal_that_found_the_object_in_use(
-    running_app: _App, fake_storage: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("deleted", ["before", "during"])
+async def test_a_removal_leaves_the_row_to_a_deletion_going_on(
+    running_app: _App,
+    fake_storage: dict[str, bytes],
+    monkeypatch: pytest.MonkeyPatch,
+    deleted: str,
 ) -> None:
     """AC5 on a shared object: the original's removal finds the copy still
-    using it, just as the copy's own deletion commits. The row must stay for
-    that one, whose removal may fail."""
+    using it, while the copy is being deleted too. The row must stay for that
+    one, whose removal may fail; and neither may wait for the other."""
     room = await running_app.room()
     await running_app.document(room)
     paths = await running_app.paths_in(room)
-    async with session_module.async_session_factory() as session:
-        await storage_cleanup._insert(session, paths)
-        await session.commit()
-    referenced = storage_cleanup._referenced
-
-    async def deleted_just_after(session: Any, asked: Any) -> set[str]:
-        found = await referenced(session, asked)
-        async with session_module.async_session_factory() as other:
+    await storage_cleanup.record_pending_uploads(paths)
+    async with session_module.async_session_factory() as other:
+        if deleted == "before":
             await storage_cleanup._insert(other, paths)
-            await other.commit()
-        return found
+            await asyncio.wait_for(storage_cleanup._remove(paths), 5)
+        else:
+            referenced = storage_cleanup._referenced
+            inserting: list[asyncio.Task[None]] = []
 
-    monkeypatch.setattr(storage_cleanup, "_referenced", deleted_just_after)
-    await storage_cleanup._remove(paths)
+            async def deleted_just_after(session: Any, asked: Any) -> set[str]:
+                found = await referenced(session, asked)
+                inserting.append(asyncio.create_task(storage_cleanup._insert(other, paths)))
+                await asyncio.wait(inserting, timeout=0.3)
+                return found
+
+            monkeypatch.setattr(storage_cleanup, "_referenced", deleted_just_after)
+            await asyncio.wait_for(storage_cleanup._remove(paths), 5)
+            await asyncio.wait_for(inserting[0], 5)
+        await other.commit()
 
     assert await running_app.cleanup_rows(paths) == paths
     assert set(fake_storage) == paths
@@ -436,10 +450,44 @@ async def test_a_copy_and_a_change_never_wait_for_each_other(
     assert await running_app.paths_in(copy_id) == await running_app.paths_in(room)
 
 
+async def test_a_waiting_copy_locks_nothing_meanwhile(running_app: _App) -> None:
+    """A slow upload to a Document holds up the copy, not the Room's maps."""
+    room = await running_app.room()
+    document = uuid.UUID((await running_app.document(room)).split("/")[-1])
+    geo_map = await running_app.geo_map(room)
+    async with session_module.async_session_factory() as uploading:
+        await documents_repo.lock_document(uploading, document)
+        copy = asyncio.create_task(running_app.duplicate(room))
+        await asyncio.wait([copy], timeout=0.3)
+        assert not copy.done()
+        async with asyncio.timeout(1):
+            await running_app.call("PATCH", geo_map, json={"name": "Krezk"})
+    await asyncio.wait_for(copy, 5)
+
+
+async def test_a_room_deleted_while_its_copy_starts_is_not_found(
+    running_app: _App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The deletion has the Room and its Documents, and still needs its maps."""
+    room = await running_app.room()
+    await running_app.document(room)
+    await running_app.geo_map(room)
+    deleting = _Pause(monkeypatch, relationship_maps_repo, "list_background_paths_in_room")
+    deletion = asyncio.create_task(running_app.call("DELETE", f"/rooms/{room}"))
+    await asyncio.wait_for(deleting.reached.wait(), 5)
+    copy = asyncio.create_task(
+        running_app.client.post(f"/rooms/{room}/duplicate", headers=running_app.headers)
+    )
+    await asyncio.wait([copy], timeout=0.3)
+    deleting.go_on.set()
+    await asyncio.wait_for(deletion, 5)
+    assert (await asyncio.wait_for(copy, 5)).status_code == 404
+
+
 async def test_a_copy_gives_up_on_a_room_that_stays_locked(
     running_app: _App, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(room_copy_repo, "_LOCK_ATTEMPTS", 2)
+    monkeypatch.setattr(room_copy_repo, "_LOCK_WAIT_SECONDS", 0.2)
     room = await running_app.room()
     async with session_module.async_session_factory() as session:
         await rooms_repo.lock_room(session, uuid.UUID(room))

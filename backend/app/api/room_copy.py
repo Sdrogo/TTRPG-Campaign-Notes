@@ -62,13 +62,13 @@ async def duplicate_room(
         await room_copy_repo.lock_source(session, room_id)
     except room_copy_repo.RoomStaysLockedError as exc:
         raise http_error(status.HTTP_409_CONFLICT, "errors.room.busy", locale) from exc
-    # Asked again now that nobody can change it: they may have lost the role
-    # while the copy waited.
+    # Read as of now: while the copy waited, the Room may have been deleted, or
+    # the caller may have lost the role.
     session.expire_all()
-    requester = await _require_master(session, room_id, user_id, locale)
     source = await room_copy_repo.load_source(session, room_id)
-    if source is None:  # pragma: no cover - only a concurrent Room deletion
+    if source is None:
         raise http_error(status.HTTP_404_NOT_FOUND, "errors.room.notFound", locale)
+    requester = await _require_master(session, room_id, user_id, locale)
     plan = plan_room_copy(source, requester, translate("room.copySuffix", locale))
     await room_copy_repo.insert_copy(session, plan, datetime.now(UTC))
     image_urls = await sign_room_images([plan.room])

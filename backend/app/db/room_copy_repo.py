@@ -4,6 +4,7 @@ statements whatever the number of Documents (NFR-04); the caller owns the
 transaction, so the copy is committed whole or not at all."""
 
 import asyncio
+import time
 import uuid
 from collections import defaultdict
 from datetime import datetime
@@ -52,28 +53,15 @@ from app.domain.room_copy import (
 )
 from app.domain.versions import NoteState
 
-# `lock_source`: what has the Room locked is short, so giving up is for a Room
-# that stays locked for some twenty seconds.
-_LOCK_ATTEMPTS = 400
+# `lock_source`: a slow image upload keeps its Document locked for as long as
+# Storage may take, which a copy can wait for.
+_LOCK_WAIT_SECONDS = 60.0
 _LOCK_PAUSE_SECONDS = 0.05
 _LOCK_NOT_AVAILABLE = "55P03"  # Postgres' code for a refused NOWAIT
 
 
 class RoomStaysLockedError(Exception):
     """The Room was locked by others for as long as a copy may wait."""
-
-
-async def _lock_source(session: AsyncSession, room_id: uuid.UUID) -> None:
-    """One attempt of `lock_source`: the geographic maps and the Documents,
-    waiting for them, then the Room without waiting, then again, without
-    waiting, the maps and Documents added meanwhile."""
-    await relationship_maps_repo.share_geographic_maps(session, room_id)
-    await documents_repo.lock_documents_for_room(session, room_id)
-    await lock_room(session, room_id, nowait=True)
-    # Nothing can join the Room any more: these are the maps and Documents that
-    # did while the Room was still free.
-    await relationship_maps_repo.share_geographic_maps(session, room_id, nowait=True)
-    await documents_repo.lock_documents_for_room(session, room_id, nowait=True)
 
 
 async def lock_source(session: AsyncSession, room_id: uuid.UUID) -> None:
@@ -84,22 +72,26 @@ async def lock_source(session: AsyncSession, room_id: uuid.UUID) -> None:
     (`storage_cleanup`). The Room's lock covers the Sections' images, the
     Documents' locks cover their galleries.
 
-    It never waits for anything while it has the Room locked, nor for the Room
-    while it has the rest: a change to a map or a Document may need the Room
-    before it ends (an audit row points at it), and the Room's deletion has the
-    Room and needs the rest, so either would wait for the copy and the copy for
-    it. When the Room is taken it lets go of everything and tries again, up to
-    `RoomStaysLockedError`."""
-    for _ in range(_LOCK_ATTEMPTS):
+    It takes all of it at once or nothing: what is locked by others is never
+    waited for while holding the rest. An edit locks its map or Document and
+    then the Room (an audit row points at it), the Room's deletion goes the
+    other way round, so any order would deadlock with one of them; and a slow
+    upload to one Document would block the whole Room. Raises
+    `RoomStaysLockedError` after `_LOCK_WAIT_SECONDS`."""
+    give_up_at = time.monotonic() + _LOCK_WAIT_SECONDS
+    while True:
         try:
             async with session.begin_nested():
-                await _lock_source(session, room_id)
+                await lock_room(session, room_id, nowait=True)
+                await relationship_maps_repo.share_geographic_maps(session, room_id)
+                await documents_repo.lock_documents_for_room(session, room_id, nowait=True)
             return
         except DBAPIError as exc:
             if getattr(exc.orig, "sqlstate", None) != _LOCK_NOT_AVAILABLE:
                 raise
+            if time.monotonic() >= give_up_at:
+                raise RoomStaysLockedError from exc
         await asyncio.sleep(_LOCK_PAUSE_SECONDS)
-    raise RoomStaysLockedError
 
 
 async def load_source(session: AsyncSession, room_id: uuid.UUID) -> RoomSource | None:
@@ -107,7 +99,7 @@ async def load_source(session: AsyncSession, room_id: uuid.UUID) -> RoomSource |
     images included, a Comment's images left out) and maps (spec 40), unfiltered: the
     caller is the Master, who sees everything. None when the Room is gone."""
     room = await get_room(session, room_id)
-    if room is None:  # pragma: no cover - only a concurrent Room deletion
+    if room is None:
         return None
     tag_rows = (
         await session.scalars(select(TagRow).where(TagRow.room_id == room_id).order_by(TagRow.id))
