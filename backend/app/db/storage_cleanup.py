@@ -30,6 +30,7 @@ import logging
 import uuid
 from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
+from itertools import batched
 
 from sqlalchemy import delete, func, select, tuple_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -59,6 +60,10 @@ SWEEP_INTERVAL_SECONDS = 600
 
 # Removals at once in this process, the sweep's included; the others wait.
 _removals = asyncio.Semaphore(2)
+
+# Paths checked in one go. A longer list makes statements that Postgres refuses
+# (its stack depth), and the sweep is handed every row that is due.
+_BATCH = 500
 
 _SCHEDULED_KEY = "storage_paths_to_remove"
 
@@ -119,16 +124,7 @@ async def schedule_removal(session: AsyncSession, paths: Collection[str]) -> Non
 async def _remove_scheduled(session: AsyncSession) -> None:
     """The after-commit callback of `schedule_removal`: has the objects it
     queued on this session removed in the background."""
-    await spawn(_remove_in_background(session.info.pop(_SCHEDULED_KEY, [])))
-
-
-async def _remove_in_background(paths: Collection[str]) -> None:
-    """Removes the objects at `paths`. Never raises (nobody would see it): the
-    sweep retries what is left, also after a restart that cuts this off."""
-    try:
-        await _remove(paths)
-    except Exception:
-        logger.exception("Could not remove objects from Storage; the sweep will retry")
+    await spawn(_remove(session.info.pop(_SCHEDULED_KEY, [])))
 
 
 async def _referenced(session: AsyncSession, paths: Collection[str]) -> set[str]:
@@ -202,12 +198,21 @@ async def _settle_referenced(paths: Collection[str]) -> set[str]:
 async def _remove(paths: Collection[str]) -> None:
     """Removes the unreferenced objects among `paths`, then drops the cleanup
     rows of everything settled. A failed removal keeps its row for the next
-    sweep. Storage is called between the two transactions, never inside one."""
-    if not paths:
-        return
+    sweep, and so does a batch the database refuses: the others go on.
+    Never raises (in the background nobody would see it). Storage is called
+    between two transactions, never inside one."""
+    for batch in batched(dict.fromkeys(paths), _BATCH):
+        try:
+            await _remove_batch(batch)
+        except Exception:
+            logger.exception("Could not settle %d objects; the sweep will retry", len(batch))
+
+
+async def _remove_batch(paths: Collection[str]) -> None:
+    """`_remove` for up to `_BATCH` different paths."""
     referenced = await _settle_referenced(paths)
     removed: list[str] = []
-    for path in dict.fromkeys(paths):
+    for path in paths:
         if path in referenced:
             continue
         try:

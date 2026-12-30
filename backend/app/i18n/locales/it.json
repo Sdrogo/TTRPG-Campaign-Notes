@@ -10,6 +10,7 @@
       "signedOut": "Non hai effettuato l'accesso"
     },
     "room": {
+      "busy": "Altri stanno modificando questa Room: aspetta un momento e riprova",
       "notFound": "Room non trovata",
       "notAMember": "Non sei un membro di questa Room",
       "onlyMasterCanChangeSettings": "Solo il Master può modificare le impostazioni di questa Room",

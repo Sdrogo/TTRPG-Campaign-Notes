@@ -10,6 +10,7 @@
       "signedOut": "Nie jesteś zalogowany"
     },
     "room": {
+      "busy": "Inni właśnie zmieniają ten pokój: poczekaj chwilę i spróbuj ponownie",
       "notFound": "Nie znaleziono pokoju",
       "notAMember": "Nie jesteś członkiem tego pokoju",
       "onlyMasterCanChangeSettings": "Tylko Master może zmieniać ustawienia tego pokoju",

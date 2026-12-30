@@ -16,8 +16,7 @@ import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient, ReadTimeout
 from PIL import Image
-from sqlalchemy import delete, select, text
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 
 from app import background
@@ -31,8 +30,16 @@ from app.db import (
     storage_cleanup,
 )
 from app.db import session as session_module
-from app.db.models import AuditLogRow, RoomRow, StorageCleanupRow, UserRow
+from app.db.models import (
+    AuditLogRow,
+    DocumentImageRow,
+    MembershipRow,
+    RoomRow,
+    StorageCleanupRow,
+    UserRow,
+)
 from app.db.session import get_session
+from app.domain.models import RoomRole
 from app.main import app
 
 Hook = Callable[..., Awaitable[Any]]
@@ -430,5 +437,68 @@ async def test_a_copy_gives_up_on_a_room_that_stays_locked(
     room = await running_app.room()
     async with session_module.async_session_factory() as session:
         await rooms_repo.lock_room(session, uuid.UUID(room))
-        with pytest.raises(DBAPIError, match="could not obtain lock"):
-            await running_app.duplicate(room)
+        refused = await running_app.client.post(
+            f"/rooms/{room}/duplicate", headers=running_app.headers
+        )
+    assert refused.status_code == 409
+    assert "try again" in refused.json()["detail"]
+
+
+async def test_a_master_demoted_while_the_copy_waits_gets_no_copy(running_app: _App) -> None:
+    room = await running_app.room()
+    async with session_module.async_session_factory() as session:
+        await rooms_repo.lock_room(session, uuid.UUID(room))
+        copy = asyncio.create_task(
+            running_app.client.post(f"/rooms/{room}/duplicate", headers=running_app.headers)
+        )
+        await asyncio.wait([copy], timeout=0.3)
+        assert not copy.done()
+        await session.execute(
+            update(MembershipRow)
+            .where(MembershipRow.room_id == uuid.UUID(room))
+            .values(role=RoomRole.PLAYER.value)
+        )
+        await session.commit()
+    assert (await asyncio.wait_for(copy, 5)).status_code == 403
+
+
+async def test_a_sweep_of_many_rows_works_in_batches(
+    running_app: _App, fake_storage: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Thousands of objects still in use once made one statement too long for
+    Postgres; and a batch that fails must not stop the others."""
+    room = await running_app.room()
+    url = await running_app.document(room)
+    async with session_module.async_session_factory() as session:
+        used = [f"{room}/used-{number}.webp" for number in range(8000)]
+        session.add_all(
+            DocumentImageRow(
+                id=uuid.uuid4(),
+                document_id=uuid.UUID(url.split("/")[-1]),
+                storage_path=path,
+                created_by=running_app.user_id,
+            )
+            for path in used
+        )
+        await session.commit()
+    orphans = {f"{room}/orphan-1.webp", f"{room}/orphan-2.webp"}
+    fake_storage.update(dict.fromkeys(orphans, b""))
+    await storage_cleanup.record_pending_uploads([*used, *orphans])
+
+    later = datetime.now(UTC) + timedelta(hours=1)
+    await storage_cleanup.sweep(now=later)
+    assert await running_app.cleanup_rows({*used, *orphans}) == set()
+    assert not orphans & set(fake_storage)
+
+    referenced = storage_cleanup._referenced
+
+    async def refuses_one(session: Any, paths: Any) -> set[str]:
+        if f"{room}/orphan-1.webp" in paths:
+            raise RuntimeError("statement refused")
+        return await referenced(session, paths)
+
+    monkeypatch.setattr(storage_cleanup, "_referenced", refuses_one)
+    monkeypatch.setattr(storage_cleanup, "_BATCH", 1)
+    await storage_cleanup.record_pending_uploads(orphans)
+    await storage_cleanup.sweep(now=later)
+    assert await running_app.cleanup_rows(orphans) == {f"{room}/orphan-1.webp"}

@@ -10,6 +10,7 @@
       "signedOut": "Du bist abgemeldet"
     },
     "room": {
+      "busy": "Dieser Raum wird gerade von anderen geändert: Warte einen Moment und versuche es erneut",
       "notFound": "Raum nicht gefunden",
       "notAMember": "Du bist kein Mitglied dieses Raums",
       "onlyMasterCanChangeSettings": "Nur der Master kann die Einstellungen dieses Raums ändern",

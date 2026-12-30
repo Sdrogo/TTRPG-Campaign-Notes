@@ -10,6 +10,7 @@
       "signedOut": "Tu es déconnecté"
     },
     "room": {
+      "busy": "D'autres personnes modifient cette Salle en ce moment : attends un instant et réessaie",
       "notFound": "Salle introuvable",
       "notAMember": "Tu n'es pas membre de cette Salle",
       "onlyMasterCanChangeSettings": "Seul le Master peut modifier les paramètres de cette Salle",

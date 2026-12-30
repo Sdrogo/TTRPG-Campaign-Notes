@@ -59,7 +59,14 @@ _LOCK_PAUSE_SECONDS = 0.05
 _LOCK_NOT_AVAILABLE = "55P03"  # Postgres' code for a refused NOWAIT
 
 
+class RoomStaysLockedError(Exception):
+    """The Room was locked by others for as long as a copy may wait."""
+
+
 async def _lock_source(session: AsyncSession, room_id: uuid.UUID) -> None:
+    """One attempt of `lock_source`: the geographic maps and the Documents,
+    waiting for them, then the Room without waiting, then again, without
+    waiting, the maps and Documents added meanwhile."""
     await relationship_maps_repo.share_geographic_maps(session, room_id)
     await documents_repo.lock_documents_for_room(session, room_id)
     await lock_room(session, room_id, nowait=True)
@@ -81,19 +88,18 @@ async def lock_source(session: AsyncSession, room_id: uuid.UUID) -> None:
     while it has the rest: a change to a map or a Document may need the Room
     before it ends (an audit row points at it), and the Room's deletion has the
     Room and needs the rest, so either would wait for the copy and the copy for
-    it. When the Room is taken it lets go of everything and tries again."""
-    attempt = 1
-    while True:
+    it. When the Room is taken it lets go of everything and tries again, up to
+    `RoomStaysLockedError`."""
+    for _ in range(_LOCK_ATTEMPTS):
         try:
             async with session.begin_nested():
                 await _lock_source(session, room_id)
             return
         except DBAPIError as exc:
-            refused = getattr(exc.orig, "sqlstate", None) == _LOCK_NOT_AVAILABLE
-            if not refused or attempt == _LOCK_ATTEMPTS:
+            if getattr(exc.orig, "sqlstate", None) != _LOCK_NOT_AVAILABLE:
                 raise
-        attempt += 1
         await asyncio.sleep(_LOCK_PAUSE_SECONDS)
+    raise RoomStaysLockedError
 
 
 async def load_source(session: AsyncSession, room_id: uuid.UUID) -> RoomSource | None:

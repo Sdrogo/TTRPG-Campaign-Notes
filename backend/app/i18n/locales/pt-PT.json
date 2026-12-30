@@ -10,6 +10,7 @@
       "signedOut": "Não tens sessão iniciada"
     },
     "room": {
+      "busy": "Outras pessoas estão a alterar esta Sala neste momento: aguarda um momento e tenta novamente",
       "notFound": "Sala não encontrada",
       "notAMember": "Não és membro desta Sala",
       "onlyMasterCanChangeSettings": "Só o Master pode alterar as definições desta Sala",

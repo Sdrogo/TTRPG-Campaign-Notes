@@ -147,6 +147,6 @@ async def test_objects_are_removed_in_the_background_and_a_failure_is_only_logge
 
     monkeypatch.setattr(session_module, "independent_session", broken)
 
-    await storage_cleanup._remove_in_background(["a.webp"])
+    await storage_cleanup._remove(["a.webp"])
 
     assert "the sweep will retry" in caplog.text
