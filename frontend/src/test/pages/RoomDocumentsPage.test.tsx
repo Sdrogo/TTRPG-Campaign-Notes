@@ -8,12 +8,12 @@ import { apiFetch } from '../../lib/apiClient';
 import { useSession } from '../../hooks/useSession';
 import { fakeSession, rawAccount, rawDocument, rawMap, rawMember, rawRoom } from '../fixtures';
 import { notifyError } from '../../lib/notify';
-import { notifyError } from '../../lib/notify';
 import { renderWithProviders } from '../utils';
 import { matchMediaQueries } from '../media';
 import { RoomDocumentsPage } from '../../pages/RoomDocumentsPage';
 import { ViewAsProvider } from '../../components/ViewAsProvider';
 
+vi.mock('../../lib/notify', () => ({ notifyError: vi.fn(), notifySuccess: vi.fn() }));
 // Partial: the Room stream (useRoomEvents) checks `instanceof ApiError`.
 vi.mock('../../lib/apiClient', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/apiClient')>()),
