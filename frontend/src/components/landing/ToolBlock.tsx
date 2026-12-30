@@ -10,6 +10,7 @@ import { PollBoard } from '../sessionZero/PollModule';
 import { QuestionsBoard } from '../sessionZero/QuestionsModule';
 import { BoardContext, type BoardContextValue } from '../sessionZero/boardContext';
 import { InToolBlockContext } from '../sessionZero/stepContext';
+import { useSendEach } from '../../hooks/useSendEach';
 import { useSetToolVisible, useToolWrite, type SectionTool } from '../../hooks/useLanding';
 import { useMembers } from '../../hooks/useMembers';
 import { useTags } from '../../hooks/useTags';
@@ -48,6 +49,7 @@ export function ToolBlock({ roomId, sectionId, block, heading, tool, revision, l
   const members = useMembers(roomId, true);
   const tags = useTags(roomId, block.toolKind === 'questions');
   const write = useToolWrite(roomId, sectionId);
+  const send = useSendEach(write);
   const setVisible = useSetToolVisible(roomId, sectionId);
   const [expanded, setExpanded] = useState(!block.collapsed);
   useEffect(() => {
@@ -95,8 +97,7 @@ export function ToolBlock({ roomId, sectionId, block, heading, tool, revision, l
       board: viewOf(board, module),
       module,
       members: members.data ?? [],
-      act: (request, onDone) =>
-        write.mutate(request, { onError: notifyError, onSuccess: () => onDone?.(board) }),
+      act: (request, onDone) => send(request, () => onDone?.(board)),
       busy: write.isPending,
       writable: !readOnly,
       glowing: NOTHING,

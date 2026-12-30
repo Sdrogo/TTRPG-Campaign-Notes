@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../lib/apiClient';
 import { toSessionZero, type BoardWrite, type RawSessionZero } from '../lib/sessionZero';
 import { toSessionZeroOverview, type RawSessionZeroOverview } from '../lib/sessionZeroOverview';
-import { WAIT_FOR_CONNECTION } from '../lib/queryClient';
+import { waitForConnection } from '../lib/queryClient';
 import type { SessionZero, SessionZeroOverview } from '../types/sessionZero';
 
 function sessionZeroPath(roomId: string) {
@@ -50,7 +50,7 @@ export function useSessionZeroWrite(roomId: string) {
   const queryClient = useQueryClient();
   const openKey = roundQueryKey(roomId, null);
   return useMutation({
-    ...WAIT_FOR_CONNECTION,
+    ...waitForConnection(`session-zero-${roomId}`),
     mutationFn: async ({ write: { path, method, json } }: SessionZeroWriteRequest) =>
       toSessionZero(await apiFetch<RawSessionZero>(`${sessionZeroPath(roomId)}${path}`, { method, json })),
     onMutate: async ({ preview }) => {

@@ -2,6 +2,8 @@ import { onlineManager } from '@tanstack/react-query';
 import { act, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useSaveBoard } from '../../hooks/useMaps';
+import { useSaveGeo } from '../../hooks/useGeoMap';
+import { useSaveMentionCards } from '../../hooks/useMentionMap';
 import { useSaveBlocks, useToolWrite, useUpdateSection } from '../../hooks/useLanding';
 import { useSessionZeroWrite } from '../../hooks/useSessionZero';
 import { useRemoveBookmark } from '../../hooks/useBookmarks';
@@ -58,6 +60,28 @@ describe('a change made offline', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
   });
 
+  it('is sent after the ones before it, so the last one wins', async () => {
+    offline();
+    const answers: (() => void)[] = [];
+    const titles: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init: RequestInit) => {
+        titles.push((JSON.parse(init.body as string) as { title: string }).title);
+        return new Promise<Response>((resolve) => answers.push(() => resolve(new Response('{"blocks":[]}'))));
+      }),
+    );
+    const { result } = renderHookWithProviders(() => useUpdateSection('room-1'), { queryClient: createQueryClient() });
+
+    act(() => ['Uno', 'Due', 'Tre'].forEach((title) => result.current.mutate({ id: 's-1', title })));
+    act(() => onlineManager.setOnline(true));
+
+    for (const sent of [['Uno'], ['Uno', 'Due'], ['Uno', 'Due', 'Tre']]) {
+      await waitFor(() => expect(titles).toEqual(sent));
+      answers[sent.length - 1]();
+    }
+  });
+
   it('says nothing of waiting while the connection is on', async () => {
     offline();
     onlineManager.setOnline(true);
@@ -69,11 +93,17 @@ describe('a change made offline', () => {
     expect(notifySentWhenOnline).not.toHaveBeenCalled();
   });
 
-  it('waits for the connection when it is a map save, as before', async () => {
+  it.each([
+    ['free', () => useSaveBoard('room-1', 'map-1')],
+    ['geographic', () => useSaveGeo('room-1', 'map-1')],
+    ['mention', () => useSaveMentionCards('room-1', 'doc-1')],
+  ])('waits for the connection when it saves a %s map, as before', async (_, hook) => {
     const fetchMock = offline();
-    const { result } = renderHookWithProviders(() => useSaveBoard('room-1', 'map-1'), { queryClient: createQueryClient() });
+    const { result } = renderHookWithProviders(hook as () => { mutate: (input: unknown) => void; isPaused: boolean }, {
+      queryClient: createQueryClient(),
+    });
 
-    act(() => result.current.mutate({} as never));
+    act(() => result.current.mutate({}));
 
     await waitFor(() => expect(result.current.isPaused).toBe(true));
     expect(fetchMock).not.toHaveBeenCalled();
