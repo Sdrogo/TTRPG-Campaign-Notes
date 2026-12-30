@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
+import httpx
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
@@ -375,6 +376,30 @@ async def test_the_job_skips_a_file_it_cannot_read_and_retries_it(
 
     fake_storage[paths[0]], fake_storage[paths[1]] = missing, good
     assert await small_images.make_missing_copies() == 2
+
+
+async def test_an_unexpected_error_on_one_image_does_not_stop_the_others(
+    db_session: AsyncSession,
+    client: AsyncClient,
+    room: _Room,
+    fake_storage: dict[str, bytes],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for _ in range(3):
+        await _upload(client, room)
+    await _forget_copies(db_session, fake_storage)
+    upload = storage.upload
+    failures = [httpx.ConnectError("connection refused")]
+
+    async def fails_once(path: str, data: bytes, content_type: str) -> None:
+        if failures:
+            raise failures.pop()
+        await upload(path, data, content_type)
+
+    monkeypatch.setattr(storage, "upload", fails_once)
+
+    assert await small_images.make_missing_copies() == 2
+    assert await small_images.make_missing_copies() == 1
 
 
 async def test_a_copy_made_while_its_image_is_deleted_is_swept(

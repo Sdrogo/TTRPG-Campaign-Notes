@@ -11,7 +11,6 @@ from app.db import session as session_module
 from app.db import storage, storage_cleanup
 from app.db.models import DocumentImageRow
 from app.domain.documents import plan_small_path
-from app.domain.errors import DomainError
 from app.domain.images import MAX_INPUT_BYTES, small_copy
 
 logger = logging.getLogger(__name__)
@@ -71,8 +70,9 @@ async def make_missing_copies() -> int:
         try:
             await _make_copy(path)
             done += 1
-        except (storage.StorageError, DomainError):
-            logger.warning("Could not make the small copy of %s; will retry", path)
+        except Exception as exc:
+            # Whatever it is, it must not hold up the images after this one.
+            logger.warning("Could not make the small copy of %s; will retry: %r", path, exc)
         await asyncio.sleep(PAUSE_SECONDS)
     if done:
         logger.info("Made the small copy of %d image(s)", done)

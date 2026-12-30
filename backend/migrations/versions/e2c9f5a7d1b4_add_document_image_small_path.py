@@ -8,7 +8,9 @@ Null on every existing image until the backend's job makes the copies
 of before the ticket ignores the column.
 
 The downgrade hands the copies to the Storage sweep, or nothing would ever
-remove them.
+remove them. Going back to a backend of before the ticket needs it too
+(`alembic downgrade d8b3e6f1a4c7`): that backend deletes an image's full file
+and leaves the copy.
 
 Revision ID: e2c9f5a7d1b4
 Revises: d8b3e6f1a4c7
