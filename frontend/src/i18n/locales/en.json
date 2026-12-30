@@ -2829,7 +2829,6 @@
     "latinShort": "Latin",
     "originalShort": "Original",
     "only": {
-      "hangul": "Hangul only",
       "arabic": "Arabic script only",
       "persian": "Persian script only",
       "hebrew": "Hebrew script only",

@@ -2761,7 +2761,6 @@
     "latinShort": "ラテン",
     "originalShort": "原文字",
     "only": {
-      "hangul": "ハングルのみ",
       "arabic": "アラビア文字のみ",
       "persian": "ペルシャ文字のみ",
       "hebrew": "ヘブライ文字のみ",
