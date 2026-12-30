@@ -494,9 +494,16 @@ describe('demoFetch', () => {
       expect(original.body.names.every((name: string) => DEMO_NAMES.japanese.original!.fullFemale.includes(name))).toBe(true);
       const latin = await get(path('culture=russian'));
       expect(latin.body.names.every((name: string) => /^[A-Za-z' -]+$/.test(name))).toBe(true);
-      // Korean has one script only: `latin=false` changes nothing.
-      const korean = await get(path('culture=korean&latin=false&full=false'));
-      expect(korean.body.names.every((name: string) => [...DEMO_NAMES.korean.names.female, ...DEMO_NAMES.korean.names.male].includes(name))).toBe(true);
+      // #537 AC7: Korean in both scripts, "Kim Min-jun" in Latin letters and Hangul as before.
+      const korean = await get(path('culture=korean&gender=male&full=true'));
+      expect(korean.body.names).toHaveLength(6);
+      expect(korean.body.names.every((name: string) => /^[A-Z][a-z]+ [A-Z][a-z]*-[a-z]+$/.test(name))).toBe(true);
+      const hangul = await get(path('culture=korean&gender=male&full=true&latin=false'));
+      expect(hangul.body.names).toHaveLength(6);
+      expect(hangul.body.names.every((name: string) => /^[\uAC00-\uD7A3]{3}$/.test(name))).toBe(true);
+      // Arabic has one script only: `latin=false` changes nothing.
+      const arabic = await get(path('culture=arabic&latin=false&full=false'));
+      expect(arabic.body.names.every((name: string) => [...DEMO_NAMES.arabic.names.female, ...DEMO_NAMES.arabic.names.male].includes(name))).toBe(true);
     });
 
     it('refuses a value outside the closed lists, as the API does', async () => {

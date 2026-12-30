@@ -1,8 +1,8 @@
 """Random realistic names for a Document (ticket #494, D-55, FR-D18): the
 closed list of cultures (81 since ticket #496), how each one builds a first or
 a full name from the open-source Faker library, the transliteration of
-Cyrillic, Greek, Armenian and Georgian names into Latin letters, and the
-per-user throttle. Nothing is stored and no third party
+Cyrillic, Greek, Armenian, Georgian and Korean (#537) names into Latin
+letters, and the per-user throttle. Nothing is stored and no third party
 is called: Faker's data ships inside the backend."""
 
 import random
@@ -56,6 +56,7 @@ class Latin(StrEnum):
     GREEK = "greek"  # our Greek table
     ARMENIAN = "armenian"
     GEORGIAN = "georgian"
+    KOREAN = "korean"  # our surname list and syllable table (#537)
 
 
 @dataclass(frozen=True)
@@ -87,7 +88,7 @@ class Culture:
 
     @property
     def original_script_only(self) -> bool:
-        """Whether names come only in a non-Latin script (Korean, Arabic)."""
+        """Whether names come only in a non-Latin script (Arabic, Hindi)."""
         return self.original_only
 
 
@@ -109,7 +110,7 @@ CULTURES: dict[str, Culture] = {
     "portuguese": Culture("pt_PT"),
     "russian": Culture("ru_RU", latin=Latin.RUSSIAN),
     "japanese": Culture("ja_JP", family_first=True, latin=Latin.FAKER),
-    "korean": Culture("ko_KR", family_first=True, separator="", original_only=True),
+    "korean": Culture("ko_KR", family_first=True, separator="", latin=Latin.KOREAN),
     "chinese": Culture("zh_CN", family_first=True, separator="", latin=Latin.FAKER),
     # Irish-language names (Ó Briain, Mac Conaonaigh): `en_IE` is mostly
     # the English lists again.
@@ -318,6 +319,7 @@ def _draw(
     """One name of `culture`, female or male, in Latin letters when `latin`
     and the culture has them; None for a full name whose first name is also
     its surname (Vietnamese "Hoàng Hoàng"), to draw again."""
+    korean = latin and culture.latin is Latin.KOREAN
     if latin and culture.latin is Latin.FAKER:
         # The family name first, as in the original script ("Sato Mai", #496
         # AC11). `zh_TW` writes them in capitals ("CHEN MEI-LING"): written
@@ -335,7 +337,7 @@ def _draw(
         first = faker.first_name_female() if female else faker.first_name_male()
     first = _clean(first, culture.recase)
     if not full:
-        return first
+        return romanize_korean_given_name(first) if korean else first
     if culture.lithuanian:
         male = faker.last_name_male()
         married = faker.random.random() < 0.5
@@ -346,6 +348,11 @@ def _draw(
     cleaned = [_clean(name, culture.recase) for name in surnames]
     if first in cleaned:
         return None
+    if korean:
+        # The two parts are romanized apart, with a space the Hangul form
+        # doesn't have: "김민준" is "Kim Min-jun" (#537).
+        family = " ".join(romanize_korean_surname(name) for name in cleaned)
+        return f"{family} {romanize_korean_given_name(first)}"
     family = " ".join(cleaned)
     parts = [family, first] if culture.family_first else [first, family]
     return culture.separator.join(parts)
@@ -626,7 +633,73 @@ def transliterate_georgian(text: str) -> str:
     return _transliterate(text, GEORGIAN)
 
 
-# How each culture with our own table gets Latin letters.
+# Korean (#537). A Hangul syllable is one code point built from an initial
+# consonant, a vowel and an optional final consonant: its offset from "가" is
+# (initial * 21 + vowel) * 28 + final, so the three parts come by arithmetic.
+# The tables are the Revised Romanization of Korean (South Korea's official
+# system, 2000), in the order Unicode lists the parts. As the system
+# prescribes for personal names, each syllable is romanized on its own: sound
+# changes between syllables are not written ("석민" is "Seok-min").
+_HANGUL_FIRST = ord("가")
+_HANGUL_LAST = ord("힣")
+_KOREAN_INITIALS = (
+    "g", "kk", "n", "d", "tt", "r", "m", "b", "pp", "s", "ss", "", "j", "jj",
+    "ch", "k", "t", "p", "h",
+)  # fmt: skip
+_KOREAN_VOWELS = (
+    "a", "ae", "ya", "yae", "eo", "e", "yeo", "ye", "o", "wa", "wae", "oe",
+    "yo", "u", "wo", "we", "wi", "yu", "eu", "ui", "i",
+)  # fmt: skip
+# A final consonant as it sounds at the end of a syllable (ㅅ, ㅈ, ㅊ, ㅌ, ㅎ are
+# "t"; of two consonants, the one that is pronounced).
+_KOREAN_FINALS = (
+    "", "k", "k", "k", "n", "n", "n", "t", "l", "k", "m", "l", "l", "l", "p",
+    "l", "m", "p", "p", "t", "t", "ng", "t", "t", "k", "t", "p", "t",
+)  # fmt: skip
+
+# Surnames as Koreans most often write them abroad, not as the Revised
+# Romanization would ("Gim", "I", "Bak"): every surname of Faker's `ko_KR`
+# list (a test keeps the two in step). 정 is "Jung" (Decisions 2 of #537).
+KOREAN_SURNAMES = {
+    "김": "Kim", "이": "Lee", "박": "Park", "정": "Jung", "최": "Choi", "조": "Cho",
+    "강": "Kang", "윤": "Yoon", "장": "Jang", "임": "Lim", "한": "Han", "오": "Oh",
+    "서": "Seo", "신": "Shin", "권": "Kwon", "황": "Hwang", "안": "Ahn", "송": "Song",
+    "류": "Ryu", "전": "Jeon", "홍": "Hong", "고": "Ko", "문": "Moon", "양": "Yang",
+    "손": "Son", "배": "Bae", "백": "Baek", "허": "Heo", "유": "Yoo", "남": "Nam",
+    "심": "Shim", "노": "Noh", "하": "Ha", "곽": "Kwak", "성": "Sung", "차": "Cha",
+    "주": "Joo", "우": "Woo", "구": "Koo", "나": "Na", "민": "Min", "진": "Jin",
+    "지": "Ji", "엄": "Um",
+}  # fmt: skip
+
+
+def _romanize_hangul_syllable(char: str) -> str:
+    """One Hangul syllable in small Latin letters ("현" -> "hyeon"); any
+    other character as it is."""
+    if not _HANGUL_FIRST <= ord(char) <= _HANGUL_LAST:
+        return char
+    rest, final = divmod(ord(char) - _HANGUL_FIRST, len(_KOREAN_FINALS))
+    initial, vowel = divmod(rest, len(_KOREAN_VOWELS))
+    return _KOREAN_INITIALS[initial] + _KOREAN_VOWELS[vowel] + _KOREAN_FINALS[final]
+
+
+def romanize_korean_given_name(text: str) -> str:
+    """A Korean given name in Latin letters, a hyphen between its syllables
+    and one capital ("민준" -> "Min-jun", "준" -> "Jun")."""
+    return "-".join(_romanize_hangul_syllable(char) for char in text).capitalize()
+
+
+def romanize_korean_surname(text: str) -> str:
+    """A Korean surname in its common spelling ("김" -> "Kim"); one outside
+    `KOREAN_SURNAMES` in the Revised Romanization, as one word ("제갈" ->
+    "Jegal")."""
+    common = KOREAN_SURNAMES.get(text)
+    if common is not None:
+        return common
+    return "".join(_romanize_hangul_syllable(char) for char in text).capitalize()
+
+
+# How each culture with our own table gets Latin letters. Korean isn't here:
+# its surname and given name are romanized apart, in `_draw`.
 TRANSLITERATIONS: dict[Latin, Callable[[str], str]] = {
     Latin.RUSSIAN: transliterate_russian,
     Latin.UKRAINIAN: transliterate_ukrainian,

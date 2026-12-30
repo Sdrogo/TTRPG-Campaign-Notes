@@ -2831,7 +2831,6 @@
     "latinShort": "Latin",
     "originalShort": "Origine",
     "only": {
-      "hangul": "Hangul uniquement",
       "arabic": "Alphabet arabe uniquement",
       "persian": "Alphabet persan uniquement",
       "hebrew": "Alphabet hébreu uniquement",

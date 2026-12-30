@@ -2761,7 +2761,6 @@
     "latinShort": "라틴",
     "originalShort": "원문",
     "only": {
-      "hangul": "한글만",
       "arabic": "아랍 문자만",
       "persian": "페르시아 문자만",
       "hebrew": "히브리 문자만",

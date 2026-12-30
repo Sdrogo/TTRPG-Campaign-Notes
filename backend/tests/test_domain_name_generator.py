@@ -1,4 +1,5 @@
 import random
+import re
 import unicodedata
 from collections.abc import Callable
 
@@ -16,6 +17,8 @@ from app.domain.name_generator import (
     generate,
     honorifics,
     lithuanian_female_surname,
+    romanize_korean_given_name,
+    romanize_korean_surname,
     transliterate_armenian,
     transliterate_bulgarian,
     transliterate_georgian,
@@ -142,6 +145,7 @@ ALL_IDS = EXPECTED_IDS + list(NEW_LOCALES)
 
 WITH_BOTH_SCRIPTS = {
     "japanese",
+    "korean",
     "chinese",
     "russian",
     "greek",
@@ -154,7 +158,6 @@ WITH_BOTH_SCRIPTS = {
     "thai",
 }
 ORIGINAL_ONLY = {
-    "korean",
     "arabic",
     "algerian_arabic",
     "palestinian",
@@ -335,10 +338,14 @@ def test_family_first_cultures_start_with_the_surname_in_both_scripts(culture_id
     person = _person(culture.locale)
     for latin in (True, False):
         roman = latin and culture.latin is not None
-        surnames = {
-            s.capitalize() if roman else s
-            for s in getattr(person, "last_romanized_names" if roman else "last_names")
-        }
+        if roman and culture_id == "korean":
+            # #537: no romanized list in Faker, our own spellings.
+            surnames = {romanize_korean_surname(s) for s in person.last_names}  # type: ignore[attr-defined]
+        else:
+            surnames = {
+                s.capitalize() if roman else s
+                for s in getattr(person, "last_romanized_names" if roman else "last_names")
+            }
         names = generate(culture_id, Gender.ANY, full=True, latin=latin, fakers=_seeded())
         for name in names:
             if roman or culture.separator:
@@ -676,6 +683,125 @@ def test_every_name_is_transliterable(culture_id: str) -> None:
     ):
         for name in getattr(person, attribute, ()):
             assert TABLES[culture_id](name).isascii(), name
+
+
+def _has_hangul(name: str) -> bool:
+    return any(unicodedata.name(c, "").startswith("HANGUL") for c in name)
+
+
+# One capital, then small letters ("U-jin"), a hyphen between two syllables.
+KOREAN_GIVEN = r"[A-Z][a-z]*(-[a-z]+)?"
+KOREAN_FAMILY = r"[A-Z][a-z]+"
+
+
+@pytest.mark.parametrize("gender", list(Gender))
+def test_korean_names_in_latin_letters_have_no_hangul_and_the_agreed_shape(gender: Gender) -> None:
+    # #537 AC2 and AC3: "Kim Min-jun" with a surname, "Min-jun" without.
+    for seed in range(20):
+        full = generate("korean", gender, full=True, latin=True, fakers=_seeded(seed))
+        first = generate("korean", gender, full=False, latin=True, fakers=_seeded(seed))
+        for names in (full, first):
+            assert len(set(names)) == len(names) == NAMES_PER_BATCH
+            assert not any(_has_hangul(name) for name in names)
+        for name in full:
+            assert re.fullmatch(f"{KOREAN_FAMILY} {KOREAN_GIVEN}", name), name
+        for name in first:
+            assert re.fullmatch(KOREAN_GIVEN, name), name
+
+
+def test_korean_latin_names_are_the_hangul_ones_romanized_part_by_part() -> None:
+    # #537 AC3, AC6: the same draw in both scripts; Hangul is unchanged
+    # (family name first, no space), the Latin form romanizes the surname
+    # from the list and the given name syllable by syllable.
+    surnames = _list("ko_KR", "last_names")
+    given = _list("ko_KR", "first_names_female")
+    latin = generate("korean", Gender.FEMALE, full=True, latin=True, fakers=_seeded(3))
+    original = generate("korean", Gender.FEMALE, full=True, latin=False, fakers=_seeded(3))
+    for name in original:
+        assert " " not in name and all(_has_hangul(c) for c in name), name
+        assert name[0] in surnames and name[1:] in given, name
+    assert latin == [
+        f"{romanize_korean_surname(name[0])} {romanize_korean_given_name(name[1:])}"
+        for name in original
+    ]
+    first_latin = generate("korean", Gender.MALE, full=False, latin=True, fakers=_seeded(3))
+    first_original = generate("korean", Gender.MALE, full=False, latin=False, fakers=_seeded(3))
+    assert set(first_original) <= _list("ko_KR", "first_names_male")
+    assert first_latin == [romanize_korean_given_name(name) for name in first_original]
+
+
+@pytest.mark.parametrize(
+    ("hangul", "latin"),
+    [
+        # #537 AC4: the Revised Romanization, syllable by syllable; sound
+        # changes between syllables are not written (석민 is not "Seong-min").
+        ("민준", "Min-jun"),
+        ("서연", "Seo-yeon"),
+        ("지우", "Ji-u"),
+        ("현지", "Hyeon-ji"),
+        ("석민", "Seok-min"),
+        # A one-syllable given name has no hyphen (AC3).
+        ("준", "Jun"),
+        # The standard's own examples of names: 민용하 Min Yong-ha, 송나리 Song Na-ri,
+        # 한복남 Han Bok-nam, 홍빛나 Hong Bit-na.
+        ("용하", "Yong-ha"),
+        ("나리", "Na-ri"),
+        ("복남", "Bok-nam"),
+        ("빛나", "Bit-na"),
+        # Compound vowels, tense and aspirated consonants, compound finals.
+        ("혜원", "Hye-won"),
+        ("의찬", "Ui-chan"),
+        ("예쁨", "Ye-ppeum"),
+        ("태희", "Tae-hui"),
+        ("괴짜", "Goe-jja"),
+        ("밝음", "Bak-eum"),
+        ("삶", "Sam"),
+        ("춘자", "Chun-ja"),
+        ("옥순", "Ok-sun"),
+        ("", ""),
+    ],
+)
+def test_korean_given_name_romanization(hangul: str, latin: str) -> None:
+    assert romanize_korean_given_name(hangul) == latin
+
+
+@pytest.mark.parametrize(
+    ("hangul", "latin"),
+    [
+        # #537 AC5 and Decisions 2 (정 is "Jung").
+        ("김", "Kim"),
+        ("이", "Lee"),
+        ("박", "Park"),
+        ("최", "Choi"),
+        ("정", "Jung"),
+        ("강", "Kang"),
+        ("조", "Cho"),
+        ("윤", "Yoon"),
+        # Not in the list: the Revised Romanization (제갈 Jegal, 선우 Seonu,
+        # written as one word as the standard does for a two-syllable surname).
+        ("제갈", "Jegal"),
+        ("선우", "Seonu"),
+        ("표", "Pyo"),
+        # A character that isn't a Hangul syllable passes through.
+        ("Kim", "Kim"),
+    ],
+)
+def test_korean_surname_romanization(hangul: str, latin: str) -> None:
+    assert romanize_korean_surname(hangul) == latin
+
+
+def test_every_korean_name_of_faker_is_romanizable() -> None:
+    # #537 AC5: every surname of Faker's `ko_KR` list has its own entry, and
+    # no given name leaves a Hangul character behind.
+    person = _person("ko_KR")
+    surnames = set(person.last_names)  # type: ignore[attr-defined]
+    assert surnames <= set(name_generator.KOREAN_SURNAMES)
+    for surname in surnames:
+        assert romanize_korean_surname(surname).isascii(), surname
+    for attribute in ("first_names_female", "first_names_male"):
+        for name in getattr(person, attribute):
+            latin = romanize_korean_given_name(name)
+            assert latin.isascii() and latin.count("-") == len(name) - 1, name
 
 
 # Pairs from each standard's own examples where it gives them.
