@@ -39,6 +39,8 @@
     "requestTooLarge": "Deze upload is te groot.",
     "serverError": "Er ging iets mis op de server. Als je aan het opslaan was, is je wijziging mogelijk niet opgeslagen.",
     "serverUnreachable": "De server is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.",
+    "sentWhenOnline": "Je bent offline. Je wijziging wordt verstuurd zodra de verbinding terug is: houd deze pagina open.",
+    "retry": "Opnieuw proberen",
     "pageError": "Er ging iets mis bij het tonen van deze pagina.",
     "reload": "Opnieuw laden",
     "actions": "Acties",

@@ -39,6 +39,8 @@
     "requestTooLarge": "Cet envoi est trop volumineux.",
     "serverError": "Une erreur s'est produite sur le serveur. Si vous étiez en train d'enregistrer, la modification n'a peut-être pas été enregistrée.",
     "serverUnreachable": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
+    "sentWhenOnline": "Vous êtes hors ligne. La modification sera envoyée au retour de la connexion : gardez cette page ouverte.",
+    "retry": "Réessayer",
     "pageError": "Un problème est survenu lors de l'affichage de cette page.",
     "reload": "Recharger",
     "actions": "Actions",

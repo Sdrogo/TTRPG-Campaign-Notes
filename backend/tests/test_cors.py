@@ -1,10 +1,9 @@
-from collections.abc import Iterator
-
 import pytest
 from fastapi import FastAPI
-from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
+from starlette.types import Message, Send
 
+from app.api.server_errors import ServerErrorResponseMiddleware
 from app.config import Settings
 from app.main import add_cors
 
@@ -27,14 +26,6 @@ def client_for(cors_origins: list[str]) -> TestClient:
     @app.get("/boom")
     def boom() -> None:
         raise RuntimeError("secret value")
-
-    @app.get("/broken-stream")
-    def broken_stream() -> StreamingResponse:
-        def parts() -> Iterator[bytes]:
-            yield b"first"
-            raise RuntimeError("secret value")
-
-        return StreamingResponse(parts())
 
     return TestClient(app, raise_server_exceptions=False)
 
@@ -94,11 +85,22 @@ def test_an_unhandled_error_is_not_readable_by_others(
     assert response.text == "Internal Server Error"
 
 
-def test_an_error_halfway_through_an_answer_sends_no_second_one(client: TestClient) -> None:
-    response = client.get("/broken-stream", headers={"Origin": PRODUCTION})
+async def test_an_error_halfway_through_an_answer_sends_no_second_one() -> None:
+    sent: list[object] = []
 
-    assert response.status_code == 200
-    assert response.text == "first"
+    async def inner(scope: object, receive: object, send: Send) -> None:
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        raise RuntimeError("secret value")
+
+    async def send(message: Message) -> None:
+        sent.append(message)
+
+    async def receive() -> Message:
+        return {"type": "http.request"}
+
+    with pytest.raises(RuntimeError):
+        await ServerErrorResponseMiddleware(inner)({"type": "http"}, receive, send)
+    assert sent == [{"type": "http.response.start", "status": 200, "headers": []}]
 
 
 def test_cors_origins_of_the_wrong_type_is_rejected() -> None:

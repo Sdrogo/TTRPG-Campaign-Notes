@@ -39,6 +39,8 @@
     "requestTooLarge": "Dieser Upload ist zu groß.",
     "serverError": "Auf dem Server ist etwas schiefgelaufen. Falls gerade gespeichert wurde, ist die Änderung möglicherweise nicht gespeichert.",
     "serverUnreachable": "Der Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
+    "sentWhenOnline": "Du bist offline. Die Änderung wird gesendet, sobald die Verbindung wieder da ist: Lass diese Seite geöffnet.",
+    "retry": "Erneut versuchen",
     "pageError": "Beim Anzeigen dieser Seite ist etwas schiefgelaufen.",
     "reload": "Neu laden",
     "actions": "Aktionen",

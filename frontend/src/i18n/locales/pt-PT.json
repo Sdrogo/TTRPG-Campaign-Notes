@@ -39,6 +39,8 @@
     "requestTooLarge": "Este carregamento é demasiado grande.",
     "serverError": "Algo correu mal no servidor. Se estavas a guardar, a alteração pode não ter sido guardada.",
     "serverUnreachable": "Não é possível contactar o servidor. Verifica a tua ligação e tenta novamente.",
+    "sentWhenOnline": "Estás offline. A alteração será enviada quando a ligação voltar: mantém esta página aberta.",
+    "retry": "Tentar novamente",
     "pageError": "Algo correu mal ao mostrar esta página.",
     "reload": "Recarregar",
     "actions": "Ações",
