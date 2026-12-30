@@ -451,7 +451,8 @@ async def test_a_copy_and_a_change_never_wait_for_each_other(
 
 
 async def test_a_waiting_copy_locks_nothing_meanwhile(running_app: _App) -> None:
-    """A slow upload to a Document holds up the copy, not the Room's maps."""
+    """A slow upload to a Document holds up the copy, not the Room's maps, and
+    the waiting copy keeps no connection."""
     room = await running_app.room()
     document = uuid.UUID((await running_app.document(room)).split("/")[-1])
     geo_map = await running_app.geo_map(room)
@@ -462,6 +463,9 @@ async def test_a_waiting_copy_locks_nothing_meanwhile(running_app: _App) -> None
         assert not copy.done()
         async with asyncio.timeout(1):
             await running_app.call("PATCH", geo_map, json={"name": "Krezk"})
+            # Only the upload's, between two tries of the copy.
+            while running_app.engine.pool.checkedout() > 1:  # type: ignore[attr-defined]
+                await asyncio.sleep(0.005)
     await asyncio.wait_for(copy, 5)
 
 

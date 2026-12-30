@@ -76,21 +76,24 @@ async def lock_source(session: AsyncSession, room_id: uuid.UUID) -> None:
     waited for while holding the rest. An edit locks its map or Document and
     then the Room (an audit row points at it), the Room's deletion goes the
     other way round, so any order would deadlock with one of them; and a slow
-    upload to one Document would block the whole Room. Raises
-    `RoomStaysLockedError` after `_LOCK_WAIT_SECONDS`."""
+    upload to one Document would block the whole Room. Each new try starts a new
+    transaction, so call it before writing anything, and read again what was
+    read before. Raises `RoomStaysLockedError` after `_LOCK_WAIT_SECONDS`."""
     give_up_at = time.monotonic() + _LOCK_WAIT_SECONDS
     while True:
         try:
-            async with session.begin_nested():
-                await lock_room(session, room_id, nowait=True)
-                await relationship_maps_repo.share_geographic_maps(session, room_id)
-                await documents_repo.lock_documents_for_room(session, room_id, nowait=True)
+            await lock_room(session, room_id, nowait=True)
+            await relationship_maps_repo.share_geographic_maps(session, room_id)
+            await documents_repo.lock_documents_for_room(session, room_id, nowait=True)
             return
         except DBAPIError as exc:
             if getattr(exc.orig, "sqlstate", None) != _LOCK_NOT_AVAILABLE:
                 raise
             if time.monotonic() >= give_up_at:
                 raise RoomStaysLockedError from exc
+        # Also gives the connection back: a few waiting copies would otherwise
+        # keep most of the pool.
+        await session.rollback()
         await asyncio.sleep(_LOCK_PAUSE_SECONDS)
 
 
