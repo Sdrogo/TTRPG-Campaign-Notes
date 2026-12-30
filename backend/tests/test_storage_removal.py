@@ -17,7 +17,13 @@ import pytest_asyncio
 from httpx import ASGITransport, AsyncClient, ReadTimeout
 from PIL import Image
 from sqlalchemy import delete, select, text, update
-from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 
 from app import background
 from app.config import settings
@@ -442,6 +448,20 @@ async def test_a_copy_gives_up_on_a_room_that_stays_locked(
         )
     assert refused.status_code == 409
     assert "try again" in refused.json()["detail"]
+
+
+async def test_only_a_taken_lock_makes_the_copy_try_again(
+    running_app: _App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Any other database error is not hidden by the retries."""
+
+    async def broken(session: AsyncSession, room_id: uuid.UUID, *, nowait: bool = False) -> None:
+        await session.execute(text("select 1 / 0"))
+
+    room = await running_app.room()
+    monkeypatch.setattr(room_copy_repo, "lock_room", broken)
+    with pytest.raises(DBAPIError, match="division by zero"):
+        await running_app.duplicate(room)
 
 
 async def test_a_master_demoted_while_the_copy_waits_gets_no_copy(running_app: _App) -> None:
