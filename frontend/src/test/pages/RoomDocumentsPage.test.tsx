@@ -7,11 +7,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '../../lib/apiClient';
 import { useSession } from '../../hooks/useSession';
 import { fakeSession, rawAccount, rawDocument, rawMap, rawMember, rawRoom } from '../fixtures';
+import { notifyError } from '../../lib/notify';
 import { renderWithProviders } from '../utils';
 import { matchMediaQueries } from '../media';
 import { RoomDocumentsPage } from '../../pages/RoomDocumentsPage';
 import { ViewAsProvider } from '../../components/ViewAsProvider';
 
+vi.mock('../../lib/notify', () => ({ notifyError: vi.fn(), notifySuccess: vi.fn() }));
 // Partial: the Room stream (useRoomEvents) checks `instanceof ApiError`.
 vi.mock('../../lib/apiClient', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/apiClient')>()),
@@ -320,6 +322,18 @@ describe('the Room setting', () => {
     await user.click(screen.getByRole('switch', { name: 'I Player possono creare Documenti' }));
 
     await waitFor(() => expect(writes).toContain('/rooms/room-1'));
+  });
+
+  it('says why a change was not saved', async () => {
+    const error = new Error('Nessuna risposta');
+    mockApi(() => Promise.reject(error));
+    const { user } = render();
+    await screen.findByText('Il Cancello');
+    await showControls(user);
+
+    await user.click(screen.getByRole('switch', { name: 'I Player possono creare Documenti' }));
+
+    await waitFor(() => expect(vi.mocked(notifyError).mock.lastCall?.[0]).toBe(error));
   });
 });
 

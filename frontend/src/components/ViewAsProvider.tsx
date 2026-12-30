@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { matchPath, useLocation, useNavigate } from 'react-router-dom';
-import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { ViewAsContext, type ViewAs } from '../hooks/useViewAs';
+import { createQueryClient } from '../lib/queryClient';
 import { VIEW_AS_PARAM, setViewAsUser } from '../lib/viewAs';
 
 // The pages a preview covers: every page of a Room that reads what its
@@ -55,7 +56,7 @@ export function ViewAsProvider({ children }: { children: ReactNode }) {
     () => (viewRoomId && viewUserId ? { roomId: viewRoomId, userId: viewUserId } : null),
     [viewRoomId, viewUserId],
   );
-  const viewClient = useMemo(() => (viewAs ? new QueryClient() : null), [viewAs]);
+  const viewClient = useMemo(() => (viewAs ? createQueryClient() : null), [viewAs]);
   useEffect(() => () => viewClient?.clear(), [viewClient]);
 
   // A link inside the Room dropped the parameter: put it back.

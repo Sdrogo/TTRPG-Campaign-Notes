@@ -309,7 +309,9 @@ async def test_unhandled_error_is_recorded_without_its_message(
     with caplog.at_level(logging.INFO, logger="app.request"):
         response = await client.get("/__test_boom/42")
     assert response.status_code == 500
+    assert "example.com" not in response.text
     (event,) = request_stats.pending_errors
+    assert response.headers["x-request-id"] == event.request_id
     assert event.route == "/__test_boom/{item_id}"
     assert event.exc_type == "_BoomError"
     assert event.status == 500

@@ -82,7 +82,7 @@ export function CreateDocumentModal({
           />
           {createDocument.isError && (
             <Text c="red" size="sm">
-              {String(createDocument.error)}
+              {createDocument.error.message}
             </Text>
           )}
           <Button

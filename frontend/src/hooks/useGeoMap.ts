@@ -50,6 +50,8 @@ function useStoreAnswer(roomId: string, mapId: string) {
 export function useSaveGeo(roomId: string, mapId: string) {
   const store = useStoreAnswer(roomId, mapId);
   return useMutation({
+    // The map's autosave has its own handling: offline, it waits for the connection.
+    networkMode: 'online',
     mutationFn: async ({ changes, baseRevision }: ChangesSave<GeoBoard>) =>
       toGeoMapDetail(
         await apiFetch<RawGeoMapDetail>(`${mapPath(roomId, mapId)}/geo`, {

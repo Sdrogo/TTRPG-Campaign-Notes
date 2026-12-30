@@ -2,14 +2,18 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiFetch } from '../../lib/apiClient';
+import { ApiError, apiFetch } from '../../lib/apiClient';
+import { ConnectionError } from '../../lib/requestErrors';
 import { readPendingInvite, savePendingInvite } from '../../lib/pendingInvite';
 import { useSession } from '../../hooks/useSession';
 import { fakeSession, rawRoom } from '../fixtures';
 import { renderWithProviders } from '../utils';
 import { AcceptInvitePage } from '../../pages/AcceptInvitePage';
 
-vi.mock('../../lib/apiClient', () => ({ apiFetch: vi.fn() }));
+vi.mock('../../lib/apiClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/apiClient')>()),
+  apiFetch: vi.fn(),
+}));
 vi.mock('../../hooks/useSession', () => ({ useSession: vi.fn() }));
 
 const navigate = vi.fn();
@@ -128,9 +132,25 @@ describe('AcceptInvitePage', () => {
     expect(navigate).toHaveBeenCalledWith('/rooms');
   });
 
+  // Ticket #535: a valid invitation must not be called invalid because nobody answered.
+  it.each([
+    ['the server failed', () => new ApiError(500, 'Errore del server')],
+    ['the server cannot be reached', () => new ConnectionError()],
+  ])('says so and lets the user try again when %s', async (_, makeError) => {
+    const error = makeError();
+    fetchMock.mockRejectedValueOnce(error).mockResolvedValueOnce(rawRoom());
+    const { user } = render();
+
+    expect(await screen.findByText(error.message)).toBeInTheDocument();
+    expect(screen.queryByText(/Invito non valido/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Riprova' }));
+
+    expect(await screen.findByText(/Ti sei unito a/)).toBeInTheDocument();
+  });
+
   // Expired, already used, or simply wrong: one message, and a way out.
   it('reports a rejected invitation with a way back', async () => {
-    fetchMock.mockRejectedValue(new Error('Invitation expired'));
+    fetchMock.mockRejectedValue(new ApiError(410, 'Invitation expired'));
     render();
 
     expect(

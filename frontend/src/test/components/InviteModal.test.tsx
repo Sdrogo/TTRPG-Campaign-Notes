@@ -115,7 +115,7 @@ describe('InviteModal', () => {
     await user.click(screen.getByRole('button', { name: 'Genera invito' }));
 
     await waitFor(() =>
-      expect(screen.getByText(/Only an Administrator can invite/)).toBeInTheDocument(),
+      expect(screen.getByText('Only an Administrator can invite')).toBeInTheDocument(),
     );
   });
 });

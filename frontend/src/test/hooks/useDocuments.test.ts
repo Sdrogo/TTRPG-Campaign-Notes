@@ -413,6 +413,18 @@ describe('useSaveFullDocument', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
+  it('tries again by itself when the server fails', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    fetchMock.mockRejectedValueOnce(new ApiError(500, 'Errore')).mockResolvedValueOnce(rawDocument());
+    const { result } = renderHookWithProviders(() => useSaveFullDocument('room-1', 'doc-1'));
+
+    const saving = result.current.mutateAsync(body);
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    await expect(saving).resolves.toMatchObject({ id: 'doc-1' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('gives up after a few network failures', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout'] });
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));

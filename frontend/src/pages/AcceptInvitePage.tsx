@@ -4,7 +4,9 @@ import { Stack, Title, Text, Button, Loader } from '@mantine/core';
 import { useSession } from '../hooks/useSession';
 import { useAcceptInvitation } from '../hooks/useRooms';
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '../lib/apiClient';
 import { clearPendingInvite, savePendingInvite } from '../lib/pendingInvite';
+import { ConnectionError } from '../lib/requestErrors';
 
 /**
  * `/invite/:code`: accepts the invitation as soon as the user is signed in,
@@ -25,6 +27,11 @@ export function AcceptInvitePage() {
       acceptInvitation.mutate(code);
     }
   }, [session, code, acceptInvitation]);
+
+  // The server failed or never answered: that says nothing about the invitation.
+  const unanswered =
+    acceptInvitation.error instanceof ConnectionError ||
+    (acceptInvitation.error instanceof ApiError && acceptInvitation.error.status >= 500);
 
   // Signing in sends the user back to the site root, so remember the code and
   // let the home page bring them back here.
@@ -58,7 +65,10 @@ export function AcceptInvitePage() {
       {acceptInvitation.isPending && <Loader color="accent" />}
       {acceptInvitation.isError && (
         <>
-          <Text c="red">{t('invite.invalid')}</Text>
+          <Text c="red">{unanswered ? acceptInvitation.error.message : t('invite.invalid')}</Text>
+          {unanswered && code && (
+            <Button onClick={() => acceptInvitation.mutate(code)}>{t('common.retry')}</Button>
+          )}
           <Button component={Link} to="/rooms">
             {t('common.backToMyRooms')}
           </Button>

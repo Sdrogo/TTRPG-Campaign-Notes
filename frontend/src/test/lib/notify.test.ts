@@ -1,7 +1,7 @@
 import { notifications } from '@mantine/notifications';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../lib/apiClient';
-import { notifyError, notifySuccess } from '../../lib/notify';
+import { notifyError, notifySentWhenOnline, notifySuccess } from '../../lib/notify';
 
 vi.mock('@mantine/notifications', () => ({
   notifications: { show: vi.fn() },
@@ -40,5 +40,17 @@ describe('notifySuccess', () => {
     notifySuccess('Salvato');
 
     expect(show).toHaveBeenCalledWith({ color: 'var(--state-success)', message: 'Salvato' });
+  });
+});
+
+describe('notifySentWhenOnline', () => {
+  it('uses one id, so several waiting changes show one toast', () => {
+    notifySentWhenOnline();
+
+    expect(show).toHaveBeenCalledWith({
+      id: 'sent-when-online',
+      color: 'var(--state-warning)',
+      message: 'Sei offline. La modifica verrà inviata al ritorno della connessione: tieni aperta questa pagina.',
+    });
   });
 });

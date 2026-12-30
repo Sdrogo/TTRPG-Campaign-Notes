@@ -122,6 +122,8 @@ export function useDeleteMap(roomId: string, mapId: string) {
 export function useSaveBoard(roomId: string, mapId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    // The map's autosave has its own handling: offline, it waits for the connection.
+    networkMode: 'online',
     mutationFn: async ({ changes, baseRevision }: ChangesSave<Board>) =>
       toMapDetail(
         await apiFetch<RawMapDetail>(`${mapsPath(roomId)}/${mapId}/board`, {

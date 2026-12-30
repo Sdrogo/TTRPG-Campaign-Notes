@@ -3,6 +3,7 @@ import { Button, Group, TextInput } from '@mantine/core';
 import { PlusIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { useCreateTag } from '../hooks/useTags';
+import { notifyError } from '../lib/notify';
 import type { Tag } from '../types/tag';
 
 interface TagCreateInlineProps {
@@ -36,6 +37,7 @@ export function TagCreateInline({ roomId, onCreated, onPendingChange }: TagCreat
           onCreated(tag);
           setName('');
         },
+        onError: notifyError,
         onSettled: () => onPendingChange?.(false),
       },
     );

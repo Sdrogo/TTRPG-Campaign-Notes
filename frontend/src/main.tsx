@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router-dom';
 
 import '@fontsource/inter/400.css';
@@ -23,9 +23,10 @@ import './index.css';
 import { i18nReady } from './i18n';
 import { theme } from './theme/theme';
 import { applyPalette, readStoredPalette } from './lib/palette';
+import { createQueryClient } from './lib/queryClient';
 import App from './App.tsx';
 
-const queryClient = new QueryClient();
+const queryClient = createQueryClient();
 
 // The map palette last used in this browser (spec 78), before the first paint;
 // the account's own choice replaces it once it loads (`useAccount`).

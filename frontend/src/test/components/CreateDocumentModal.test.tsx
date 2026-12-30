@@ -130,7 +130,7 @@ describe('CreateDocumentModal', () => {
     await user.click(submit());
 
     await waitFor(() =>
-      expect(screen.getByText(/Players cannot create Documents here/)).toBeInTheDocument(),
+      expect(screen.getByText('Players cannot create Documents here')).toBeInTheDocument(),
     );
     expect(onClose).not.toHaveBeenCalled();
   });

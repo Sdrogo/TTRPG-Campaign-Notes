@@ -53,6 +53,7 @@ import {
 } from '../lib/glossary';
 import { canManageTags } from '../lib/roomPermissions';
 import { ApiError } from '../lib/apiClient';
+import { ConnectionError } from '../lib/requestErrors';
 import type { Document } from '../types/document';
 import type { GlossaryEntry, GlossaryFormValues } from '../types/glossary';
 import type { Member } from '../types/member';
@@ -280,7 +281,7 @@ function EntryCard({ roomId, entry, tags, focused, canManage, onEdit, onDelete }
 }
 
 function errorText(error: unknown, fallback: string): string {
-  return error instanceof ApiError ? error.message : fallback;
+  return error instanceof ApiError || error instanceof ConnectionError ? error.message : fallback;
 }
 
 interface EditModalProps {

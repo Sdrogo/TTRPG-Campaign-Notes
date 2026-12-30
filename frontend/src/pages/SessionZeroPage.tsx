@@ -7,6 +7,7 @@ import { useSession } from '../hooks/useSession';
 import { useMembers } from '../hooks/useMembers';
 import { useTags } from '../hooks/useTags';
 import { useSessionZero, useSessionZeroWrite } from '../hooks/useSessionZero';
+import { useSendEach } from '../hooks/useSendEach';
 import { useSessionZeroEvents } from '../hooks/useSessionZeroEvents';
 import { useReadOnly } from '../hooks/useViewAs';
 import { FullPageLoader, SignInRequired, SectionLoader } from '../components/PageState';
@@ -21,7 +22,6 @@ import { PollBoard } from '../components/sessionZero/PollModule';
 import { QuestionsBoard } from '../components/sessionZero/QuestionsModule';
 import { SessionZeroHeader } from '../components/sessionZero/SessionZeroHeader';
 import { boardWrites, shownModule, viewOf, withView } from '../lib/sessionZero';
-import { notifyError } from '../lib/notify';
 import { PageHeading } from '../components/PageHeading';
 import { useRoom } from '../hooks/useRooms';
 
@@ -61,6 +61,7 @@ function SessionZeroContent({ roomId }: { roomId: string }) {
   const members = useMembers(roomId, true);
   const tags = useTags(roomId, true);
   const write = useSessionZeroWrite(roomId);
+  const send = useSendEach(write);
   const writable = !useReadOnly();
   const wide = useMediaQuery(BOARDS_SIDE_BY_SIDE_QUERY, true);
   // A deleted Session 0 (spec 46c Decision 3) has no closed round left to show.
@@ -90,17 +91,11 @@ function SessionZeroContent({ roomId }: { roomId: string }) {
         module: shown,
         members: members.data ?? [],
         act: (request, onDone, preview) =>
-          write.mutate(
-            { write: request, preview: withView(preview, shown?.id) },
-            {
-              onError: notifyError,
-              onSuccess: (next) => {
-                // A deleted Session 0 (spec 46c Decision 3) has no rounds left to show.
-                if (!next.started) setRoundId(null);
-                onDone?.(next);
-              },
-            },
-          ),
+          send({ write: request, preview: withView(preview, shown?.id) }, (next) => {
+            // A deleted Session 0 (spec 46c Decision 3) has no rounds left to show.
+            if (!next.started) setRoundId(null);
+            onDone?.(next);
+          }),
         busy: write.isPending,
         writable,
         glowing,

@@ -183,8 +183,8 @@ export function useCreateDocument(roomId: string) {
 /**
  * Ticket 87: saves the whole edit form (the Document's fields and every Note
  * the editor sees) in one all-or-nothing request. Retried by itself when the
- * network drops (a request that never got an answer), never when the
- * backend refused it: a 409 means someone saved meanwhile.
+ * network drops (a request that never got an answer) or the server fails (a
+ * 5xx), never when the backend refused it: a 409 means someone saved meanwhile.
  */
 export function useSaveFullDocument(roomId: string, documentId: string) {
   const queryClient = useQueryClient();
@@ -208,7 +208,10 @@ export function useSaveFullDocument(roomId: string, documentId: string) {
         throw error;
       }
     },
-    retry: (failures, error) => !(error instanceof ApiError) && failures < SAVE_RETRIES,
+    // Offline, the first attempt fails and the form says so; the next waits for the connection.
+    networkMode: 'offlineFirst',
+    retry: (failures, error) =>
+      !(error instanceof ApiError && error.status < 500) && failures < SAVE_RETRIES,
     onSuccess: (saved) => {
       queryClient.setQueryData(documentQueryKey(roomId, documentId), saved);
       void queryClient.invalidateQueries({ queryKey: documentsQueryKey(roomId) });
@@ -221,12 +224,12 @@ export function useSaveFullDocument(roomId: string, documentId: string) {
 const attempts = new WeakMap<object, number>();
 const staleAfterRetry = new WeakSet<object>();
 
-/** Whether a full save's 409 came on a retry, after a network error. */
+/** Whether a full save's 409 came on a retry, after a network or server error. */
 export function isStaleAfterRetry(error: unknown): boolean {
   return typeof error === 'object' && error !== null && staleAfterRetry.has(error);
 }
 
-/** How many times a full save is retried after a network error. */
+/** How many times a full save is retried after a network or server error. */
 export const SAVE_RETRIES = 3;
 
 /** Makes a member an Owner of the Document. */

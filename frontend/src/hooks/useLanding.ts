@@ -6,6 +6,7 @@ import type { RoomEvent } from '../lib/roomEvents';
 import type { BlockInput, LandingSection, SectionKind, ToolKind } from '../types/landing';
 import { documentsQueryKey } from './useDocuments';
 import { useRoomEvents } from './useRoomEvents';
+import { waitForConnection } from '../lib/queryClient';
 import { sessionZeroQueryKey } from './useSessionZero';
 
 function sectionsPath(roomId: string) {
@@ -85,6 +86,7 @@ export function useCreateSection(roomId: string) {
 export function useUpdateSection(roomId: string) {
   const apply = useApplySection(roomId);
   return useMutation({
+    ...waitForConnection(`sections-${roomId}`),
     mutationFn: async ({ id, ...fields }: { id: string; title?: string; description?: string }) =>
       toSection(await apiFetch<RawSection>(`${sectionsPath(roomId)}/${id}`, { method: 'PATCH', json: fields })),
     onSuccess: apply,
@@ -148,6 +150,7 @@ export function useSaveBlocks(roomId: string, sectionId: string) {
   const key = sectionsQueryKey(roomId);
   const apply = useApplySection(roomId);
   return useMutation({
+    ...waitForConnection(`blocks-${sectionId}`),
     mutationFn: async (blocks: (BlockInput & { id?: string })[]) =>
       toSection(
         await apiFetch<RawSection>(`${sectionsPath(roomId)}/${sectionId}/blocks`, {
@@ -287,6 +290,7 @@ export function useSetToolVisible(roomId: string, sectionId: string) {
 export function useToolWrite(roomId: string, sectionId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    ...waitForConnection(`session-zero-${roomId}`),
     mutationFn: async ({ path, method, json }: BoardWrite) => {
       await apiFetch(`/rooms/${roomId}/session-zero${path}`, { method, json });
     },

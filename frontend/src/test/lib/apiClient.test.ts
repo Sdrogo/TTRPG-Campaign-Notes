@@ -4,6 +4,7 @@ import { ApiError, apiDownload, apiFetch, apiOpenStream } from '../../lib/apiCli
 import { getSession, refreshSession } from '../../lib/auth';
 import { setViewAsUser } from '../../lib/viewAs';
 import { setDemoMode } from '../../lib/demo/demoMode';
+import { ConnectionError } from '../../lib/requestErrors';
 
 vi.mock('../../lib/auth', () => ({ getSession: vi.fn(), refreshSession: vi.fn() }));
 
@@ -262,9 +263,54 @@ describe('error handling', () => {
   });
 
   it('falls back to the raw body when it is not JSON', async () => {
+    respondWith('Bad Request', { status: 400 });
+
+    await expect(apiFetch('/rooms/1')).rejects.toThrow('Bad Request');
+  });
+
+  // Ticket #535.
+  it.each([
+    ['it', 'Qualcosa è andato storto sul server. Se stavi salvando, la modifica potrebbe non essere stata salvata.'],
+    ['en', 'Something went wrong on the server. If you were saving, your change may not have been saved.'],
+  ] as const)('says in %s that the server failed', async (language, message) => {
+    await setLanguage(language);
     respondWith('Internal Server Error', { status: 500 });
 
-    await expect(apiFetch('/rooms/1')).rejects.toThrow('Internal Server Error');
+    await expect(apiFetch('/rooms/1')).rejects.toEqual(new ApiError(500, message));
+  });
+
+  it("keeps the backend's own translated 502 message", async () => {
+    respondWith(JSON.stringify({ detail: 'Archivio non disponibile' }), { status: 502 });
+
+    await expect(apiFetch('/rooms/1')).rejects.toThrow('Archivio non disponibile');
+  });
+
+  it.each([
+    ['it', 'Impossibile raggiungere il server. Controlla la connessione e riprova.'],
+    ['en', "The server can't be reached. Check your connection and try again."],
+  ] as const)('says in %s that the server cannot be reached', async (language, message) => {
+    await setLanguage(language);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+
+    const error: unknown = await apiFetch('/rooms/1').catch((reason: unknown) => reason);
+
+    expect(error).toBeInstanceOf(ConnectionError);
+    expect((error as Error).message).toBe(message);
+  });
+
+  it('says the same when the connection drops halfway through the answer', async () => {
+    const response = new Response('{}');
+    vi.spyOn(response, 'json').mockRejectedValue(new TypeError('network error'));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+
+    await expect(apiFetch('/rooms/1')).rejects.toBeInstanceOf(ConnectionError);
+  });
+
+  it('passes on a request the app cancelled as it is', async () => {
+    const cancelled = new DOMException('aborted', 'AbortError');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(cancelled));
+
+    await expect(apiFetch('/rooms/1')).rejects.toBe(cancelled);
   });
 
   it('falls back to the raw body when JSON has no `detail`', async () => {

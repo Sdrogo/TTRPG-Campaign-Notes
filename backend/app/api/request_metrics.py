@@ -6,7 +6,8 @@ Admin page.
 A plain ASGI middleware rather than Starlette's `BaseHTTPMiddleware`, so the
 live streams (spec 46_2, spec 52) pass through untouched. It sits inside
 Starlette's error handler: an unhandled exception reaches it, is counted as a
-500 and raised on, and Starlette answers as before."""
+500 and raised on. The answer was already sent from inside CORS
+(app/api/server_errors.py)."""
 
 import logging
 import secrets
@@ -73,9 +74,7 @@ class RequestMetricsMiddleware:
         except Exception as exc:
             status = 500
             exc_type = type(exc).__name__
-            # Logged here so the traceback carries the request id. The 500
-            # itself is sent by Starlette's outer error handler, without the
-            # `X-Request-ID` header: the log line and the error event have it.
+            # Logged here so the traceback carries the request id.
             logger.exception("Unhandled error")
             raise
         finally:
