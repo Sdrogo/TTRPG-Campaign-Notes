@@ -1,3 +1,4 @@
+import { reached } from './requestErrors';
 import { currentLanguage } from '../i18n';
 import type { DocumentFile } from '../types/documentFile';
 
@@ -80,11 +81,11 @@ export function formatFileSize(bytes: number): string {
 export async function openPdf(url: string): Promise<void> {
   const tab = window.open('', '_blank');
   try {
-    const response = await fetch(url);
+    const response = await reached(fetch(url));
     if (!response.ok) {
       throw new Error(response.statusText || String(response.status));
     }
-    const blob = new Blob([await response.arrayBuffer()], { type: 'application/pdf' });
+    const blob = new Blob([await reached(response.arrayBuffer())], { type: 'application/pdf' });
     const blobUrl = URL.createObjectURL(blob);
     if (tab) {
       tab.location.href = blobUrl;

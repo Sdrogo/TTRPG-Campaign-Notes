@@ -121,6 +121,13 @@ describe('openPdf', () => {
     expect(tab.close).toHaveBeenCalled();
   });
 
+  it('says so, translated, when the file cannot be reached', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    await expect(openPdf('https://storage.example/f.pdf')).rejects.toThrow(/^Impossibile raggiungere il server/);
+    expect(tab.close).toHaveBeenCalled();
+  });
+
   it('falls back to the status code when there is no status text', async () => {
     vi.mocked(window.open).mockReturnValue(null);
     fetchMock.mockResolvedValue(new Response('', { status: 403 }));

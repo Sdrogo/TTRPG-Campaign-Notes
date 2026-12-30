@@ -37,6 +37,8 @@
     "accept": "Accepter",
     "decline": "Refuser",
     "requestTooLarge": "Cet envoi est trop volumineux.",
+    "serverError": "Une erreur s'est produite sur le serveur. Si vous étiez en train d'enregistrer, la modification n'a peut-être pas été enregistrée.",
+    "serverUnreachable": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
     "pageError": "Un problème est survenu lors de l'affichage de cette page.",
     "reload": "Recharger",
     "actions": "Actions",

@@ -79,7 +79,7 @@ describe('CreateRoomModal', () => {
     await user.type(screen.getByRole('textbox', { name: /Nome/ }), 'La Cripta');
     await user.click(screen.getByRole('button', { name: 'Crea Stanza' }));
 
-    await waitFor(() => expect(screen.getByText(/Nome già in uso/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Nome già in uso')).toBeInTheDocument());
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('textbox', { name: /Nome/ })).toHaveValue('La Cripta');
   });

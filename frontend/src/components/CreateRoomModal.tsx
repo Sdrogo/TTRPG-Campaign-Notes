@@ -126,7 +126,7 @@ export function CreateRoomModal({ opened, onClose }: CreateRoomModalProps) {
           </Stack>
           {createRoom.isError && (
             <Text c="red" size="sm">
-              {String(createRoom.error)}
+              {createRoom.error.message}
             </Text>
           )}
           <Button

@@ -37,6 +37,8 @@
     "accept": "Accept",
     "decline": "Decline",
     "requestTooLarge": "This upload is too large.",
+    "serverError": "Something went wrong on the server. If you were saving, your change may not have been saved.",
+    "serverUnreachable": "The server can't be reached. Check your connection and try again.",
     "pageError": "Something went wrong while showing this page.",
     "reload": "Reload",
     "actions": "Actions",

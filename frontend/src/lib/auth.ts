@@ -9,6 +9,7 @@
  */
 
 import { applyPalette } from './palette';
+import { reached, serverErrorMessage } from './requestErrors';
 
 /** The signed-in user, as `POST /auth/refresh` describes them. */
 export interface AuthUser {
@@ -66,11 +67,15 @@ async function askBackend(): Promise<AuthSession | null> {
     // Offline or the API is down: keep what we have, the next call tries again.
     return current;
   }
+  if (response.status >= 500) {
+    // The server failed, which says nothing about the session: same as above.
+    return current;
+  }
   if (!response.ok) {
     publish(null);
     return null;
   }
-  const body = (await response.json()) as RefreshResponse;
+  const body = (await reached(response.json())) as RefreshResponse;
   const session = { access_token: body.access_token, user: body.user };
   publish(session, body.expires_in);
   return session;
@@ -111,9 +116,9 @@ export function signIn(provider: string): void {
 
 /** Ends the session on the backend and forgets it here. */
 export async function signOut(): Promise<void> {
-  const response = await fetch(apiUrl('/auth/logout'), { method: 'POST', credentials: 'include' });
+  const response = await reached(fetch(apiUrl('/auth/logout'), { method: 'POST', credentials: 'include' }));
   if (!response.ok) {
-    throw new Error(`Sign-out failed (${response.status})`);
+    throw new Error(response.status >= 500 ? serverErrorMessage() : `Sign-out failed (${response.status})`);
   }
   // The map palette was this user's (spec 78): the next person starts on standard.
   applyPalette('standard');

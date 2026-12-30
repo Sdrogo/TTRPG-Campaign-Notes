@@ -74,7 +74,7 @@ export function InviteModal({ opened, onClose, roomId }: InviteModalProps) {
             )}
             {createInvitation.isError && (
               <Text c="red" size="sm">
-                {String(createInvitation.error)}
+                {createInvitation.error.message}
               </Text>
             )}
             {inviteUrl && (

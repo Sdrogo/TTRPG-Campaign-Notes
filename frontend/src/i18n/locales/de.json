@@ -37,6 +37,8 @@
     "accept": "Annehmen",
     "decline": "Ablehnen",
     "requestTooLarge": "Dieser Upload ist zu groß.",
+    "serverError": "Auf dem Server ist etwas schiefgelaufen. Falls gerade gespeichert wurde, ist die Änderung möglicherweise nicht gespeichert.",
+    "serverUnreachable": "Der Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
     "pageError": "Beim Anzeigen dieser Seite ist etwas schiefgelaufen.",
     "reload": "Neu laden",
     "actions": "Aktionen",

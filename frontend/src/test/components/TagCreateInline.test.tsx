@@ -2,10 +2,12 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '../../lib/apiClient';
+import { notifyError } from '../../lib/notify';
 import { renderWithProviders } from '../utils';
 import { TagCreateInline } from '../../components/TagCreateInline';
 
 vi.mock('../../lib/apiClient', () => ({ apiFetch: vi.fn() }));
+vi.mock('../../lib/notify', () => ({ notifyError: vi.fn() }));
 
 const fetchMock = vi.mocked(apiFetch);
 
@@ -78,6 +80,19 @@ describe('TagCreateInline', () => {
     resolve({ id: 'tag-9', name: 'Fazione', category: null });
 
     await waitFor(() => expect(onPendingChange).toHaveBeenLastCalledWith(false));
+  });
+
+  it('says why a Tag could not be created and keeps its name', async () => {
+    const error = new Error('Nessuna risposta');
+    fetchMock.mockRejectedValue(error);
+    const { onCreated, user } = render();
+
+    await user.type(field(), 'Fazione');
+    await user.click(addButton());
+
+    await waitFor(() => expect(vi.mocked(notifyError).mock.calls[0][0]).toBe(error));
+    expect(field()).toHaveValue('Fazione');
+    expect(onCreated).not.toHaveBeenCalled();
   });
 
   it('treats a whitespace-only name as blank', async () => {

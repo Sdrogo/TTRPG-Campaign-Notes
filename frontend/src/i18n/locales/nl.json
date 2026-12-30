@@ -37,6 +37,8 @@
     "accept": "Accepteren",
     "decline": "Weigeren",
     "requestTooLarge": "Deze upload is te groot.",
+    "serverError": "Er ging iets mis op de server. Als je aan het opslaan was, is je wijziging mogelijk niet opgeslagen.",
+    "serverUnreachable": "De server is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.",
     "pageError": "Er ging iets mis bij het tonen van deze pagina.",
     "reload": "Opnieuw laden",
     "actions": "Acties",

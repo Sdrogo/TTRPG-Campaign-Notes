@@ -37,6 +37,8 @@
     "accept": "Aceptar",
     "decline": "Rechazar",
     "requestTooLarge": "Esta subida es demasiado grande.",
+    "serverError": "Algo ha fallado en el servidor. Si estabas guardando, es posible que el cambio no se haya guardado.",
+    "serverUnreachable": "No se puede conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.",
     "pageError": "Algo salió mal al mostrar esta página.",
     "reload": "Recargar",
     "actions": "Acciones",

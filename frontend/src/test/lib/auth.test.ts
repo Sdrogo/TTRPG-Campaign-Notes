@@ -87,6 +87,17 @@ describe('getSession', () => {
 
     await expect(getSession()).resolves.toMatchObject({ access_token: 'short' });
   });
+
+  // Ticket #535: the page can read a 500 now, and it says nothing about the session.
+  it('keeps the current session when the server fails', async () => {
+    stubFetch(refreshAnswer('short', 30), answer(500));
+    const listener = vi.fn();
+    await getSession();
+    onSessionChange(listener);
+
+    await expect(getSession()).resolves.toMatchObject({ access_token: 'short' });
+    expect(listener).not.toHaveBeenCalled();
+  });
 });
 
 describe('refreshSession', () => {
@@ -144,6 +155,16 @@ describe('signIn', () => {
 });
 
 describe('signOut', () => {
+  it.each([
+    ['the server fails', answer(500), /^Qualcosa è andato storto sul server/],
+    ['the server cannot be reached', new TypeError('Failed to fetch'), /^Impossibile raggiungere il server/],
+  ])('says so, translated, when %s', async (_, response, message) => {
+    stubFetch(refreshAnswer('token-1'), response);
+    await getSession();
+
+    await expect(signOut()).rejects.toThrow(message);
+  });
+
   it('ends the session on the backend and forgets it here', async () => {
     const fetchMock = stubFetch(refreshAnswer('token-1'), answer(204));
     await getSession();

@@ -103,6 +103,8 @@ export function useDeleteMentionMap(roomId: string, documentId: string) {
 export function useSaveMentionCards(roomId: string, documentId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    // The map's autosave has its own handling: offline, it waits for the connection.
+    networkMode: 'online',
     mutationFn: async ({ changes }: ChangesSave<Board>) =>
       toMentionMap(
         await apiFetch<RawMentionMap>(`${mentionMapPath(roomId, documentId)}/cards`, {

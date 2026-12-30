@@ -37,6 +37,8 @@
     "accept": "Accetta",
     "decline": "Rifiuta",
     "requestTooLarge": "Questo caricamento è troppo grande.",
+    "serverError": "Qualcosa è andato storto sul server. Se stavi salvando, la modifica potrebbe non essere stata salvata.",
+    "serverUnreachable": "Impossibile raggiungere il server. Controlla la connessione e riprova.",
     "pageError": "Qualcosa è andato storto nel mostrare questa pagina.",
     "reload": "Ricarica",
     "actions": "Azioni",

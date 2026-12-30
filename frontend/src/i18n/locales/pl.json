@@ -37,6 +37,8 @@
     "accept": "Przyjmij",
     "decline": "Odrzuć",
     "requestTooLarge": "Przesyłany plik jest za duży.",
+    "serverError": "Coś poszło nie tak na serwerze. Jeśli trwało zapisywanie, zmiana mogła nie zostać zapisana.",
+    "serverUnreachable": "Nie można połączyć się z serwerem. Sprawdź połączenie i spróbuj ponownie.",
     "pageError": "Coś poszło nie tak podczas wyświetlania tej strony.",
     "reload": "Odśwież",
     "actions": "Akcje",

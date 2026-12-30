@@ -2,6 +2,7 @@ import i18n, { currentLanguage } from '../i18n';
 import { getSession, refreshSession } from './auth';
 import { VIEW_AS_HEADER, viewAsUser } from './viewAs';
 import { isDemoMode } from './demo/demoMode';
+import { reached, serverErrorMessage } from './requestErrors';
 
 /**
  * A non-2xx response from the backend. `message` is its `detail` when the body
@@ -47,11 +48,13 @@ async function send(path: string, init: ApiFetchInit, retried = false): Promise<
     headers.set('Authorization', `Bearer ${session.access_token}`);
   }
 
-  const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}${path}`, {
-    ...rest,
-    headers,
-    body: json !== undefined ? JSON.stringify(json) : formData,
-  });
+  const response = await reached(
+    fetch(`${import.meta.env.VITE_API_BASE_URL}${path}`, {
+      ...rest,
+      headers,
+      body: json !== undefined ? JSON.stringify(json) : formData,
+    }),
+  );
   // The token expired on the way (a laptop waking up, a tab left open): ask
   // for a fresh one and try once more.
   if (response.status === 401 && session && !retried) {
@@ -63,7 +66,7 @@ async function send(path: string, init: ApiFetchInit, retried = false): Promise<
 /**
  * Sends a request to the backend at `VITE_API_BASE_URL` with the current
  * access token (`lib/auth`) and returns the response once it is known to be 2xx;
- * throws `ApiError` otherwise.
+ * throws `ApiError` otherwise, or `ConnectionError` when no answer came.
  *
  * Sends the UI's current language as `Accept-Language`, so the backend's
  * error text matches the flag selector rather than the browser's locale.
@@ -83,7 +86,7 @@ async function request(path: string, init: ApiFetchInit): Promise<Response> {
     : await send(path, init);
 
   if (!response.ok) {
-    const body = await response.text();
+    const body = await reached(response.text());
     let message = body;
     try {
       const parsed = JSON.parse(body) as { detail?: string };
@@ -97,6 +100,10 @@ async function request(path: string, init: ApiFetchInit): Promise<Response> {
     // `detail` (the backend never saw the request).
     if (response.status === 413 && message === body) {
       message = i18n.t('common.requestTooLarge');
+    }
+    // Ticket #535: an unhandled error, whose body is generic and in English.
+    if (response.status >= 500 && message === body) {
+      message = serverErrorMessage();
     }
     throw new ApiError(response.status, message);
   }
@@ -113,7 +120,7 @@ export async function apiFetch<T>(path: string, init: ApiFetchInit = {}): Promis
   if (response.status === 204) {
     return undefined as T;
   }
-  return (await response.json()) as T;
+  return (await reached(response.json())) as T;
 }
 
 /**
@@ -142,5 +149,5 @@ export async function apiOpenStream(path: string, signal: AbortSignal): Promise<
  */
 export async function apiDownload(path: string): Promise<Blob> {
   const response = await request(path, { headers: { Accept: '*/*' } });
-  return response.blob();
+  return reached(response.blob());
 }

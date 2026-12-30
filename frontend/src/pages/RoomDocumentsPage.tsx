@@ -202,7 +202,10 @@ function RoomDocumentsContent({ roomId, currentUserId }: { roomId: string; curre
                   label={t('documents.playersCanCreate')}
                   checked={room.data.playersCanCreateDocuments}
                   onChange={(event) =>
-                    updateSettings.mutate({ playersCanCreateDocuments: event.currentTarget.checked })
+                    updateSettings.mutate(
+                      { playersCanCreateDocuments: event.currentTarget.checked },
+                      { onError: notifyError },
+                    )
                   }
                 />
               )}

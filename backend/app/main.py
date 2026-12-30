@@ -55,6 +55,7 @@ from app.api.room_image import router as room_image_router
 from app.api.room_sections import router as room_sections_router
 from app.api.rooms import router as rooms_router
 from app.api.search import router as search_router
+from app.api.server_errors import ServerErrorResponseMiddleware
 from app.api.session_zero import router as session_zero_router
 from app.api.session_zero_ddi import router as session_zero_ddi_router
 from app.api.session_zero_polls import router as session_zero_polls_router
@@ -101,7 +102,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 def add_cors(target: FastAPI, config: Settings) -> None:
     """Allows the frontend's origins, exactly as listed in `cors_origins`. A function
     rather than inline so tests can check a preflight against a throwaway
-    app wired exactly like this one."""
+    app wired exactly like this one. The 500 for an unhandled error is answered
+    inside CORS, or the browser would hide it from the app (ticket #535)."""
+    target.add_middleware(ServerErrorResponseMiddleware)
     target.add_middleware(
         CORSMiddleware,
         allow_origins=config.cors_origins,
