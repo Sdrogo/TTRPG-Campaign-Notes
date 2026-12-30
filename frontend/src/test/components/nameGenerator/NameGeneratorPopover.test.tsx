@@ -205,7 +205,7 @@ describe('NameGeneratorPopover', () => {
     ).toBeInTheDocument();
   });
 
-  // AC6: the script switch only for cultures written both ways; Korean and Arabic say why not.
+  // AC6: the script switch only for cultures written both ways; Arabic and Hindi say why not.
   it('offers the script switch only where a culture has both', async () => {
     window.localStorage.setItem('ttrpg.nameGenerator', JSON.stringify({ culture: 'japanese' }));
     const { user } = render();
@@ -215,12 +215,14 @@ describe('NameGeneratorPopover', () => {
     await waitFor(() => expect(lastQuery().get('latin')).toBe('false'));
   });
 
-  // #496 AC5: the new cultures written both ways have the switch too.
-  it.each(['georgian', 'thai', 'taiwanese'])('offers the script switch for %s', async (culture) => {
+  // #496 AC5: the new cultures written both ways have the switch too; Korean since #537 (AC1).
+  it.each(['georgian', 'thai', 'taiwanese', 'korean'])('offers the script switch for %s', async (culture) => {
     window.localStorage.setItem('ttrpg.nameGenerator', JSON.stringify({ culture }));
     const { user } = render();
     const dialog = await open(user);
     expect(within(dialog).getByText('Lettere latine')).toBeInTheDocument();
+    expect(within(dialog).getByText('Scrittura originale')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/^Solo in /)).not.toBeInTheDocument();
   });
 
   // #496 answer: Thai in Latin letters has no female/male names; its script has.
@@ -240,10 +242,20 @@ describe('NameGeneratorPopover', () => {
     expect(lastQuery().get('gender')).toBe('female');
   });
 
-  // #496 AC6: the cultures written only in their script say which one.
+  // #496 AC6: the cultures written only in their script say which one (#537 AC8: the 14
+  // left once Korean has Latin letters).
   it.each([
-    ['korean', 'Solo in hangul'],
     ['arabic', 'Solo in alfabeto arabo'],
+    ['algerian_arabic', 'Solo in alfabeto arabo'],
+    ['palestinian', 'Solo in alfabeto arabo'],
+    ['saudi', 'Solo in alfabeto arabo'],
+    ['persian', 'Solo in alfabeto persiano'],
+    ['marathi', 'Solo in devanagari'],
+    ['nepali', 'Solo in devanagari'],
+    ['gujarati', 'Solo in alfabeto gujarati'],
+    ['odia', 'Solo in alfabeto odia'],
+    ['tamil', 'Solo in alfabeto tamil'],
+    ['bangladeshi', 'Solo in alfabeto bengalese'],
     ['hindi', 'Solo in devanagari'],
     ['israeli', 'Solo in alfabeto ebraico'],
     ['sinhalese', 'Solo in alfabeto singalese'],

@@ -118,21 +118,22 @@ describe('nameCultures', () => {
 
   it('knows only the closed list', () => {
     expect(nameCulture('greek')?.script).toBe('both');
-    expect(nameCulture('korean')).toMatchObject({ script: 'only', writing: 'hangul' });
+    // #537: Korean has Latin letters too.
+    expect(nameCulture('korean')).toMatchObject({ script: 'both', writing: 'hangul' });
     expect(nameCulture('arabic')).toMatchObject({ script: 'only', writing: 'arabic' });
     expect(nameCulture('italian')).toMatchObject({ script: 'latin', writing: null });
     expect(nameCulture('klingon')).toBeUndefined();
   });
 
   // AC5 and AC6: which cultures have both scripts, which only their own.
-  it('offers Latin letters or the original script for eleven cultures', () => {
+  it('offers Latin letters or the original script for twelve cultures', () => {
     const by = (script: string) => NAME_CULTURES.filter((culture) => culture.script === script).map((c) => c.id);
     expect(by('both')).toEqual([
-      'russian', 'japanese', 'chinese', 'greek', 'bulgarian', 'macedonian', 'ukrainian',
+      'russian', 'japanese', 'korean', 'chinese', 'greek', 'bulgarian', 'macedonian', 'ukrainian',
       'armenian', 'georgian', 'taiwanese', 'thai',
     ]);
     expect(by('only')).toEqual([
-      'korean', 'arabic', 'algerian_arabic', 'palestinian', 'saudi', 'persian', 'israeli',
+      'arabic', 'algerian_arabic', 'palestinian', 'saudi', 'persian', 'israeli',
       'hindi', 'marathi', 'gujarati', 'odia', 'tamil', 'nepali', 'sinhalese', 'bangladeshi',
     ]);
     // A culture not in Latin letters always says which script it is in.

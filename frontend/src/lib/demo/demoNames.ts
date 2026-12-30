@@ -12,10 +12,11 @@ export interface DemoNameSample {
  * The Demo's fixed names per culture (ticket #494, AC10; #496 AC9), drawn once
  * from the backend's generator (`app/domain/name_generator.py`, Faker, seed 494)
  * so the Demo answers `GET .../name-generator` with no request. `names` is in
- * Latin letters where a culture has them (Korean, Arabic, Hindi...: their
+ * Latin letters where a culture has them (Arabic, Hebrew, Hindi...: their
  * script); `original` is the other script of a culture written both ways. The
  * romanized Japanese and Chinese full names put the family name first (#496
- * AC11).
+ * AC11). The Korean Latin names (#537) are the Hangul sample through the
+ * backend's romanization: "심현지" is "Shim Hyeon-ji".
  */
 export const DEMO_NAMES: Record<NameCultureId, { names: DemoNameSample; original?: DemoNameSample }> = {
   american: {
@@ -120,6 +121,12 @@ export const DEMO_NAMES: Record<NameCultureId, { names: DemoNameSample; original
   },
   korean: {
     names: {
+      female: ["Eun-jeong", "Jeong-sun", "Eun-ju", "Chun-ja", "Gyeong-ja", "Hyeon-ji", "Su-min", "Su-bin"],
+      male: ["Seung-min", "Jun-ho", "Sang-cheol", "Yeong-jin", "Yeong-gil", "Seong-ho", "Min-jae", "U-jin"],
+      fullFemale: ["Shim Hyeon-ji", "Oh Ji-yeong", "Kim Hyeon-jeong", "Lee Sun-ok", "Park Ji-won", "Choi Su-min", "Lee Eun-ji", "Lee Su-min"],
+      fullMale: ["Park Ju-won", "Joo Jae-ho", "Lee Dong-hyeon", "Kim Jeong-su", "Jang Seong-su", "Bae Byeong-cheol", "Kim Yeong-su", "Lee Hyeon-u"],
+    },
+    original: {
       female: ["은정", "정순", "은주", "춘자", "경자", "현지", "수민", "수빈"],
       male: ["승민", "준호", "상철", "영진", "영길", "성호", "민재", "우진"],
       fullFemale: ["심현지", "오지영", "김현정", "이순옥", "박지원", "최수민", "이은지", "이수민"],

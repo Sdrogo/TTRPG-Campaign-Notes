@@ -3,7 +3,7 @@ import { compareNames } from './sorting';
 
 /**
  * How a culture's names are written: in Latin letters only, in both Latin letters and
- * its own script (the switch), or in its own script only (Korean, Arabic, Hindi...).
+ * its own script (the switch), or in its own script only (Arabic, Hebrew, Hindi...).
  */
 export type NameScript = 'latin' | 'both' | 'only';
 
@@ -45,10 +45,10 @@ export const NAME_AREAS: readonly NameArea[] = [
   'americas',
 ];
 
-/** The scripts a culture is written only in ("Hangul only", `nameGenerator.only.<id>`). */
+/** The scripts a culture is written only in ("Arabic script only", `nameGenerator.only.<id>`). */
 export type NameOnlyWriting = Extract<
   NameWriting,
-  'hangul' | 'arabic' | 'persian' | 'hebrew' | 'devanagari' | 'gujarati' | 'odia' | 'tamil' | 'sinhala' | 'bengali'
+  'arabic' | 'persian' | 'hebrew' | 'devanagari' | 'gujarati' | 'odia' | 'tamil' | 'sinhala' | 'bengali'
 >;
 
 /** One nationality of the picker. */
@@ -96,7 +96,8 @@ export const NAME_CULTURES: readonly NameCulture[] = [
   culture('portuguese', 'ui', 'Português'),
   culture('russian', 'ui', 'Русский', 'both', 'cyrillic'),
   culture('japanese', 'ui', '日本語', 'both', 'japanese'),
-  culture('korean', 'ui', '한국어', 'only', 'hangul'),
+  // Since #537: the backend romanizes Hangul with its own table.
+  culture('korean', 'ui', '한국어', 'both', 'hangul'),
   culture('chinese', 'ui', '中文', 'both', 'chinese'),
   culture('irish', 'europe', 'Gaeilge'),
   culture('swedish', 'europe', 'Svenska'),
