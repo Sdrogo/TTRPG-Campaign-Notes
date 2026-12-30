@@ -1,6 +1,6 @@
 """add the small copy of a Document image
 
-Ticket #534: every Document image has a second file, at most 640 px, that the
+Ticket #534: every Document image has a second, smaller file that the
 lists download instead of the full one. `small_path` is where it lives in the
 images bucket; it equals `storage_path` when the image is already that small.
 Null on every existing image until the backend's job makes the copies

@@ -11,6 +11,7 @@ from app.domain.images import (
     ImageTooLargeError,
     InvalidImageError,
     normalize_image,
+    small_copy,
 )
 
 
@@ -93,3 +94,27 @@ def test_square_mode_never_upscales_a_small_image() -> None:
 def test_square_mode_accepts_palette_images() -> None:
     result = normalize_image(_encode((64, 32), "GIF", mode="P"), AVATAR_DIMENSION, square=True)
     assert (result.width, result.height) == (32, 32)
+
+
+# Ticket #534: a card crops the image to cover it, so the copy covers the card's
+# 480x640 px whatever its shape, and is no larger than that takes.
+@pytest.mark.parametrize(
+    ("size", "copy"),
+    [
+        ((1920, 1080), (1138, 640)),  # landscape: the height counts
+        ((1080, 1620), (480, 720)),  # portrait: the width counts
+        ((900, 900), (640, 640)),
+        ((1920, 700), (1755, 640)),
+        ((500, 1900), (480, 1824)),
+    ],
+)
+def test_the_small_copy_just_covers_a_card(size: tuple[int, int], copy: tuple[int, int]) -> None:
+    small = small_copy(_encode(size, "PNG"))
+
+    assert small is not None
+    assert (small.width, small.height) == copy
+
+
+@pytest.mark.parametrize("size", [(1920, 640), (480, 1500), (300, 200)])
+def test_an_image_that_barely_covers_a_card_needs_no_copy(size: tuple[int, int]) -> None:
+    assert small_copy(_encode(size, "PNG")) is None

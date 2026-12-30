@@ -1317,7 +1317,7 @@ async def test_an_imported_image_gets_its_small_copy(
     (image,) = (await _documents(client, room))["A"]["images"]
     small = image["small_url"].removeprefix("https://signed.test/").split("?")[0]
     with Image.open(io.BytesIO(fake_storage[small])) as copy:
-        assert max(copy.size) == 640
+        assert copy.size == (800, 640)
     assert len(fake_storage) == 2
 
 

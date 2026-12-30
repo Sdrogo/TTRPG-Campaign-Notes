@@ -23,10 +23,11 @@ OUTPUT_EXTENSION = ".webp"
 OUTPUT_CONTENT_TYPE = "image/webp"
 OUTPUT_QUALITY = 82
 
-# A Document image also gets a small copy for the lists, whose cards are about
-# 250 px wide: sharp there on a dense phone screen too, at a fraction of the
-# weight (ticket #534).
-SMALL_DIMENSION = 640
+# A Document image also gets a small copy for the lists (ticket #534), just large
+# enough to cover this box, width by height: what a card fills on a dense phone
+# screen. A cap on the longest side would not do: a card crops a landscape
+# image to its height, which would come out too low and look soft.
+SMALL_BOX = (480, 640)
 
 # Avatars are always shown as small circles, so they're cropped to a square
 # and stored far smaller than a Document image.
@@ -88,11 +89,11 @@ def small_copy(data: bytes) -> NormalizedImage | None:
 
 
 def _small(image: Image.Image) -> NormalizedImage | None:
-    if max(image.size) <= SMALL_DIMENSION:
+    scale = max(SMALL_BOX[0] / image.width, SMALL_BOX[1] / image.height)
+    if scale >= 1:
         return None
-    small = image.copy()
-    small.thumbnail((SMALL_DIMENSION, SMALL_DIMENSION), Image.Resampling.LANCZOS)
-    return _encode(small)
+    size = (round(image.width * scale), round(image.height * scale))
+    return _encode(image.resize(size, Image.Resampling.LANCZOS))
 
 
 def _decode(data: bytes, max_dimension: int = MAX_DIMENSION, square: bool = False) -> Image.Image:

@@ -44,9 +44,9 @@ def _png(size: tuple[int, int] = (1200, 900)) -> bytes:
     return buffer.getvalue()
 
 
-def _longest_side(data: bytes) -> int:
+def _size(data: bytes) -> tuple[int, int]:
     with Image.open(io.BytesIO(data)) as image:
-        return max(image.size)
+        return image.size
 
 
 def _path(url: str) -> str:
@@ -134,8 +134,8 @@ async def test_an_upload_stores_a_small_copy_that_the_lists_receive(
 
     (listed,) = (await _listed(client, room, room.player))[0]["images"]
     assert listed == image
-    assert _longest_side(fake_storage[_path(image["url"])]) == 1200
-    assert _longest_side(fake_storage[_path(image["small_url"])]) == 640
+    assert _size(fake_storage[_path(image["url"])]) == (1200, 900)
+    assert _size(fake_storage[_path(image["small_url"])]) == (853, 640)
     assert len(fake_storage) == 2
     assert await _marked(db_session) == set()
 
@@ -166,7 +166,7 @@ async def test_an_image_from_a_link_gets_a_small_copy(
     )
 
     (image,) = response.json()["images"]
-    assert _longest_side(fake_storage[_path(image["small_url"])]) == 640
+    assert _size(fake_storage[_path(image["small_url"])]) == (853, 640)
 
 
 async def test_a_duplicated_room_shares_the_copy_until_both_are_gone(
@@ -347,7 +347,7 @@ async def test_the_job_makes_each_missing_copy_once(
     assert await small_images.make_missing_copies() == 2
 
     big, tiny = (await _listed(client, room))[0]["images"]
-    assert _longest_side(fake_storage[_path(big["small_url"])]) == 640
+    assert _size(fake_storage[_path(big["small_url"])]) == (853, 640)
     assert tiny["small_url"] == tiny["url"]
     rows = await db_session.scalars(select(DocumentImageRow.small_path))
     assert None not in rows.all()

@@ -3,7 +3,7 @@ export interface StoredImage {
   id: string;
   url: string;
   /**
-   * The small copy (at most 640 px), for cards and other small pictures. Missing
+   * The small copy (large enough for a card), for cards and other small pictures. Missing
    * while the image has none: use `lib/images.ts::smallImageUrl`.
    */
   smallUrl?: string | null;
