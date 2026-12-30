@@ -47,7 +47,7 @@ describe('useDocuments', () => {
       name: 'Il Cancello',
       description: 'Una porta di pietra.',
       visibility: 'room',
-      images: [{ id: 'image-1', url: 'http://signed/image-1.webp', isFavorite: false }],
+      images: [{ id: 'image-1', url: 'http://signed/image-1.webp', smallUrl: null, isFavorite: false }],
       tagIds: ['tag-1'],
       ownerIds: ['user-1'],
       selectiveUserIds: [],

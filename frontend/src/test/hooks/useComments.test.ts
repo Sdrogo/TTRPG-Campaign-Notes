@@ -68,7 +68,7 @@ describe('useComments', () => {
       createdAt: '2026-09-21T12:00:00Z',
       updatedAt: '2026-09-21T12:00:00Z',
       deleted: false,
-      images: [{ id: 'image-1', url: 'http://signed/image-1.webp', isFavorite: false }],
+      images: [{ id: 'image-1', url: 'http://signed/image-1.webp', smallUrl: null, isFavorite: false }],
       canEdit: true,
       canDelete: true,
       asCharacter: null,

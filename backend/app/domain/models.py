@@ -169,6 +169,14 @@ class DocumentImage:
     # The one image an Owner picked to lead the Document (spec 07). At most
     # one per Document, enforced by a partial unique index.
     is_favorite: bool = False
+    # The small copy that lists show (ticket #534): `storage_path` itself for an
+    # image already that small, None for one whose copy isn't made yet.
+    small_path: str | None = None
+
+    @property
+    def paths(self) -> list[str]:
+        """Every object of this image in the bucket, once each."""
+        return list(dict.fromkeys(p for p in (self.storage_path, self.small_path) if p))
 
 
 @dataclass(frozen=True)

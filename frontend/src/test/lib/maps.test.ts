@@ -209,6 +209,7 @@ describe('the wire shape', () => {
     expect(detail.cards[1].document?.image).toEqual({
       id: 'image-1',
       url: 'http://signed/image-1.webp',
+      smallUrl: null,
       isFavorite: false,
     });
     expect(detail.cards[2].document).toBeNull();

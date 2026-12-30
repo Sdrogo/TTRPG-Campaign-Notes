@@ -1281,7 +1281,7 @@ async def test_an_oversize_image_is_skipped(
     def too_large(data: bytes) -> Any:
         raise ImageTooLargeError("errors.image.tooLarge", mb=20)
 
-    monkeypatch.setattr(import_job, "normalize_image", too_large)
+    monkeypatch.setattr(import_job, "normalize_document_image", too_large)
 
     job = await _import(
         client,
@@ -1291,6 +1291,34 @@ async def test_an_oversize_image_is_skipped(
     )
 
     assert [s["reason"] for s in job["result"]["skipped"]] == ["too_large"]
+
+
+async def test_an_imported_image_gets_its_small_copy(
+    db_session: AsyncSession,
+    make_token: Callable[..., str],
+    client: AsyncClient,
+    fake_storage: dict[str, bytes],
+    served: dict[str, Any],
+    inline_jobs: None,
+) -> None:
+    """Ticket #534: the same two files as an uploaded image."""
+    room = await _room(client, make_token)
+    buffer = io.BytesIO()
+    Image.new("RGB", (1000, 800)).save(buffer, format="PNG")
+    served["https://img.test/a.png"] = buffer.getvalue()
+
+    await _import(
+        client,
+        room,
+        room.master,
+        _json_file({"name": "A", "images": [{"url": "https://img.test/a.png"}]}),
+    )
+
+    (image,) = (await _documents(client, room))["A"]["images"]
+    small = image["small_url"].removeprefix("https://signed.test/").split("?")[0]
+    with Image.open(io.BytesIO(fake_storage[small])) as copy:
+        assert copy.size == (800, 640)
+    assert len(fake_storage) == 2
 
 
 # --- housekeeping -----------------------------------------------------------------------

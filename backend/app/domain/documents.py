@@ -146,6 +146,13 @@ def ensure_can_add_image(current_image_count: int) -> None:
         raise TooManyImagesError("errors.document.tooManyImages", max=MAX_IMAGES_PER_DOCUMENT)
 
 
+def plan_small_path(storage_path: str, extension: str) -> str:
+    """Where a new small copy of the image at `storage_path` goes: next to it,
+    under a name of its own that is never used again."""
+    folder, _, _ = storage_path.rpartition("/")
+    return f"{folder}/{uuid.uuid4().hex}-small{extension}"
+
+
 def plan_new_image(
     room_id: uuid.UUID,
     document_id: uuid.UUID,
@@ -153,6 +160,7 @@ def plan_new_image(
     uploader_id: uuid.UUID,
     current_images: Sequence[DocumentImage],
     post_id: uuid.UUID | None = None,
+    small_extension: str | None = None,
 ) -> DocumentImage:
     """D-09/FR-D1: plans one more image on a Document. The Storage object
     path is scoped under room/document so paths never collide across
@@ -160,13 +168,20 @@ def plan_new_image(
     alone (the bucket is private - see architecture.md's Storage Model).
 
     `current_images` are the Document's images before this one, which also
-    decide whether it becomes the favorite (spec 07)."""
+    decide whether it becomes the favorite (spec 07). `small_extension` is that
+    of its small copy, None when the image is small enough to be its own."""
     ensure_can_add_image(len(current_images))
     image_id = uuid.uuid4()
+    storage_path = f"{room_id}/{document_id}/{image_id.hex}{extension}"
     return DocumentImage(
         id=image_id,
         document_id=document_id,
-        storage_path=f"{room_id}/{document_id}/{image_id.hex}{extension}",
+        storage_path=storage_path,
+        small_path=(
+            storage_path
+            if small_extension is None
+            else plan_small_path(storage_path, small_extension)
+        ),
         created_by=uploader_id,
         post_id=post_id,
         is_favorite=not has_favorite(current_images),

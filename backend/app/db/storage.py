@@ -30,8 +30,8 @@ class StorageError(Exception):
 
 # How long a browser may keep an object it fetched through a signed link.
 # Object paths are never reused for new content (every upload gets a fresh
-# path), so a copy can't go stale; a day matches the link window.
-OBJECT_CACHE_CONTROL = "max-age=86400"
+# path), so a copy can't go stale; three days match the link window.
+OBJECT_CACHE_CONTROL = "max-age=259200"
 
 
 def _s3_credentials() -> Credentials:
@@ -85,16 +85,18 @@ def s3_presigned_url(
     expires_in: int,
     download_name: str | None = None,
     signed_at: datetime | None = None,
+    cache_control: str | None = None,
 ) -> str:
     """A GET link to `path` on the public host, valid for `expires_in`
     seconds from `signed_at` (default: now). With `download_name`, Garage
-    serves it as an attachment of that name; the override is part of the
-    signature, so it can't be changed."""
-    params = (
-        {}
-        if download_name is None
-        else {"response-content-disposition": content_disposition(download_name)}
-    )
+    serves it as an attachment of that name; with `cache_control`, it answers
+    with that header instead of the one stored with the object. The overrides
+    are part of the signature, so they can't be changed."""
+    params = {}
+    if download_name is not None:
+        params["response-content-disposition"] = content_disposition(download_name)
+    if cache_control is not None:
+        params["response-cache-control"] = cache_control
     request = AWSRequest(
         method="GET", url=_s3_object_url(settings.s3_public_url, path), params=params
     )
@@ -151,12 +153,13 @@ async def _s3_remove(path: str) -> None:  # pragma: no cover - real Storage HTTP
 # The bucket is private: every image URL a response carries is a signed link
 # that expires. The browser caches an image under its full URL, so the URL
 # must not change between requests: links are signed with the start of the
-# current window (a UTC day) as their date and stay valid for two windows.
+# current window (three days) as their date and stay valid for two windows.
 # Within a window the same image gets the same URL for everyone, across
 # restarts and deploys, so the browser reuses its copy; the link works for
-# 24 to 48 hours after it is first handed out. (Earlier: re-signed every
-# 45 to 60 minutes, and again on every restart.)
-SIGNED_URL_WINDOW_SECONDS = 24 * 3600
+# 3 to 6 days after it is first handed out, under S3's limit of 7. (Earlier:
+# a window of a day, ticket #534; before that, re-signed every 45 to 60
+# minutes.)
+SIGNED_URL_WINDOW_SECONDS = 3 * 24 * 3600
 SIGNED_URL_VALID_SECONDS = 2 * SIGNED_URL_WINDOW_SECONDS
 # A link for one download (an attachment), signed at the moment of the request.
 SIGNED_URL_TTL_SECONDS = 3600
@@ -172,9 +175,16 @@ def _window_start() -> datetime:
 async def create_signed_urls(paths: Collection[str], expires_in: int) -> dict[str, str]:
     """Signed read links for `paths`, dated at the start of the current
     window so they don't change within it. Signed here with no request (so a
-    missing object gets a link that answers 404)."""
+    missing object gets a link that answers 404). The link asks for today's
+    `OBJECT_CACHE_CONTROL`, so objects stored under a shorter one are kept by
+    the browser just as long."""
     window = _window_start()
-    return {path: s3_presigned_url(path, expires_in, signed_at=window) for path in paths}
+    return {
+        path: s3_presigned_url(
+            path, expires_in, signed_at=window, cache_control=OBJECT_CACHE_CONTROL
+        )
+        for path in paths
+    }
 
 
 async def signed_urls(paths: Collection[str]) -> dict[str, str]:

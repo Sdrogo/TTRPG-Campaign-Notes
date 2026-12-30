@@ -766,6 +766,9 @@ class DocumentImageRow(Base):
         UUID(as_uuid=True), ForeignKey("posts.id", ondelete="CASCADE"), index=True
     )
     storage_path: Mapped[str] = mapped_column(String(500))
+    # The small copy that lists show (ticket #534), equal to `storage_path` for an
+    # image already that small. Null until app/db/small_images.py makes it.
+    small_path: Mapped[str | None] = mapped_column(String(500))
     created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     # The image that leads the Document (spec 07). At most one per Document:

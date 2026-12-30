@@ -5,6 +5,7 @@ import { DocumentFields } from '../DocumentFields';
 import { usePromoteComment } from '../../hooks/useComments';
 import { importDocumentImage, useCreateDocument } from '../../hooks/useDocuments';
 import { useTags } from '../../hooks/useTags';
+import { smallImageUrl } from '../../lib/images';
 import { memberDisplayName } from '../../lib/members';
 import { notifyError, notifySuccess } from '../../lib/notify';
 import { promotedText, startingVisibility, type PromotionAudience } from '../../lib/promotion';
@@ -196,7 +197,7 @@ export function PromoteToDocumentModal({
                       value={image.id}
                       label={
                         <Group gap="xs" wrap="nowrap">
-                          <Image src={image.url} w={40} h={40} radius="sm" alt="" />
+                          <Image src={smallImageUrl(image)} w={40} h={40} radius="sm" alt="" />
                           {t('comments.promotion.imageLabel', { index: index + 1 })}
                         </Group>
                       }

@@ -14,6 +14,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import type { StoredImage } from '../../types/image';
 import type { CardSize, MapCard } from '../../types/map';
+import { smallImageUrl } from '../../lib/images';
 import type { TextCardValues } from '../../lib/maps';
 import { MapColorPicker } from './MapColorPicker';
 
@@ -107,7 +108,7 @@ export function CardDialog({ card, images = [], isMaster, onSave, onDelete, onCl
                       >
                         <Box
                           component="img"
-                          src={image.url}
+                          src={smallImageUrl(image)}
                           alt=""
                           w={56}
                           h={72}

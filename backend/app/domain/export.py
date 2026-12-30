@@ -742,6 +742,8 @@ def _group_documents(export: Export) -> list[tuple[str, list[ExportDocument]]]:
 
 
 def _lifetime(seconds: int) -> str:
+    if seconds >= 2 * 86400:
+        return f"{seconds // 86400} days"
     return f"{seconds // 3600} hours" if seconds >= 7200 else f"{seconds // 60} minutes"
 
 

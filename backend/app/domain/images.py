@@ -23,6 +23,12 @@ OUTPUT_EXTENSION = ".webp"
 OUTPUT_CONTENT_TYPE = "image/webp"
 OUTPUT_QUALITY = 82
 
+# A Document image also gets a small copy for the lists (ticket #534), just large
+# enough to cover this box, width by height: what a card fills on a dense phone
+# screen. A cap on the longest side would not do: a card crops a landscape
+# image to its height, which would come out too low and look soft.
+SMALL_BOX = (480, 640)
+
 # Avatars are always shown as small circles, so they're cropped to a square
 # and stored far smaller than a Document image.
 AVATAR_DIMENSION = 512
@@ -48,12 +54,52 @@ class NormalizedImage:
     height: int
 
 
+@dataclass(frozen=True)
+class DocumentImageFiles:
+    """What a Document image stores: the full file and its small copy, None when
+    the full one is already that small and serves as both."""
+
+    full: NormalizedImage
+    small: NormalizedImage | None
+
+    @property
+    def small_extension(self) -> str | None:
+        """The small copy's file extension, None without a copy."""
+        return self.small.extension if self.small is not None else None
+
+
 def normalize_image(
     data: bytes, max_dimension: int = MAX_DIMENSION, square: bool = False
 ) -> NormalizedImage:
+    """The one stored file of an image; see `_decode` for the rules."""
+    return _encode(_decode(data, max_dimension, square))
+
+
+def normalize_document_image(data: bytes) -> DocumentImageFiles:
+    """`normalize_image` for a Document image, with its small copy. Decoded
+    once, and the copy is made from the pixels rather than from the encoded
+    file, so it loses nothing twice."""
+    image = _decode(data)
+    return DocumentImageFiles(full=_encode(image), small=_small(image))
+
+
+def small_copy(data: bytes) -> NormalizedImage | None:
+    """The small copy of an image already stored, None when it needs none."""
+    return _small(_decode(data))
+
+
+def _small(image: Image.Image) -> NormalizedImage | None:
+    scale = max(SMALL_BOX[0] / image.width, SMALL_BOX[1] / image.height)
+    if scale >= 1:
+        return None
+    size = (round(image.width * scale), round(image.height * scale))
+    return _encode(image.resize(size, Image.Resampling.LANCZOS))
+
+
+def _decode(data: bytes, max_dimension: int = MAX_DIMENSION, square: bool = False) -> Image.Image:
     """Validates that `data` really is a supported image (by content, not
     by filename), downscales it so its longest side is at most
-    `max_dimension`, and re-encodes it as WebP. With `square`, the image is
+    `max_dimension`, ready to re-encode as WebP. With `square`, the image is
     first center-cropped to a square (avatars). Animated GIFs keep only
     their first frame."""
     if len(data) > MAX_INPUT_BYTES:
@@ -75,12 +121,15 @@ def normalize_image(
             if image.mode not in ("RGB", "RGBA"):
                 has_alpha = image.mode in ("LA", "PA") or "transparency" in image.info
                 image = image.convert("RGBA" if has_alpha else "RGB")
-
-            output = io.BytesIO()
-            image.save(output, format=OUTPUT_FORMAT, quality=OUTPUT_QUALITY, method=4)
+            image.load()
+            return image
     except (UnidentifiedImageError, Image.DecompressionBombError, OSError) as exc:
         raise InvalidImageError("errors.image.invalidFile") from exc
 
+
+def _encode(image: Image.Image) -> NormalizedImage:
+    output = io.BytesIO()
+    image.save(output, format=OUTPUT_FORMAT, quality=OUTPUT_QUALITY, method=4)
     return NormalizedImage(
         data=output.getvalue(),
         content_type=OUTPUT_CONTENT_TYPE,

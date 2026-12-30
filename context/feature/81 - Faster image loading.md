@@ -7,7 +7,7 @@
 - Images that are on screen appear first and fast. Images further down the
   page, and the hidden slides of a card's carousel, load only when they are
   about to be seen.
-- **No second stored copy of any image** (product owner, 2026-12-01: no
+- (Reversed by #534, 2026-12-30.) **No second stored copy of any image** (product owner, 2026-12-01: no
   thumbnails). Every image keeps exactly one file in the bucket, as today.
 - No migration, no API change.
 

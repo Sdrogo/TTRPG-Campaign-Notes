@@ -83,7 +83,7 @@ describe('ExportRoomModal', () => {
     render();
 
     expect(
-      await screen.findByText(/I link ai file PDF scadono dopo un'ora, quelli delle immagini entro 48 ore/),
+      await screen.findByText(/I link ai file PDF scadono dopo un'ora, quelli delle immagini entro 6 giorni/),
     ).toBeInTheDocument();
   });
 

@@ -74,6 +74,7 @@ class SourceImage:
     created_at: datetime
     # The row's id, so a map card that chose this image follows its copy.
     id: uuid.UUID | None = None
+    small_path: str | None = None
 
 
 @dataclass(frozen=True)
@@ -138,11 +139,12 @@ class RoomSource:
 
 @dataclass(frozen=True)
 class PlannedCopyImage:
-    """A gallery image row of the copy: it names the same Storage object as the
+    """A gallery image row of the copy: it names the same Storage objects as the
     original (Decision 10), under a new row id."""
 
     id: uuid.UUID
     storage_path: str
+    small_path: str | None
     is_favorite: bool
     created_at: datetime
 
@@ -314,6 +316,7 @@ def plan_room_copy(source: RoomSource, requester: Membership, suffix: str) -> Ro
                     PlannedCopyImage(
                         id=image_ids[image.id] if image.id is not None else uuid.uuid4(),
                         storage_path=image.storage_path,
+                        small_path=image.small_path,
                         is_favorite=image.is_favorite,
                         created_at=image.created_at,
                     )

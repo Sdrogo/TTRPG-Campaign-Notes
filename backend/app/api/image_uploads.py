@@ -7,7 +7,9 @@ app/db/storage_cleanup.py's job."""
 
 import asyncio
 import uuid
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
+from contextlib import asynccontextmanager
+from functools import partial
 
 from fastapi import UploadFile, status
 from pydantic import BaseModel
@@ -25,9 +27,11 @@ from app.domain.documents import (
 from app.domain.images import (
     MAX_DIMENSION,
     MAX_INPUT_BYTES,
+    DocumentImageFiles,
     ImageTooLargeError,
     InvalidImageError,
     NormalizedImage,
+    normalize_document_image,
     normalize_image,
 )
 from app.domain.models import Document, DocumentImage
@@ -39,6 +43,9 @@ class ImageResponse(BaseModel):
 
     id: uuid.UUID
     url: str
+    # The small copy, for cards and other small pictures (ticket #534). Null
+    # while the image has none: show `url`.
+    small_url: str | None
     # The image that leads its Document's gallery (spec 07). Carried on
     # Comment attachments too, so an image serializes the same way whichever
     # route returned it.
@@ -47,8 +54,16 @@ class ImageResponse(BaseModel):
 
 async def sign_images(images: Iterable[DocumentImage]) -> dict[str, str]:
     """Signed URLs for images already known to be visible to the requester,
-    in one Storage request. Pass the result to `image_responses`."""
-    return await storage.signed_urls([image.storage_path for image in images])
+    small copies included, in one Storage request. Pass the result to
+    `image_responses` or `small_image_url`."""
+    return await storage.signed_urls([path for image in images for path in image.paths])
+
+
+def small_image_url(image: DocumentImage, urls: Mapping[str, str]) -> str | None:
+    """The link for a small picture of `image`: its small copy, or the full file
+    while it has none. None when Storage couldn't sign it."""
+    small = urls.get(image.small_path) if image.small_path is not None else None
+    return small or urls.get(image.storage_path)
 
 
 def image_responses(
@@ -57,7 +72,12 @@ def image_responses(
     """An image Storage couldn't sign is left out (see
     `storage.signed_urls`)."""
     return [
-        ImageResponse(id=image.id, url=urls[image.storage_path], is_favorite=image.is_favorite)
+        ImageResponse(
+            id=image.id,
+            url=urls[image.storage_path],
+            small_url=urls.get(image.small_path) if image.small_path is not None else None,
+            is_favorite=image.is_favorite,
+        )
         for image in images
         if image.storage_path in urls
     ]
@@ -106,8 +126,13 @@ async def normalize(
 ) -> NormalizedImage:
     """`normalize_image` off the event loop, with its errors mapped to 413 (too
     large) and 422 (not a supported image)."""
+    return await _normalized(partial(normalize_image, data, max_dimension, square), locale)
+
+
+async def _normalized[T](work: Callable[[], T], locale: str) -> T:
+    """Runs one of `app.domain.images`' functions for `normalize`."""
     try:
-        return await asyncio.to_thread(normalize_image, data, max_dimension, square)
+        return await asyncio.to_thread(work)
     except ImageTooLargeError as exc:
         raise translated_error(status.HTTP_413_CONTENT_TOO_LARGE, exc, locale) from exc
     except InvalidImageError as exc:
@@ -120,12 +145,30 @@ async def upload_object(path: str, normalized: NormalizedImage, locale: str) -> 
     `storage_cleanup.confirm_upload` in the same transaction - otherwise the
     sweep removes the object as an orphan."""
     await storage_cleanup.record_pending_upload(path)
-    try:
+    async with _storage_errors(locale):
         await storage.upload(path, normalized.data, normalized.content_type)
+
+
+@asynccontextmanager
+async def _storage_errors(locale: str) -> AsyncIterator[None]:
+    """A Storage failure inside is a 502."""
+    try:
+        yield
     except storage.StorageError as exc:
         raise http_error(
             status.HTTP_502_BAD_GATEWAY, "errors.image.storageUnavailable", locale
         ) from exc
+
+
+async def upload_image_files(image: DocumentImage, files: DocumentImageFiles) -> None:
+    """Marks a planned image's objects as cleanup candidates, then uploads them.
+    The caller must insert the row and call `storage_cleanup.confirm_uploads`
+    with `image.paths` in one transaction, or the sweep removes them both."""
+    await storage_cleanup.record_pending_uploads(image.paths)
+    await storage.upload(image.storage_path, files.full.data, files.full.content_type)
+    if files.small is not None:
+        assert image.small_path is not None
+        await storage.upload(image.small_path, files.small.data, files.small.content_type)
 
 
 async def store_image(
@@ -137,26 +180,29 @@ async def store_image(
     locale: str,
     post_id: uuid.UUID | None = None,
 ) -> DocumentImage:
-    """Normalize -> upload -> record. The object is marked as a cleanup
-    candidate before it's uploaded, and the mark is cleared in the same
-    transaction as the row insert - so if that transaction doesn't commit,
-    the sweep removes the orphan (app/db/storage_cleanup.py)."""
-    normalized = await normalize(data, locale)
+    """Normalize -> upload -> record, for the image and its small copy. The
+    objects are marked as cleanup candidates before they're uploaded, and the
+    marks are cleared in the same transaction as the row insert - so if that
+    transaction doesn't commit, the sweep removes the orphans
+    (app/db/storage_cleanup.py)."""
+    files = await _normalized(partial(normalize_document_image, data), locale)
     try:
         image = plan_new_image(
             document.room_id,
             document.id,
-            normalized.extension,
+            files.full.extension,
             uploader_id,
             current_images,
             post_id=post_id,
+            small_extension=files.small_extension,
         )
     except TooManyImagesError as exc:  # pragma: no cover - every caller already checked this
         raise translated_error(status.HTTP_409_CONFLICT, exc, locale) from exc
 
-    await upload_object(image.storage_path, normalized, locale)
+    async with _storage_errors(locale):
+        await upload_image_files(image, files)
     await documents_repo.insert_image(session, image)
-    await storage_cleanup.confirm_upload(session, image.storage_path)
+    await storage_cleanup.confirm_uploads(session, image.paths)
     return image
 
 
@@ -187,8 +233,8 @@ async def remove_images(session: AsyncSession, images: Sequence[DocumentImage]) 
     for document_id in sorted({image.document_id for image in images}):
         await documents_repo.lock_document(session, document_id)
 
-    await documents_repo.delete_images(session, [image.id for image in images])
-    await storage_cleanup.schedule_removal(session, [image.storage_path for image in images])
+    paths = await documents_repo.delete_images(session, [image.id for image in images])
+    await storage_cleanup.schedule_removal(session, paths)
     for document_id in sorted({image.document_id for image in images}):
         remaining = await documents_repo.list_images(session, document_id)
         successor = next_favorite_id(remaining)

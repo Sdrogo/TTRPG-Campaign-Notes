@@ -20,8 +20,9 @@ Full history is archived; read it only when you need that detail:
 - [`archive/progress-tracker-full-2026-09-30.md`](archive/progress-tracker-full-2026-09-30.md):
   the original log up to 2026-09-30 (specs 01 to 11).
 
-## Current Status (2026-12-29)
+## Current Status (2026-12-30)
 
+- **2026-12-30 Images: a small copy for Document lists, links for 3 days** (#534, backend and frontend, migration `e2c9f5a7d1b4`): cards, map cards, bookmarks and characters download a copy just large enough to cover 480x640 px; the backend makes the missing ones by itself after the deploy. Image links change every 3 days instead of daily (valid 3 to 6). This reverses ticket 81's "no second stored copy". See architecture.md -> Small copies. Demo: not needed (its images are static files).
 - **2026-12-30 Name generator: Korean names in Latin letters** (#537, units 537_1 backend + 537_2 frontend, no migration): Korean has the "Lettere latine / Scrittura originale" switch. Surnames in their common spelling from our list ("Kim", "Lee", "Jung"), given names in the Revised Romanization syllable by syllable, hyphenated ("Kim Min-jun"); Hangul unchanged. `nameGenerator.only.hangul` removed from the 12 locales; 14 cultures stay script-only. See architecture.md → Name generator. Demo: done (the Korean sample in both scripts)
 - **2026-12-29 Relationship maps: a label shows which card it is towards** (#529, frontend only, no migration): on a two-way relation an arrow in each label (`LabelSign`) points to its card, on the map and beside the relation card's label fields; screen readers hear the card's name. See ui-context.md -> Relationship maps, Labels. Demo: done (Mirai and Lobn are two-way, with a label each way).
 - **2026-12-29 Relationship maps: a hidden card stays put when a Player resizes its group** (#528, bug, backend only, no migration): a resize from the left or top moved the cards the Player doesn't see (VR-16). `plan_board_edit` now keeps them in place, through `PUT` and `PATCH`; cards already moved are not put back. See architecture.md -> Hidden cards in a resized group. Demo: not needed (bug fix, nothing new to show).

@@ -19,6 +19,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import get_visible_images, get_visible_images_for_documents
+from app.api.image_uploads import upload_image_files
 from app.api.versions import record_revision
 from app.background import spawn
 from app.db import (
@@ -62,6 +63,7 @@ from app.domain.images import (
     MAX_INPUT_BYTES,
     ImageTooLargeError,
     InvalidImageError,
+    normalize_document_image,
     normalize_image,
 )
 from app.domain.import_files import VAULT_URL_PREFIX, ImportFile, file_from_json, file_to_json
@@ -816,7 +818,7 @@ async def _store_image(
     new image's id when it is stored, else why it was skipped; None for a
     Document deleted meanwhile, which just drops its images."""
     try:
-        normalized = await asyncio.to_thread(normalize_image, data)
+        files = await asyncio.to_thread(normalize_document_image, data)
     except ImageTooLargeError:
         return "too_large"
     except InvalidImageError:
@@ -830,11 +832,17 @@ async def _store_image(
             current = await documents_repo.list_images(session, document_id)
             if len(current) >= MAX_IMAGES_PER_DOCUMENT:
                 return "limit"
-            image = plan_new_image(room_id, document_id, normalized.extension, importer_id, current)
-            await storage_cleanup.record_pending_upload(image.storage_path)
-            await storage.upload(image.storage_path, normalized.data, normalized.content_type)
+            image = plan_new_image(
+                room_id,
+                document_id,
+                files.full.extension,
+                importer_id,
+                current,
+                small_extension=files.small_extension,
+            )
+            await upload_image_files(image, files)
             await documents_repo.insert_image(session, image)
-            await storage_cleanup.confirm_upload(session, image.storage_path)
+            await storage_cleanup.confirm_uploads(session, image.paths)
             await import_jobs_repo.mark_stored(session, job_id, index, str(image.id))
             await session.commit()
     except storage.StorageError:
