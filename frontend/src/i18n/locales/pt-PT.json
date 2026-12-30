@@ -1123,7 +1123,7 @@
       "pdf": "Um manual paginado para imprimir ou entregar aos jogadores."
     },
     "tagFilter": "Só os Documentos com estas Tags (facultativo)",
-    "linksExpire": "Os links para ficheiros PDF expiram em uma hora e os das imagens em 48 horas. Exporta de novo para os atualizar.",
+    "linksExpire": "Os links para ficheiros PDF expiram em uma hora e os das imagens em 6 dias. Exporta de novo para os atualizar.",
     "done": "Exportação transferida.",
     "pdf": {
       "style": "Estilo",

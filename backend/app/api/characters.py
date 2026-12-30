@@ -15,7 +15,7 @@ from app.api.access import (
     require_membership,
     visible_documents,
 )
-from app.api.image_uploads import sign_images
+from app.api.image_uploads import sign_images, small_image_url
 from app.auth.dependencies import CurrentUserDep
 from app.db import documents_repo
 from app.db.session import SessionDep
@@ -66,7 +66,7 @@ async def _character_responses(
             document_id=document.id,
             name=document.name,
             image_url=(
-                urls.get(leading[document.id].storage_path) if document.id in leading else None
+                small_image_url(leading[document.id], urls) if document.id in leading else None
             ),
             subtitle=document.subtitle,
             tag_ids=sorted(tag_ids.get(document.id, []), key=str),

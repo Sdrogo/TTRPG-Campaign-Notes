@@ -24,7 +24,7 @@ from app.api.access import (
     require_membership,
 )
 from app.api.errors import http_error, translated_error
-from app.api.image_uploads import sign_images
+from app.api.image_uploads import sign_images, small_image_url
 from app.api.relationship_maps import get_visible_map
 from app.api.validation import UniqueIds
 from app.auth.dependencies import VIEW_AS_HEADER, CurrentUserDep
@@ -300,7 +300,7 @@ async def _respond(session: AsyncSession, member: Membership, shown: _Shown) -> 
             name=documents[document_id].name,
             subtitle=documents[document_id].subtitle,
             tag_ids=tags.get(document_id, []),
-            image_url=urls.get(favorite.storage_path) if favorite is not None else None,
+            image_url=small_image_url(favorite, urls) if favorite is not None else None,
         )
 
     return BookmarksResponse(

@@ -66,6 +66,7 @@ from app.config import Settings, settings
 from app.db import session as session_module
 from app.db.export_jobs_repo import run_export_sweeper
 from app.db.monitoring_repo import run_flusher
+from app.db.small_images import run_small_images
 from app.db.storage_cleanup import run_sweeper
 from app.logging_setup import configure_logging
 
@@ -79,13 +80,15 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     on shutdown. First it resumes the imports a restart cut off in their
     image phase (spec 59), so the startup sweep doesn't fail them. Refuses
     to start without a sign-in secret (ticket 73 step 3). Also runs the
-    request statistics flush (ticket 75)."""
+    request statistics flush (ticket 75) and the job that makes the missing
+    small image copies (ticket #534)."""
     require_secret()
     await resume_import_jobs()
     sweepers = [
         asyncio.create_task(run_sweeper()),
         asyncio.create_task(run_export_sweeper()),
         asyncio.create_task(run_flusher()),
+        asyncio.create_task(run_small_images()),
     ]
     yield
     for sweeper in sweepers:

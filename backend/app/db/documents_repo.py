@@ -171,6 +171,7 @@ def _image_from_row(row: DocumentImageRow) -> DocumentImage:
         id=row.id,
         document_id=row.document_id,
         storage_path=row.storage_path,
+        small_path=row.small_path,
         created_by=row.created_by,
         post_id=row.post_id,
         is_favorite=row.is_favorite,
@@ -267,6 +268,7 @@ async def insert_image(session: AsyncSession, image: DocumentImage) -> None:
             id=image.id,
             document_id=image.document_id,
             storage_path=image.storage_path,
+            small_path=image.small_path,
             created_by=image.created_by,
             post_id=image.post_id,
             is_favorite=image.is_favorite,
@@ -323,12 +325,21 @@ async def set_favorite_image(
     await session.flush()
 
 
-async def delete_images(session: AsyncSession, image_ids: Sequence[uuid.UUID]) -> None:
-    """Deletes image rows only. Use `app.api.image_uploads.remove_images`,
+async def delete_images(session: AsyncSession, image_ids: Sequence[uuid.UUID]) -> list[str]:
+    """Deletes image rows only, and returns the paths of their objects as they
+    were at that moment: a small copy may have been recorded since the caller
+    read the rows (`small_images`). Use `app.api.image_uploads.remove_images`,
     which also removes the Storage objects and hands on the favorite."""
-    if image_ids:
-        await session.execute(delete(DocumentImageRow).where(DocumentImageRow.id.in_(image_ids)))
-        await session.flush()
+    if not image_ids:
+        return []
+    deleted = await session.execute(
+        delete(DocumentImageRow)
+        .where(DocumentImageRow.id.in_(image_ids))
+        .returning(DocumentImageRow.storage_path, DocumentImageRow.small_path)
+    )
+    paths = [path for row in deleted for path in row if path is not None]
+    await session.flush()
+    return list(dict.fromkeys(paths))
 
 
 async def list_owner_ids(session: AsyncSession, document_id: uuid.UUID) -> list[uuid.UUID]:

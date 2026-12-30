@@ -4,6 +4,7 @@ import { DotsSixIcon, PencilSimpleIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useBackState } from '../../lib/backNav';
+import { smallImageUrl } from '../../lib/images';
 import { CARD_WIDTH, colorValue } from '../../lib/maps';
 import type { DocumentCardNodeType } from '../../types/mapNodes';
 import { MapHandle } from './MapHandle';
@@ -104,7 +105,7 @@ export function DocumentCardNode({ id, data, selected }: NodeProps<DocumentCardN
         // cut the arrow handle on the card's edge in half.
         <Box pos="absolute" inset={0} style={{ overflow: 'hidden', borderRadius: 'inherit' }}>
           <Image
-            src={document.image.url}
+            src={smallImageUrl(document.image)}
             alt=""
             pos="absolute"
             inset={0}

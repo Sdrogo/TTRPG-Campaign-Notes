@@ -26,7 +26,7 @@ def s3(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def clock(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     # Two hours into a window.
-    now = [19_675 * 86_400.0 + 7200]
+    now = [6_558 * 259_200.0 + 7200]
     monkeypatch.setattr(storage, "_wall_clock", lambda: now[0])
     return now
 
@@ -65,6 +65,17 @@ async def test_a_link_is_valid_for_at_least_a_window_and_at_most_two(
     assert signed_at.timestamp() % storage.SIGNED_URL_WINDOW_SECONDS == 0
     remaining = signed_at.timestamp() + expires - now
     assert storage.SIGNED_URL_WINDOW_SECONDS <= remaining <= storage.SIGNED_URL_VALID_SECONDS
+
+
+async def test_a_link_lasts_three_to_six_days_and_is_cached_for_three(s3: None) -> None:
+    (url,) = (await storage.signed_urls(["a.webp"])).values()
+
+    # S3 refuses a link valid for more than 7 days.
+    assert storage.SIGNED_URL_WINDOW_SECONDS == 3 * 86_400
+    params = parse_qs(urlsplit(url).query)
+    assert params["X-Amz-Expires"] == [str(6 * 86_400)]
+    # In the link too, for the objects stored with a shorter one.
+    assert params["response-cache-control"] == [storage.OBJECT_CACHE_CONTROL] == ["max-age=259200"]
 
 
 async def test_storage_outage_leaves_paths_out_instead_of_failing(

@@ -9,6 +9,7 @@ import {
   pendingFromUrl,
   releasePendingImages,
   remainingImageSlots,
+  smallImageUrl,
   toStoredImage,
 } from '../../lib/images';
 import type { StoredImage } from '../../types/image';
@@ -72,8 +73,23 @@ describe('toStoredImage', () => {
     expect(toStoredImage({ id: 'i1', url: 'https://x/a.webp', is_favorite: true })).toEqual({
       id: 'i1',
       url: 'https://x/a.webp',
+      smallUrl: null,
       isFavorite: true,
     });
+  });
+
+  it('keeps the small copy', () => {
+    const raw = { id: 'i1', url: 'https://x/a.webp', small_url: 'https://x/a-small.webp', is_favorite: true };
+
+    expect(toStoredImage(raw).smallUrl).toBe('https://x/a-small.webp');
+  });
+});
+
+describe('smallImageUrl', () => {
+  it('is the small copy, or the full file while there is none', () => {
+    expect(smallImageUrl({ url: 'https://x/a.webp', smallUrl: 'https://x/a-small.webp' })).toBe('https://x/a-small.webp');
+    expect(smallImageUrl({ url: 'https://x/a.webp', smallUrl: null })).toBe('https://x/a.webp');
+    expect(smallImageUrl({ url: 'https://x/a.webp' })).toBe('https://x/a.webp');
   });
 });
 

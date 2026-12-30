@@ -30,6 +30,7 @@ def test_lifespan_starts_and_cancels_the_sweepers(monkeypatch: pytest.MonkeyPatc
 
     monkeypatch.setattr(main_module, "run_sweeper", fake_sweeper)
     monkeypatch.setattr(main_module, "run_export_sweeper", fake_sweeper)
+    monkeypatch.setattr(main_module, "run_small_images", fake_sweeper)
     resumed: list[bool] = []
 
     async def fake_resume() -> None:

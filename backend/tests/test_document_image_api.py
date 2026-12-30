@@ -111,7 +111,7 @@ async def test_uploaded_image_is_scaled_down(
     status_code, _ = await _upload(client, room_id, document_id, master_token, _png((3000, 1500)))
     assert status_code == 201
 
-    (stored,) = fake_storage.values()
+    (stored,) = [data for path, data in fake_storage.items() if "-small" not in path]
     with Image.open(io.BytesIO(stored)) as image:
         assert image.format == "WEBP"
         assert max(image.size) == MAX_DIMENSION

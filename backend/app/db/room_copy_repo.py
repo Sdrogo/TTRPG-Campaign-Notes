@@ -114,6 +114,7 @@ async def load_source(session: AsyncSession, room_id: uuid.UUID) -> RoomSource |
             images_of[image.document_id].append(
                 SourceImage(
                     storage_path=image.storage_path,
+                    small_path=image.small_path,
                     is_favorite=image.is_favorite,
                     created_at=image.created_at,
                     id=image.id,
@@ -262,6 +263,7 @@ async def insert_copy(session: AsyncSession, plan: RoomCopyPlan, now: datetime) 
             id=i.id,
             document_id=d.id,
             storage_path=i.storage_path,
+            small_path=i.small_path,
             created_by=owner,
             created_at=i.created_at,
             is_favorite=i.is_favorite,

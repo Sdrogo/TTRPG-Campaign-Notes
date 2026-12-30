@@ -3,6 +3,7 @@ import { Box } from '@mantine/core';
 import { Carousel } from '@mantine/carousel';
 import type { DocumentImage } from '../types/document';
 import { useTranslation } from 'react-i18next';
+import { smallImageUrl } from '../lib/images';
 import { useNearScreen } from '../hooks/useNearScreen';
 
 // The whole card is a link (see `DocumentCard`), which sits above the images
@@ -113,7 +114,7 @@ function CardImage({
   return (
     <Box
       component="img"
-      src={image.url}
+      src={smallImageUrl(image)}
       alt={alt}
       fetchPriority={priority}
       draggable={false}

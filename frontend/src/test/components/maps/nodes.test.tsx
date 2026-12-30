@@ -145,7 +145,7 @@ describe('DocumentCardNode', () => {
       struck: true,
       document: {
         ...documentCard.document!,
-        image: { id: 'i', url: 'http://img', isFavorite: true },
+        image: { id: 'i', url: 'http://img', smallUrl: 'http://img-small', isFavorite: true },
       },
     };
     const { container } = renderWithProviders(
@@ -153,7 +153,7 @@ describe('DocumentCardNode', () => {
     );
     expect(screen.getByText('Neonata')).toBeInTheDocument();
     expect(screen.queryByText('La Idol')).not.toBeInTheDocument();
-    expect(container.querySelector('img')).toHaveAttribute('src', 'http://img');
+    expect(container.querySelector('img')).toHaveAttribute('src', 'http://img-small');
 
     await userEvent.click(screen.getByRole('button', { name: 'Modifica la carta: Hoshino Mirai' }));
     expect(onEdit).toHaveBeenCalledWith('card-1');

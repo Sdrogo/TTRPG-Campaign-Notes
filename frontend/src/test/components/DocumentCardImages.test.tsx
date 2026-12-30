@@ -27,6 +27,15 @@ describe('DocumentCardImages', () => {
     expect(screen.getByAltText('Il Cancello')).toHaveAttribute('src', 'http://a/1.webp');
   });
 
+  // Ticket #534: a card downloads the small copy, not the full file.
+  it('shows the small copy when there is one', () => {
+    renderWithProviders(
+      <DocumentCardImages images={[{ ...images[0], smallUrl: 'http://a/1-small.webp' }]} documentName="Il Cancello" />,
+    );
+
+    expect(screen.getByAltText('Il Cancello')).toHaveAttribute('src', 'http://a/1-small.webp');
+  });
+
   it('numbers the images when there are several', () => {
     renderWithProviders(<DocumentCardImages images={images} documentName="Il Cancello" />);
 

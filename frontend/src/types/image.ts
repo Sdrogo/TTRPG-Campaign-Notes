@@ -3,6 +3,11 @@ export interface StoredImage {
   id: string;
   url: string;
   /**
+   * The small copy (at most 640 px), for cards and other small pictures. Missing
+   * while the image has none: use `lib/images.ts::smallImageUrl`.
+   */
+  smallUrl?: string | null;
+  /**
    * The one image that leads its Document: shown first in the gallery and on
    * the Document's card (spec 07). At most one per Document.
    */
@@ -17,6 +22,7 @@ export interface StoredImage {
 export interface RawImage {
   id: string;
   url: string;
+  small_url?: string | null;
   is_favorite: boolean;
 }
 

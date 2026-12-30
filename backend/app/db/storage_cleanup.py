@@ -1,5 +1,5 @@
 """Keeps the images bucket in step with the rows that reference its objects
-(`document_images.storage_path`, `document_files.storage_path`,
+(`document_images.storage_path` and `small_path`, `document_files.storage_path`,
 `users.avatar_path`, `rooms.image_path`) when a transaction
 fails. Storage isn't part of the Postgres transaction, so every object that
 might end up unreferenced gets a `storage_cleanup` row first:
@@ -77,6 +77,13 @@ async def record_pending_uploads(paths: Collection[str]) -> None:
         await session.commit()
 
 
+async def confirm_uploads(session: AsyncSession, paths: Collection[str]) -> None:
+    """`confirm_upload` for several objects of one row."""
+    await session.execute(
+        delete(StorageCleanupRow).where(StorageCleanupRow.storage_path.in_(paths))
+    )
+
+
 async def confirm_upload(session: AsyncSession, path: str) -> None:
     """In the request's transaction, next to the insert of the row that
     references the object."""
@@ -116,6 +123,9 @@ async def _referenced(session: AsyncSession, paths: Collection[str]) -> set[str]
     images = await session.execute(
         select(DocumentImageRow.storage_path).where(DocumentImageRow.storage_path.in_(paths))
     )
+    small_images = await session.execute(
+        select(DocumentImageRow.small_path).where(DocumentImageRow.small_path.in_(paths))
+    )
     files = await session.execute(
         select(DocumentFileRow.storage_path).where(DocumentFileRow.storage_path.in_(paths))
     )
@@ -137,6 +147,7 @@ async def _referenced(session: AsyncSession, paths: Collection[str]) -> set[str]
         path
         for path in [
             *images.scalars(),
+            *small_images.scalars(),
             *files.scalars(),
             *avatars.scalars(),
             *room_images.scalars(),

@@ -6,6 +6,8 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import pytest
+
 from app.domain.export import (
     SCHEMA_VERSION,
     UNKNOWN_MEMBER,
@@ -468,10 +470,13 @@ def test_a_main_item_naming_a_missing_tag_is_ignored_and_a_combination_joins_nam
     assert "99" not in text.split("## NPC + Place")[0]
 
 
-def test_markdown_gives_long_link_lifetimes_in_hours() -> None:
-    text = render_markdown(_export(ALICE, [_castle()], link_ttl_seconds=172800))
+@pytest.mark.parametrize(
+    ("seconds", "shown"), [(3600, "60 minutes"), (86400, "24 hours"), (518400, "6 days")]
+)
+def test_markdown_says_how_long_image_links_last(seconds: int, shown: str) -> None:
+    text = render_markdown(_export(ALICE, [_castle()], link_ttl_seconds=seconds))
 
-    assert "links to images within 48 hours of the export" in text
+    assert f"links to images within {shown} of the export" in text
 
 
 def test_markdown_reads_the_header_the_tags_and_the_filter() -> None:

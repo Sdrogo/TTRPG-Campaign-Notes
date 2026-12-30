@@ -5,7 +5,12 @@ import type { PendingImage, RawImage, StoredImage } from '../types/image';
  * attachments), so they're read the same way too.
  */
 export function toStoredImage(raw: RawImage): StoredImage {
-  return { id: raw.id, url: raw.url, isFavorite: raw.is_favorite };
+  return { id: raw.id, url: raw.url, smallUrl: raw.small_url ?? null, isFavorite: raw.is_favorite };
+}
+
+/** The file to show an image from where it is small: its small copy, or the full one while it has none. */
+export function smallImageUrl(image: Pick<StoredImage, 'url' | 'smallUrl'>): string {
+  return image.smallUrl ?? image.url;
 }
 
 /**
