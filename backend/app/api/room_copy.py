@@ -11,7 +11,7 @@ from app.api.errors import http_error, translated_error
 from app.api.rate_limits import Group, limit
 from app.api.rooms import MyRoomResponse, room_to_response, sign_room_images
 from app.auth.dependencies import CurrentUserDep
-from app.db import documents_repo, room_copy_repo, rooms_repo
+from app.db import room_copy_repo
 from app.db.session import SessionDep
 from app.domain.room_copy import (
     OnlyMasterCanDuplicateError,
@@ -46,10 +46,7 @@ async def duplicate_room(
         ensure_can_duplicate(requester)
     except OnlyMasterCanDuplicateError as exc:
         raise translated_error(status.HTTP_403_FORBIDDEN, exc, locale) from exc
-    # Locked first so a concurrent edit can't change what the copy reads, as
-    # when the Room is deleted (`purge_room`).
-    await rooms_repo.lock_room(session, room_id)
-    await documents_repo.lock_documents_for_room(session, room_id)
+    await room_copy_repo.lock_source(session, room_id)
     source = await room_copy_repo.load_source(session, room_id)
     if source is None:  # pragma: no cover - only a concurrent Room deletion
         raise http_error(status.HTTP_404_NOT_FOUND, "errors.room.notFound", locale)

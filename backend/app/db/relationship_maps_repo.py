@@ -340,6 +340,24 @@ async def lock_map(session: AsyncSession, map_id: uuid.UUID) -> RelationshipMap 
     return map_from_row(row) if row else None
 
 
+async def share_geographic_maps(
+    session: AsyncSession, room_id: uuid.UUID, *, nowait: bool = False
+) -> None:
+    """Holds the Room's geographic maps as they are until the transaction ends,
+    in id order so two calls can't deadlock: others may read them, not edit or
+    delete them, nor change their background. With `nowait`, an error instead
+    of waiting for one being changed."""
+    await session.execute(
+        select(RelationshipMapRow.id)
+        .where(
+            RelationshipMapRow.room_id == room_id,
+            RelationshipMapRow.kind == MapKind.GEOGRAPHIC.value,
+        )
+        .order_by(RelationshipMapRow.id)
+        .with_for_update(read=True, nowait=nowait)
+    )
+
+
 async def list_maps_for_room(session: AsyncSession, room_id: uuid.UUID) -> list[RelationshipMap]:
     """Every free map of the Room, last edited first; mention maps (spec 36)
     live on their Document's page and are left out. Not yet filtered for

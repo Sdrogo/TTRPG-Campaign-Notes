@@ -232,7 +232,7 @@ async def test_a_failed_upload_of_the_copy_leaves_neither_file(
     assert (await _listed(client, room))[0]["images"] == []
     assert len(await _marked(db_session)) == 2
     later = datetime.now(UTC) + 2 * storage_cleanup.SWEEP_GRACE
-    await storage_cleanup.sweep(db_session, now=later)
+    await storage_cleanup.sweep(now=later)
     assert fake_storage == {}
 
 
@@ -422,7 +422,7 @@ async def test_a_copy_made_while_its_image_is_deleted_is_swept(
 
     assert set(fake_storage) == await _marked(db_session)
     later = datetime.now(UTC) + 2 * storage_cleanup.SWEEP_GRACE
-    await storage_cleanup.sweep(db_session, now=later)
+    await storage_cleanup.sweep(now=later)
     assert fake_storage == {}
 
 

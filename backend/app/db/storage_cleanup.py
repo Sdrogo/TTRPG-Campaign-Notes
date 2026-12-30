@@ -15,7 +15,15 @@ might end up unreferenced gets a `storage_cleanup` row first:
   cleanup row for the sweep to retry.
 
 Removal is idempotent (`storage.remove` treats 404 as done), and an object
-is never removed while any row still references its path."""
+is never removed while any row still references its path. No database
+connection is held while Storage is at work: it can take its whole timeout to
+answer, and a few slow removals would use up the pool (ticket #536).
+
+The references are read before the removal, so none may appear in between. A
+path is new for every upload, and only the copy of a Room makes a second row
+point at an existing object: it locks the rows it copies from until it commits
+(`room_copy_repo.lock_source`), so whoever drops one of those references waits, and
+then finds the copy's."""
 
 import asyncio
 import logging
@@ -23,7 +31,7 @@ import uuid
 from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select, tuple_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -49,16 +57,26 @@ logger = logging.getLogger(__name__)
 SWEEP_GRACE = timedelta(minutes=15)
 SWEEP_INTERVAL_SECONDS = 600
 
+# Removals at once in this process, the sweep's included; the others wait.
+_removals = asyncio.Semaphore(2)
+
 _SCHEDULED_KEY = "storage_paths_to_remove"
 
 
 async def _insert(session: AsyncSession, paths: Collection[str]) -> None:
-    """Adds cleanup rows for `paths`, ignoring any that already have one."""
+    """Adds cleanup rows for `paths`. One that already exists is dated now, so
+    that a removal which found the object still in use, and is about to drop
+    the row, leaves it to this transaction (`_settle_referenced`)."""
     if paths:
+        # Sorted, so two transactions with the same paths can't deadlock.
+        statement = pg_insert(StorageCleanupRow).values(
+            [{"storage_path": path} for path in sorted(set(paths))]
+        )
         await session.execute(
-            pg_insert(StorageCleanupRow)
-            .values([{"storage_path": path} for path in paths])
-            .on_conflict_do_nothing()
+            statement.on_conflict_do_update(
+                index_elements=[StorageCleanupRow.storage_path],
+                set_={"created_at": func.clock_timestamp()},
+            )
         )
 
 
@@ -105,12 +123,10 @@ async def _remove_scheduled(session: AsyncSession) -> None:
 
 
 async def _remove_in_background(paths: Collection[str]) -> None:
-    """Removes the objects at `paths` on a session of its own. Never raises
-    (nobody would see it): the sweep retries what is left, also after a
-    restart that cuts this off."""
+    """Removes the objects at `paths`. Never raises (nobody would see it): the
+    sweep retries what is left, also after a restart that cuts this off."""
     try:
-        async with session_module.independent_session() as session:
-            await _remove(session, paths)
+        await _remove(paths)
     except Exception:
         logger.exception("Could not remove objects from Storage; the sweep will retry")
 
@@ -158,27 +174,54 @@ async def _referenced(session: AsyncSession, paths: Collection[str]) -> set[str]
     }
 
 
-async def _remove(session: AsyncSession, paths: Collection[str]) -> None:
+async def _settle_referenced(paths: Collection[str]) -> set[str]:
+    """Which of `paths` are still in use; their cleanup rows are dropped. A row
+    dated again meanwhile stays: another transaction has just dropped its own
+    reference and needs it."""
+    async with session_module.independent_session() as session:
+        rows = await session.execute(
+            select(StorageCleanupRow.storage_path, StorageCleanupRow.created_at).where(
+                StorageCleanupRow.storage_path.in_(paths)
+            )
+        )
+        dated = [(path, created_at) for path, created_at in rows]
+        referenced = await _referenced(session, paths)
+        settled = [row for row in dated if row[0] in referenced]
+        if settled:
+            await session.execute(
+                delete(StorageCleanupRow).where(
+                    tuple_(StorageCleanupRow.storage_path, StorageCleanupRow.created_at).in_(
+                        settled
+                    )
+                )
+            )
+        await session.commit()
+    return referenced
+
+
+async def _remove(paths: Collection[str]) -> None:
     """Removes the unreferenced objects among `paths`, then drops the cleanup
     rows of everything settled. A failed removal keeps its row for the next
-    sweep. Commits on its own."""
+    sweep. Storage is called between the two transactions, never inside one."""
     if not paths:
         return
-    referenced = await _referenced(session, paths)
-    done: list[str] = []
-    for path in paths:
-        if path not in referenced:
-            try:
+    referenced = await _settle_referenced(paths)
+    removed: list[str] = []
+    for path in dict.fromkeys(paths):
+        if path in referenced:
+            continue
+        try:
+            async with _removals:
                 await storage.remove(path)
-            except storage.StorageError:
-                logger.warning("Could not remove %s from Storage; will retry", path)
-                continue
-        done.append(path)
-    if done:
-        await session.execute(
-            delete(StorageCleanupRow).where(StorageCleanupRow.storage_path.in_(done))
-        )
-    await session.commit()
+        except Exception as exc:
+            # A timeout included: one object must not hold up those after it.
+            logger.warning("Could not remove %s from Storage; will retry: %r", path, exc)
+            continue
+        removed.append(path)
+    if removed:
+        async with session_module.independent_session() as session:
+            await confirm_uploads(session, removed)
+            await session.commit()
 
 
 STAGING_PREFIX = "imports/"
@@ -202,21 +245,21 @@ async def remove_staged(job_id: uuid.UUID) -> None:
                 StorageCleanupRow.storage_path.like(pattern)
             )
         )
-        await _remove(session, list(result.scalars()))
+        paths = list(result.scalars())
+    await _remove(paths)
 
 
-async def sweep(session: AsyncSession, now: datetime | None = None) -> None:
-    """Retries every cleanup row older than SWEEP_GRACE: objects left by a
-    failed upload transaction, and removals that failed after commit. The
-    pictures staged for an import that is still queued or running stay: the
-    job is reading them (spec 65)."""
-    cutoff = (now or datetime.now(UTC)) - SWEEP_GRACE
-    result = await session.execute(
-        select(StorageCleanupRow.storage_path).where(StorageCleanupRow.created_at < cutoff)
-    )
-    paths = list(result.scalars())
-    staged = {job for path in paths if (job := _staged_job(path)) is not None}
-    if staged:
+async def _due(cutoff: datetime) -> list[str]:
+    """The objects whose cleanup row is older than `cutoff`, without the
+    pictures staged for an import that is still queued or running."""
+    async with session_module.independent_session() as session:
+        result = await session.execute(
+            select(StorageCleanupRow.storage_path).where(StorageCleanupRow.created_at < cutoff)
+        )
+        paths = list(result.scalars())
+        staged = {job for path in paths if (job := _staged_job(path)) is not None}
+        if not staged:
+            return paths
         active = await session.execute(
             select(ImportJobRow.id).where(
                 ImportJobRow.id.in_([uuid.UUID(job) for job in staged]),
@@ -224,16 +267,22 @@ async def sweep(session: AsyncSession, now: datetime | None = None) -> None:
             )
         )
         running = {str(job) for job in active.scalars()}
-        paths = [path for path in paths if _staged_job(path) not in running]
-    await _remove(session, paths)
+    return [path for path in paths if _staged_job(path) not in running]
+
+
+async def sweep(now: datetime | None = None) -> None:
+    """Retries every cleanup row older than SWEEP_GRACE: objects left by a
+    failed upload transaction, and removals that failed after commit. The
+    pictures staged for an import that is still queued or running stay: the
+    job is reading them (spec 65)."""
+    await _remove(await _due((now or datetime.now(UTC)) - SWEEP_GRACE))
 
 
 async def run_sweeper() -> None:
     """Runs for the app's lifetime (started from app/main.py's lifespan)."""
     while True:
         try:
-            async with session_module.async_session_factory() as session:
-                await sweep(session)
+            await sweep()
         except Exception:
             logger.exception("Storage cleanup sweep failed")
         await asyncio.sleep(SWEEP_INTERVAL_SECONDS)

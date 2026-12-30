@@ -3,14 +3,23 @@ the Master sees it, and the copy's rows. Each kind goes in a fixed number of
 statements whatever the number of Documents (NFR-04); the caller owns the
 transaction, so the copy is committed whole or not at all."""
 
+import asyncio
 import uuid
 from collections import defaultdict
 from datetime import datetime
 
 from sqlalchemy import insert, select
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db import clocks_repo, glossary_repo, map_legends_repo, room_sections_repo
+from app.db import (
+    clocks_repo,
+    documents_repo,
+    glossary_repo,
+    map_legends_repo,
+    relationship_maps_repo,
+    room_sections_repo,
+)
 from app.db.map_transfer_repo import insert_maps, load_room_maps
 from app.db.models import (
     DocumentImageRow,
@@ -28,7 +37,7 @@ from app.db.models import (
     TagCombinationTagRow,
     TagRow,
 )
-from app.db.rooms_repo import get_room, insert_new_room_rows
+from app.db.rooms_repo import get_room, insert_new_room_rows, lock_room
 from app.db.versions_repo import notes_to_json
 from app.domain.glossary import GlossaryEntry, entry_keys
 from app.domain.models import DocumentVisibility, MentionSourceKind, Tag
@@ -42,6 +51,49 @@ from app.domain.room_copy import (
     SourceNote,
 )
 from app.domain.versions import NoteState
+
+# `lock_source`: what has the Room locked is short, so giving up is for a Room
+# that stays locked for some twenty seconds.
+_LOCK_ATTEMPTS = 400
+_LOCK_PAUSE_SECONDS = 0.05
+_LOCK_NOT_AVAILABLE = "55P03"  # Postgres' code for a refused NOWAIT
+
+
+async def _lock_source(session: AsyncSession, room_id: uuid.UUID) -> None:
+    await relationship_maps_repo.share_geographic_maps(session, room_id)
+    await documents_repo.lock_documents_for_room(session, room_id)
+    await lock_room(session, room_id, nowait=True)
+    # Nothing can join the Room any more: these are the maps and Documents that
+    # did while the Room was still free.
+    await relationship_maps_repo.share_geographic_maps(session, room_id, nowait=True)
+    await documents_repo.lock_documents_for_room(session, room_id, nowait=True)
+
+
+async def lock_source(session: AsyncSession, room_id: uuid.UUID) -> None:
+    """Keeps the Room as it is until the copy is committed: no concurrent edit
+    changes what the copy reads, and no file it is about to share is removed
+    (ticket #536). Whoever deletes an image, a small copy or a map background
+    waits for the copy, then finds that it still uses the object
+    (`storage_cleanup`). The Room's lock covers the Sections' images, the
+    Documents' locks cover their galleries.
+
+    It never waits for anything while it has the Room locked, nor for the Room
+    while it has the rest: a change to a map or a Document may need the Room
+    before it ends (an audit row points at it), and the Room's deletion has the
+    Room and needs the rest, so either would wait for the copy and the copy for
+    it. When the Room is taken it lets go of everything and tries again."""
+    attempt = 1
+    while True:
+        try:
+            async with session.begin_nested():
+                await _lock_source(session, room_id)
+            return
+        except DBAPIError as exc:
+            refused = getattr(exc.orig, "sqlstate", None) == _LOCK_NOT_AVAILABLE
+            if not refused or attempt == _LOCK_ATTEMPTS:
+                raise
+        attempt += 1
+        await asyncio.sleep(_LOCK_PAUSE_SECONDS)
 
 
 async def load_source(session: AsyncSession, room_id: uuid.UUID) -> RoomSource | None:
