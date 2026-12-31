@@ -1,6 +1,10 @@
+import asyncio
+import io
 import os
+import uuid
 from collections.abc import AsyncIterator, Callable, Collection, Coroutine, Iterator
 from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import quote
@@ -8,13 +12,23 @@ from urllib.parse import quote
 import jwt
 import pytest
 import pytest_asyncio
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from httpx import ASGITransport, AsyncClient
+from PIL import Image
+from sqlalchemy import delete, select, text
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 
-from app.api import rate_limits
+from app import background
+from app.api import image_uploads, rate_limits
 from app.auth import tokens
 from app.config import settings
 from app.db import session as session_module
 from app.db import storage, storage_cleanup
+from app.db.models import AuditLogRow, RoomRow, StorageCleanupRow, UserRow
 from app.db.session import discard_after_commit, engine, get_session, run_after_commit
 from app.main import app
 
@@ -86,13 +100,16 @@ async def db_session() -> AsyncIterator[AsyncSession]:
                 yield session
 
             original_independent_session = session_module.independent_session
+            original_bookkeeping_session = session_module.bookkeeping_session
             session_module.independent_session = same_session
+            session_module.bookkeeping_session = same_session
             app.dependency_overrides[get_session] = override_get_session
             try:
                 yield session
             finally:
                 app.dependency_overrides.pop(get_session, None)
                 session_module.independent_session = original_independent_session
+                session_module.bookkeeping_session = original_bookkeeping_session
         await outer_transaction.rollback()
 
 
@@ -138,6 +155,126 @@ def fake_storage(monkeypatch: pytest.MonkeyPatch) -> dict[str, bytes]:
     monkeypatch.setattr(storage, "download_signed", fake_download_signed)
     monkeypatch.setattr(storage, "download", fake_download)
     return objects
+
+
+@dataclass
+class RunningApp:
+    """The app on real connections, as one user (`running_app`)."""
+
+    client: AsyncClient
+    engine: AsyncEngine
+    user_id: uuid.UUID
+    headers: dict[str, str]
+    rooms: list[str] = field(default_factory=list)
+
+    async def call(self, method: str, url: str, **kwargs: Any) -> Any:
+        response = await self.client.request(method, url, headers=self.headers, **kwargs)
+        assert response.is_success, response.text
+        return response.json() if response.content else None
+
+    async def room(self) -> str:
+        room = await self.call("POST", "/rooms", json={"name": "Barovia"})
+        self.rooms.append(room["id"])
+        return str(room["id"])
+
+    async def duplicate(self, room_id: str) -> str:
+        copy = await self.call("POST", f"/rooms/{room_id}/duplicate")
+        self.rooms.append(copy["room"]["id"])
+        return str(copy["room"]["id"])
+
+    async def document(self, room_id: str) -> str:
+        """A Document with one image; its URL."""
+        url = f"/rooms/{room_id}/documents"
+        document = await self.call("POST", url, json={"name": "Strahd"})
+        await self.call("POST", f"{url}/{document['id']}/images", files=image_file())
+        return f"{url}/{document['id']}"
+
+    async def geo_map(self, room_id: str) -> str:
+        """A geographic map with a background; its URL."""
+        url = f"/rooms/{room_id}/maps"
+        created = await self.call("POST", url, json={"name": "Vallaki", "kind": "geographic"})
+        await self.call("POST", f"{url}/{created['id']}/background", files=image_file())
+        return f"{url}/{created['id']}"
+
+    async def paths_in(self, room_id: str) -> set[str]:
+        """Every object the Room's images and maps point at."""
+        async with self.engine.connect() as connection:
+            rows = await connection.execute(
+                text(
+                    "select unnest(array[i.storage_path, i.small_path]) from document_images i"
+                    " join documents d on d.id = i.document_id where d.room_id = :room"
+                    " union select background_path from relationship_maps where room_id = :room"
+                ),
+                {"room": uuid.UUID(room_id)},
+            )
+            return {path for path in rows.scalars() if path is not None}
+
+    async def cleanup_rows(self, paths: set[str]) -> set[str]:
+        async with self.engine.connect() as connection:
+            rows = await connection.execute(
+                select(StorageCleanupRow.storage_path).where(
+                    StorageCleanupRow.storage_path.in_(paths)
+                )
+            )
+            return set(rows.scalars())
+
+
+def image_file() -> dict[str, Any]:
+    """The `files` of an image upload."""
+    buffer = io.BytesIO()
+    # Large enough to get a small copy.
+    Image.new("RGB", (1600, 1200), color=(120, 40, 200)).save(buffer, format="PNG")
+    return {"file": ("a.png", buffer.getvalue(), "image/png")}
+
+
+@pytest_asyncio.fixture
+async def running_app(
+    monkeypatch: pytest.MonkeyPatch,
+    make_token: Callable[..., str],
+    fake_storage: dict[str, bytes],
+) -> AsyncIterator[RunningApp]:
+    """The app as in production, for tests that need several transactions at
+    once: its own on a pool of the production size, and removals left to run in
+    the background. What it writes is committed, and deleted afterwards."""
+    engine = create_async_engine(settings.database_url, pool_size=5, max_overflow=2, pool_timeout=5)
+    monkeypatch.setattr(
+        session_module, "async_session_factory", async_sessionmaker(engine, expire_on_commit=False)
+    )
+    bookkeeping = create_async_engine(settings.database_url, pool_size=1, max_overflow=0)
+    monkeypatch.setattr(
+        session_module,
+        "bookkeeping_session_factory",
+        async_sessionmaker(bookkeeping, expire_on_commit=False),
+    )
+    monkeypatch.delitem(app.dependency_overrides, get_session, raising=False)
+    monkeypatch.setattr(storage_cleanup, "spawn", background.spawn)
+    monkeypatch.setattr(storage_cleanup, "_removals", asyncio.Semaphore(2))
+    monkeypatch.setattr(image_uploads, "_fetches", asyncio.Semaphore(6))
+    user_id = uuid.uuid4()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        running = RunningApp(
+            client, engine, user_id, {"Authorization": f"Bearer {make_token(str(user_id))}"}
+        )
+        try:
+            yield running
+        finally:
+            for task in list(background._tasks):
+                task.cancel()
+            await asyncio.gather(*background._tasks, return_exceptions=True)
+            rooms = [uuid.UUID(room) for room in running.rooms]
+            async with engine.begin() as connection:
+                await connection.execute(delete(RoomRow).where(RoomRow.id.in_(rooms)))
+                await connection.execute(delete(AuditLogRow).where(AuditLogRow.room_id.in_(rooms)))
+                await connection.execute(delete(UserRow).where(UserRow.id == user_id))
+                # Object names start with the Room's or the user's id, some after a folder.
+                for owner in [*running.rooms, str(user_id)]:
+                    await connection.execute(
+                        delete(StorageCleanupRow).where(
+                            StorageCleanupRow.storage_path.contains(owner)
+                        )
+                    )
+            await engine.dispose()
+            await bookkeeping.dispose()
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:

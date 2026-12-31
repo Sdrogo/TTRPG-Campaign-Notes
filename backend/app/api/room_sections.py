@@ -9,6 +9,7 @@ wouldn't. Every write locks the Room and tells its members' streams on commit
 import uuid
 from dataclasses import replace
 from datetime import UTC, datetime
+from functools import partial
 
 from fastapi import APIRouter, HTTPException, Request, UploadFile, status
 from pydantic import BaseModel, Field, HttpUrl
@@ -17,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.access import require_membership
 from app.api.clocks import visible_chip_targets
 from app.api.errors import http_error, translated_error
-from app.api.image_uploads import fetch_url, normalize, read_upload, upload_object
+from app.api.image_uploads import fetch_url, normalize, prepare_upload, upload_object
 from app.api.rate_limits import Group, limit
 from app.api.session_zero import (
     ModuleResponse,
@@ -39,6 +40,7 @@ from app.db import (
 )
 from app.db.session import SessionDep
 from app.domain.errors import DomainError
+from app.domain.images import NormalizedImage
 from app.domain.models import Membership, RoomRole
 from app.domain.room_sections import (
     Block,
@@ -647,14 +649,13 @@ async def _store_image(
     room_id: uuid.UUID,
     section_id: uuid.UUID,
     user_id: uuid.UUID,
-    data: bytes,
+    normalized: NormalizedImage,
     locale: str,
 ) -> SectionResponse:
-    """Validates and re-encodes the image (not cropped, like the Room
-    image), uploads it and swaps it in. Call after `_require_master`: the
-    role is checked again once the Room is locked, as reading the file
-    takes a while."""
-    normalized = await normalize(data, locale)
+    """Uploads the image, already re-encoded (`normalize`; not cropped, like
+    the Room image), and swaps it in. Call after `_require_master`: the
+    role is checked again once the Room is locked, as preparing the
+    image takes a while."""
     await _begin_write(session, room_id, user_id, locale)
     section = await _section_or_404(session, room_id, section_id, locale)
     path = plan_section_image_path(room_id)
@@ -692,9 +693,11 @@ async def upload_section_image(
     most 1920 px). 413 for a file over the limits, 422 for one that isn't a
     supported image."""
     await _require_master(session, room_id, section_id, uuid.UUID(current_user.id), locale)
-    data = await read_upload(file)
+    normalized = await prepare_upload(
+        session, file, current_user.id, locale, partial(normalize, locale=locale)
+    )
     return await _store_image(
-        session, room_id, section_id, uuid.UUID(current_user.id), data, locale
+        session, room_id, section_id, uuid.UUID(current_user.id), normalized, locale
     )
 
 
@@ -710,9 +713,11 @@ async def import_section_image(
     """Replaces the Section card's image with one fetched from a URL (422
     for a URL that can't be fetched safely)."""
     await _require_master(session, room_id, section_id, uuid.UUID(current_user.id), locale)
-    data = await fetch_url(str(body.url), locale)
+    normalized = await fetch_url(
+        session, str(body.url), current_user.id, locale, partial(normalize, locale=locale)
+    )
     return await _store_image(
-        session, room_id, section_id, uuid.UUID(current_user.id), data, locale
+        session, room_id, section_id, uuid.UUID(current_user.id), normalized, locale
     )
 
 

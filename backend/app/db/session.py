@@ -23,6 +23,12 @@ engine = create_async_engine(
 )
 async_session_factory = async_sessionmaker(engine, expire_on_commit=False)
 
+# One connection apart, for `bookkeeping_session`.
+_bookkeeping_engine = create_async_engine(
+    settings.database_url, pool_pre_ping=True, pool_size=1, max_overflow=0
+)
+bookkeeping_session_factory = async_sessionmaker(_bookkeeping_engine, expire_on_commit=False)
+
 AfterCommit = Callable[[AsyncSession], Awaitable[None]]
 _AFTER_COMMIT_KEY = "after_commit"
 
@@ -54,6 +60,15 @@ async def run_after_commit(session: AsyncSession) -> None:
             logger.exception("After-commit work failed; it will be retried by the sweep")
 
 
+async def release(session: AsyncSession) -> None:
+    """Ends the request's transaction, giving back its connection and locks,
+    before something slow. Call it before writing anything, and check again
+    afterwards whatever was checked before it: the caller's rights, the limits,
+    that the target still exists. What is read next is read as of then."""
+    await session.commit()
+    session.expire_all()
+
+
 async def get_session() -> AsyncGenerator[AsyncSession, None]:
     """The request's session, as a FastAPI dependency (always through
     `SessionDep`, whose scope puts the commit before the response). Commits
@@ -82,6 +97,16 @@ async def independent_session() -> AsyncIterator[AsyncSession]:  # pragma: no co
     Every test replaces this with one bound to its own savepoint
     (tests/conftest.py::db_session), so it never runs itself in the suite."""
     async with async_session_factory() as session:
+        yield session
+
+
+@asynccontextmanager
+async def bookkeeping_session() -> AsyncIterator[AsyncSession]:
+    """Like `independent_session`, for a short write made while the request
+    already holds a connection. Its connection is not one of the pool's: requests
+    each holding one there and waiting for another would never get it. Never wait
+    for the pool, a lock or anything slow inside it."""
+    async with bookkeeping_session_factory() as session:
         yield session
 
 

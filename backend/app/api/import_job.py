@@ -12,12 +12,14 @@ import logging
 import uuid
 from dataclasses import replace
 from datetime import UTC, datetime
+from functools import partial
 from typing import Any
 from urllib.parse import urlsplit
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import image_work
 from app.api.access import get_visible_images, get_visible_images_for_documents
 from app.api.image_uploads import upload_image_files
 from app.api.versions import record_revision
@@ -724,11 +726,14 @@ async def _attach_block(
             if entry["kind"] == "image":
                 async with gate:
                     data = await _image_bytes(entry["url"], room_id, job_id, importer_id)
-                if data is None:
-                    skipped["skipped"].append({**entry["skip"], "reason": "unreachable"})
-                    continue
-                async with database:
-                    reason = await _store_image(room_id, importer_id, target, data, job_id, index)
+                    if data is None:
+                        skipped["skipped"].append({**entry["skip"], "reason": "unreachable"})
+                        continue
+                    # Still inside the gate: until it is stored it is in memory.
+                    async with database:
+                        reason = await _store_image(
+                            room_id, importer_id, target, data, job_id, index
+                        )
                 if isinstance(reason, str):
                     skipped["skipped"].append({**entry["skip"], "reason": reason})
             elif entry["kind"] == "background":
@@ -818,7 +823,7 @@ async def _store_image(
     new image's id when it is stored, else why it was skipped; None for a
     Document deleted meanwhile, which just drops its images."""
     try:
-        files = await asyncio.to_thread(normalize_document_image, data)
+        files = await image_work.run(partial(normalize_document_image, data))
     except ImageTooLargeError:
         return "too_large"
     except InvalidImageError:
@@ -906,7 +911,7 @@ async def _store_background(
     try:
         if data is None:
             data = await remote_images.fetch_image_bytes(url)
-        normalized = await asyncio.to_thread(normalize_image, data, MAX_BACKGROUND_DIMENSION)
+        normalized = await image_work.run(partial(normalize_image, data, MAX_BACKGROUND_DIMENSION))
     except (remote_images.RemoteImageError, ImageTooLargeError, InvalidImageError):
         return False
     path = plan_background_path(room_id, map_id, normalized.extension)
@@ -976,7 +981,7 @@ async def _store_section_image(
     try:
         if data is None:
             data = await remote_images.fetch_image_bytes(url)
-        normalized = await asyncio.to_thread(normalize_image, data)
+        normalized = await image_work.run(partial(normalize_image, data))
     except (remote_images.RemoteImageError, ImageTooLargeError, InvalidImageError):
         return False
     path = plan_section_image_path(room_id)

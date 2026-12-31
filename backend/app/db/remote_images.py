@@ -13,7 +13,11 @@ from app.domain.errors import DomainError
 from app.domain.images import MAX_INPUT_BYTES
 
 MAX_REDIRECTS = 3
+# For each step: to connect, and for each piece of the answer.
 TIMEOUT_SECONDS = 10
+# For the whole download, redirects included: each step may be in time and the
+# download still never end.
+TOTAL_TIMEOUT_SECONDS = 30.0
 
 IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
 
@@ -75,11 +79,23 @@ def _pinned_request(
 
 async def fetch_image_bytes(url: str, transport: httpx.AsyncBaseTransport | None = None) -> bytes:
     """Downloads the image at `url`, following at most `MAX_REDIRECTS`
-    redirects and validating each hop again. The bytes are not yet checked to
-    be an image - that's `normalize_image`'s job. `transport` is for tests."""
+    redirects and validating each hop again, in at most
+    `TOTAL_TIMEOUT_SECONDS`. The bytes are not yet checked to be an image -
+    that's `normalize_image`'s job. Call it without holding a database
+    connection or a lock. `transport` is for tests."""
+    try:
+        async with asyncio.timeout(TOTAL_TIMEOUT_SECONDS):
+            return await _fetch(url, transport)
+    except TimeoutError as exc:
+        raise RemoteImageError("errors.image.remoteDownloadFailed") from exc
+
+
+async def _fetch(url: str, transport: httpx.AsyncBaseTransport | None) -> bytes:
+    """`fetch_image_bytes` without its limit on the whole time."""
     headers = {
         "User-Agent": "ExLibris/1.0 (+https://exlibris.world; image import)",
         "Accept": "image/*",
+        "Accept-Encoding": "identity",
     }
     async with httpx.AsyncClient(
         timeout=TIMEOUT_SECONDS, follow_redirects=False, transport=transport
@@ -108,9 +124,14 @@ async def fetch_image_bytes(url: str, transport: httpx.AsyncBaseTransport | None
                             "errors.image.remoteHttpStatus", status=response.status_code
                         )
 
+                    # Images are compressed already. Decoding would count the
+                    # bytes against the cap only once they are in memory.
+                    if response.headers.get("content-encoding", "identity") != "identity":
+                        raise RemoteImageError("errors.image.remoteDownloadFailed")
+
                     chunks: list[bytes] = []
                     received = 0
-                    async for chunk in response.aiter_bytes():
+                    async for chunk in response.aiter_raw():
                         received += len(chunk)
                         if received > MAX_INPUT_BYTES:
                             raise RemoteImageError("errors.image.remoteTooLarge")
