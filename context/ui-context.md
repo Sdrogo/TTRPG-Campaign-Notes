@@ -1288,8 +1288,11 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   free spot at this zoom is **not drawn**, and comes back when zooming in
   makes room (no fixed zoom threshold). A place's name moves to another
   side when its own is taken, first where it runs along no area's outline.
-  An area's name goes inside its area near the centre, first where its
-  subtitle has room under it too; when it doesn't fit it is left out if the
+  An area's name goes inside its area near the centre where its subtitle
+  has room under it too; else over the area's edges where the subtitle has
+  room (the plate's centre still in the area; second fix round of #543: a
+  name inside without its subtitle comes only after that); else inside
+  without the subtitle; when it doesn't fit inside it is left out if the
   same Document is named on another of its areas, else written whole over
   the area's edges (up to half as wide again as the area), else whole
   beside the area; it is cut to fit inside only when the whole name has no
@@ -1304,7 +1307,9 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   is cut to what the plane holds and left out when not even that fits, on
   hover too. The **whole name** shows on hover and on keyboard focus of its
   item, raised (`--bg-raised`, 1 px `--text-primary` ring, over the other
-  names); a name with no room shows the same way, and the selected item's
+  names), never over its own marker: when the plane's edge would push it
+  there it goes over the marker, else under it; a name with no room shows
+  the same way, and the selected item's
   name is always drawn. The full name is always the item's accessible name.
 - **Places** (ticket #543, `GeoPinMarker`): a Document's place is a 15 px
   square turned 45° with a 2.4 px `--bg-base` dot in its centre, a plain one

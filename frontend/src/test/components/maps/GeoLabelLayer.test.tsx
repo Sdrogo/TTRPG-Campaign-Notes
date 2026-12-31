@@ -194,6 +194,26 @@ describe('GeoLabelLayer (ticket #543)', () => {
     expect(keys()).toEqual(['pin:pin-1', 'pin:long']);
   });
 
+  it('shows the whole name over its own marker on a narrow plane, the pointer still on the name it came from (QA fix round, note 2)', () => {
+    // The plane is 400 px wide and the whole name 332: beside its place at (285, 110) it would lie on the marker.
+    const beside = { ...cut, marker: { x: 285, y: 110 } };
+    const { label } = layer({ labels: [beside], planeWidth: 400, hovered: 'pin:long' });
+    const plate = label('pin:long')!.querySelector('rect')!;
+    expect(plate).toHaveAttribute('x', '68');
+    expect(plate).toHaveAttribute('y', String(110 - 14 - 20));
+    expect(label('pin:long')!.querySelector('text')).toHaveAttribute('y', String(110 - 14 - 20 + 10));
+    // Where the cut name was stays part of the name: the pointer does not leave it.
+    const rest = label('pin:long')!.querySelector('[data-label-rest]')!;
+    expect(rest).toHaveAttribute('fill', 'transparent');
+    expect(rest).toHaveAttribute('x', '300');
+    expect(rest).toHaveAttribute('y', '100');
+    expect(rest).toHaveAttribute('width', '162');
+    // On a plane wide enough the whole name stays beside its place, with nothing more.
+    const wide = layer({ labels: [beside], hovered: 'pin:long' });
+    expect(wide.label('pin:long')!.querySelector('rect')).toHaveAttribute('y', '100');
+    expect(wide.label('pin:long')!.querySelector('[data-label-rest]')).toBeNull();
+  });
+
   it('leaves out a name with no room, until its item is hovered, focused or selected', () => {
     const hidden = placed({ hidden: true });
     expect(layer({ labels: [hidden] }).keys()).toEqual([]);

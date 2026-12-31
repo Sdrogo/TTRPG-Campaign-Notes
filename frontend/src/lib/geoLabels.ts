@@ -101,6 +101,9 @@ const AREA_CUTS = [0.75, 0.55];
 const MIN_CUT = 4;
 /** How many steps across an area's bounds the search for its name's spot tries, each way. */
 const AREA_GRID = 10;
+/** The search for a spot with room for a subtitle over its area's edges is finer: a step of 2 screen pixels, this many steps each way at most. */
+const SUBTITLE_STEP = 2;
+const SUBTITLE_GRID = 48;
 /** Two plates that only share an edge do not overlap: rounding may say they do by this little, in screen pixels. */
 const TOUCH = 1e-6;
 /** How far along its curve, either way, a link's label may slide from its own spot. */
@@ -177,6 +180,8 @@ export interface PlacedLabel {
   color: MapColor | null;
   /** No free spot at this zoom: not drawn, until zooming in makes room (or its item is hovered or selected). */
   hidden: boolean;
+  /** A place's own point: its whole name, shown on hover, keeps off its marker too. */
+  marker?: Point;
 }
 
 /** What `placeLabels` needs to know. */
@@ -339,7 +344,8 @@ function sidesFrom(preferred: LabelSide): LabelSide[] {
  *   of a name than a larger one would in the same room.
  * - A subtitle is written under its area's name, on the same plate, when the
  *   name is whole and the taller plate still has room; the name takes a spot
- *   with room for its subtitle before one without.
+ *   with room for its subtitle before one without, over its area's edges
+ *   too: inside with the subtitle, over the edges with it, inside without.
  * - No plate is wider than the plane: far zoomed out a name is cut to what
  *   the plane holds, and left out when not even that fits.
  * - A link's label goes beside its curve, sliding along it, else over the
@@ -421,6 +427,7 @@ export function placeLabels({ board, named, planeWidth, planeHeight, s, style, m
         masterOnly: pin.masterOnly,
         color: null,
         hidden: !side,
+        marker: { x: pin.x, y: pin.y },
       },
     ];
   });
@@ -462,23 +469,51 @@ export function placeLabels({ board, named, planeWidth, planeHeight, s, style, m
       const taller = subtitle ? subtitlePlate(box, subtitle).box : box;
       return insidePlane(taller, planeWidth, planeHeight) && free(taller);
     };
-    const firstSpot = (text: string, fits: (box: LabelBox) => boolean) => {
-      const spot = spots.find((at) => fits(boxAt(at, text)) && roomy(boxAt(at, text))) ?? spots.find((at) => fits(boxAt(at, text)));
+    // The nearest spot where the name fits and its subtitle has room, then (unless `withSubtitle`) the nearest where the name fits.
+    const firstSpot = (text: string, fits: (box: LabelBox) => boolean, withSubtitle = false) => {
+      const spot =
+        spots.find((at) => fits(boxAt(at, text)) && roomy(boxAt(at, text))) ?? (withSubtitle ? undefined : spots.find((at) => fits(boxAt(at, text))));
       return spot && { box: boxAt(spot, text), text };
+    };
+    // Over the area's edges: the centre of the name is still in the area.
+    const overEdges = (box: LabelBox) => inPlane(box) && insideShape({ x: box.x + box.width / 2, y: box.y + box.height / 2 }, area.points);
+    // The name over its area's edges where the plate with its subtitle has room: the nearest spot whose plate's
+    // centre is in the area, looked for on a finer grid, each spot moved inside the plane when it is over its edge.
+    const withSubtitleOverEdges = (text: string, under: string) => {
+      const name = boxAt(center, text);
+      const plate = subtitlePlate(name, under).box;
+      const steps = (extent: number) => Math.max(AREA_GRID, Math.min(SUBTITLE_GRID, Math.ceil(extent / (SUBTITLE_STEP * s))));
+      const [across, down] = [steps(bounds.width), steps(bounds.height)];
+      const plates: { box: LabelBox; far: number }[] = [];
+      for (let i = 0; i <= across; i++) {
+        for (let j = 0; j <= down; j++) {
+          const at = { x: bounds.x + (bounds.width * i) / across, y: bounds.y + (bounds.height * j) / down };
+          const box = clampBox({ ...plate, x: at.x - plate.width / 2, y: at.y - plate.height / 2 }, planeWidth, planeHeight);
+          const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+          if (insideShape(middle, area.points)) plates.push({ box, far: distance(middle) });
+        }
+      }
+      const found = plates.sort((a, b) => a.far - b.far).find(({ box }) => free(box));
+      // The name is the top of that plate, centred on it.
+      return found && { box: { ...name, x: found.box.x + (plate.width - name.width) / 2, y: found.box.y }, text };
     };
 
     const whole = cut(full, 'area', icon);
     // A plate larger than the plane has no spot at all.
     const fits = fitsPlane(boxAt(center, whole));
-    // Whole inside its area, as near the centre as it can.
-    let placed = fits ? firstSpot(whole, inside) : undefined;
-    // Another of its Document's areas has the name: this one goes without (it is still shown on hover).
+    // Another of its Document's areas has the name: this one goes without, unless it fits inside (it is still shown on hover).
     const sibling = area.documentId !== null && namedDocuments.has(area.documentId);
+    // Over the area's edges only when it is no more than a little too wide.
+    const overhangs = fits && !sibling && boxAt(center, whole).width <= bounds.width * AREA_OVERHANG;
+    // Whole inside its area, as near the centre as it can, where its subtitle has room too.
+    let placed = fits ? firstSpot(whole, inside, true) : undefined;
+    // A subtitle with no room under any spot inside: over the area's edges, where it has (second fix round, product owner).
+    if (!placed && overhangs && subtitle && fitsPlane(subtitlePlate(boxAt(center, whole), subtitle).box)) placed = withSubtitleOverEdges(whole, subtitle);
+    // Inside, without its subtitle.
+    if (!placed && fits) placed = firstSpot(whole, inside);
     const elsewhere = fits && !placed && !sibling;
-    // Whole over the area's edges, centred in it, when it is only a little too wide.
-    if (elsewhere && boxAt(center, whole).width <= bounds.width * AREA_OVERHANG) {
-      placed = firstSpot(whole, (box) => inPlane(box) && insideShape({ x: box.x + box.width / 2, y: box.y + box.height / 2 }, area.points));
-    }
+    // Whole over the area's edges when it does not fit inside.
+    if (elsewhere && overhangs) placed = firstSpot(whole, overEdges);
     if (elsewhere && !placed) {
       // Too small or too crowded: whole, where it is least out of the area and nearest its centre.
       const reach = Math.hypot(bounds.width, bounds.height) || 1;
@@ -599,7 +634,8 @@ export function labelItemKey(label: Pick<PlacedLabel, 'kind' | 'itemId'>): strin
 /**
  * The plate of a name shown whole (on hover or focus, ticket #543): as wide
  * as the full name needs, growing from the side the name is anchored on,
- * kept inside the plane.
+ * kept inside the plane. A place's name the plane's edge pushed onto its own
+ * marker goes over the marker instead, or under it, when the plane has room.
  */
 export function wholeBox(label: PlacedLabel, s: number, style: LabelStyle, measure: Measure, planeWidth: number, planeHeight: number): LabelBox {
   const kind = label.kind === 'pin' ? 'place' : label.kind;
@@ -607,7 +643,13 @@ export function wholeBox(label: PlacedLabel, s: number, style: LabelStyle, measu
   const width = Math.max(label.box.width, (measure(label.full, labelFont(kind, style)) + lead + 2 * style[kind].padX) * s);
   const x =
     label.anchor === 'start' ? label.box.x : label.anchor === 'end' ? label.box.x + label.box.width - width : label.box.x + (label.box.width - width) / 2;
-  return clampBox({ ...label.box, x, width }, planeWidth, planeHeight);
+  const box = clampBox({ ...label.box, x, width }, planeWidth, planeHeight);
+  const { marker } = label;
+  const reach = MARKER_REACH * s;
+  if (!marker || !covers(box, { x: marker.x - reach, y: marker.y - reach, width: 2 * reach, height: 2 * reach }, TOUCH * s)) return box;
+  const [above, below] = [marker.y - UPRIGHT_GAP * s - box.height, marker.y + UPRIGHT_GAP * s];
+  if (above >= 0) return { ...box, y: above };
+  return below + box.height <= planeHeight ? { ...box, y: below } : box;
 }
 
 /** The pins, areas and links a drag moved: how far each one's point went, for its name to follow. */

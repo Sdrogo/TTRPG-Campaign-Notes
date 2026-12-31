@@ -14,7 +14,7 @@ import {
   type Measure,
   type PlacedLabel,
 } from '../../lib/geoLabels';
-import { overlap, type LabelBox } from '../../lib/geoMaps';
+import { insideShape, overlap, type LabelBox } from '../../lib/geoMaps';
 import type { Corner, GeoArea, GeoBoard, GeoLink, GeoPin, LabelSize } from '../../types/geoMap';
 
 // Every character is 10 px wide, whatever the font, and one plane unit is
@@ -362,18 +362,87 @@ describe("placing the areas' names", () => {
     const moved = place({ areas: [area('Shibuya', rect(100, 100, 400, 300), { subtitle: 'Mille telefoni' })], pins });
     expect(moved['area:Shibuya']).toMatchObject({ hidden: false, subtitle: 'Mille telefoni' });
     expectClear(moved, pins);
-    // An area only as tall as the name, with places under it: the name stays inside, the subtitle has no room.
+    // An area only as tall as the name, with places under it and over it: the name stays inside, the subtitle has no room.
     const row = [150, 250, 350, 450].map((x) => pin(`p${x}`, x, 345, { name: null }));
-    const blocked = place({ areas: [area('Shibuya', rect(100, 300, 400, 30), { subtitle: 'Mille telefoni' })], pins: row });
+    const rows = [...row, ...[150, 250, 350, 450].map((x) => pin(`q${x}`, x, 285, { name: null }))];
+    const blocked = place({ areas: [area('Shibuya', rect(100, 300, 400, 30), { subtitle: 'Mille telefoni' })], pins: rows });
     expect(blocked['area:Shibuya']).toMatchObject({ hidden: false, subtitle: null });
-    expectClear(blocked, row);
-    // At the bottom of the plane.
+    expect(blocked['area:Shibuya'].box.y).toBeGreaterThanOrEqual(300);
+    expectClear(blocked, rows);
+    // At the bottom of the plane: the name goes over the area's top edge, where the subtitle is still in the plane.
     const low = place({ areas: [area('Shibuya', rect(100, 970, 400, 30), { subtitle: 'Mille telefoni' })] }, { plane: [1000, 1000] });
-    expect(low['area:Shibuya']).toMatchObject({ hidden: false, subtitle: null });
+    expect(low['area:Shibuya']).toMatchObject({ hidden: false, subtitle: 'Mille telefoni' });
+    expect(low['area:Shibuya'].box.y + low['area:Shibuya'].box.height).toBeLessThanOrEqual(1000);
+    // A plane only as tall as the name: no room for the subtitle anywhere.
+    const flat = place({ areas: [area('Shibuya', rect(100, 0, 400, 30), { subtitle: 'Mille telefoni' })] }, { plane: [1000, 30] });
+    expect(flat['area:Shibuya']).toMatchObject({ hidden: false, subtitle: null });
     // A subtitle is 168 px of text at most, whatever its name's width.
     const long = place({ areas: [area('Shibuya', rect(100, 100, 600, 300), { subtitle: 'Dove mille telefoni squillano insieme' })] });
     expect(long['area:Shibuya'].subtitle).toBe('Dove mille tele…');
     expect(long['area:Shibuya'].box.width).toBeLessThanOrEqual(168 + 16);
+  });
+});
+
+describe('second fix round of ticket #543: a name goes where its subtitle has room too', () => {
+  const shibuya = area('Shibuya', rect(100, 300, 400, 30), { subtitle: 'Mille telefoni' });
+  // Places just under the area: inside it the name fits alone, the subtitle under it would lie on their markers.
+  const row = [150, 250, 350, 450].map((x) => pin(`p${x}`, x, 345, { name: null }));
+
+  it("writes the name over its area's edge, with its subtitle, before inside it without (QA fix round, finding 1)", () => {
+    const labels = place({ areas: [shibuya], pins: row });
+    expect(labels['area:Shibuya']).toMatchObject({ hidden: false, text: 'Shibuya', subtitle: 'Mille telefoni' });
+    // Over the top edge, its centre still in the area, clear of the markers.
+    const { box } = labels['area:Shibuya'];
+    expect(box.y).toBeLessThan(300);
+    expect(box.y + 25 / 2).toBeGreaterThanOrEqual(300);
+    expectClear(labels, row);
+  });
+
+  it('keeps a spot inside with the subtitle before one over the edge', () => {
+    const labels = place({ areas: [area('Shibuya', rect(100, 100, 400, 300), { subtitle: 'Mille telefoni' })] });
+    expect(labels['area:Shibuya'].box).toEqual({ x: 300 - 78, y: 250 - 20, width: 156, height: 40 });
+  });
+
+  it('never takes the spot of a place for it: the place keeps its name, the area goes without its subtitle', () => {
+    // The only room for the subtitle is over the top edge, where a place's name already is.
+    const above = pin("L'ultimo posto", 80, 285, { labelSide: 'right' });
+    const wide = pin('Un posto molto lontano', 300, 285, { labelSide: 'right' });
+    const labels = place({ areas: [shibuya], pins: [...row, above, wide] });
+    expect(labels["pin:L'ultimo posto"].hidden).toBe(false);
+    expect(labels['pin:Un posto molto lontano'].hidden).toBe(false);
+    expect(labels['area:Shibuya']).toMatchObject({ hidden: false, text: 'Shibuya', subtitle: null });
+    expectClear(labels, [...row, above, wide]);
+  });
+
+  it("leaves the name of a Document's smaller area inside it", () => {
+    const large = area('big', rect(600, 100, 600, 600), { documentId: 'd', name: 'Shibuya', subtitle: 'Mille telefoni' });
+    const small = { ...shibuya, documentId: 'd' };
+    const labels = place({ areas: [large, small], pins: row });
+    expect(labels['area:Shibuya']).toMatchObject({ hidden: false, subtitle: null });
+    expect(labels['area:Shibuya'].box.y).toBeGreaterThanOrEqual(300);
+  });
+
+  it("finds the one spot left for the name and its subtitle, against the plane's edge (the Demo's map on a phone, Grandi)", () => {
+    // An area at the plane's left edge, places under it and one at its right end: the plate of 156 px has room
+    // only over the top edge and against the plane's edge, between the search's steps.
+    const pins = [pin('under', 50, 345, { name: null }), pin('beside', 170, 310, { name: null })];
+    const labels = place({ areas: [area('Shibuya', rect(0, 300, 170, 30), { subtitle: 'Mille telefoni' })], pins }, { plane: [1000, 1000] });
+    expect(labels['area:Shibuya']).toMatchObject({ hidden: false, text: 'Shibuya', subtitle: 'Mille telefoni' });
+    const { box } = labels['area:Shibuya'];
+    expect(box.x).toBe(0);
+    expect(box.width).toBe(156);
+    expect(box.y).toBeLessThan(300);
+    expect(insideShape({ x: box.x + box.width / 2, y: box.y + box.height / 2 }, rect(0, 300, 170, 30))).toBe(true);
+    expectClear(labels, pins);
+  });
+
+  it('shows the subtitle at each zoom step once it has been shown, at the three sizes', () => {
+    for (const size of LABEL_SIZES) {
+      const subtitles = ZOOMS.map((s) => placeScaled(sampleBoard(), size, s)['area:Shibuya'].subtitle);
+      const first = subtitles.findIndex((subtitle) => subtitle !== null);
+      expect(first, size).toBeGreaterThanOrEqual(0);
+      expect(subtitles.slice(first), size).not.toContain(null);
+    }
   });
 });
 
@@ -560,6 +629,28 @@ describe('a name shown whole (AC5)', () => {
     expect(centred.x + centred.width / 2).toBe(900);
     // Near the edge it is moved inside the plane.
     expect(wholeBox(right, 1, style, measure, 400, 2000).x).toBe(400 - (name.length * 10 + 12));
+  });
+
+  it('goes over or under its own marker when the plane is too narrow to stay beside it (QA fix round, note 2)', () => {
+    const covered = (box: { x: number; y: number; width: number; height: number }, at: { x: number; y: number }) =>
+      overlap(box, { x: at.x - 11, y: at.y - 11, width: 22, height: 22 });
+    // A phone: the plane is 400 px wide, the whole name 332 px, the place in the middle.
+    const middle = place({ pins: [pin('p', 200, 500, { name })] }, { plane: [400, 2000] })['pin:p'];
+    expect(middle.marker).toEqual({ x: 200, y: 500 });
+    const over = wholeBox(middle, 1, style, measure, 400, 2000);
+    expect(over).toEqual({ x: 400 - 332, y: 500 - 14 - 20, width: 332, height: 20 });
+    expect(covered(over, { x: 200, y: 500 })).toBe(0);
+    // No room over it at the top of the plane: under it.
+    const top = place({ pins: [pin('p', 200, 20, { name })] }, { plane: [400, 2000] })['pin:p'];
+    const under = wholeBox(top, 1, style, measure, 400, 2000);
+    expect(under.y).toBe(20 + 14);
+    expect(covered(under, { x: 200, y: 20 })).toBe(0);
+    // A plane too low for either: it stays where it is.
+    const low = place({ pins: [pin('p', 200, 20, { name })] }, { plane: [400, 40] })['pin:p'];
+    expect(wholeBox(low, 1, style, measure, 400, 40).y).toBe(low.box.y);
+    // Twice the plane units at half the zoom.
+    const far = place({ pins: [pin('p', 400, 1000, { name })] }, { plane: [800, 4000], s: 2 })['pin:p'];
+    expect(wholeBox(far, 2, style, measure, 800, 4000).y).toBe(1000 - 28 - 40);
   });
 
   it("keeps an area's plate when its name is whole, and widens a link's", () => {
