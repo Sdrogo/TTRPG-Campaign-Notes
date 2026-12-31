@@ -38,6 +38,7 @@ from app.domain.relationship_maps import (
     Board,
     CardSize,
     LabelOrientation,
+    LabelSize,
     LineStyle,
     MapArrow,
     MapCard,
@@ -95,13 +96,20 @@ def map_to_json(
     (spec 68 for relations, 77b for areas; the linked preset's when it has
     one, already filtered for the requester) writes them as `color_legend`.
     A geographic map whose Documents are named only on their largest area
-    writes `area_labels` (spec 77 Decision 5)."""
+    writes `area_labels` (spec 77 Decision 5), and one whose names aren't
+    drawn at the medium size writes `label_size` (#543)."""
     legend = {color.value: meaning for color, meaning in (color_legend or {}).items()}
     return {
         **({"color_legend": legend} if legend else {}),
         **(
             {"area_labels": relationship_map.area_labels.value}
             if relationship_map.area_labels == AreaLabels.LARGEST
+            else {}
+        ),
+        **(
+            {"label_size": relationship_map.label_size.value}
+            if relationship_map.kind == MapKind.GEOGRAPHIC
+            and relationship_map.label_size != LabelSize.MEDIUM
             else {}
         ),
         "id": str(relationship_map.id),
@@ -249,6 +257,7 @@ class FileMap:
     geo: GeoBoard
     color_legend: Mapping[MapColor, str] = field(default_factory=dict)
     area_labels: AreaLabels | None = None
+    label_size: LabelSize = LabelSize.MEDIUM
 
 
 def _unreadable() -> UnreadableMapError:
@@ -482,6 +491,7 @@ def read_map(raw: Any) -> FileMap:
             if data.get("area_labels") is not None
             else None
         ),
+        label_size=_choice(LabelSize, data.get("label_size"), LabelSize.MEDIUM),
     )
 
 
@@ -546,6 +556,7 @@ class PlannedMap:
     skipped: MapSkipReason | None = None
     color_legend: Mapping[MapColor, str] = field(default_factory=dict)
     area_labels: AreaLabels | None = None
+    label_size: LabelSize = LabelSize.MEDIUM
 
     @property
     def document_count(self) -> int:
@@ -747,6 +758,7 @@ def plan_map(
                 card_images=(),
                 color_legend=clean_meanings(file_map.color_legend),
                 area_labels=file_map.area_labels,
+                label_size=file_map.label_size,
             )
         groups = [replace(group, id=group_ids[group.id]) for group in file_map.board.groups]
         board_plan = plan_board_edit(
@@ -788,6 +800,7 @@ def to_source_map(
             plane_height=planned.plane_height,
             color_legend=planned.color_legend,
             area_labels=planned.area_labels,
+            label_size=planned.label_size,
         ),
         board=planned.board,
         geo=planned.geo,

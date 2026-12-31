@@ -1571,6 +1571,50 @@ async def _seed_maps(
     return {**seeded, "court": court, "valley": valley, "chosen": chosen}
 
 
+async def test_a_geographic_maps_label_size_travels_with_the_room_export(
+    db_session: AsyncSession,
+    make_token: Callable[..., str],
+    client: AsyncClient,
+    fake_storage: dict[str, bytes],
+    served: dict[str, Any],
+    inline_jobs: None,
+) -> None:
+    """#543: the size of a geographic map's names is in the Room's JSON
+    export when it isn't medium, and the imported map has it."""
+    room = await _room(client, make_token)
+    seeded = await _seed_maps(client, room, db_session, fake_storage)
+    resized = await client.patch(
+        f"{room.url}/maps/{seeded['valley']['id']}",
+        json={"label_size": "large"},
+        headers=room.master,
+    )
+    assert resized.status_code == 200, resized.text
+    target = await _second_room(client, room)
+
+    exported = await _export(client, room, room.master, "json")
+    maps = {m["name"]: m for m in json.loads(exported)["maps"]}
+    assert maps["Valley"]["label_size"] == "large"
+    assert "label_size" not in maps["Court"]
+
+    job = await _import(client, target, target.master, ("room.json", exported))
+    assert job["status"] == "done", job
+    created = await _maps(client, target)
+    assert created["Valley"]["label_size"] == "large"
+    assert created["Court"]["label_size"] == "medium"
+
+    # A value the export never writes makes that map unreadable: it is
+    # skipped, the rest of the file is imported.
+    data = json.loads(exported)
+    for entry in data["maps"]:
+        if entry["name"] == "Valley":
+            entry["label_size"] = "huge"
+    third = await _second_room(client, room, "Barovia")
+    preview = await _preview(client, third, third.master, ("room.json", json.dumps(data).encode()))
+    assert preview.status_code == 200, preview.text
+    skipped = {m["name"]: m["skipped"] for m in preview.json()["maps"]}
+    assert skipped == {"Court": None, "Valley": "invalid"}
+
+
 async def test_a_room_export_carries_its_maps_into_another_room(
     db_session: AsyncSession,
     make_token: Callable[..., str],

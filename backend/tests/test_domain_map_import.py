@@ -32,6 +32,7 @@ from app.domain.map_import import (
 from app.domain.models import Document, DocumentVisibility, RoomRole
 from app.domain.relationship_maps import (
     ArrowDirection,
+    LabelSize,
     MapColor,
     MapLimitError,
     MapTextTooLongError,
@@ -494,3 +495,11 @@ def test_a_pinned_document_is_not_bound_to_a_later_area() -> None:
     # Areas are read first, so the area takes the Document and the pin is plain.
     assert planned.plan.areas[0].document_id == bar.id
     assert planned.plan.pins[0].document_id is None
+
+
+def test_an_export_writes_the_label_size_only_when_it_is_not_medium() -> None:
+    """#543: optional in the file, medium when absent."""
+    assert "label_size" not in export_map_file("Shibuya", "", 1000, 800, GeoBoard(), {})
+    large = export_map_file("Shibuya", "", 1000, 800, GeoBoard(), {}, label_size=LabelSize.LARGE)
+    assert large["label_size"] == "large"
+    assert _file().label_size is LabelSize.MEDIUM

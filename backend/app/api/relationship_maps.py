@@ -67,6 +67,7 @@ from app.domain.relationship_maps import (
     CardSize,
     InvalidBoardError,
     LabelOrientation,
+    LabelSize,
     LineStyle,
     MapArrow,
     MapCard,
@@ -113,7 +114,9 @@ class MapResponse(BaseModel):
     while `players_can_edit`); `revision` is what a board save sends back as
     `base_revision`. On a geographic map `area_labels` is where a Document
     with several areas has its name (spec 77 Decision 5: `every`, the
-    default, or `largest`); null on a free map."""
+    default, or `largest`); null on a free map. `label_size` (#543) is how
+    large a geographic map's names are drawn for everyone, `small`,
+    `medium` (the default) or `large`; a free map always says `medium`."""
 
     id: uuid.UUID
     room_id: uuid.UUID
@@ -133,6 +136,7 @@ class MapResponse(BaseModel):
     can_edit: bool
     can_manage: bool
     area_labels: AreaLabels | None = None
+    label_size: LabelSize = LabelSize.MEDIUM
 
 
 class MapDocumentResponse(BaseModel):
@@ -287,7 +291,9 @@ class CreateMapRequest(BaseModel):
 
 class UpdateMapRequest(BaseModel):
     """A partial update: omitted fields are left as they are. `area_labels`
-    only on a geographic map (spec 77 Decision 5; 409 on a free one)."""
+    only on a geographic map (spec 77 Decision 5; 409 on a free one), and
+    so is `label_size` (#543: the size of the map's names for everyone,
+    422 for a value that isn't `small`, `medium` or `large`)."""
 
     name: str | None = None
     description: str | None = None
@@ -297,6 +303,7 @@ class UpdateMapRequest(BaseModel):
     selective_user_ids: UniqueIds | None = None
     players_can_edit: bool | None = None
     area_labels: AreaLabels | None = None
+    label_size: LabelSize | None = None
 
 
 class BoardRequest(BaseModel):
@@ -475,6 +482,7 @@ def map_summary(
             if relationship_map.kind == MapKind.GEOGRAPHIC
             else None
         ),
+        label_size=relationship_map.label_size,
     )
 
 
@@ -615,14 +623,15 @@ async def insert_map(
     plane_height: int | None = None,
     area_labels: AreaLabels | None = None,
     color_legend: Mapping[MapColor, str] | None = None,
+    label_size: LabelSize = LabelSize.MEDIUM,
 ) -> tuple[RelationshipMap, list[uuid.UUID]]:
     """Decision 2: a new, empty map and its Selective grants, a Player's only
     while the Room lets Players create Documents (403 otherwise); at most 100
     per Room (409, Decision 11). Without `visibility` it starts at the Room's
     default (VR-05). A `geographic` map (spec 38) gets its plane, 422 when the
     size is out of range; a free map takes none (422). An imported map
-    (spec 38_3) starts with its file's `area_labels` and `color_legend`
-    (already cleaned)."""
+    (spec 38_3) starts with its file's `area_labels`, `color_legend`
+    (already cleaned) and `label_size` (#543)."""
     room = await rooms_repo.get_room(session, room_id)
     if room is None:  # pragma: no cover - only a concurrent Room deletion
         raise http_error(status.HTTP_404_NOT_FOUND, "errors.room.notFound", locale)
@@ -665,6 +674,7 @@ async def insert_map(
         plane_height=plane[1] if plane else None,
         area_labels=area_labels,
         color_legend=dict(color_legend or {}),
+        label_size=label_size,
     )
     await relationship_maps_repo.insert_map(session, relationship_map, grants)
     return relationship_map, grants
@@ -812,7 +822,10 @@ async def update_map(
     """Decisions 2 and 3: the map's creator or the Master renames it,
     changes who sees it or (spec 42) lets every member who sees it edit its
     board. A change of level or grants is audited in the same transaction
-    (Invariant 7); the switch isn't (spec 42 Decision 8)."""
+    (Invariant 7); the switch isn't (spec 42 Decision 8). The size of a
+    geographic map's names (#543, `label_size`) is one of these settings:
+    403 for anyone else, also on a map unlocked for Players, 409 on a free
+    map."""
     membership = await require_membership(session, room_id, uuid.UUID(current_user.id), locale)
     relationship_map, grants = await get_managed_map(session, room_id, map_id, membership, locale)
     before = await map_audience(session, relationship_map, grants)
@@ -842,7 +855,9 @@ async def update_map(
             raise translated_error(status.HTTP_422_UNPROCESSABLE_CONTENT, exc, locale) from exc
         except WrongMapKindError as exc:
             raise translated_error(status.HTTP_409_CONFLICT, exc, locale) from exc
-    if body.area_labels is not None and relationship_map.kind != MapKind.GEOGRAPHIC:
+    if (
+        body.area_labels is not None or body.label_size is not None
+    ) and relationship_map.kind != MapKind.GEOGRAPHIC:
         raise translated_error(
             status.HTTP_409_CONFLICT, WrongMapKindError("errors.map.notGeographic"), locale
         )
@@ -859,6 +874,7 @@ async def update_map(
             else body.players_can_edit
         ),
         area_labels=body.area_labels or relationship_map.area_labels,
+        label_size=body.label_size or relationship_map.label_size,
         updated_at=_now(),
     )
     updated = await relationship_maps_repo.update_map(session, updated)

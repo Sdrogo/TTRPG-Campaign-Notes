@@ -26,6 +26,7 @@ from app.domain.relationship_maps import (
     Board,
     CardSize,
     LabelOrientation,
+    LabelSize,
     LineStyle,
     MapArrow,
     MapCard,
@@ -413,6 +414,37 @@ def test_a_maps_meanings_survive_export_and_import_and_are_optional() -> None:
 
     with pytest.raises(UnreadableMapError):
         read_map({**exported, "color_legend": ["red"]})
+
+
+def test_a_geographic_maps_label_size_survives_export_import_and_room_copy() -> None:
+    """#543: `label_size` goes out only when a geographic map's names aren't
+    medium; a file without it reads as medium, and a value that isn't one of
+    the three makes the map unreadable."""
+    plane: dict[str, Any] = {"kind": MapKind.GEOGRAPHIC, "plane_width": 800, "plane_height": 600}
+    medium = map_to_json(_map(**plane), Board(), GeoBoard(), None, [])
+    assert "label_size" not in medium
+    assert read_map(medium).label_size is LabelSize.MEDIUM
+    # A free map never writes it, whatever its row holds.
+    assert "label_size" not in map_to_json(
+        _map(label_size=LabelSize.LARGE), Board(), GeoBoard(), None, []
+    )
+
+    large = _map(**plane, label_size=LabelSize.LARGE)
+    exported = map_to_json(large, Board(), GeoBoard(), None, [])
+    assert exported["label_size"] == "large"
+    read = read_map(exported)
+    assert read.label_size is LabelSize.LARGE
+    planned = plan_map(read, "0:map:0", "f.json", (DocumentVisibility.ROOM, False), {}, set(), True)
+    assert planned.skipped is None and planned.label_size is LabelSize.LARGE
+    created = to_source_map(planned, uuid.uuid4(), uuid.uuid4(), NOW).map
+    assert created.label_size is LabelSize.LARGE
+
+    copied = copy_map(SourceMap(large, Board(), GeoBoard(), ()), uuid.uuid4(), uuid.uuid4(), {}, {})
+    assert copied is not None and copied.map.label_size is LabelSize.LARGE
+
+    for wrong in ("huge", 3, ["large"]):
+        with pytest.raises(UnreadableMapError):
+            read_map({**exported, "label_size": wrong})
 
 
 def test_a_copied_maps_preset_link_follows_the_copied_preset() -> None:

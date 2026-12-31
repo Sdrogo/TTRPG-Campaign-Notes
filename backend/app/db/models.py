@@ -1053,6 +1053,10 @@ class RelationshipMapRow(Base):
             "area_labels IS NULL OR area_labels IN ('every', 'largest')",
             name="ck_relationship_maps_area_labels",
         ),
+        CheckConstraint(
+            "label_size IN ('small', 'medium', 'large')",
+            name="ck_relationship_maps_label_size",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
@@ -1100,6 +1104,8 @@ class RelationshipMapRow(Base):
     # Spec 77 Decision 5: on a geographic map, where a Document with several
     # areas has its name: `every` area (also when null) or the `largest`.
     area_labels: Mapped[str | None] = mapped_column(String(8))
+    # #543: how large a geographic map's names are drawn for everyone.
+    label_size: Mapped[str] = mapped_column(String(8), default="medium", server_default="medium")
 
 
 class RelationshipMapLegendPresetRow(Base):
