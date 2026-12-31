@@ -1,4 +1,4 @@
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { GeoLabelLayer, type GeoLabelLayerProps } from '../../../components/maps/GeoLabelLayer';
 import { LABEL_STYLES, labelItemKey, type PlacedLabel } from '../../../lib/geoLabels';
@@ -29,7 +29,7 @@ const linkLabel = placed({ key: 'link:link-1:label', kind: 'link', itemId: 'link
 
 function layer(props: Partial<GeoLabelLayerProps> = {}) {
   const handlers = { onPress: vi.fn(), onHover: vi.fn(), onOpenLink: vi.fn() };
-  const { container } = render(
+  const tree = (changes: Partial<GeoLabelLayerProps>) => (
     <svg>
       <GeoLabelLayer
         labels={[placed()]}
@@ -48,12 +48,16 @@ function layer(props: Partial<GeoLabelLayerProps> = {}) {
         shaping={false}
         {...handlers}
         {...props}
+        {...changes}
       />
-    </svg>,
+    </svg>
   );
+  const { container, rerender } = render(tree({}));
   const label = (key: string) => container.querySelector(`[data-label="${key}"]`);
   const keys = () => [...container.querySelectorAll('[data-label]')].map((node) => node.getAttribute('data-label'));
-  return { ...handlers, label, keys };
+  /** The name left in place, unseen, under its raised or focused copy. */
+  const under = (key: string) => container.querySelector(`[data-label-under="${key}"]`);
+  return { ...handlers, label, keys, under, container, update: (changes: Partial<GeoLabelLayerProps>) => rerender(tree(changes)) };
 }
 
 describe('GeoLabelLayer (ticket #543)', () => {
@@ -284,5 +288,98 @@ describe('GeoLabelLayer (ticket #543)', () => {
   it('draws at the size it is given', () => {
     const { label } = layer({ style: LABEL_STYLES.large, s: 2 });
     expect(label('pin:pin-1')!.querySelector('text')).toHaveAttribute('font-size', '32');
+  });
+
+  describe('the pointer comes onto a name and leaves at once (ticket #550)', () => {
+    /** Every element the layer took out of the document while `change` ran. */
+    async function removedBy(container: HTMLElement, change: () => void) {
+      const removed: Node[] = [];
+      const observer = new MutationObserver((records) => records.forEach((record) => removed.push(...record.removedNodes)));
+      observer.observe(container, { childList: true, subtree: true });
+      change();
+      // The records are delivered in a microtask.
+      await act(async () => {});
+      observer.disconnect();
+      return removed;
+    }
+
+    it.each([
+      ['a place', 'pin:pin-1', { hovered: 'pin:pin-1' }],
+      ['a place reached with the keyboard', 'pin:pin-1', { focused: 'pin:pin-1' }],
+      ['a cut name shown whole', 'pin:long', { hovered: 'pin:long' }],
+      ["an area's cut name", 'area:cut', { hovered: 'area:cut' }],
+      ["a link's cut label", 'link:cut:label', { hovered: 'link:cut' }],
+    ])('never takes the name of %s out of the document to draw it over the others', async (_name, key, state) => {
+      const cutArea = { ...areaName, key: 'area:cut', itemId: 'cut', text: 'Porto…', full: 'Porto container di Odaiba' };
+      const cutLink = { ...linkLabel, key: 'link:cut:label', itemId: 'cut', text: 'la Corte…', full: 'la Corte si riunisce lì' };
+      // Each of them is followed by another name, so drawing it last would mean moving it.
+      const { label, keys, under, container, update, onHover } = layer({ labels: [cutLink, cutArea, cut, placed(), areaName] });
+      const before = label(key)!;
+      const order = [...container.querySelectorAll('[data-label]')];
+      const others = keys().filter((other) => other !== key);
+      // The browser drops an element that left the document from what the pointer is on, and sends no `pointerout` for it.
+      expect(await removedBy(container, () => update(state))).toEqual([]);
+      // The same elements in the same order, the one under the pointer among them, unseen under its copy.
+      expect(under(key)).toBe(before);
+      expect(before).toHaveAttribute('opacity', '0');
+      expect([...container.querySelectorAll('[data-label], [data-label-under]')].slice(0, 5)).toEqual(order);
+      // The copy is drawn after every other name.
+      expect(keys()).toEqual([...others, key]);
+      expect(label(key)).not.toBe(before);
+      // The pointer leaves the element it came onto: the layer is told.
+      fireEvent.pointerLeave(before);
+      expect(onHover).toHaveBeenLastCalledWith(null);
+      // And nothing leaves the document but the copy when the state ends.
+      const copy = label(key)!;
+      expect(await removedBy(container, () => update({ hovered: null, focused: null }))).toEqual([copy]);
+      expect(label(key)).toBe(before);
+      expect(before).toHaveAttribute('opacity', '1');
+      expect(under(key)).toBeNull();
+    });
+
+    it('keeps the copy in place while the pointer and the keyboard come and go on it', async () => {
+      const { label, container, update } = layer({ labels: [cut, placed()], focused: 'pin:long' });
+      const copy = label('pin:long')!;
+      // The pointer comes onto the focused name, then the focus leaves: the element under the pointer is the same.
+      expect(await removedBy(container, () => update({ focused: 'pin:long', hovered: 'pin:long' }))).toEqual([]);
+      expect(await removedBy(container, () => update({ focused: null, hovered: 'pin:long' }))).toEqual([]);
+      expect(label('pin:long')).toBe(copy);
+      // Another name rises before it in the list: nothing moves.
+      expect(await removedBy(container, () => update({ focused: 'pin:pin-1', hovered: 'pin:long' }))).toEqual([]);
+      expect(label('pin:long')).toBe(copy);
+    });
+
+    it('stands for its item from the copy as from the name under it', () => {
+      const { label, under, onHover, onPress, onOpenLink } = layer({ labels: [{ ...linkLabel, text: 'ser…' }, placed()], hovered: 'link:link-1', faded: new Set(['link:link-1']) });
+      const [copy, rest] = [label('link:link-1:label')!, under('link:link-1:label')!];
+      // The copy looks as the name did: faded with its item, the name under it unseen whatever its item is.
+      expect(copy).toHaveAttribute('opacity', '0.2');
+      expect(rest).toHaveAttribute('opacity', '0');
+      for (const node of [copy, rest]) {
+        fireEvent.pointerEnter(node);
+        expect(onHover).toHaveBeenLastCalledWith('link:link-1');
+        fireEvent.pointerLeave(node);
+        expect(onHover).toHaveBeenLastCalledWith(null);
+        fireEvent.pointerDown(node);
+        expect(onPress.mock.lastCall![1]).toMatchObject({ key: 'link:link-1:label' });
+        fireEvent.click(node);
+      }
+      expect(onOpenLink).toHaveBeenCalledTimes(2);
+      // The name under the copy stays as at rest: cut, with its title, on the plain plate.
+      expect(rest.querySelector('text')).toHaveTextContent('ser…');
+      expect(rest.querySelector('title')).toHaveTextContent('serve');
+      expect(rest.querySelector('rect')).toHaveAttribute('fill', 'var(--bg-base)');
+      expect(copy.querySelector('rect')).toHaveAttribute('fill', 'var(--bg-raised)');
+    });
+
+    it('draws a name left out at rest once, with nothing under it', () => {
+      const { under, keys } = layer({ labels: [placed({ hidden: true }), cut], hovered: 'pin:pin-1' });
+      expect(keys()).toEqual(['pin:long', 'pin:pin-1']);
+      expect(under('pin:pin-1')).toBeNull();
+      // Selected, it has its plate at rest, and the copy over it.
+      const selected = layer({ labels: [placed({ hidden: true }), cut], hovered: 'pin:pin-1', selected: 'pin:pin-1' });
+      expect(selected.under('pin:pin-1')).not.toBeNull();
+      expect(selected.keys()).toEqual(['pin:long', 'pin:pin-1']);
+    });
   });
 });

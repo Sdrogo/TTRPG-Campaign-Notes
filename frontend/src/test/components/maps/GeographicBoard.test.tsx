@@ -1039,6 +1039,33 @@ describe('GeographicBoard: names and places (ticket #543)', () => {
     expect(label('area:area-1').querySelector('rect')).toHaveAttribute('fill', 'var(--bg-base)');
   });
 
+  it('ends the hover when the pointer leaves the name it came onto, whatever was drawn meanwhile (ticket #550)', () => {
+    render({ editable: false });
+    const pin = screen.getByRole('button', { name: 'Shibuya Sky' });
+    // The element the pointer comes onto, and every other name's, as the browser knows them.
+    const name = label('pin:pin-1');
+    const names = [...board().querySelectorAll('[data-label]')];
+    fireEvent.pointerEnter(name);
+    expect(pin.querySelector('[data-ring]')).toHaveAttribute('data-ring', 'hover');
+    // The raised plate is a copy drawn last; the name under the pointer has not moved among the others.
+    expect(label('pin:pin-1')).not.toBe(name);
+    expect(labelKeys().at(-1)).toBe('pin:pin-1');
+    expect([...board().querySelectorAll('[data-label], [data-label-under]')].slice(0, names.length)).toEqual(names);
+    // The pointer is gone before it ever reached the copy: the leave comes to the name, and the place is at rest.
+    fireEvent.pointerLeave(name);
+    expect(pin.querySelector('[data-ring]')).toBeNull();
+    expect(label('pin:pin-1')).toBe(name);
+    expect(name.querySelector('rect')).toHaveAttribute('fill', 'var(--bg-base)');
+    expect(board().querySelector('[data-label-under]')).toBeNull();
+    // From the name onto its copy, as the browser does once the copy is under the pointer: still hovered.
+    fireEvent.pointerEnter(name);
+    fireEvent.pointerLeave(name);
+    fireEvent.pointerEnter(label('pin:pin-1'));
+    expect(pin.querySelector('[data-ring]')).toHaveAttribute('data-ring', 'hover');
+    fireEvent.pointerLeave(label('pin:pin-1'));
+    expect(pin.querySelector('[data-ring]')).toBeNull();
+  });
+
   it('reaches a place with Tab, rings it in the accent color and opens it with Enter or Space (AC6)', async () => {
     const onSelectPlace = vi.fn();
     const { user } = render({ editable: false, onSelectPlace });
