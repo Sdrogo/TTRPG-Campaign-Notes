@@ -30,11 +30,13 @@ import { useRoom } from '../hooks/useRooms';
 import { MapBoard } from '../components/maps/MapBoard';
 import { MapLegendDialog } from '../components/maps/MapLegendDialog';
 import { legendOf } from '../components/maps/MapLegend';
-import { parsePlaceSide, placeSide, useSideDocument } from '../hooks/useSideDocument';
+import { isPlaceSide, parsePlaceSide, placeSide, useSideDocument } from '../hooks/useSideDocument';
 import { MapFormModal } from '../components/maps/MapFormModal';
 import { GeographicBoard } from '../components/maps/GeographicBoard';
 import { GeoMapDialog } from '../components/maps/GeoMapDialog';
 import { PlaceSidePane } from '../components/maps/PlaceSidePane';
+import { BottomSheet } from '../components/maps/BottomSheet';
+import { DocumentSidePane } from '../components/documents/DocumentSidePane';
 import type { GeoBoard, GeoMapDetail } from '../types/geoMap';
 import type { Board, RelationshipMap, RelationshipMapDetail } from '../types/map';
 import { toBoardBody } from '../lib/maps';
@@ -225,6 +227,23 @@ function GeoMapEditor({
   const pickedPlace = parsePlaceSide(split.sideId);
   const paneItem = pickedPlace ?? (split.sideId ? placeOfDocument(board, split.sideId) : null);
   const openPlace = (ref: GeoItemRef) => split.open(placeSide(ref));
+  // On a phone the open place is in a sheet over the map's bottom (ticket
+  // #544), not in the lower half of the page: the board is told how much of
+  // the screen it covers, and keeps the place in view above it.
+  const phone = !access.wide;
+  const [sheetHeight, setSheetHeight] = useState(0);
+  const placePane = pickedPlace && (
+    <PlaceSidePane
+      board={board}
+      place={pickedPlace}
+      meanings={map.colorLegend}
+      // A linked Document's place opens the Document, a plain one opens here.
+      onPick={(item, ref) => (item.documentId ? split.open(item.documentId) : openPlace(ref))}
+      onClose={split.close}
+    />
+  );
+  // A Document's place: its Document, as beside the map. A place value that names no place shows nothing.
+  const sheetDocumentId = split.sideId && !isPlaceSide(split.sideId) ? split.sideId : null;
 
   return (
     <MapChrome
@@ -233,18 +252,9 @@ function GeoMapEditor({
       access={access}
       autosave={autosave}
       inlineDescription
+      compactOnPhone
       fullScreen={fullScreen}
-      renderSide={() =>
-        pickedPlace && (
-          <PlaceSidePane
-            board={board}
-            place={pickedPlace}
-            // A linked Document's place opens the Document, a plain one opens here.
-            onPick={(item, ref) => (item.documentId ? split.open(item.documentId) : openPlace(ref))}
-            onClose={split.close}
-          />
-        )
-      }
+      renderSide={() => placePane}
       actions={[
         {
           key: 'export',
@@ -293,11 +303,12 @@ function GeoMapEditor({
         // A plain place opens there too (spec 50).
         onSelectPlace={openPlace}
         paneItem={paneItem}
-        // On a phone the board takes the plane's shape, so the map fills it.
-        fitToPlane={!access.wide}
+        // On a phone: the strip's phone form and the list in a sheet (ticket #544).
+        phone={phone}
+        sheetHeight={sheetHeight}
         fullScreen={{ on: fullScreen, onToggle: () => setFullScreen((on) => !on), name: map.name }}
-        // Over the whole window; on a phone a place open in the lower half leaves it the upper one.
-        height={fullScreen ? (!access.wide && split.sideId ? '50dvh' : '100dvh') : undefined}
+        // Over the whole window; a place's sheet on a phone lies over it.
+        height={fullScreen ? '100dvh' : undefined}
         // Full screen hides the heading, where a failed save is told (ticket #486).
         notice={
           fullScreen && autosave.saveState === 'error' ? (
@@ -313,6 +324,17 @@ function GeoMapEditor({
           compact: !access.wide,
         }}
       />
+      {phone && (placePane || sheetDocumentId) && (
+        // A plain place is as tall as what it says, a Document half the screen and taller when dragged.
+        <BottomSheet
+          key={placePane ? 'place' : 'document'}
+          size={placePane ? 'content' : 'half'}
+          expandable={!placePane}
+          onHeight={setSheetHeight}
+        >
+          {placePane || <DocumentSidePane roomId={roomId} documentId={sheetDocumentId} onClose={split.close} />}
+        </BottomSheet>
+      )}
       {planeOpened && <GeoMapDialog roomId={roomId} map={map} onClose={() => setPlaneOpened(false)} />}
       {legendOpened && (
         <MapLegendDialog
@@ -335,7 +357,11 @@ function GeoMapEditor({
  * visibility, the save status, and a ⋮ menu with the split toggle, the map's
  * own `actions` and, for whoever manages the map, its settings and deletion.
  * A geographic map has its description on the name's line, so its board is
- * taller, and in full screen none of this heading (ticket #542).
+ * taller, and in full screen none of this heading (ticket #542). On a phone
+ * its heading is one row (ticket #544): the name, the bookmark, the
+ * spotlight and the actions as an icon, with no description, no badges and
+ * the "sola lettura" sentence first in the actions' menu, so the map takes
+ * the screen; the place open on it is in the page's own sheet.
  */
 function MapChrome({
   roomId,
@@ -345,6 +371,7 @@ function MapChrome({
   actions,
   renderSide,
   inlineDescription = false,
+  compactOnPhone = false,
   fullScreen = false,
   children,
 }: {
@@ -358,6 +385,11 @@ function MapChrome({
   renderSide?: (sideId: string) => ReactNode | null;
   /** The description beside the name, on one line cut short, on a screen wide enough (ticket #542). */
   inlineDescription?: boolean;
+  /**
+   * A geographic map on a phone (ticket #544): the one-row heading, and the
+   * open place left to the page's bottom sheet instead of the lower half.
+   */
+  compactOnPhone?: boolean;
   /** The map is over the whole window: no heading, and the page under it gives way (ticket #542). */
   fullScreen?: boolean;
   children: ReactNode;
@@ -374,6 +406,9 @@ function MapChrome({
   const { manages } = access;
   const room = useRoom(roomId, true);
   const descriptionInline = inlineDescription && wide;
+  const compact = compactOnPhone && !wide;
+  // A phone is read-only (spec 38 Decision 12): said to whoever could edit the map elsewhere.
+  const readOnlyHere = map.canEdit && !readOnly && !wide;
 
   const status: Record<SaveState, string | null> = {
     idle: null,
@@ -389,6 +424,7 @@ function MapChrome({
       allowEmptySide
       renderSide={renderSide}
       fullScreen={fullScreen}
+      ownPhonePane={compactOnPhone}
       backTo={`/rooms/${roomId}/maps`}
       backLabel={t('maps.backToMaps')}
       roomId={roomId}
@@ -410,13 +446,18 @@ function MapChrome({
               badges and menu follow on a row of their own, as on a Document's
               page: beside the bookmark and the star it kept only a few letters
               (ticket #467 QA). */}
-          <Group gap="xs" wrap={wide ? 'nowrap' : 'wrap'} align="center">
+          <Group gap="xs" wrap={wide || compact ? 'nowrap' : 'wrap'} align="center">
             <Title
               order={1}
               fz="h2"
               lineClamp={1}
               title={map.name}
-              style={{ fontFamily: 'var(--font-display)', minWidth: 0, flex: wide ? '0 1 auto' : '1 1 100%' }}
+              style={{
+                fontFamily: 'var(--font-display)',
+                minWidth: 0,
+                // The compact heading keeps the name beside the buttons, cut short.
+                flex: wide ? '0 1 auto' : compact ? '1 1 auto' : '1 1 100%',
+              }}
             >
               {map.name}
             </Title>
@@ -430,8 +471,8 @@ function MapChrome({
                 )}
               </Group>
             )}
-            <VisibilityBadge visibility={map.visibility} compact={!wide} />
-            {map.playersCanEdit && (
+            {!compact && <VisibilityBadge visibility={map.visibility} compact={!wide} />}
+            {map.playersCanEdit && !compact && (
               <Badge variant="light" color="gray" size="sm" style={{ flexShrink: 0 }}>
                 {t('maps.unlockedBadge')}
               </Badge>
@@ -466,6 +507,9 @@ function MapChrome({
               <SplitToggle />
               <ActionsMenu
                 aria-label={t('maps.actions', { name: map.name })}
+                iconOnly={compact}
+                // In the compact heading the sentence has no line of its own (ticket #544).
+                note={compact && readOnlyHere ? t('maps.readOnlyOnPhone') : undefined}
                 groups={[
                   {
                     key: 'map',
@@ -501,7 +545,7 @@ function MapChrome({
           {saveState === 'error' && (
             <SaveErrorLine message={autosave.error?.message || t('maps.saveError')} onRetry={autosave.retry} />
           )}
-          {map.description && !descriptionInline && (
+          {map.description && !descriptionInline && !compact && (
             <Text
               size="sm"
               c="dimmed"
@@ -523,7 +567,7 @@ function MapChrome({
           )}
         </Stack>
       )}
-      {map.canEdit && !readOnly && !wide && !fullScreen && (
+      {readOnlyHere && !compact && !fullScreen && (
         <Text size="sm" c="dimmed">
           {t('maps.readOnlyOnPhone')}
         </Text>

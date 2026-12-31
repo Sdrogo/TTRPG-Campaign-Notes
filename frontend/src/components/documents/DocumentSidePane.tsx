@@ -68,7 +68,8 @@ function PickedPane({ roomId, documentId, onClose }: { roomId: string; documentI
           position: 'sticky',
           top: 0,
           zIndex: 3,
-          background: 'var(--bg-base)',
+          // A geographic map's sheet on a phone has its own color (`BottomSheet`, ticket #544).
+          background: 'var(--pane-bg, var(--bg-base))',
           borderBottom: '1px solid var(--border-default)',
         }}
       >

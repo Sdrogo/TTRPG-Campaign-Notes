@@ -1565,6 +1565,27 @@
         "forAll": "모두에게 '{{size}}' 적용",
         "reset": "지도의 크기로 되돌리기"
       },
+      "places": {
+        "title": "장소",
+        "search": "장소 검색",
+        "none": "이 이름의 장소가 없습니다.",
+        "count": "{{total}}개 중 {{shown}}개",
+        "kinds": {
+          "document": "문서",
+          "place": "장소",
+          "area": "구역",
+          "areas_other": "구역 {{count}}개"
+        }
+      },
+      "placeKind": {
+        "place": "지도 위의 장소",
+        "area": "지도 위의 구역",
+        "areaMeaning": "지도 위의 구역 · {{meaning}}"
+      },
+      "sheet": {
+        "expand": "패널 크게",
+        "collapse": "패널 작게"
+      },
       "toolbar": "지도 컨트롤",
       "openDocument": "문서 열기",
       "linkBetween": "{{from}}에서 {{to}}(으)로의 연결",

@@ -1565,6 +1565,27 @@
         "forAll": "全員に「{{size}}」を使う",
         "reset": "マップの大きさに戻す"
       },
+      "places": {
+        "title": "場所",
+        "search": "場所を検索",
+        "none": "この名前の場所はありません。",
+        "count": "{{total}} 件中 {{shown}} 件",
+        "kinds": {
+          "document": "ドキュメント",
+          "place": "場所",
+          "area": "エリア",
+          "areas_other": "{{count}} エリア"
+        }
+      },
+      "placeKind": {
+        "place": "マップ上の場所",
+        "area": "マップ上のエリア",
+        "areaMeaning": "マップ上のエリア · {{meaning}}"
+      },
+      "sheet": {
+        "expand": "パネルを広げる",
+        "collapse": "パネルを縮める"
+      },
       "toolbar": "マップの操作",
       "openDocument": "ドキュメントを開く",
       "linkBetween": "{{from}} から {{to}} へのリンク",

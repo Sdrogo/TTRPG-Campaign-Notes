@@ -1667,6 +1667,30 @@
         "forAll": "Ustaw {{size}} dla wszystkich",
         "reset": "Wróć do rozmiaru mapy"
       },
+      "places": {
+        "title": "Miejsca",
+        "search": "Szukaj miejsca",
+        "none": "Brak miejsca o tej nazwie.",
+        "count": "{{shown}} z {{total}}",
+        "kinds": {
+          "document": "Dokument",
+          "place": "Miejsce",
+          "area": "Obszar",
+          "areas_one": "{{count}} obszar",
+          "areas_few": "{{count}} obszary",
+          "areas_many": "{{count}} obszarów",
+          "areas_other": "{{count}} obszaru"
+        }
+      },
+      "placeKind": {
+        "place": "Miejsce na mapie",
+        "area": "Obszar na mapie",
+        "areaMeaning": "Obszar na mapie · {{meaning}}"
+      },
+      "sheet": {
+        "expand": "Powiększ panel",
+        "collapse": "Zmniejsz panel"
+      },
       "toolbar": "Sterowanie mapą",
       "openDocument": "Otwórz Dokument",
       "linkBetween": "Połączenie od {{from}} do {{to}}",

@@ -1599,6 +1599,28 @@
         "forAll": "{{size}} voor iedereen gebruiken",
         "reset": "Terug naar de grootte van de kaart"
       },
+      "places": {
+        "title": "Plaatsen",
+        "search": "Zoek een plaats",
+        "none": "Geen plaats met deze naam.",
+        "count": "{{shown}} van {{total}}",
+        "kinds": {
+          "document": "Document",
+          "place": "Plaats",
+          "area": "Gebied",
+          "areas_one": "{{count}} gebied",
+          "areas_other": "{{count}} gebieden"
+        }
+      },
+      "placeKind": {
+        "place": "Plaats op de kaart",
+        "area": "Gebied op de kaart",
+        "areaMeaning": "Gebied op de kaart · {{meaning}}"
+      },
+      "sheet": {
+        "expand": "Paneel groter maken",
+        "collapse": "Paneel kleiner maken"
+      },
       "toolbar": "Kaartbediening",
       "openDocument": "Document openen",
       "linkBetween": "Verbinding van {{from}} naar {{to}}",

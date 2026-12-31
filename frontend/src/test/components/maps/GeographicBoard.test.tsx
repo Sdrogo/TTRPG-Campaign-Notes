@@ -33,7 +33,8 @@ interface HarnessProps {
   onSelectDocument?: (documentId: string) => void;
   onSelectPlace?: (ref: GeoItemRef) => void;
   paneItem?: GeoItemRef | null;
-  fitToPlane?: boolean;
+  phone?: boolean;
+  sheetHeight?: number;
   legend?: LegendSetup;
   /** Offers the full-screen view, starting on or off; the harness keeps it as the page does. */
   fullScreen?: boolean;
@@ -54,7 +55,8 @@ function Harness({
   onSelectDocument,
   onSelectPlace,
   paneItem,
-  fitToPlane,
+  phone,
+  sheetHeight,
   legend,
   fullScreen,
   narrowToolbar,
@@ -83,7 +85,8 @@ function Harness({
       onSelectDocument={onSelectDocument}
       onSelectPlace={onSelectPlace}
       paneItem={paneItem}
-      fitToPlane={fitToPlane}
+      phone={phone}
+      sheetHeight={sheetHeight}
       legend={legend}
       fullScreen={
         fullScreen === undefined ? undefined : { on: full, onToggle: () => setFull((on) => !on), name: 'Tokyo di notte' }
@@ -295,14 +298,15 @@ describe('GeographicBoard: moving around', () => {
     expectView(-66, -43.2, 0.776);
   });
 
-  it('takes the plane\'s shape when asked to fit it (phones)', () => {
-    render({ fitToPlane: true });
-    // The canvas under the strip has the plane's shape (ticket #542).
+  // Ticket #544 (AC5): no longer the plane's shape, which left a phone less than half its screen.
+  it('takes the screen down to its bottom on a phone too, the whole plane in view', () => {
+    render({ phone: true, editable: false });
     const canvas = board().parentElement!;
-    expect(canvas.style.aspectRatio).toBe('2000 / 1400');
-    // The box is no taller than the screen from where it starts (top 0 in jsdom): the canvas gives way.
-    expect(canvas.parentElement!.style.maxHeight).toBe('calc(100dvh - 16px)');
-    expect(canvas.parentElement!.style.height).toBe('');
+    expect(canvas.style.aspectRatio).toBe('');
+    // From where it starts (top 0 in jsdom) to the page's bottom margin.
+    expect(canvas.parentElement!.style.height).toBe('calc(100dvh - 16px)');
+    expectView(12, 28.4, 0.388);
+    expect(screen.getByRole('button', { name: 'Mostra tutta la mappa' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('starts afresh on a new first touch, even after a release it missed', () => {

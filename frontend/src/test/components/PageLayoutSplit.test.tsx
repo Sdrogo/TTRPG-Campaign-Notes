@@ -207,6 +207,36 @@ describe('PageLayout with a map place beside the page (spec 50)', () => {
     expect(screen.getByText('Luogo place:area:area-2')).toBeInTheDocument();
   });
 
+  // Ticket #544: a geographic map shows the place in its own bottom sheet.
+  it('leaves the pane to the page on a phone when it has its own', () => {
+    restore = matchMediaQueries([]);
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    renderWithProviders(
+      <PageLayout backTo="/" backLabel="Indietro" roomId="room-1" allowEmptySide renderSide={renderSide} ownPhonePane>
+        <div data-split-anchor>La mappa</div>
+      </PageLayout>,
+      { route: '/rooms/room-1/maps/map-1?side=place:area:area-2' },
+    );
+    expect(screen.getByText('La mappa')).toBeInTheDocument();
+    expect(screen.queryByText('Luogo place:area:area-2')).not.toBeInTheDocument();
+    // The page is not pushed up to make room under the map.
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
+  it('still splits the screen beside such a page when it is wide enough', () => {
+    restore = matchMediaQueries([SPLIT_QUERY]);
+    renderWithProviders(
+      <PageLayout backTo="/" backLabel="Indietro" roomId="room-1" allowEmptySide renderSide={renderSide} ownPhonePane>
+        <p>La mappa</p>
+      </PageLayout>,
+      { route: '/rooms/room-1/maps/map-1?side=place:area:area-2' },
+    );
+    expect(screen.getByText('Luogo place:area:area-2')).toBeInTheDocument();
+    expect(screen.getByRole('separator')).toBeInTheDocument();
+  });
+
   it('keeps the whole width for a place on a page that cannot show it', () => {
     restore = matchMediaQueries([SPLIT_QUERY]);
     renderPage('/rooms/room-1/documents?side=place:pin:pin-2', 'room-1', false);

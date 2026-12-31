@@ -1667,6 +1667,30 @@
         "forAll": "{{size}} для всех",
         "reset": "Вернуться к размеру карты"
       },
+      "places": {
+        "title": "Места",
+        "search": "Найти место",
+        "none": "Нет места с таким названием.",
+        "count": "{{shown}} из {{total}}",
+        "kinds": {
+          "document": "Документ",
+          "place": "Место",
+          "area": "Область",
+          "areas_one": "{{count}} область",
+          "areas_few": "{{count}} области",
+          "areas_many": "{{count}} областей",
+          "areas_other": "{{count}} области"
+        }
+      },
+      "placeKind": {
+        "place": "Место на карте",
+        "area": "Область на карте",
+        "areaMeaning": "Область на карте · {{meaning}}"
+      },
+      "sheet": {
+        "expand": "Увеличить панель",
+        "collapse": "Уменьшить панель"
+      },
       "toolbar": "Управление картой",
       "openDocument": "Открыть Документ",
       "linkBetween": "Связь от {{from}} к {{to}}",

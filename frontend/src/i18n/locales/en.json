@@ -1599,6 +1599,28 @@
         "forAll": "Use {{size}} for everyone",
         "reset": "Back to the map's size"
       },
+      "places": {
+        "title": "Places",
+        "search": "Search for a place",
+        "none": "No place with this name.",
+        "count": "{{shown}} of {{total}}",
+        "kinds": {
+          "document": "Document",
+          "place": "Place",
+          "area": "Area",
+          "areas_one": "{{count}} area",
+          "areas_other": "{{count}} areas"
+        }
+      },
+      "placeKind": {
+        "place": "Place on the map",
+        "area": "Area on the map",
+        "areaMeaning": "Area on the map · {{meaning}}"
+      },
+      "sheet": {
+        "expand": "Make the panel taller",
+        "collapse": "Make the panel shorter"
+      },
       "toolbar": "Map controls",
       "openDocument": "Open the Document",
       "linkBetween": "Link from {{from}} to {{to}}",

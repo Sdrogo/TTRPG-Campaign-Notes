@@ -1601,6 +1601,28 @@
         "forAll": "Utiliser {{size}} pour tous",
         "reset": "Revenir à la taille de la carte"
       },
+      "places": {
+        "title": "Lieux",
+        "search": "Chercher un lieu",
+        "none": "Aucun lieu avec ce nom.",
+        "count": "{{shown}} sur {{total}}",
+        "kinds": {
+          "document": "Document",
+          "place": "Lieu",
+          "area": "Zone",
+          "areas_one": "{{count}} zone",
+          "areas_other": "{{count}} zones"
+        }
+      },
+      "placeKind": {
+        "place": "Lieu sur la carte",
+        "area": "Zone sur la carte",
+        "areaMeaning": "Zone sur la carte · {{meaning}}"
+      },
+      "sheet": {
+        "expand": "Agrandir le panneau",
+        "collapse": "Réduire le panneau"
+      },
       "toolbar": "Commandes de la carte",
       "openDocument": "Ouvrir le Document",
       "linkBetween": "Lien de {{from}} à {{to}}",
