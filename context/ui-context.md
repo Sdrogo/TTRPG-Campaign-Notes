@@ -1310,6 +1310,9 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   place still opens it. The same button, or Escape once no dialog, menu,
   filter list, highlighted legend color or tool is open, leaves it; zoom
   and position are kept; not saved. Not the browser's Fullscreen API.
+  Meanwhile the page under it does not scroll and keeps no scrollbar gutter
+  (`html.window-covered`), so the layer reaches the window's right edge; an
+  expanded control in the pane (`aria-expanded` alone) does not hold Escape.
 - **Page heading** (ticket #542, geographic maps from `sm`): the description
   sits on the name's line (15 px, muted, a left `--border-default` line,
   one line with an ellipsis, whole in a tooltip on hover or focus), and the

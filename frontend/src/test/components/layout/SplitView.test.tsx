@@ -57,6 +57,33 @@ describe('SplitView (spec 37 Decision 3)', () => {
     expect(screen.getByText('Thorn').parentElement!.style.paddingTop).not.toBe('');
   });
 
+  // QA of #546: the page's scrollbar gutter must not cut the covering layer short.
+  it('stops the page scrolling while it covers the window, and gives its position back after', () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    // Frames run when the test says so: after React has put the page back, as in a browser.
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => frames.push(run));
+    const nextFrame = () => frames.splice(0).forEach((run) => run(0));
+    Object.defineProperty(window, 'scrollY', { value: 24, configurable: true });
+    const root = document.documentElement;
+    const { rerender, unmount } = renderWithProviders(<SplitView fitRight left={<p>Mappa</p>} />);
+    expect(root).not.toHaveClass('window-covered');
+    rerender(<SplitView fitRight cover left={<p>Mappa</p>} />);
+    expect(root).toHaveClass('window-covered');
+    rerender(<SplitView fitRight left={<p>Mappa</p>} />);
+    expect(root).not.toHaveClass('window-covered');
+    nextFrame();
+    expect(scrollTo).toHaveBeenCalledWith(0, 24);
+    // Leaving the page while covered frees the next page's scroll and leaves its position alone.
+    rerender(<SplitView fitRight cover left={<p>Mappa</p>} />);
+    scrollTo.mockClear();
+    unmount();
+    nextFrame();
+    expect(root).not.toHaveClass('window-covered');
+    expect(scrollTo).not.toHaveBeenCalled();
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+  });
+
   // Ticket 84 Decision 4: open without fitRight, each half scrolls on its own and the window stays put.
   it('fills the screen below its top and lets each half scroll on its own', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 120, width: 1000 } as DOMRect);

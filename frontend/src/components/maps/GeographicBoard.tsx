@@ -83,11 +83,13 @@ const ZOOM_STEP = 1.25;
 /** How far, in pixels, the legend, the place's card and the hint keep from the canvas edges (ticket #542). */
 const INSET = 12;
 /**
- * What Escape closes before it leaves full screen (ticket #542): a dialog or
- * drawer, a menu, the Tag filter's options (whose list stays on the page
- * while closed, so its field says whether it is open).
+ * What Escape closes before it leaves full screen (ticket #542): a dialog,
+ * drawer or popover, a menu, a field's open options such as the Tag filter's
+ * (whose list stays on the page while closed, so the field says whether it
+ * is open). Not any expanded control: a section left unfolded in the pane
+ * beside the map is nothing Escape closes, and must not hold full screen.
  */
-const OPEN_LAYER = '[role="dialog"], [role="menu"], [aria-expanded="true"]';
+const OPEN_LAYER = '[role="dialog"], [role="menu"], [role="combobox"][aria-expanded="true"]';
 
 /** A hint's buttons keep their width where the hint is squeezed: its sentence wraps instead. */
 const KEEP_WIDTH = { flexShrink: 0 };

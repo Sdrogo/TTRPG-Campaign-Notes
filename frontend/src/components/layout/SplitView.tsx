@@ -25,7 +25,8 @@ const COVER_Z_INDEX = 140;
  *
  * With `cover` the two panes lie over the whole window, a fixed layer above
  * the rest of the page (a map's full screen, ticket #542); the panes stay
- * the same elements, so what they show is not remounted.
+ * the same elements, so what they show is not remounted. The page under
+ * them does not scroll meanwhile.
  */
 export function SplitView({
   left,
@@ -74,6 +75,24 @@ export function SplitView({
       requestAnimationFrame(() => window.scrollTo(0, back));
     };
   }, [independent]);
+
+  // A covering split has the whole window: the page under it stops scrolling
+  // and gives up its scrollbar gutter, which a fixed layer cannot reach
+  // (`html.window-covered`), and gets its position back after.
+  useLayoutEffect(() => {
+    if (!cover) return;
+    const element = container.current!;
+    const root = document.documentElement;
+    const carried = window.scrollY;
+    root.classList.add('window-covered');
+    return () => {
+      root.classList.remove('window-covered');
+      // After the page is back to its full height; not on another page, when this one is left.
+      requestAnimationFrame(() => {
+        if (element.isConnected) window.scrollTo(0, carried);
+      });
+    };
+  }, [cover]);
 
   useLayoutEffect(() => {
     const element = container.current!;

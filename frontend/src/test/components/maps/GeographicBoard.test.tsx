@@ -875,6 +875,28 @@ describe('GeographicBoard: the strip, the fits and full screen (ticket #542)', (
     expect(full()).toBeInTheDocument();
   });
 
+  // Code review of #546: only a layer Escape itself closes keeps full screen.
+  it('Escape leaves full screen with an unrelated control expanded beside the board', () => {
+    const expanded = document.createElement('button');
+    expanded.setAttribute('aria-expanded', 'true');
+    document.body.append(expanded);
+    try {
+      render({ editable: false, fullScreen: true });
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      expect(screen.getByRole('button', { name: 'Schermo intero' })).toBeInTheDocument();
+    } finally {
+      expanded.remove();
+    }
+  });
+
+  it('Escape closes an open menu before it leaves full screen', async () => {
+    const { user } = render({ editable: false, fullScreen: true, narrowToolbar: true });
+    await user.click(screen.getByRole('button', { name: 'Filtra per Tag' }));
+    await screen.findByRole('menu');
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.getByRole('button', { name: 'Esci da schermo intero' })).toBeInTheDocument();
+  });
+
   it('opens a place in the split pane from full screen too (AC6)', () => {
     const onSelectPlace = vi.fn();
     render({ editable: false, fullScreen: true, onSelectPlace });
