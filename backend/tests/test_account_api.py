@@ -392,7 +392,7 @@ async def test_prefilling_twice_in_a_row_does_nothing_the_second_time(
 ) -> None:
     """Guards a race between two concurrent first requests: the second to
     acquire the profile's row lock must see it already prefilled and bail
-    out, rather than prefilling (and fetching the Google picture) twice."""
+    out, rather than prefilling (and storing the Google picture) twice."""
     current_user = CurrentUser(
         id=str(uuid.uuid4()),
         email="ireena@example.com",
@@ -400,14 +400,14 @@ async def test_prefilling_twice_in_a_row_does_nothing_the_second_time(
         google_picture_url="https://lh3.googleusercontent.com/a/ACg8oc123=s96-c",
     )
 
-    first = await _prefill_from_google(db_session, current_user, "en")
+    first = await _prefill_from_google(db_session, current_user, False, "en")
     assert first.google_prefilled is True
     assert len(google_fetches) == 1
 
-    second = await _prefill_from_google(db_session, current_user, "en")
+    second = await _prefill_from_google(db_session, current_user, False, "en")
 
     assert second == first
-    assert len(google_fetches) == 1
+    assert len(fake_storage) == 1
 
 
 async def test_a_token_with_no_email_claim_leaves_it_null(
@@ -456,6 +456,25 @@ async def test_unreachable_google_picture_still_copies_the_name(
     assert response.json()["display_name"] == "Ireena Kolyana"
     assert response.json()["avatar_url"] is None
     assert fake_storage == {}
+
+
+async def test_google_picture_that_cannot_be_stored_still_copies_the_name(
+    db_session: AsyncSession,
+    make_token: Callable[..., str],
+    client: AsyncClient,
+    fake_storage: dict[str, bytes],
+    google_fetches: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def failing_upload(path: str, data: bytes, content_type: str) -> None:
+        raise storage.StorageError("unavailable")
+
+    monkeypatch.setattr(storage, "upload", failing_upload)
+    response = await client.get("/account", headers=_google_headers(make_token, str(uuid.uuid4())))
+
+    assert response.status_code == 200
+    assert response.json()["display_name"] == "Ireena Kolyana"
+    assert response.json()["avatar_url"] is None
 
 
 async def test_prefilled_name_shows_in_the_members_list(

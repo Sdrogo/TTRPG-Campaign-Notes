@@ -7,6 +7,7 @@ import uuid
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from functools import partial
 
 from fastapi import APIRouter, HTTPException, UploadFile, status
 from pydantic import BaseModel, HttpUrl
@@ -25,7 +26,8 @@ from app.api.image_uploads import (
     ensure_room_for_another_image,
     fetch_url,
     image_responses,
-    read_upload,
+    normalize_files,
+    prepare_upload,
     remove_images,
     sign_images,
     store_image,
@@ -74,6 +76,7 @@ from app.domain.comments import (
 )
 from app.domain.documents import is_owner
 from app.domain.errors import DomainError
+from app.domain.images import DocumentImageFiles
 from app.domain.mentions import unlink_non_members
 from app.domain.models import (
     Comment,
@@ -800,33 +803,48 @@ async def delete_comment(
     await push_comment(session, room_id, document_id, comment_id)
 
 
-async def _attach_image(
+async def _attachable(
     session: AsyncSession,
-    viewer: _Viewer,
+    membership: Membership,
     document: Document,
     comment_id: uuid.UUID,
-    source: UploadFile | str,
     locale: str,
-) -> CommentResponse:
-    """Attaches one image (an uploaded file, or a URL to import) to a
-    Comment. It becomes a Document image too, linked to the Comment."""
-    membership = viewer.membership
+) -> tuple[_VisibleComment, list[DocumentImage], list[DocumentImage]]:
+    """The Comment, once the caller may attach one more image to it, with the
+    Document's images and the Comment's own. Locks the Document first, so
+    neither count can race a concurrent attachment."""
     found = await _get_visible_comment(session, document.id, comment_id, membership, locale)
-    comment = found.comment
-    # Locks the Document first, so the Comment's own count below can't race
-    # a concurrent attachment either.
     document_images = await ensure_room_for_another_image(session, document, locale)
     images = await _comment_images(session, comment_id)
     try:
-        ensure_can_attach_image(comment, membership.user_id, len(images))
+        ensure_can_attach_image(found.comment, membership.user_id, len(images))
     except (NotCommentAuthorError, CommentDeletedError, TooManyCommentImagesError) as exc:
         raise _author_error(exc, locale) from exc
+    return found, document_images, images
 
-    data = await fetch_url(source, locale) if isinstance(source, str) else await read_upload(source)
-    image = await store_image(
-        session, document, membership.user_id, data, document_images, locale, post_id=comment.id
+
+async def _attach_image(
+    session: AsyncSession,
+    room_id: uuid.UUID,
+    document_id: uuid.UUID,
+    comment_id: uuid.UUID,
+    requester_id: uuid.UUID,
+    files: DocumentImageFiles,
+    locale: str,
+) -> CommentResponse:
+    """Attaches the image to the Comment, checking everything again: it may have
+    changed while the image was prepared. It becomes a Document image too, linked
+    to the Comment."""
+    viewer, document = await _require_visible_document(
+        session, room_id, document_id, requester_id, locale
     )
-    await push_comment(session, document.room_id, document.id, comment_id)
+    found, document_images, images = await _attachable(
+        session, viewer.membership, document, comment_id, locale
+    )
+    image = await store_image(
+        session, document, requester_id, files, document_images, locale, post_id=comment_id
+    )
+    await push_comment(session, room_id, document_id, comment_id)
     return await _single_response(session, found, viewer, images=[*images, image])
 
 
@@ -848,7 +866,13 @@ async def upload_comment_image(
     viewer, document = await _require_visible_document(
         session, room_id, document_id, requester_id, locale
     )
-    return await _attach_image(session, viewer, document, comment_id, file, locale)
+    await _attachable(session, viewer.membership, document, comment_id, locale)
+    files = await prepare_upload(
+        session, file, current_user.id, locale, partial(normalize_files, locale=locale)
+    )
+    return await _attach_image(
+        session, room_id, document_id, comment_id, requester_id, files, locale
+    )
 
 
 @router.post(
@@ -870,7 +894,13 @@ async def import_comment_image(
     viewer, document = await _require_visible_document(
         session, room_id, document_id, requester_id, locale
     )
-    return await _attach_image(session, viewer, document, comment_id, str(body.url), locale)
+    await _attachable(session, viewer.membership, document, comment_id, locale)
+    files = await fetch_url(
+        session, str(body.url), current_user.id, locale, partial(normalize_files, locale=locale)
+    )
+    return await _attach_image(
+        session, room_id, document_id, comment_id, requester_id, files, locale
+    )
 
 
 @router.delete("/{comment_id}/images/{image_id}", status_code=status.HTTP_204_NO_CONTENT)

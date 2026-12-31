@@ -4,9 +4,11 @@ the meantime. Until an image's turn comes, lists show its full file."""
 
 import asyncio
 import logging
+from functools import partial
 
 from sqlalchemy import select, update
 
+from app import image_work
 from app.db import session as session_module
 from app.db import storage, storage_cleanup
 from app.db.models import DocumentImageRow
@@ -38,7 +40,7 @@ async def _make_copy(storage_path: str) -> None:
     images were deleted meanwhile, the cleanup row stays and the sweep removes
     the copy."""
     data = await storage.download(storage_path, MAX_INPUT_BYTES)
-    small = await asyncio.to_thread(small_copy, data)
+    small = await image_work.run(partial(small_copy, data))
     small_path = storage_path
     if small is not None:
         # A new name each time, like every object: a copy being removed can
