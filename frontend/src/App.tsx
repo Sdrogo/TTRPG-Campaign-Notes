@@ -65,6 +65,10 @@ const DemoPage = lazy(() => import('./pages/DemoPage').then((m) => ({ default: m
 const MentionMapPage = lazy(() =>
   import('./pages/MentionMapPage').then((m) => ({ default: m.MentionMapPage })),
 );
+// Ticket #551: the page for an address no route below knows.
+const NotFoundPage = lazy(() =>
+  import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
+);
 
 /**
  * The route table. Every page but the landing page (`/`) and the Rooms list
@@ -73,7 +77,8 @@ const MentionMapPage = lazy(() =>
  * checks the session itself and shows a sign-in prompt when there is none,
  * except the public privacy notice (spec 31_3). `ViewAsProvider` turns a
  * Room's pages into the Master's read-only preview as a member when the URL
- * asks (spec 22b).
+ * asks (spec 22b). The last route catches every address the others don't
+ * know (ticket #551), so a new page goes above it.
  */
 function App() {
   // Subscribes the whole tree to language changes: every page re-renders in
@@ -115,6 +120,7 @@ function App() {
         <Route path="/rooms/:roomId/clocks" element={<RoomClocksPage />} />
         <Route path="/rooms/:roomId/glossary" element={<RoomGlossaryPage />} />
         <Route path="/rooms/:roomId/tools" element={<RoomToolsPage />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
       </Suspense>
       </PageErrorBoundary>

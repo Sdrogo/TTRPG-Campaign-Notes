@@ -2720,6 +2720,11 @@
     "intro": "Scegli come entrare. Se è la prima volta, l'account si crea da solo.",
     "backHome": "Torna alla home"
   },
+  "notFound": {
+    "title": "Pagina non trovata",
+    "message": "Questo indirizzo non porta a nessuna pagina.",
+    "backHome": "Torna alla home"
+  },
   "home": {
     "greeting": "Ciao, {{name}}",
     "greetingNoName": "La tua home",
