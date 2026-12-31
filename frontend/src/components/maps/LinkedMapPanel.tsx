@@ -113,6 +113,9 @@ function LinkedGeoBoard({ roomId, mapId }: { roomId: string; mapId: string }) {
       tags={[]}
       onChange={ignoreBoardChange}
       height={PANEL_HEIGHT}
+      // A small board: the strip's narrow form, and no full screen of its own,
+      // since the heading's "Schermo intero" opens the map's page (ticket #542).
+      narrowToolbar
     />
   );
 }

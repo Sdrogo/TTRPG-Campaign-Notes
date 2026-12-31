@@ -1211,7 +1211,8 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   others can "Scollega". The relation dialog shows the chosen color's
   meaning, and the color swatches name it on hover.
 - **Area legend** (ticket 77b): a geographic map has the same panel,
-  titled "Legenda aree", left of the zoom buttons; each row's sample is a
+  titled "Legenda aree", bottom left of the canvas, 12 px in (ticket #542;
+  a chip on a narrow board, see Geographic map); each row's sample is a
   16 px rounded square filled at 35% with a 2 px outline in the area's
   color (`LegendSample kind="areas"`, always through `colorValue`).
   Clicking a row fades every area of another color (and its name) to 20%;
@@ -1259,7 +1260,7 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   list marks a geographic map with a gray "Geografica" badge.
 - **The board** (`GeographicBoard`): the plane on `--bg-surface` (or its
   background image, stretched) inside the same bordered box as the free
-  board, zoom buttons (+, −, fit) bottom right. Areas: a polygon in their
+  board, under the toolbar strip (below). Areas: a polygon in their
   palette color, filled at 22% or outline only, dashed when "proposed",
   name in the display font at the center with the subtitle under it in
   `--text-muted`. Pins: a diamond (a Document) or a circle (plain), the name
@@ -1268,12 +1269,55 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   `--bg-base` halo so it reads on any background; pins, labels, handles and
   strokes keep their screen size whatever the zoom. Master-only items are
   drawn at 65%, items the Tag filter leaves out at 20%.
-- **Toolbar** (top left): the map opens for reading (38b); its managers see
-  a default-variant "Modifica la mappa" button (`PencilSimpleIcon`), which
-  swaps in the tools Seleziona / Area / Luogo / Collegamento (a
-  `SegmentedControl`) and a light "Fine modifiche" (`CheckIcon`); "Filtra
-  per Tag" (a `Select`) is for everyone. While a tool is on, a hint bar at the bottom says what to click,
-  with "Togli l'ultimo angolo" and "Chiudi l'area" while drawing, and Annulla.
+- **Toolbar strip** (`GeoToolbar`, ticket #542): one strip on top of the
+  board's box, never over the plane: 48 px, `--bg-surface`, a
+  `--border-default` line under it, 8 px gaps, `role="toolbar"`. Left: the
+  map opens for reading (38b); its managers see a default-variant "Modifica
+  la mappa" button (`PencilSimpleIcon`), which swaps in the tools Seleziona /
+  Area / Luogo / Collegamento (a `SegmentedControl`) and a light "Fine
+  modifiche" (`CheckIcon`); "Filtra per Tag" (a `Select`, 180 px) is for
+  everyone. Right, in the same places while reading and editing: zoom out,
+  the zoom as a percentage (`--font-mono`, 13 px, muted, written the
+  language's way), zoom in | "Mostra tutta la mappa" (`FrameCornersIcon`) and
+  "Riempi il riquadro" (`ArrowsOutLineHorizontalIcon`) | "Schermo intero" /
+  "Esci da schermo intero" (`CornersOutIcon` / `CornersInIcon`); 1 x 24 px
+  dividers; every one a `md` `ActionIcon` with a tooltip and an accessible
+  name. **Narrow form** (canvas under 720 px, e.g. beside the split pane;
+  always on a Document's page): "Modifica la mappa", "Fine modifiche" and
+  the filter are icon buttons (the filter a `FunnelIcon` opening the Tags as
+  radio items in a menu, light accent while a Tag is chosen), no percentage,
+  and the legend is its chip, opening the panel above it until folded again
+  (nothing remembered). Where even that doesn't fit on a row (a phone in
+  full screen, long labels) the right group wraps under the left.
+- **Two fits** (ticket #542): the map opens with the **whole plane**, 12 px
+  clear of the canvas edges; "Riempi il riquadro" fills the canvas on its
+  looser side (a portrait plane takes the width), centered, the rest by
+  panning. The one in view has the light accent variant and `aria-pressed`
+  ("Riempi" stays marked while only panned); neither once zoomed. Not saved.
+- **Places on the canvas**, each 12 px in, so none covers another: the
+  legend bottom left, the selected place's card top right, the drawing hint
+  bottom centre (beside the legend when the canvas is too narrow for both;
+  its sentence wraps, its buttons don't), a failed save top left in full
+  screen. Bottom right stays empty. While a tool is on, the hint says what
+  to click, with "Togli l'ultimo angolo" and "Chiudi l'area" while drawing,
+  and Annulla.
+- **Full screen** (ticket #542, on the map's page only): the page's split
+  (`SplitView cover`) becomes a fixed layer over the window, z-index 140
+  (under the phone's lower pane, dialogs and menus); the top bar with the
+  Demo banner and the page heading are not drawn; the board has no border
+  or radius and the map's name (display font, 20 px, the page's `h1`) is
+  first in the strip. The split pane stays beside the map and a click on a
+  place still opens it. The same button, or Escape once no dialog, menu,
+  filter list, highlighted legend color or tool is open, leaves it; zoom
+  and position are kept; not saved. Not the browser's Fullscreen API.
+  Meanwhile the page under it does not scroll and keeps no scrollbar gutter
+  (`html.window-covered`), so the layer reaches the window's right edge; an
+  expanded control in the pane (`aria-expanded` alone) does not hold Escape.
+- **Page heading** (ticket #542, geographic maps from `sm`): the description
+  sits on the name's line (15 px, muted, a left `--border-default` line,
+  one line with an ellipsis, whole in a tooltip on hover or focus), and the
+  board starts 12 px under the heading. On a phone, and on a free map, the
+  description keeps its own line.
 - **A clicked place** (38b, 50): while reading, a Document's place opens in
   the split pane (opening it if needed), and so does a plain place
   (`?side=place:<area|pin>:<id>`, `PlaceSidePane`: sticky header with the

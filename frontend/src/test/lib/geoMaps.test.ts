@@ -17,6 +17,7 @@ import {
   findItem,
   placeConnections,
   placeOfDocument,
+  fillView,
   fitView,
   insertCorner,
   insideShape,
@@ -301,8 +302,18 @@ describe('geometry', () => {
 
 describe('the view', () => {
   it('fits the plane in the box, centered', () => {
-    expect(fitView(1000, 500, 1000, 1000)).toEqual({ x: 25, y: 262.5, k: 0.95 });
+    // 12 px clear of the box's edges (ticket #542).
+    expect(fitView(1000, 500, 1024, 1000)).toEqual({ x: 12, y: 250, k: 1 });
+    expect(fitView(500, 1000, 1000, 1024)).toEqual({ x: 250, y: 12, k: 1 });
     expect(fitView(1e9, 1e9, 10, 10).k).toBe(MIN_ZOOM);
+  });
+
+  it('fills the box on its looser side, centered (ticket #542)', () => {
+    // A portrait plane in a landscape box takes the whole width.
+    expect(fillView(1600, 2125, 800, 400)).toEqual({ x: 0, y: -331.25, k: 0.5 });
+    // A plane wider than the box takes the whole height.
+    expect(fillView(4000, 1000, 800, 400)).toEqual({ x: -400, y: 0, k: 0.4 });
+    expect(fillView(1, 1, 1000, 1000).k).toBe(MAX_ZOOM);
   });
 
   it('zooms around a point that stays put, within the limits', () => {

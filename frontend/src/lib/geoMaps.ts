@@ -667,9 +667,29 @@ export interface View {
 export const MIN_ZOOM = 0.02;
 export const MAX_ZOOM = 8;
 
-/** The view that shows the whole plane centered in a box of `width` × `height` pixels. */
+/** The room, in screen pixels, the whole plane keeps from each edge of its box (ticket #542). */
+export const FIT_MARGIN = 12;
+
+/**
+ * The view that shows the whole plane centered in a box of `width` × `height`
+ * pixels, `FIT_MARGIN` clear of its edges: how a map opens (ticket #542).
+ */
 export function fitView(planeWidth: number, planeHeight: number, width: number, height: number): View {
-  const k = clamp(Math.min(width / planeWidth, height / planeHeight) * 0.95, MIN_ZOOM, MAX_ZOOM);
+  const k = clamp(
+    Math.min((width - 2 * FIT_MARGIN) / planeWidth, (height - 2 * FIT_MARGIN) / planeHeight),
+    MIN_ZOOM,
+    MAX_ZOOM,
+  );
+  return { x: (width - planeWidth * k) / 2, y: (height - planeHeight * k) / 2, k };
+}
+
+/**
+ * The view where the plane fills the box on its looser side, centered: a
+ * portrait plane takes the whole width of a landscape box, and the rest is
+ * reached by panning ("Riempi il riquadro", ticket #542).
+ */
+export function fillView(planeWidth: number, planeHeight: number, width: number, height: number): View {
+  const k = clamp(Math.max(width / planeWidth, height / planeHeight), MIN_ZOOM, MAX_ZOOM);
   return { x: (width - planeWidth * k) / 2, y: (height - planeHeight * k) / 2, k };
 }
 

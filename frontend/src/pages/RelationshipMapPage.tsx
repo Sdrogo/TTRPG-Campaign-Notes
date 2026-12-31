@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Badge, Box, Button, Group, Modal, Stack, Text, Title } from '@mantine/core';
+import { Badge, Box, Button, Group, Modal, Paper, Stack, Text, Title, Tooltip } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import {
   DownloadSimpleIcon,
@@ -214,6 +214,8 @@ function GeoMapEditor({
   );
   const [planeOpened, setPlaneOpened] = useState(false);
   const [legendOpened, setLegendOpened] = useState(false);
+  // The map over the whole window (ticket #542); not kept across visits.
+  const [fullScreen, setFullScreen] = useState(false);
   const exportMap = useExportMap(roomId, map.id, map.name);
   const { split } = access;
   const board = autosave.value;
@@ -228,6 +230,8 @@ function GeoMapEditor({
       map={map}
       access={access}
       autosave={autosave}
+      inlineDescription
+      fullScreen={fullScreen}
       renderSide={() =>
         pickedPlace && (
           <PlaceSidePane
@@ -275,6 +279,17 @@ function GeoMapEditor({
         paneItem={paneItem}
         // On a phone the board takes the plane's shape, so the map fills it.
         fitToPlane={!access.wide}
+        fullScreen={{ on: fullScreen, onToggle: () => setFullScreen((on) => !on), name: map.name }}
+        // Over the whole window; on a phone a place open in the lower half leaves it the upper one.
+        height={fullScreen ? (!access.wide && split.sideId ? '50dvh' : '100dvh') : undefined}
+        // Full screen hides the heading, where a failed save is told (ticket #486).
+        notice={
+          fullScreen && autosave.saveState === 'error' ? (
+            <Paper withBorder radius="md" px="sm" py={6} shadow="md">
+              <SaveErrorLine message={autosave.error?.message || t('maps.saveError')} onRetry={autosave.retry} />
+            </Paper>
+          ) : undefined
+        }
         legend={{
           ...legendOf(map),
           // Edited where the map is edited (spec 77b Decision 5: read-only on a phone).
@@ -303,6 +318,8 @@ function GeoMapEditor({
  * What every map page has around its board: the name, description and
  * visibility, the save status, and a ⋮ menu with the split toggle, the map's
  * own `actions` and, for whoever manages the map, its settings and deletion.
+ * A geographic map has its description on the name's line, so its board is
+ * taller, and in full screen none of this heading (ticket #542).
  */
 function MapChrome({
   roomId,
@@ -311,6 +328,8 @@ function MapChrome({
   autosave,
   actions,
   renderSide,
+  inlineDescription = false,
+  fullScreen = false,
   children,
 }: {
   roomId: string;
@@ -321,6 +340,10 @@ function MapChrome({
   actions?: ActionItem[];
   /** What the split shows for a geographic map's place (spec 50). */
   renderSide?: (sideId: string) => ReactNode | null;
+  /** The description beside the name, on one line cut short, on a screen wide enough (ticket #542). */
+  inlineDescription?: boolean;
+  /** The map is over the whole window: no heading, and the page under it gives way (ticket #542). */
+  fullScreen?: boolean;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -334,6 +357,7 @@ function MapChrome({
   const { saveState } = autosave;
   const { manages } = access;
   const room = useRoom(roomId, true);
+  const descriptionInline = inlineDescription && wide;
 
   const status: Record<SaveState, string | null> = {
     idle: null,
@@ -345,114 +369,145 @@ function MapChrome({
   };
 
   return (
-    <PageLayout allowEmptySide renderSide={renderSide} backTo={`/rooms/${roomId}/maps`} backLabel={t('maps.backToMaps')} roomId={roomId}>
+    <PageLayout
+      allowEmptySide
+      renderSide={renderSide}
+      fullScreen={fullScreen}
+      backTo={`/rooms/${roomId}/maps`}
+      backLabel={t('maps.backToMaps')}
+      roomId={roomId}
+    >
       {/* One line (two on a phone): the name, cut short if long, and the
           actions in a ⋮ menu beside it; under it the description, cut to two lines until a
           tap opens it in full (and another closes it). */}
-      <Stack gap={4}>
-        {/* Ticket 84 Decision 6: the way up, as on every other Room page. */}
-        <Crumbs
-          crumbs={[
-            ...(room.data ? [{ label: room.data.name, to: `/rooms/${roomId}` }] : []),
-            { label: t('maps.title'), to: `/rooms/${roomId}/maps` },
-          ]}
-        />
-        {/* On a phone the name takes the whole first row and the buttons,
-            badges and menu follow on a row of their own, as on a Document's
-            page: beside the bookmark and the star it kept only a few letters
-            (ticket #467 QA). */}
-        <Group gap="xs" wrap={wide ? 'nowrap' : 'wrap'} align="center">
-          <Title
-            order={1}
-            fz="h2"
-            lineClamp={1}
-            title={map.name}
-            style={{ fontFamily: 'var(--font-display)', minWidth: 0, flex: wide ? '0 1 auto' : '1 1 100%' }}
-          >
-            {map.name}
-          </Title>
-          {/* Ticket #467: as beside a Document's name, none under "View as". */}
-          {!readOnly && (
-            <Group gap={2} wrap="nowrap" style={{ flexShrink: 0 }}>
-              <BookmarkButton roomId={roomId} mapId={map.id} size="md" />
-              {/* `isMaster` needs `me`, so the members have loaded. */}
-              {access.isMaster && (
-                <SpotlightButton roomId={roomId} mapId={map.id} name={map.name} members={members.data!} size="md" />
-              )}
-            </Group>
-          )}
-          <VisibilityBadge visibility={map.visibility} compact={!wide} />
-          {map.playersCanEdit && (
-            <Badge variant="light" color="gray" size="sm" style={{ flexShrink: 0 }}>
-              {t('maps.unlockedBadge')}
-            </Badge>
-          )}
-          <Group gap="xs" wrap="nowrap" ml="auto" style={{ flexShrink: 0 }}>
-            {status[saveState] && (
-              <Text size="sm" c="dimmed" role="status">
-                {status[saveState]}
-              </Text>
+      {!fullScreen && (
+        // With the description on the name's line the board starts 12 px under the heading (ticket #542).
+        <Stack gap={4} mb={descriptionInline ? -4 : undefined}>
+          {/* Ticket 84 Decision 6: the way up, as on every other Room page. */}
+          <Crumbs
+            crumbs={[
+              ...(room.data ? [{ label: room.data.name, to: `/rooms/${roomId}` }] : []),
+              { label: t('maps.title'), to: `/rooms/${roomId}/maps` },
+            ]}
+          />
+          {/* On a phone the name takes the whole first row and the buttons,
+              badges and menu follow on a row of their own, as on a Document's
+              page: beside the bookmark and the star it kept only a few letters
+              (ticket #467 QA). */}
+          <Group gap="xs" wrap={wide ? 'nowrap' : 'wrap'} align="center">
+            <Title
+              order={1}
+              fz="h2"
+              lineClamp={1}
+              title={map.name}
+              style={{ fontFamily: 'var(--font-display)', minWidth: 0, flex: wide ? '0 1 auto' : '1 1 100%' }}
+            >
+              {map.name}
+            </Title>
+            {/* Ticket #467: as beside a Document's name, none under "View as". */}
+            {!readOnly && (
+              <Group gap={2} wrap="nowrap" style={{ flexShrink: 0 }}>
+                <BookmarkButton roomId={roomId} mapId={map.id} size="md" />
+                {/* `isMaster` needs `me`, so the members have loaded. */}
+                {access.isMaster && (
+                  <SpotlightButton roomId={roomId} mapId={map.id} name={map.name} members={members.data!} size="md" />
+                )}
+              </Group>
             )}
-            <SplitToggle />
-            <ActionsMenu
-              aria-label={t('maps.actions', { name: map.name })}
-              groups={[
-                {
-                  key: 'map',
-                  label: t('actions.groups.map'),
-                  items: [
-                    ...(actions ?? []),
-                    {
-                      key: 'settings',
-                      label: t('maps.settings'),
-                      icon: <GearIcon size={18} />,
-                      onClick: () => setSettingsOpened(true),
-                      hidden: !manages,
-                    },
-                  ],
-                },
-                {
-                  key: 'danger',
-                  items: [
-                    {
-                      key: 'delete',
-                      label: t('maps.delete'),
-                      icon: <TrashIcon size={18} />,
-                      onClick: () => setDeleteOpened(true),
-                      danger: true,
-                      hidden: !manages,
-                    },
-                  ],
-                },
-              ]}
-            />
+            <VisibilityBadge visibility={map.visibility} compact={!wide} />
+            {map.playersCanEdit && (
+              <Badge variant="light" color="gray" size="sm" style={{ flexShrink: 0 }}>
+                {t('maps.unlockedBadge')}
+              </Badge>
+            )}
+            {descriptionInline && map.description && (
+              // Cut short on one line; whole in the tooltip, by pointer or keyboard.
+              <Tooltip
+                label={map.description}
+                multiline
+                maw={420}
+                withArrow
+                events={{ hover: true, focus: true, touch: true }}
+              >
+                <Text
+                  fz={15}
+                  c="dimmed"
+                  truncate
+                  tabIndex={0}
+                  pl={12}
+                  style={{ flex: '1 1 0', minWidth: 0, borderLeft: '1px solid var(--border-default)' }}
+                >
+                  {map.description}
+                </Text>
+              </Tooltip>
+            )}
+            <Group gap="xs" wrap="nowrap" ml="auto" style={{ flexShrink: 0 }}>
+              {status[saveState] && (
+                <Text size="sm" c="dimmed" role="status">
+                  {status[saveState]}
+                </Text>
+              )}
+              <SplitToggle />
+              <ActionsMenu
+                aria-label={t('maps.actions', { name: map.name })}
+                groups={[
+                  {
+                    key: 'map',
+                    label: t('actions.groups.map'),
+                    items: [
+                      ...(actions ?? []),
+                      {
+                        key: 'settings',
+                        label: t('maps.settings'),
+                        icon: <GearIcon size={18} />,
+                        onClick: () => setSettingsOpened(true),
+                        hidden: !manages,
+                      },
+                    ],
+                  },
+                  {
+                    key: 'danger',
+                    items: [
+                      {
+                        key: 'delete',
+                        label: t('maps.delete'),
+                        icon: <TrashIcon size={18} />,
+                        onClick: () => setDeleteOpened(true),
+                        danger: true,
+                        hidden: !manages,
+                      },
+                    ],
+                  },
+                ]}
+              />
+            </Group>
           </Group>
-        </Group>
-        {saveState === 'error' && (
-          <SaveErrorLine message={autosave.error?.message || t('maps.saveError')} onRetry={autosave.retry} />
-        )}
-        {map.description && (
-          <Text
-            size="sm"
-            c="dimmed"
-            lineClamp={descriptionOpen ? undefined : 2}
-            role="button"
-            tabIndex={0}
-            aria-expanded={descriptionOpen}
-            onClick={() => setDescriptionOpen((open) => !open)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                setDescriptionOpen((open) => !open);
-              }
-            }}
-            style={{ whiteSpace: 'pre-line', cursor: 'pointer' }}
-          >
-            {map.description}
-          </Text>
-        )}
-      </Stack>
-      {map.canEdit && !readOnly && !wide && (
+          {saveState === 'error' && (
+            <SaveErrorLine message={autosave.error?.message || t('maps.saveError')} onRetry={autosave.retry} />
+          )}
+          {map.description && !descriptionInline && (
+            <Text
+              size="sm"
+              c="dimmed"
+              lineClamp={descriptionOpen ? undefined : 2}
+              role="button"
+              tabIndex={0}
+              aria-expanded={descriptionOpen}
+              onClick={() => setDescriptionOpen((open) => !open)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  setDescriptionOpen((open) => !open);
+                }
+              }}
+              style={{ whiteSpace: 'pre-line', cursor: 'pointer' }}
+            >
+              {map.description}
+            </Text>
+          )}
+        </Stack>
+      )}
+      {map.canEdit && !readOnly && !wide && !fullScreen && (
         <Text size="sm" c="dimmed">
           {t('maps.readOnlyOnPhone')}
         </Text>

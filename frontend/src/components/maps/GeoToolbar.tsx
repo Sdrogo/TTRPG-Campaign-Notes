@@ -1,0 +1,288 @@
+import { useState, type ReactNode } from 'react';
+import { ActionIcon, Box, Button, Group, Menu, SegmentedControl, Select, Text, Title, Tooltip } from '@mantine/core';
+import {
+  ArrowsOutLineHorizontalIcon,
+  CheckIcon,
+  CornersInIcon,
+  CornersOutIcon,
+  FrameCornersIcon,
+  FunnelIcon,
+  MinusIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+} from '@phosphor-icons/react';
+import { useTranslation } from 'react-i18next';
+import { currentLanguage } from '../../i18n';
+import type { Tag } from '../../types/tag';
+
+/** The strip's height with one row of controls, in pixels (ticket #542). */
+const GEO_TOOLBAR_HEIGHT = 48;
+/** A board narrower than this, in pixels, gets the strip's narrow form (ticket #542). */
+export const GEO_NARROW_WIDTH = 720;
+
+/** What a press on a geographic map does while editing. */
+export type GeoTool = 'select' | 'area' | 'pin' | 'link';
+
+/** The two ways a plane is fitted to its board (ticket #542): all of it, or filling the board. */
+export type GeoFit = 'whole' | 'fill';
+
+/** What a board needs to offer the full-screen view (ticket #542); the page owns it. */
+export interface GeoFullScreen {
+  /** Whether the map is over the whole window now. */
+  on: boolean;
+  onToggle: () => void;
+  /** The map's name, first in the strip while full screen hides the page heading. */
+  name: string;
+}
+
+export interface GeoToolbarProps {
+  /** The narrow form: icons for "Modifica la mappa", the filter and "Fine modifiche", and no zoom percentage. */
+  narrow: boolean;
+  /** Whether the viewer may edit the map here. */
+  editable: boolean;
+  /** Whether the tools are out ("Modifica la mappa" was pressed). */
+  editing: boolean;
+  onEdit: () => void;
+  onDone: () => void;
+  tool: GeoTool;
+  onTool: (tool: GeoTool) => void;
+  /** The Room's Tags; with none there is no filter. */
+  tags: Tag[];
+  tagId: string | null;
+  onTag: (tagId: string | null) => void;
+  /** The view's scale: screen pixels per plane unit. */
+  zoom: number;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  /** The fit the view shows now, null once zoomed or moved away from both. */
+  fit: GeoFit | null;
+  onFit: (fit: GeoFit) => void;
+  /** Left out where the board has no full-screen view (the map on a Document's page). */
+  fullScreen?: GeoFullScreen;
+}
+
+/** One icon button of the strip, with its tooltip and accessible name. */
+function StripIcon({
+  label,
+  pressed,
+  accent = pressed,
+  onClick,
+  children,
+}: {
+  label: string;
+  /** Given for a toggle whose name stays the same: `aria-pressed`. */
+  pressed?: boolean;
+  /** The light accent variant: a toggle that is on. */
+  accent?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Tooltip label={label} withArrow>
+      <ActionIcon
+        size="md"
+        variant={accent ? 'light' : 'default'}
+        aria-label={label}
+        aria-pressed={pressed}
+        onClick={onClick}
+      >
+        {children}
+      </ActionIcon>
+    </Tooltip>
+  );
+}
+
+function Divider() {
+  return <Box w={1} h={24} mx={4} aria-hidden style={{ background: 'var(--border-default)', flex: 'none' }} />;
+}
+
+/**
+ * The Tag filter of the narrow strip: a funnel that opens the Tags in a
+ * menu, in the accent variant while one is chosen.
+ */
+function TagFilterMenu({ tags, tagId, onTag }: Pick<GeoToolbarProps, 'tags' | 'tagId' | 'onTag'>) {
+  const { t } = useTranslation();
+  const [opened, setOpened] = useState(false);
+  return (
+    <Menu opened={opened} onChange={setOpened} position="bottom-start" withinPortal>
+      <Menu.Target>
+        {/* Hidden while the menu is open, or it covers the first Tag. */}
+        <Tooltip label={t('maps.geo.filter')} withArrow disabled={opened}>
+          <ActionIcon size="md" variant={tagId ? 'light' : 'default'} aria-label={t('maps.geo.filter')}>
+            <FunnelIcon size={16} />
+          </ActionIcon>
+        </Tooltip>
+      </Menu.Target>
+      <Menu.Dropdown mah={320} style={{ overflowY: 'auto' }}>
+        <Menu.RadioGroup value={tagId} onChange={onTag}>
+          {tags.map((tag) => (
+            <Menu.RadioItem key={tag.id} value={tag.id} closeMenuOnClick>
+              {tag.name}
+            </Menu.RadioItem>
+          ))}
+        </Menu.RadioGroup>
+        {tagId && (
+          <>
+            <Menu.Divider />
+            <Menu.Item onClick={() => onTag(null)}>{t('maps.geo.clearFilter')}</Menu.Item>
+          </>
+        )}
+      </Menu.Dropdown>
+    </Menu>
+  );
+}
+
+/**
+ * The strip on top of a geographic map's board (ticket #542): on the left
+ * "Modifica la mappa" (or, while editing, the tools and "Fine modifiche")
+ * and the Tag filter; on the right the zoom, the two fits and full screen,
+ * in the same places while reading and while editing. It is part of the
+ * board's box, never over the plane. In the narrow form the left controls
+ * are icons, and where even those don't fit on one row the right group
+ * wraps under them.
+ */
+export function GeoToolbar({
+  narrow,
+  editable,
+  editing,
+  onEdit,
+  onDone,
+  tool,
+  onTool,
+  tags,
+  tagId,
+  onTag,
+  zoom,
+  onZoomIn,
+  onZoomOut,
+  fit,
+  onFit,
+  fullScreen,
+}: GeoToolbarProps) {
+  const { t } = useTranslation();
+  const percent = new Intl.NumberFormat(currentLanguage(), { style: 'percent' }).format(zoom);
+  return (
+    <Group
+      role="toolbar"
+      aria-label={t('maps.geo.toolbar')}
+      gap={8}
+      px={8}
+      // The tools are the tallest control (34 px): the strip is as tall with them as without.
+      py={6}
+      mih={GEO_TOOLBAR_HEIGHT}
+      style={{ flex: 'none', background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-default)' }}
+    >
+      {fullScreen?.on && (
+        <>
+          <Title
+            order={1}
+            fz={20}
+            lineClamp={1}
+            title={fullScreen.name}
+            pl={4}
+            style={{ fontFamily: 'var(--font-display)', minWidth: 0, maxWidth: narrow ? 200 : 360 }}
+          >
+            {fullScreen.name}
+          </Title>
+          <Divider />
+        </>
+      )}
+      {editable &&
+        !editing &&
+        (narrow ? (
+          <StripIcon label={t('maps.geo.editMap')} onClick={onEdit}>
+            <PencilSimpleIcon size={16} />
+          </StripIcon>
+        ) : (
+          <Button size="xs" variant="default" leftSection={<PencilSimpleIcon size={16} />} onClick={onEdit}>
+            {t('maps.geo.editMap')}
+          </Button>
+        ))}
+      {editable && editing && (
+        <>
+          <SegmentedControl
+            size="xs"
+            value={tool}
+            onChange={(value) => onTool(value as GeoTool)}
+            aria-label={t('maps.geo.tool')}
+            data={[
+              { value: 'select', label: t('maps.geo.tools.select') },
+              { value: 'area', label: t('maps.geo.tools.area') },
+              { value: 'pin', label: t('maps.geo.tools.pin') },
+              { value: 'link', label: t('maps.geo.tools.link') },
+            ]}
+          />
+          {narrow ? (
+            <Tooltip label={t('maps.geo.doneEditing')} withArrow>
+              <ActionIcon size="md" variant="light" aria-label={t('maps.geo.doneEditing')} onClick={onDone}>
+                <CheckIcon size={16} />
+              </ActionIcon>
+            </Tooltip>
+          ) : (
+            <Button size="xs" variant="light" leftSection={<CheckIcon size={16} />} onClick={onDone}>
+              {t('maps.geo.doneEditing')}
+            </Button>
+          )}
+        </>
+      )}
+      {tags.length > 0 &&
+        (narrow ? (
+          <TagFilterMenu tags={tags} tagId={tagId} onTag={onTag} />
+        ) : (
+          <Select
+            size="xs"
+            w={180}
+            clearable
+            clearButtonProps={{ 'aria-label': t('maps.geo.clearFilter') }}
+            searchable
+            placeholder={t('maps.geo.filter')}
+            aria-label={t('maps.geo.filter')}
+            value={tagId}
+            onChange={onTag}
+            data={tags.map((tag) => ({ value: tag.id, label: tag.name }))}
+          />
+        ))}
+      <Group gap={8} ml="auto" wrap="nowrap">
+        <StripIcon label={t('maps.geo.zoomOut')} onClick={onZoomOut}>
+          <MinusIcon size={16} />
+        </StripIcon>
+        {!narrow && (
+          <Text
+            component="span"
+            w={44}
+            ta="center"
+            c="dimmed"
+            fz={13}
+            title={t('maps.geo.zoomLevel')}
+            style={{ fontFamily: 'var(--font-mono)', flex: 'none' }}
+          >
+            {percent}
+          </Text>
+        )}
+        <StripIcon label={t('maps.geo.zoomIn')} onClick={onZoomIn}>
+          <PlusIcon size={16} />
+        </StripIcon>
+        <Divider />
+        <StripIcon label={t('maps.geo.fit')} pressed={fit === 'whole'} onClick={() => onFit('whole')}>
+          <FrameCornersIcon size={16} />
+        </StripIcon>
+        <StripIcon label={t('maps.geo.fill')} pressed={fit === 'fill'} onClick={() => onFit('fill')}>
+          <ArrowsOutLineHorizontalIcon size={16} />
+        </StripIcon>
+        {fullScreen && (
+          <>
+            <Divider />
+            <StripIcon
+              label={fullScreen.on ? t('maps.geo.exitFullScreen') : t('maps.geo.fullScreen')}
+              // Its name says which way it goes, so it is not a pressed toggle too.
+              accent={fullScreen.on}
+              onClick={fullScreen.onToggle}
+            >
+              {fullScreen.on ? <CornersInIcon size={16} /> : <CornersOutIcon size={16} />}
+            </StripIcon>
+          </>
+        )}
+      </Group>
+    </Group>
+  );
+}

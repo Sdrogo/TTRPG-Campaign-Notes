@@ -41,6 +41,68 @@ describe('SplitView (spec 37 Decision 3)', () => {
     expect(holder.parentElement!.style.position).toBe('relative');
   });
 
+  // Ticket #542: a map's full screen.
+  it('covers the window with both panes when asked to, the same elements as before', () => {
+    const { rerender } = renderWithProviders(<SplitView fitRight left={<p>Mappa</p>} right={<p>Thorn</p>} />);
+    const layer = screen.getByRole('separator').parentElement!;
+    const left = screen.getByText('Mappa');
+    expect(layer.style.position).toBe('');
+    rerender(<SplitView fitRight cover left={<p>Mappa</p>} right={<p>Thorn</p>} />);
+    expect(screen.getByText('Mappa')).toBe(left);
+    expect(layer.style.position).toBe('fixed');
+    expect(layer.style.inset).toBe('0px');
+    // Under the phone's lower pane (150) and Mantine's dialogs (200).
+    expect(Number(layer.style.zIndex)).toBeLessThan(150);
+    // The pane keeps clear of the window's edges.
+    expect(screen.getByText('Thorn').parentElement!.style.paddingTop).not.toBe('');
+  });
+
+  // QA of #546: the page's scrollbar gutter must not cut the covering layer short.
+  it('stops the page scrolling while it covers the window, and gives its position back after', () => {
+    // jsdom lays nothing out, so the browser's part is played here: a page whose
+    // split is a fixed layer is too short to scroll, and reads as being at the top.
+    let pageY = 0;
+    const split = () => document.querySelector<HTMLElement>('.split-view')!;
+    vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => (split().style.position === 'fixed' ? 0 : pageY));
+    const scrollPage = (y: number) => {
+      pageY = y;
+      fireEvent.scroll(window);
+    };
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    // Frames run when the test says so: after React has put the page back, as in a browser.
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => frames.push(run));
+    const nextFrame = () => frames.splice(0).forEach((run) => run(0));
+    const root = document.documentElement;
+    const { rerender, unmount } = renderWithProviders(<SplitView fitRight left={<p>Mappa</p>} />);
+    expect(root).not.toHaveClass('window-covered');
+    scrollPage(105);
+    rerender(<SplitView fitRight cover left={<p>Mappa</p>} />);
+    expect(root).toHaveClass('window-covered');
+    // The page moving to the top under the layer is not a place to go back to.
+    fireEvent.scroll(window);
+    rerender(<SplitView fitRight left={<p>Mappa</p>} />);
+    expect(root).not.toHaveClass('window-covered');
+    // The browser has not put the page back yet: it is still at the top.
+    pageY = 0;
+    nextFrame();
+    expect(scrollTo).toHaveBeenCalledWith(0, 105);
+    // A second time, from where the page was put back, with no scroll by hand in between.
+    scrollPage(105);
+    scrollTo.mockClear();
+    rerender(<SplitView fitRight cover left={<p>Mappa</p>} />);
+    rerender(<SplitView fitRight left={<p>Mappa</p>} />);
+    nextFrame();
+    expect(scrollTo).toHaveBeenCalledWith(0, 105);
+    // Leaving the page while covered frees the next page's scroll and leaves its position alone.
+    rerender(<SplitView fitRight cover left={<p>Mappa</p>} />);
+    scrollTo.mockClear();
+    unmount();
+    nextFrame();
+    expect(root).not.toHaveClass('window-covered');
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
   // Ticket 84 Decision 4: open without fitRight, each half scrolls on its own and the window stays put.
   it('fills the screen below its top and lets each half scroll on its own', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 120, width: 1000 } as DOMRect);

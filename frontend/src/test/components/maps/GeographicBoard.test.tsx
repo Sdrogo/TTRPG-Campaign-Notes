@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +6,7 @@ import { GeographicBoard } from '../../../components/maps/GeographicBoard';
 import { toGeoMapDetail, type GeoItemRef, type RawGeoMapDetail } from '../../../lib/geoMaps';
 import type { Document } from '../../../types/document';
 import type { GeoBoard, GeoLink } from '../../../types/geoMap';
+import type { LegendSetup } from '../../../components/maps/MapLegend';
 import { rawGeoMapDetail } from '../../fixtures';
 import { renderWithProviders } from '../../utils';
 
@@ -15,11 +16,12 @@ const documents = [{ id: 'doc-3', name: 'Elysium', subtitle: null, images: [], t
 const tags = [{ id: 'tag-1', name: 'Camarilla', category: null, mainPosition: null }];
 
 // jsdom lays nothing out, so the board fits the plane (2000 × 1400) in its
-// fallback 800 × 600 box: scale 0.38, shifted by (20, 34). `at` turns a plane
-// point into the screen point a pointer event carries.
-const K = 0.38;
+// fallback 800 × 600 box, 12 px clear of its edges (ticket #542): scale
+// 0.388, shifted by (12, 28.4). `at` turns a plane point into the screen
+// point a pointer event carries.
+const K = 0.388;
 function at(x: number, y: number) {
-  return { clientX: 20 + x * K, clientY: 34 + y * K };
+  return { clientX: 12 + x * K, clientY: 28.4 + y * K };
 }
 
 interface HarnessProps {
@@ -32,6 +34,11 @@ interface HarnessProps {
   onSelectPlace?: (ref: GeoItemRef) => void;
   paneItem?: GeoItemRef | null;
   fitToPlane?: boolean;
+  legend?: LegendSetup;
+  /** Offers the full-screen view, starting on or off; the harness keeps it as the page does. */
+  fullScreen?: boolean;
+  narrowToolbar?: boolean;
+  notice?: ReactNode;
 }
 
 const onChange = vi.fn();
@@ -46,8 +53,13 @@ function Harness({
   onSelectPlace,
   paneItem,
   fitToPlane,
+  legend,
+  fullScreen,
+  narrowToolbar,
+  notice,
 }: HarnessProps) {
   const [current, setCurrent] = useState(board);
+  const [full, setFull] = useState(fullScreen ?? false);
   return (
     <GeographicBoard
       roomId="room-1"
@@ -67,6 +79,12 @@ function Harness({
       onSelectPlace={onSelectPlace}
       paneItem={paneItem}
       fitToPlane={fitToPlane}
+      legend={legend}
+      fullScreen={
+        fullScreen === undefined ? undefined : { on: full, onToggle: () => setFull((on) => !on), name: 'Tokyo di notte' }
+      }
+      narrowToolbar={narrowToolbar}
+      notice={notice}
     />
   );
 }
@@ -112,6 +130,12 @@ function plane() {
 
 function viewTransform() {
   return board().querySelector('g')!.getAttribute('transform');
+}
+
+/** The view is `translate(x y) scale(k)`, to within a rounding error. */
+function expectView(x: number, y: number, k: number) {
+  const [, ...shown] = /^translate\((\S+) (\S+)\) scale\((\S+)\)$/.exec(viewTransform()!)!;
+  [x, y, k].forEach((value, index) => expect(Number(shown[index])).toBeCloseTo(value, 6));
 }
 
 afterEach(() => {
@@ -198,26 +222,26 @@ describe('GeographicBoard: what it draws (spec 38)', () => {
 describe('GeographicBoard: moving around', () => {
   it('pans with a drag on the plane, and zooms with the wheel and the buttons', async () => {
     const { user } = render({ editable: false });
-    expect(viewTransform()).toBe('translate(20 34) scale(0.38)');
+    expectView(12, 28.4, 0.388);
     // A press that barely moves is not a pan.
     fireEvent.pointerDown(plane(), { button: 0, pointerId: 1, clientX: 100, clientY: 100 });
     fireEvent.pointerMove(board(), { pointerId: 1, clientX: 102, clientY: 101 });
-    expect(viewTransform()).toBe('translate(20 34) scale(0.38)');
+    expectView(12, 28.4, 0.388);
     fireEvent.pointerMove(board(), { pointerId: 1, clientX: 150, clientY: 130 });
     fireEvent.pointerUp(board(), { pointerId: 1, clientX: 150, clientY: 130 });
-    expect(viewTransform()).toBe('translate(70 64) scale(0.38)');
+    expectView(62, 58.4, 0.388);
     // A move with no press does nothing.
     fireEvent.pointerMove(board(), { pointerId: 1, clientX: 300, clientY: 300 });
-    expect(viewTransform()).toBe('translate(70 64) scale(0.38)');
+    expectView(62, 58.4, 0.388);
 
-    fireEvent.wheel(board(), { deltaY: -200, clientX: 70, clientY: 64 });
-    expect(viewTransform()).toMatch(/^translate\(70 64\) scale\(0\.5/);
+    fireEvent.wheel(board(), { deltaY: -200, clientX: 62, clientY: 58.4 });
+    expectView(62, 58.4, 0.388 * Math.exp(0.3));
     await user.click(screen.getByRole('button', { name: 'Mostra tutta la mappa' }));
-    expect(viewTransform()).toBe('translate(20 34) scale(0.38)');
+    expectView(12, 28.4, 0.388);
     await user.click(screen.getByRole('button', { name: 'Ingrandisci' }));
-    expect(viewTransform()).toMatch(/scale\(0\.475\)/);
+    expectView(-85, -39.5, 0.485);
     await user.click(screen.getByRole('button', { name: 'Rimpicciolisci' }));
-    expect(viewTransform()).toMatch(/scale\(0\.38\)/);
+    expectView(12, 28.4, 0.388);
   });
 
   it('zooms and pans with a two-finger pinch, which is never a click', () => {
@@ -227,27 +251,28 @@ describe('GeographicBoard: moving around', () => {
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Shibuya Sky' }), { button: 0, pointerId: 2, clientX: 200, clientY: 100 });
     // The fingers twice as far apart, and their middle 50px to the right.
     fireEvent.pointerMove(board(), { pointerId: 2, clientX: 300, clientY: 100 });
-    expect(viewTransform()).toBe('translate(-60 -32) scale(0.76)');
+    expectView(-76, -43.2, 0.776);
     // A pointer that never pressed the board moves nothing.
     fireEvent.pointerMove(board(), { pointerId: 9, clientX: 400, clientY: 400 });
-    expect(viewTransform()).toBe('translate(-60 -32) scale(0.76)');
+    expectView(-76, -43.2, 0.776);
     fireEvent.pointerUp(board(), { pointerId: 2, clientX: 300, clientY: 100 });
     fireEvent.pointerUp(board(), { pointerId: 1, clientX: 100, clientY: 100 });
-    expect(viewTransform()).toBe('translate(-60 -32) scale(0.76)');
+    expectView(-76, -43.2, 0.776);
     expect(onSelectDocument).not.toHaveBeenCalled();
     // One finger pans again afterwards.
     fireEvent.pointerDown(plane(), { button: 0, pointerId: 3, clientX: 100, clientY: 100 });
     fireEvent.pointerMove(board(), { pointerId: 3, clientX: 110, clientY: 100 });
-    expect(viewTransform()).toBe('translate(-50 -32) scale(0.76)');
+    expectView(-66, -43.2, 0.776);
   });
 
   it('takes the plane\'s shape when asked to fit it (phones)', () => {
     render({ fitToPlane: true });
-    const box = board().parentElement!;
-    expect(box.style.aspectRatio).toBe('2000 / 1400');
-    // Down to the bottom of the screen from where the board starts (top 0 in jsdom).
-    expect(box.style.maxHeight).toBe('calc(100dvh - 16px)');
-    expect(box.style.height).toBe('');
+    // The canvas under the strip has the plane's shape (ticket #542).
+    const canvas = board().parentElement!;
+    expect(canvas.style.aspectRatio).toBe('2000 / 1400');
+    // The box is no taller than the screen from where it starts (top 0 in jsdom): the canvas gives way.
+    expect(canvas.parentElement!.style.maxHeight).toBe('calc(100dvh - 16px)');
+    expect(canvas.parentElement!.style.height).toBe('');
   });
 
   it('starts afresh on a new first touch, even after a release it missed', () => {
@@ -256,14 +281,14 @@ describe('GeographicBoard: moving around', () => {
     // No release for pointer 1: the next first touch pans, it doesn't pinch.
     fireEvent.pointerDown(plane(), { button: 0, pointerId: 2, isPrimary: true, clientX: 100, clientY: 100 });
     fireEvent.pointerMove(board(), { pointerId: 2, clientX: 150, clientY: 130 });
-    expect(viewTransform()).toBe('translate(70 64) scale(0.38)');
+    expectView(62, 58.4, 0.388);
   });
 
   it('ignores a press with another button, and a cancelled one', () => {
     render();
     fireEvent.pointerDown(plane(), { button: 2, pointerId: 1, clientX: 100, clientY: 100 });
     fireEvent.pointerMove(board(), { pointerId: 1, clientX: 200, clientY: 200 });
-    expect(viewTransform()).toBe('translate(20 34) scale(0.38)');
+    expectView(12, 28.4, 0.388);
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Shibuya Sky' }), { button: 0, pointerId: 1, ...at(300, 250) });
     fireEvent.pointerMove(board(), { pointerId: 1, ...at(600, 600) });
     fireEvent.pointerCancel(board(), { pointerId: 1 });
@@ -300,14 +325,15 @@ describe('GeographicBoard: moving around', () => {
           ),
       );
     report(0, 0);
-    expect(viewTransform()).toBe('translate(20 34) scale(0.38)');
+    expectView(12, 28.4, 0.388);
     report(400, 300);
-    expect(viewTransform()).toBe('translate(10 17) scale(0.19)');
+    expectView(12, 18.4, 0.188);
+    const fitted = viewTransform();
     fireEvent.wheel(board(), { deltaY: 100, clientX: 0, clientY: 0 });
-    expect(viewTransform()).not.toBe('translate(10 17) scale(0.19)');
+    expect(viewTransform()).not.toBe(fitted);
     rerender(<Harness planeWidth={1000} />);
     // 1000 × 1400 in 400 × 300: the height decides, centered across.
-    expect(viewTransform()).toMatch(/^translate\(98\.21\d* 7\.5\d*\) scale\(0\.2035/);
+    expectView((400 - 1000 * (276 / 1400)) / 2, 12, 276 / 1400);
   });
 
   it('keeps a zoomed view and its middle point when its box changes size (spec 58)', () => {
@@ -585,7 +611,9 @@ describe('GeographicBoard: editing (Decision 9)', () => {
     drag(screen.getByRole('button', { name: 'Shibuya Sky' }), [300, 250], [-500, 260]);
     expect(lastBoard().pins[0]).toMatchObject({ x: 0, y: 260 });
     drag(screen.getByRole('button', { name: 'Il bosco' }), [1200, 200], [1300, 150]);
-    expect(lastBoard().areas[1].points[0]).toEqual([1100, 50]);
+    const [x, y] = lastBoard().areas[1].points[0];
+    expect(x).toBeCloseTo(1100, 6);
+    expect(y).toBeCloseTo(50, 6);
   });
 
   it("moves, adds and removes an area's corners", async () => {
@@ -651,5 +679,233 @@ describe('GeographicBoard: editing (Decision 9)', () => {
     board().focus();
     await user.keyboard('{Backspace}');
     expect(lastBoard().links).toHaveLength(0);
+  });
+});
+
+describe('GeographicBoard: the strip, the fits and full screen (ticket #542)', () => {
+  const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed');
+  const legend: LegendSetup = { mapId: 'map-1', meanings: { blue: 'Corte', emerald: 'Nessuno' }, presetName: null };
+
+  /** Reports a size for the board's canvas, as the browser would. */
+  function watchSize() {
+    const observers: { callback: ResizeObserverCallback; targets: Element[] }[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        entry: { callback: ResizeObserverCallback; targets: Element[] };
+        constructor(callback: ResizeObserverCallback) {
+          this.entry = { callback, targets: [] };
+          observers.push(this.entry);
+        }
+        observe(target: Element) {
+          this.entry.targets.push(target);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    return (width: number, height: number) =>
+      act(() =>
+        observers
+          .filter((observer) => observer.targets.includes(board().parentElement!))
+          .forEach((observer) =>
+            observer.callback([{ contentRect: { width, height } } as ResizeObserverEntry], {} as ResizeObserver),
+          ),
+      );
+  }
+
+  it('opens with the whole plane, fills the board in one click and comes back in one (AC1, AC2)', async () => {
+    const { user, rerender } = render({ editable: false });
+    expectView(12, 28.4, 0.388);
+    expect(pressed('Mostra tutta la mappa')).toBe('true');
+    expect(pressed('Riempi il riquadro')).toBe('false');
+
+    // 2000 × 1400 in 800 × 600 is wider than the box: the height is filled.
+    await user.click(screen.getByRole('button', { name: 'Riempi il riquadro' }));
+    expectView((800 - 2000 * (600 / 1400)) / 2, 0, 600 / 1400);
+    expect(pressed('Riempi il riquadro')).toBe('true');
+    expect(pressed('Mostra tutta la mappa')).toBe('false');
+    // The rest is reached by panning: the board is still filled.
+    fireEvent.pointerDown(plane(), { button: 0, pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(board(), { pointerId: 1, clientX: 150, clientY: 100 });
+    fireEvent.pointerUp(board(), { pointerId: 1, clientX: 150, clientY: 100 });
+    expect(pressed('Riempi il riquadro')).toBe('true');
+    // Zoomed, it is neither.
+    await user.click(screen.getByRole('button', { name: 'Ingrandisci' }));
+    expect(pressed('Riempi il riquadro')).toBe('false');
+    expect(pressed('Mostra tutta la mappa')).toBe('false');
+
+    await user.click(screen.getByRole('button', { name: 'Mostra tutta la mappa' }));
+    expectView(12, 28.4, 0.388);
+    expect(pressed('Mostra tutta la mappa')).toBe('true');
+    // The whole plane moved aside is no longer the whole plane.
+    fireEvent.pointerDown(plane(), { button: 0, pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(board(), { pointerId: 1, clientX: 150, clientY: 100 });
+    fireEvent.pointerUp(board(), { pointerId: 1, clientX: 150, clientY: 100 });
+    expect(pressed('Mostra tutta la mappa')).toBe('false');
+
+    // A portrait plane (1000 × 1400) fills the width; a new plane size opens whole again.
+    await user.click(screen.getByRole('button', { name: 'Riempi il riquadro' }));
+    rerender(<Harness editable={false} planeWidth={1000} />);
+    expect(pressed('Mostra tutta la mappa')).toBe('true');
+    await user.click(screen.getByRole('button', { name: 'Riempi il riquadro' }));
+    expectView(0, (600 - 1400 * 0.8) / 2, 0.8);
+  });
+
+  it('shows the zoom as a percentage on a wide board', async () => {
+    const { user } = render({ editable: false });
+    expect(screen.getByTitle('Livello di zoom')).toHaveTextContent('39%');
+    await user.click(screen.getByRole('button', { name: 'Ingrandisci' }));
+    expect(screen.getByTitle('Livello di zoom')).toHaveTextContent('49%');
+  });
+
+  it('takes its narrow form under 720 px: icons, a filter menu, the legend as a chip (AC3)', async () => {
+    const report = watchSize();
+    const { user } = render({ legend });
+    // Wide: the labeled button, the Select, the legend's panel.
+    expect(screen.getByRole('button', { name: 'Modifica la mappa' })).toHaveTextContent('Modifica la mappa');
+    expect(screen.getByRole('combobox', { name: 'Filtra per Tag' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Legenda aree' })).toBeInTheDocument();
+
+    report(653, 683);
+    expect(screen.getByRole('button', { name: 'Modifica la mappa' })).toHaveTextContent('');
+    expect(screen.queryByRole('combobox', { name: 'Filtra per Tag' })).not.toBeInTheDocument();
+    expect(screen.queryByTitle('Livello di zoom')).not.toBeInTheDocument();
+    // The legend is its chip, opening the panel above it.
+    expect(screen.queryByRole('list', { name: 'Legenda aree' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Legenda aree · 2/ }));
+    expect(screen.getByRole('list', { name: 'Legenda aree' })).toBeInTheDocument();
+
+    // The filter's Tags are in a menu, and it dims as the Select does.
+    await user.click(screen.getByRole('button', { name: 'Filtra per Tag' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Camarilla' }));
+    expect(screen.getByRole('button', { name: 'Il bosco' })).toHaveAttribute('opacity', '0.2');
+    await user.click(screen.getByRole('button', { name: 'Filtra per Tag' }));
+    expect(await screen.findByRole('menuitemradio', { name: 'Camarilla' })).toHaveAttribute('aria-checked', 'true');
+    await user.click(screen.getByRole('menuitem', { name: 'Togli il filtro' }));
+    expect(screen.getByRole('button', { name: 'Il bosco' })).toHaveAttribute('opacity', '1');
+
+    // Editing: the tools stay, "Fine modifiche" is an icon.
+    await user.click(screen.getByRole('button', { name: 'Modifica la mappa' }));
+    expect(screen.getByRole('radiogroup', { name: 'Strumento' })).toBeInTheDocument();
+    const done = screen.getByRole('button', { name: 'Fine modifiche' });
+    expect(done).toHaveTextContent('');
+    await user.click(done);
+    expect(screen.getByRole('button', { name: 'Modifica la mappa' })).toBeInTheDocument();
+
+    report(1374, 683);
+    expect(screen.getByRole('combobox', { name: 'Filtra per Tag' })).toBeInTheDocument();
+  });
+
+  it('is always narrow where the page says so, with no full screen of its own', () => {
+    render({ narrowToolbar: true });
+    expect(screen.getByRole('button', { name: 'Modifica la mappa' })).toHaveTextContent('');
+    expect(screen.queryByRole('button', { name: 'Schermo intero' })).not.toBeInTheDocument();
+  });
+
+  it('keeps every control in the strip while reading and while editing, each with a name (AC4, AC8)', async () => {
+    const { user } = render({ fullScreen: false, legend });
+    const strip = screen.getByRole('toolbar', { name: 'Controlli della mappa' });
+    const names = ['Rimpicciolisci', 'Ingrandisci', 'Mostra tutta la mappa', 'Riempi il riquadro', 'Schermo intero'];
+    names.forEach((name) => expect(within(strip).getByRole('button', { name })).toBeInTheDocument());
+    await user.click(within(strip).getByRole('button', { name: 'Modifica la mappa' }));
+    names.forEach((name) => expect(within(strip).getByRole('button', { name })).toBeInTheDocument());
+    expect(within(strip).getByRole('combobox', { name: 'Filtra per Tag' })).toBeInTheDocument();
+    // The card, the hint and the legend are on the canvas, not in the strip.
+    tap(screen.getByRole('button', { name: 'Il bosco' }), 1200, 200);
+    const canvas = board().parentElement!;
+    expect(within(canvas).getByText('Nessuno lo controlla.')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Area' }));
+    expect(within(canvas).getByRole('status')).toHaveTextContent(/Clicca sul piano/);
+    expect(within(canvas).getByRole('list', { name: 'Legenda aree' })).toBeInTheDocument();
+    expect(within(strip).queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('goes full screen from its button and back with it or Escape, the view kept (AC5)', async () => {
+    const { user } = render({ editable: false, fullScreen: false });
+    expect(screen.queryByRole('heading', { name: 'Tokyo di notte' })).not.toBeInTheDocument();
+    // Escape does nothing to a board that is not full screen.
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await user.click(screen.getByRole('button', { name: 'Ingrandisci' }));
+    const zoomed = viewTransform();
+
+    await user.click(screen.getByRole('button', { name: 'Schermo intero' }));
+    // The page heading is hidden: the map's name is first in the strip, and the board has no frame.
+    expect(screen.getByRole('heading', { level: 1, name: 'Tokyo di notte' })).toBeInTheDocument();
+    expect(board().parentElement!.parentElement!.style.border).toBe('');
+    expect(viewTransform()).toBe(zoomed);
+    await user.click(screen.getByRole('button', { name: 'Esci da schermo intero' }));
+    expect(screen.getByRole('button', { name: 'Schermo intero' })).toBeInTheDocument();
+    expect(board().parentElement!.parentElement!.style.border).not.toBe('');
+
+    await user.click(screen.getByRole('button', { name: 'Schermo intero' }));
+    // Another key leaves nothing.
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    expect(screen.getByRole('button', { name: 'Esci da schermo intero' })).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.getByRole('button', { name: 'Schermo intero' })).toBeInTheDocument();
+    expect(viewTransform()).toBe(zoomed);
+  });
+
+  it('Escape closes what is open before it leaves full screen', async () => {
+    const { user } = render({ fullScreen: true, legend });
+    const full = () => screen.queryByRole('button', { name: 'Esci da schermo intero' });
+    // The filter's options.
+    await user.click(screen.getByRole('combobox', { name: 'Filtra per Tag' }));
+    await screen.findByRole('option', { name: 'Camarilla' });
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(full()).toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: 'Camarilla' }));
+    // A highlighted color of the legend.
+    await user.click(screen.getByRole('listitem', { name: 'Azzurro: Corte' }));
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(full()).toBeInTheDocument();
+    expect(screen.getByRole('listitem', { name: 'Azzurro: Corte' })).toHaveAttribute('aria-pressed', 'false');
+    // A tool, put away even with the focus off the plane.
+    await user.click(screen.getByRole('button', { name: 'Modifica la mappa' }));
+    await user.click(screen.getByRole('radio', { name: 'Area' }));
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(full()).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Seleziona' })).toBeChecked();
+    // A dialog.
+    tap(screen.getByRole('button', { name: 'Il bosco' }), 1200, 200);
+    await user.click(screen.getByRole('button', { name: 'Modifica' }));
+    await screen.findByRole('dialog');
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(full()).toBeInTheDocument();
+  });
+
+  // Code review of #546: only a layer Escape itself closes keeps full screen.
+  it('Escape leaves full screen with an unrelated control expanded beside the board', () => {
+    const expanded = document.createElement('button');
+    expanded.setAttribute('aria-expanded', 'true');
+    document.body.append(expanded);
+    try {
+      render({ editable: false, fullScreen: true });
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      expect(screen.getByRole('button', { name: 'Schermo intero' })).toBeInTheDocument();
+    } finally {
+      expanded.remove();
+    }
+  });
+
+  it('Escape closes an open menu before it leaves full screen', async () => {
+    const { user } = render({ editable: false, fullScreen: true, narrowToolbar: true });
+    await user.click(screen.getByRole('button', { name: 'Filtra per Tag' }));
+    await screen.findByRole('menu');
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.getByRole('button', { name: 'Esci da schermo intero' })).toBeInTheDocument();
+  });
+
+  it('opens a place in the split pane from full screen too (AC6)', () => {
+    const onSelectPlace = vi.fn();
+    render({ editable: false, fullScreen: true, onSelectPlace });
+    tap(screen.getByRole('button', { name: 'Il bosco' }), 1200, 200);
+    expect(onSelectPlace).toHaveBeenCalledWith({ kind: 'area', id: 'area-2' });
+  });
+
+  it('shows what the page has to say over the map', () => {
+    render({ notice: <p>Salvataggio non riuscito</p> });
+    expect(within(board().parentElement!).getByText('Salvataggio non riuscito')).toBeInTheDocument();
   });
 });

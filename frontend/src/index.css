@@ -498,6 +498,14 @@ html {
   transition: scrollbar-color 300ms ease;
 }
 
+/* Under a layer that covers the window (a map's full screen, ticket #542) the
+   page does not scroll and keeps no gutter: a fixed layer stops at the
+   gutter, and would end short of the window's right edge. */
+html.window-covered {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+
 html[data-scrolling] {
   scrollbar-color: rgb(155 139 163 / 50%) transparent;
 }

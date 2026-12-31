@@ -1,4 +1,5 @@
-import { act, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -88,8 +89,14 @@ vi.mock('../../components/maps/GeographicBoard', () => ({
     onSelectPlace,
     paneItem,
     legend,
+    fullScreen,
+    height,
+    notice,
   }: {
     legend?: { onEdit?: () => void };
+    fullScreen?: { on: boolean; onToggle: () => void; name: string };
+    height?: string | number;
+    notice?: ReactNode;
     board: GeoBoard;
     editable: boolean;
     planeWidth: number;
@@ -105,8 +112,14 @@ vi.mock('../../components/maps/GeographicBoard', () => ({
       data-plane={planeWidth}
       data-tags={tags.length}
       data-pane={paneItem ? `${paneItem.kind}:${paneItem.id}` : ''}
+      data-full={`${String(fullScreen?.on)}:${fullScreen?.name}`}
+      data-height={String(height)}
     >
       {board.areas.length} areas
+      {notice}
+      <button type="button" onClick={fullScreen?.onToggle}>
+        full screen
+      </button>
       <button type="button" onClick={() => onChange({ ...board, areas: board.areas.slice(1) })}>
         change
       </button>
@@ -652,6 +665,104 @@ describe('RelationshipMapPage', () => {
       await user.click(screen.getByRole('button', { name: /Shibuya 109/ }));
       await vi.waitFor(() => expect(screen.getByTestId('geo-board')).toHaveAttribute('data-pane', 'pin:pin-2'));
       expect(screen.getByRole('complementary')).toHaveTextContent('Il cilindro argentato.');
+    });
+
+    // Ticket #542: the description on the name's line, so the board is taller.
+    it('puts the description beside the name on a wide screen, whole in a tooltip (AC1)', async () => {
+      wideScreen();
+      routes.map = geographic;
+      const { user } = render();
+      const titleRow = (await screen.findByRole('heading', { name: 'Shibuya di notte' })).parentElement!;
+      const description = within(titleRow).getByText('Chi serve chi');
+      // One line, cut short: no longer the button that unfolds it.
+      expect(screen.queryByRole('button', { name: 'Chi serve chi' })).not.toBeInTheDocument();
+      description.focus();
+      expect(description).toHaveFocus();
+      expect(await screen.findByRole('tooltip')).toHaveTextContent('Chi serve chi');
+      await user.tab();
+    });
+
+    it('keeps the description on its own line on a phone, and on a free map', async () => {
+      routes.map = geographic;
+      render();
+      expect(await screen.findByRole('button', { name: 'Chi serve chi' })).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    describe('full screen (ticket #542)', () => {
+      it('hides the top bar and the heading, keeps the split pane, and comes back (AC5, AC6)', async () => {
+        wideScreen();
+        routes.map = geographic;
+        const { user } = render();
+        const board = await screen.findByTestId('geo-board');
+        expect(board).toHaveAttribute('data-full', 'false:Shibuya di notte');
+        expect(board).toHaveAttribute('data-height', 'undefined');
+        expect(screen.getByRole('banner')).toBeInTheDocument();
+
+        await user.click(screen.getByRole('button', { name: 'full screen' }));
+        // The same board, not a new one: it keeps its zoom and position.
+        expect(screen.getByTestId('geo-board')).toBe(board);
+        expect(board).toHaveAttribute('data-full', 'true:Shibuya di notte');
+        expect(board).toHaveAttribute('data-height', '100dvh');
+        expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: 'Shibuya di notte' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Anteprima' })).not.toBeInTheDocument();
+        // The page, with its pane, lies over the window.
+        const layer = board.closest('.split-view') as HTMLElement;
+        expect(layer.style.position).toBe('fixed');
+
+        // A place still opens beside the map.
+        await user.click(screen.getByRole('button', { name: 'select place' }));
+        const pane = await screen.findByRole('complementary', { name: 'Luogo aperto accanto alla mappa' });
+        expect(layer).toContainElement(pane);
+        expect(screen.getByTestId('geo-board')).toBe(board);
+
+        await user.click(screen.getByRole('button', { name: 'full screen' }));
+        expect(screen.getByTestId('geo-board')).toBe(board);
+        expect(board).toHaveAttribute('data-full', 'false:Shibuya di notte');
+        expect(screen.getByRole('banner')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Shibuya di notte' })).toBeInTheDocument();
+        expect(layer.style.position).toBe('');
+        expect(screen.getByRole('complementary', { name: 'Luogo aperto accanto alla mappa' })).toBeInTheDocument();
+      });
+
+      it('says a failed save over the map, with its retry', async () => {
+        wideScreen();
+        routes.map = geographic;
+        routes.saveGeo = () => Promise.reject(new ApiError(403, 'La demo è in sola lettura'));
+        const { user } = render();
+        await user.click(await screen.findByRole('button', { name: 'full screen' }));
+        await user.click(screen.getByRole('button', { name: 'change' }));
+        const board = screen.getByTestId('geo-board');
+        await vi.waitFor(() => expect(within(board).getByRole('status')).toHaveTextContent('La demo è in sola lettura'), {
+          timeout: 2000,
+        });
+        routes.saveGeo = () => Promise.resolve(rawGeoMapDetail());
+        await user.click(within(board).getByRole('button', { name: 'Riprova' }));
+        await vi.waitFor(() => expect(within(board).queryByRole('status')).not.toBeInTheDocument());
+      });
+
+      it('falls back to a generic message over the map too', async () => {
+        wideScreen();
+        routes.map = geographic;
+        routes.saveGeo = () => Promise.reject(new ApiError(500, ''));
+        const { user } = render();
+        await user.click(await screen.findByRole('button', { name: 'full screen' }));
+        await user.click(screen.getByRole('button', { name: 'change' }));
+        const board = screen.getByTestId('geo-board');
+        await vi.waitFor(() => expect(within(board).getByRole('status')).toHaveTextContent('Non salvato'), {
+          timeout: 2000,
+        });
+      });
+
+      it('leaves the lower half to an open place on a phone', async () => {
+        routes.map = geographic;
+        const { user } = render(false, '/rooms/room-1/maps/map-1?side=place:area:area-2');
+        const board = await screen.findByTestId('geo-board');
+        await user.click(screen.getByRole('button', { name: 'full screen' }));
+        expect(board).toHaveAttribute('data-height', '50dvh');
+        // The phone's note about editing goes with the heading.
+        expect(screen.queryByText(/sola lettura/)).not.toBeInTheDocument();
+      });
     });
 
     it('downloads the map as a JSON file for whoever sees it (spec 38_3)', async () => {
