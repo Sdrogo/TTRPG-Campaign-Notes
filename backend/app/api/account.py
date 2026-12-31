@@ -13,7 +13,7 @@ from pydantic import BaseModel, HttpUrl
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.errors import translated_error
-from app.api.image_uploads import ImageSource, fetch_url, normalize, upload_object
+from app.api.image_uploads import ImageSource, fetch_url, normalize, prepare_upload, upload_object
 from app.api.profiles import ProfileFields, profile_fields, sign_avatars
 from app.api.rate_limits import Group, limit
 from app.auth.dependencies import CurrentUser, CurrentUserDep
@@ -150,7 +150,7 @@ async def _google_picture(
     try:
         async with asyncio.timeout(_PICTURE_SECONDS):
             data = await remote_images.fetch_image_bytes(source)
-        return await _normalize_avatar(data, locale)
+            return await _normalize_avatar(data, locale)
     except (TimeoutError, remote_images.RemoteImageError, HTTPException) as exc:
         logger.warning("Could not import the Google picture: %r", exc)
         return None
@@ -232,8 +232,9 @@ async def upload_avatar(
 ) -> AccountResponse:
     """Replaces the avatar with an uploaded image (cropped square, re-encoded
     as WebP)."""
-    await release(session)
-    normalized = await _normalize_avatar(file, locale)
+    normalized = await prepare_upload(
+        session, file, current_user.id, locale, partial(_normalize_avatar, locale=locale)
+    )
     return await _response(await _store_avatar(session, current_user, normalized, locale))
 
 

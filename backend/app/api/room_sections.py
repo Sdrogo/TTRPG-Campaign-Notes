@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.access import require_membership
 from app.api.clocks import visible_chip_targets
 from app.api.errors import http_error, translated_error
-from app.api.image_uploads import fetch_url, normalize, upload_object
+from app.api.image_uploads import fetch_url, normalize, prepare_upload, upload_object
 from app.api.rate_limits import Group, limit
 from app.api.session_zero import (
     ModuleResponse,
@@ -38,7 +38,7 @@ from app.db import (
     storage_cleanup,
     tags_repo,
 )
-from app.db.session import SessionDep, release
+from app.db.session import SessionDep
 from app.domain.errors import DomainError
 from app.domain.images import NormalizedImage
 from app.domain.models import Membership, RoomRole
@@ -693,8 +693,9 @@ async def upload_section_image(
     most 1920 px). 413 for a file over the limits, 422 for one that isn't a
     supported image."""
     await _require_master(session, room_id, section_id, uuid.UUID(current_user.id), locale)
-    await release(session)
-    normalized = await normalize(file, locale)
+    normalized = await prepare_upload(
+        session, file, current_user.id, locale, partial(normalize, locale=locale)
+    )
     return await _store_image(
         session, room_id, section_id, uuid.UUID(current_user.id), normalized, locale
     )

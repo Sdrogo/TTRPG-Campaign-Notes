@@ -28,6 +28,7 @@ from app.api.image_uploads import (
     fetch_url,
     image_responses,
     normalize_files,
+    prepare_upload,
     remove_images,
     sign_images,
     store_image,
@@ -64,7 +65,7 @@ from app.db import (
     rooms_repo,
     tags_repo,
 )
-from app.db.session import SessionDep, release
+from app.db.session import SessionDep
 from app.domain.characters import PlayerNotAMemberError, plan_player_change
 from app.domain.document_edit import (
     InvalidNoteListError,
@@ -877,8 +878,9 @@ async def upload_document_image(
     beyond). The first image becomes the favorite (spec 07)."""
     requester_id = uuid.UUID(current_user.id)
     await _ensure_can_add_image(session, room_id, document_id, requester_id, locale)
-    await release(session)
-    files = await normalize_files(file, locale)
+    files = await prepare_upload(
+        session, file, current_user.id, locale, partial(normalize_files, locale=locale)
+    )
     return await _add_image(session, room_id, document_id, requester_id, files, locale)
 
 

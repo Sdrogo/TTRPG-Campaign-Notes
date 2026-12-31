@@ -4,7 +4,7 @@ server decides how long it takes. On real connections (`running_app`)."""
 import asyncio
 import threading
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import pytest
@@ -12,6 +12,7 @@ import pytest_asyncio
 from conftest import RunningApp, image_file
 from sqlalchemy import delete, update
 
+from app import image_work
 from app.api import account, image_uploads
 from app.db import remote_images
 from app.db import session as session_module
@@ -145,7 +146,7 @@ async def test_downloads_at_once_are_limited(
     everyone = [running_app.headers, *others]
     waiting = [start(headers) for headers in everyone for _ in range(3)]
     async with asyncio.timeout(5):
-        while server.at_once < 6 or sum(image_uploads._fetching.values()) < 9:
+        while server.at_once < 6 or sum(image_uploads._preparing.values()) < 9:
             await asyncio.sleep(0.01)
 
     refused = await asyncio.wait_for(start(running_app.headers), 5)
@@ -157,7 +158,7 @@ async def test_downloads_at_once_are_limited(
     for task in waiting:
         task.cancel()
     await asyncio.gather(*waiting, return_exceptions=True)
-    assert not image_uploads._fetching
+    assert not image_uploads._preparing
     # The slots are free again.
     server.open.set()
     assert (await asyncio.wait_for(start(running_app.headers), 5)).status_code == 200
@@ -219,9 +220,15 @@ async def test_a_slow_picture_of_a_new_user_is_given_up(
 
 
 async def test_many_images_stored_at_once_leave_the_others_alone(
-    running_app: RunningApp, targets: dict[str, str], make_token: Callable[..., str]
+    running_app: RunningApp,
+    targets: dict[str, str],
+    make_token: Callable[..., str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """More than the pool has connections, each also noting its upload."""
+    # As if they were several users', and ready together.
+    monkeypatch.setattr(image_uploads, "_IMAGES_PER_USER", 12)
+    monkeypatch.setattr(image_work, "run", asyncio.to_thread)
     uploads = [
         asyncio.create_task(
             running_app.call("POST", targets[target].removesuffix("/from-url"), files=image_file())
@@ -239,42 +246,85 @@ async def test_many_images_stored_at_once_leave_the_others_alone(
     await asyncio.gather(*uploads)
 
 
+class _SlowDecoder:
+    """Both decoding functions, which end only once `may_end` is set."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.may_end = threading.Event()
+        self.running = 0
+        self.most = 0
+        for name in ("normalize_document_image", "normalize_image"):
+            monkeypatch.setattr(image_uploads, name, self._slow(getattr(image_uploads, name)))
+
+    def _slow(self, original: Callable[..., Any]) -> Callable[..., Any]:
+        def slow(data: bytes, *args: Any) -> Any:
+            self.running += 1
+            self.most = max(self.most, self.running)
+            self.may_end.wait(5)
+            self.running -= 1
+            return original(data, *args)
+
+        return slow
+
+    async def started(self) -> None:
+        async with asyncio.timeout(4):
+            while not self.running:
+                await asyncio.sleep(0.01)
+
+
+@pytest.fixture
+def decoder(monkeypatch: pytest.MonkeyPatch) -> Iterator[_SlowDecoder]:
+    slow = _SlowDecoder(monkeypatch)
+    yield slow
+    slow.may_end.set()
+
+
 @pytest.mark.parametrize("target", TARGETS)
-async def test_images_are_prepared_two_at_a_time_holding_nothing(
-    running_app: RunningApp,
-    targets: dict[str, str],
-    monkeypatch: pytest.MonkeyPatch,
-    target: str,
+async def test_files_are_prepared_one_at_a_time_holding_nothing(
+    running_app: RunningApp, targets: dict[str, str], decoder: _SlowDecoder, target: str
 ) -> None:
-    """Files too, not only links; those waiting are not even read."""
-    may_end = threading.Event()
-    lock = threading.Lock()
-    running = most = 0
-
-    def slow(data: bytes, *args: Any) -> Any:
-        nonlocal running, most
-        with lock:
-            running += 1
-            most = max(most, running)
-        may_end.wait(5)
-        with lock:
-            running -= 1
-        return original(data, *args)
-
-    name = "normalize_document_image" if target in ("document", "comment") else "normalize_image"
-    original = getattr(image_uploads, name)
-    monkeypatch.setattr(image_uploads, name, slow)
     url = targets[target].removesuffix("/from-url")
     uploads = [
-        asyncio.create_task(running_app.call("POST", url, files=image_file())) for _ in range(4)
+        asyncio.create_task(running_app.call("POST", url, files=image_file())) for _ in range(3)
     ]
-    try:
-        async with asyncio.timeout(4):
-            while running < 2 or running_app.engine.pool.checkedout():  # type: ignore[attr-defined]
-                await asyncio.sleep(0.01)
-            document = targets["document"].removesuffix("/images/from-url")
-            await running_app.call("PATCH", document, json={"name": "Rahadin"})
-    finally:
-        may_end.set()
+    await decoder.started()
+    async with asyncio.timeout(4):
+        while image_uploads._preparing[str(running_app.user_id)] < 3:
+            await asyncio.sleep(0.01)
+        while running_app.engine.pool.checkedout():  # type: ignore[attr-defined]
+            await asyncio.sleep(0.01)
+        document = targets["document"].removesuffix("/images/from-url")
+        await running_app.call("PATCH", document, json={"name": "Rahadin"})
+        # One more of the same user is refused, a link too.
+        for path, sent in ((url, {"files": image_file()}), (targets[target], {"json": LINK})):
+            refused = await running_app.client.post(path, headers=running_app.headers, **sent)
+            assert refused.status_code == 429
+
+    decoder.may_end.set()
     await asyncio.wait_for(asyncio.gather(*uploads), 20)
-    assert most == 2
+    assert decoder.most == 1
+    assert not image_uploads._preparing
+
+
+@pytest.mark.parametrize("target", TARGETS[:-1])
+async def test_a_file_is_refused_to_who_left_while_it_was_prepared(
+    running_app: RunningApp,
+    targets: dict[str, str],
+    decoder: _SlowDecoder,
+    fake_storage: dict[str, bytes],
+    target: str,
+) -> None:
+    stored = set(fake_storage)
+    url = targets[target].removesuffix("/from-url")
+    upload = asyncio.create_task(
+        running_app.client.post(url, files=image_file(), headers=running_app.headers)
+    )
+    await decoder.started()
+    async with session_module.async_session_factory() as session:
+        await session.execute(
+            delete(MembershipRow).where(MembershipRow.user_id == running_app.user_id)
+        )
+        await session.commit()
+    decoder.may_end.set()
+    assert (await asyncio.wait_for(upload, 5)).status_code == 403
+    assert set(fake_storage) == stored

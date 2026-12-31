@@ -27,6 +27,7 @@ from app.api.image_uploads import (
     fetch_url,
     image_responses,
     normalize_files,
+    prepare_upload,
     remove_images,
     sign_images,
     store_image,
@@ -43,7 +44,7 @@ from app.api.reveals import (
 )
 from app.auth.dependencies import CurrentUserDep
 from app.db import comments_repo, documents_repo, reactions_repo, rooms_repo
-from app.db.session import SessionDep, release
+from app.db.session import SessionDep
 from app.domain.characters import CannotPostAsError, character_shown_to, ensure_can_post_as
 from app.domain.comments import (
     CannotDeleteCommentError,
@@ -866,8 +867,9 @@ async def upload_comment_image(
         session, room_id, document_id, requester_id, locale
     )
     await _attachable(session, viewer.membership, document, comment_id, locale)
-    await release(session)
-    files = await normalize_files(file, locale)
+    files = await prepare_upload(
+        session, file, current_user.id, locale, partial(normalize_files, locale=locale)
+    )
     return await _attach_image(
         session, room_id, document_id, comment_id, requester_id, files, locale
     )

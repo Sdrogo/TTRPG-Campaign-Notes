@@ -24,6 +24,7 @@ from app.api.image_uploads import (
     fetch_url,
     image_responses,
     normalize,
+    prepare_upload,
     sign_images,
     upload_object,
 )
@@ -50,7 +51,7 @@ from app.db import (
     storage,
     storage_cleanup,
 )
-from app.db.session import SessionDep, release
+from app.db.session import SessionDep
 from app.domain.errors import DomainError
 from app.domain.geographic_maps import (
     MAX_BACKGROUND_DIMENSION,
@@ -585,8 +586,9 @@ async def upload_background(
     supported image."""
     membership = await require_membership(session, room_id, uuid.UUID(current_user.id), locale)
     await _check_manager(session, room_id, map_id, membership, locale)
-    await release(session)
-    normalized = await _normalize_background(file, locale)
+    normalized = await prepare_upload(
+        session, file, current_user.id, locale, partial(_normalize_background, locale=locale)
+    )
     # Again: they may have left the Room, or lost the role, meanwhile.
     membership = await require_membership(session, room_id, membership.user_id, locale)
     return await _store_background(session, room_id, map_id, membership, normalized, locale)

@@ -42,12 +42,14 @@ from app.domain.throttle import RateLimitedError
 
 # Images being downloaded from other servers at once, for the whole process: each
 # may take `MAX_INPUT_BYTES` of memory and `remote_images.TOTAL_TIMEOUT_SECONDS`.
-# The others wait. No user may have more than half of them, waiting included.
+# The others wait.
 _fetches = asyncio.Semaphore(6)
-_FETCHES_PER_USER = 3
-_FETCH_RETRY_SECONDS = 10
-_fetching: Counter[str] = Counter()
 
+# Images of one user being prepared at once, waiting included, so nobody fills
+# the queues for everyone. The app itself sends them one after the other.
+_IMAGES_PER_USER = 3
+_RETRY_SECONDS = 10
+_preparing: Counter[str] = Counter()
 
 # An image to normalize: its bytes, or the uploaded file.
 type ImageSource = bytes | UploadFile
@@ -99,6 +101,23 @@ def image_responses(
     ]
 
 
+@asynccontextmanager
+async def _preparing_for(session: AsyncSession, user_id: str, locale: str) -> AsyncIterator[None]:
+    """Counts one more image being prepared for the user, 429 over
+    `_IMAGES_PER_USER`, and ends the request's transaction (`release`), as it may
+    take long."""
+    if _preparing[user_id] >= _IMAGES_PER_USER:
+        raise rate_limited(RateLimitedError("errors.rateLimit.tooMany", _RETRY_SECONDS), locale)
+    _preparing[user_id] += 1
+    try:
+        await release(session)
+        yield
+    finally:
+        _preparing[user_id] -= 1
+        if not _preparing[user_id]:
+            del _preparing[user_id]
+
+
 async def fetch_url[T](
     session: AsyncSession,
     url: str,
@@ -106,30 +125,32 @@ async def fetch_url[T](
     locale: str,
     normalize_with: Callable[[bytes], Awaitable[T]],
 ) -> T:
-    """The image at a remote URL, through `normalize_with`; a URL that can't be fetched safely
-    is a 422, more than `_FETCHES_PER_USER` at once a 429.
+    """The image at a remote URL, through `normalize_with`; a URL that can't be
+    fetched safely is a 422, too many of the user's images at once a 429.
 
     The other server decides how long it takes, so this ends the request's
-    transaction first, giving back its connection and locks. Call it before
-    writing anything, and check again afterwards whatever was checked before
-    it: the caller's rights, the limits, that the target still exists.
+    transaction: write nothing before it, and check again afterwards what was
+    checked before (`release`). The download counts until it is normalized, as it
+    is in memory until then."""
+    async with _preparing_for(session, user_id, locale):
+        try:
+            async with _fetches:
+                return await normalize_with(await remote_images.fetch_image_bytes(url))
+        except RemoteImageError as exc:
+            raise translated_error(status.HTTP_422_UNPROCESSABLE_CONTENT, exc, locale) from exc
 
-    The download counts until it is normalized, as it is in memory until then."""
-    if _fetching[user_id] >= _FETCHES_PER_USER:
-        raise rate_limited(
-            RateLimitedError("errors.rateLimit.tooMany", _FETCH_RETRY_SECONDS), locale
-        )
-    _fetching[user_id] += 1
-    try:
-        await release(session)
-        async with _fetches:
-            return await normalize_with(await remote_images.fetch_image_bytes(url))
-    except RemoteImageError as exc:
-        raise translated_error(status.HTTP_422_UNPROCESSABLE_CONTENT, exc, locale) from exc
-    finally:
-        _fetching[user_id] -= 1
-        if not _fetching[user_id]:
-            del _fetching[user_id]
+
+async def prepare_upload[T](
+    session: AsyncSession,
+    file: UploadFile,
+    user_id: str,
+    locale: str,
+    normalize_with: Callable[[ImageSource], Awaitable[T]],
+) -> T:
+    """An uploaded file through `normalize_with`, under the same rules as
+    `fetch_url`: it may wait for its turn."""
+    async with _preparing_for(session, user_id, locale):
+        return await normalize_with(file)
 
 
 async def ensure_room_for_another_image(
