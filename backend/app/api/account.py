@@ -2,9 +2,11 @@
 avatar. Every route acts on the caller only - there is no user id in the
 path, so nobody can edit someone else's profile."""
 
+import asyncio
 import logging
 import uuid
 from dataclasses import replace
+from functools import partial
 
 from fastapi import APIRouter, HTTPException, UploadFile, status
 from pydantic import BaseModel, HttpUrl
@@ -16,7 +18,7 @@ from app.api.profiles import ProfileFields, profile_fields, sign_avatars
 from app.api.rate_limits import Group, limit
 from app.auth.dependencies import CurrentUser, CurrentUserDep
 from app.config import settings
-from app.db import storage_cleanup, users_repo
+from app.db import remote_images, storage_cleanup, users_repo
 from app.db.session import SessionDep
 from app.domain.admin_stats import is_admin
 from app.domain.images import AVATAR_DIMENSION, NormalizedImage
@@ -34,6 +36,9 @@ from app.domain.profiles import (
 from app.i18n.dependencies import LocaleDep
 
 logger = logging.getLogger(__name__)
+
+# For the provider's picture: the first page waits for it.
+_PICTURE_SECONDS = 5
 
 router = APIRouter(prefix="/account", tags=["account"])
 
@@ -122,12 +127,10 @@ async def _upload_avatar(user_id: uuid.UUID, normalized: NormalizedImage, locale
 
 
 async def _store_avatar(
-    session: AsyncSession, current_user: CurrentUser, data: bytes, locale: str
+    session: AsyncSession, current_user: CurrentUser, normalized: NormalizedImage, locale: str
 ) -> UserProfile:
-    # Validated before locking the row, so a bad file doesn't hold the lock.
-    """Validates, uploads and swaps in a new avatar from raw bytes, shared by
-    the upload and import-from-URL routes."""
-    normalized = await _normalize_avatar(data, locale)
+    """Uploads and swaps in a new avatar, already re-encoded
+    (`_normalize_avatar`), shared by the upload and import-from-URL routes."""
     profile = await _load_for_update(session, current_user)
     path = await _upload_avatar(profile.user_id, normalized, locale)
     return await _replace_avatar(session, profile, path)
@@ -137,15 +140,20 @@ async def _google_picture(
     session: AsyncSession, current_user: CurrentUser, locale: str
 ) -> NormalizedImage | None:
     """The caller's Google picture, ready to store; None when they have none or
-    it can't be fetched. Ends the transaction (`fetch_url`)."""
+    it can't be had in `_PICTURE_SECONDS`. Ends the transaction, so nothing is
+    held meanwhile. Not `fetch_url`: opening the app must not wait behind the
+    links people import."""
     source = google_avatar_source(current_user.google_picture_url)
     if source is None:
         return None
+    await session.commit()
+    session.expire_all()
     try:
-        data = await fetch_url(session, source, current_user.id, locale)
+        async with asyncio.timeout(_PICTURE_SECONDS):
+            data = await remote_images.fetch_image_bytes(source)
         return await _normalize_avatar(data, locale)
-    except HTTPException as exc:
-        logger.warning("Could not import the Google picture: %s", exc.detail)
+    except (TimeoutError, remote_images.RemoteImageError, HTTPException) as exc:
+        logger.warning("Could not import the Google picture: %r", exc)
         return None
 
 
@@ -225,8 +233,8 @@ async def upload_avatar(
 ) -> AccountResponse:
     """Replaces the avatar with an uploaded image (cropped square, re-encoded
     as WebP)."""
-    data = await read_upload(file)
-    return await _response(await _store_avatar(session, current_user, data, locale))
+    normalized = await _normalize_avatar(await read_upload(file), locale)
+    return await _response(await _store_avatar(session, current_user, normalized, locale))
 
 
 @router.post("/avatar/from-url", dependencies=[limit(Group.UPLOAD)])
@@ -234,8 +242,10 @@ async def import_avatar(
     body: AvatarFromUrlRequest, current_user: CurrentUserDep, session: SessionDep, locale: LocaleDep
 ) -> AccountResponse:
     """Replaces the avatar with an image fetched from a URL."""
-    data = await fetch_url(session, str(body.url), current_user.id, locale)
-    return await _response(await _store_avatar(session, current_user, data, locale))
+    normalized = await fetch_url(
+        session, str(body.url), current_user.id, locale, partial(_normalize_avatar, locale=locale)
+    )
+    return await _response(await _store_avatar(session, current_user, normalized, locale))
 
 
 @router.delete("/avatar")

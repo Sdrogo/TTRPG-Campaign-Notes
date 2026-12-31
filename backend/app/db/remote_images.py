@@ -95,6 +95,7 @@ async def _fetch(url: str, transport: httpx.AsyncBaseTransport | None) -> bytes:
     headers = {
         "User-Agent": "ExLibris/1.0 (+https://exlibris.world; image import)",
         "Accept": "image/*",
+        "Accept-Encoding": "identity",
     }
     async with httpx.AsyncClient(
         timeout=TIMEOUT_SECONDS, follow_redirects=False, transport=transport
@@ -123,9 +124,14 @@ async def _fetch(url: str, transport: httpx.AsyncBaseTransport | None) -> bytes:
                             "errors.image.remoteHttpStatus", status=response.status_code
                         )
 
+                    # Images are compressed already. Decoding would count the
+                    # bytes against the cap only once they are in memory.
+                    if response.headers.get("content-encoding", "identity") != "identity":
+                        raise RemoteImageError("errors.image.remoteDownloadFailed")
+
                     chunks: list[bytes] = []
                     received = 0
-                    async for chunk in response.aiter_bytes():
+                    async for chunk in response.aiter_raw():
                         received += len(chunk)
                         if received > MAX_INPUT_BYTES:
                             raise RemoteImageError("errors.image.remoteTooLarge")

@@ -10,6 +10,7 @@ import uuid
 from collections.abc import Collection
 from dataclasses import replace
 from datetime import UTC, datetime
+from functools import partial
 
 from fastapi import APIRouter, UploadFile, status
 from pydantic import BaseModel, Field, HttpUrl
@@ -67,6 +68,7 @@ from app.domain.geographic_maps import (
     plan_geo_board_edit,
     visible_geo_board,
 )
+from app.domain.images import NormalizedImage
 from app.domain.map_legends import hidden_colors
 from app.domain.models import Document, DocumentImage, Membership
 from app.domain.relationship_maps import (
@@ -531,18 +533,21 @@ async def _replace_background(
     return await geo_detail(session, updated, grants, membership)
 
 
+async def _normalize_background(data: bytes, locale: str) -> NormalizedImage:
+    """Not cropped, at most 4096 px on its longest side."""
+    return await normalize(data, locale, max_dimension=MAX_BACKGROUND_DIMENSION)
+
+
 async def _store_background(
     session: AsyncSession,
     room_id: uuid.UUID,
     map_id: uuid.UUID,
     membership: Membership,
-    data: bytes,
+    normalized: NormalizedImage,
     locale: str,
 ) -> GeoDetailResponse:
-    """Validates and re-encodes the image (not cropped, at most 4096 px on
-    its longest side), uploads it and swaps it in. The file is validated
-    before the map is locked, so a bad one doesn't hold the lock."""
-    normalized = await normalize(data, locale, max_dimension=MAX_BACKGROUND_DIMENSION)
+    """Uploads the image, already re-encoded (`_normalize_background`), and
+    swaps it in."""
     relationship_map, grants = await get_managed_map(session, room_id, map_id, membership, locale)
     _ensure_geographic(relationship_map, locale)
     path = plan_background_path(room_id, map_id, normalized.extension)
@@ -580,8 +585,8 @@ async def upload_background(
     supported image."""
     membership = await require_membership(session, room_id, uuid.UUID(current_user.id), locale)
     await _check_manager(session, room_id, map_id, membership, locale)
-    data = await read_upload(file)
-    return await _store_background(session, room_id, map_id, membership, data, locale)
+    normalized = await _normalize_background(await read_upload(file), locale)
+    return await _store_background(session, room_id, map_id, membership, normalized, locale)
 
 
 @router.post("/background/from-url", dependencies=[limit(Group.UPLOAD)])
@@ -598,10 +603,16 @@ async def import_background(
     upload; 422 for a URL that can't be fetched safely."""
     membership = await require_membership(session, room_id, uuid.UUID(current_user.id), locale)
     await _check_manager(session, room_id, map_id, membership, locale)
-    data = await fetch_url(session, str(body.url), current_user.id, locale)
+    normalized = await fetch_url(
+        session,
+        str(body.url),
+        current_user.id,
+        locale,
+        partial(_normalize_background, locale=locale),
+    )
     # Again: they may have left the Room, or lost the role, during the download.
     membership = await require_membership(session, room_id, membership.user_id, locale)
-    return await _store_background(session, room_id, map_id, membership, data, locale)
+    return await _store_background(session, room_id, map_id, membership, normalized, locale)
 
 
 @router.delete("/background")

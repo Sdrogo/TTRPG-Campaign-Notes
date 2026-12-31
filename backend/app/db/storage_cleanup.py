@@ -89,14 +89,14 @@ async def _insert(session: AsyncSession, paths: Collection[str]) -> None:
 async def record_pending_upload(path: str) -> None:
     """Committed on its own, before the upload: it must outlive a rollback
     of the request that's about to upload the object."""
-    async with session_module.independent_session() as session:
+    async with session_module.bookkeeping_session() as session:
         await _insert(session, [path])
         await session.commit()
 
 
 async def record_pending_uploads(paths: Collection[str]) -> None:
     """`record_pending_upload` for several objects, in one transaction."""
-    async with session_module.independent_session() as session:
+    async with session_module.bookkeeping_session() as session:
         await _insert(session, paths)
         await session.commit()
 

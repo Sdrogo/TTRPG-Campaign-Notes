@@ -11,7 +11,7 @@ import pytest_asyncio
 from conftest import RunningApp, image_file
 from sqlalchemy import delete, update
 
-from app.api import image_uploads
+from app.api import account, image_uploads
 from app.db import remote_images
 from app.db import session as session_module
 from app.db.models import MembershipRow
@@ -180,3 +180,59 @@ async def test_the_picture_of_a_new_user_is_downloaded_before_their_row_is_locke
     assert account["display_name"] == "Ireena"
     assert account["bio"] == "Of Barovia"
     assert account["avatar_url"]
+
+
+async def test_many_first_visits_at_once_keep_the_picture(
+    running_app: RunningApp, server: _SlowServer, make_token: Callable[..., str]
+) -> None:
+    """However many, and behind however many imported links."""
+    token = make_token(
+        str(running_app.user_id), name="Ireena", picture="https://lh3.googleusercontent.com/a/x"
+    )
+    running_app.headers = {"Authorization": f"Bearer {token}"}
+    visits = [asyncio.create_task(running_app.call("GET", "/account")) for _ in range(10)]
+    async with asyncio.timeout(5):
+        while server.at_once < 10:
+            await asyncio.sleep(0.01)
+
+    server.open.set()
+    for visit in await asyncio.wait_for(asyncio.gather(*visits), 10):
+        assert visit["display_name"] == "Ireena"
+        assert visit["avatar_url"]
+
+
+async def test_a_slow_picture_of_a_new_user_is_given_up(
+    running_app: RunningApp,
+    server: _SlowServer,
+    make_token: Callable[..., str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(account, "_PICTURE_SECONDS", 0.05)
+    token = make_token(
+        str(running_app.user_id), name="Ireena", picture="https://lh3.googleusercontent.com/a/x"
+    )
+    running_app.headers = {"Authorization": f"Bearer {token}"}
+    visit = await asyncio.wait_for(running_app.call("GET", "/account"), 5)
+    assert visit["display_name"] == "Ireena"
+    assert visit["avatar_url"] is None
+
+
+async def test_many_images_stored_at_once_leave_the_others_alone(
+    running_app: RunningApp, targets: dict[str, str], make_token: Callable[..., str]
+) -> None:
+    """More than the pool has connections, each also noting its upload."""
+    uploads = [
+        asyncio.create_task(
+            running_app.call("POST", targets[target].removesuffix("/from-url"), files=image_file())
+        )
+        for target in ("document", "room")
+        for _ in range(6)
+    ]
+    other = {"Authorization": f"Bearer {make_token(str(uuid.uuid4()))}"}
+    # Under the pool's 5 s, after which a stuck request gives up.
+    async with asyncio.timeout(4.5):
+        while not all(upload.done() for upload in uploads):
+            response = await running_app.client.get("/rooms", headers=other)
+            assert response.status_code == 200
+            await asyncio.sleep(0.01)
+    await asyncio.gather(*uploads)

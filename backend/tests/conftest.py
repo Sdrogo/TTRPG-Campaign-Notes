@@ -100,13 +100,16 @@ async def db_session() -> AsyncIterator[AsyncSession]:
                 yield session
 
             original_independent_session = session_module.independent_session
+            original_bookkeeping_session = session_module.bookkeeping_session
             session_module.independent_session = same_session
+            session_module.bookkeeping_session = same_session
             app.dependency_overrides[get_session] = override_get_session
             try:
                 yield session
             finally:
                 app.dependency_overrides.pop(get_session, None)
                 session_module.independent_session = original_independent_session
+                session_module.bookkeeping_session = original_bookkeeping_session
         await outer_transaction.rollback()
 
 
@@ -237,6 +240,12 @@ async def running_app(
     monkeypatch.setattr(
         session_module, "async_session_factory", async_sessionmaker(engine, expire_on_commit=False)
     )
+    bookkeeping = create_async_engine(settings.database_url, pool_size=1, max_overflow=0)
+    monkeypatch.setattr(
+        session_module,
+        "bookkeeping_session_factory",
+        async_sessionmaker(bookkeeping, expire_on_commit=False),
+    )
     monkeypatch.delitem(app.dependency_overrides, get_session, raising=False)
     monkeypatch.setattr(storage_cleanup, "spawn", background.spawn)
     monkeypatch.setattr(storage_cleanup, "_removals", asyncio.Semaphore(2))
@@ -265,6 +274,7 @@ async def running_app(
                         )
                     )
             await engine.dispose()
+            await bookkeeping.dispose()
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:

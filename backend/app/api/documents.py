@@ -6,6 +6,7 @@ import uuid
 from collections.abc import Mapping
 from dataclasses import replace
 from datetime import UTC, datetime
+from functools import partial
 
 from fastapi import APIRouter, UploadFile, status
 from pydantic import BaseModel, HttpUrl
@@ -26,6 +27,7 @@ from app.api.image_uploads import (
     ensure_room_for_another_image,
     fetch_url,
     image_responses,
+    normalize_files,
     read_upload,
     remove_images,
     sign_images,
@@ -844,8 +846,8 @@ async def upload_document_image(
         session, room_id, document_id, requester_id, locale
     )
     current_images = await ensure_room_for_another_image(session, document, locale)
-    data = await read_upload(file)
-    await store_image(session, document, requester_id, data, current_images, locale=locale)
+    files = await normalize_files(await read_upload(file), locale)
+    await store_image(session, document, requester_id, files, current_images, locale=locale)
     await push_document(session, room_id, document_id)
     return await _to_response(session, document, membership)
 
@@ -867,13 +869,15 @@ async def import_document_image(
     requester_id = uuid.UUID(current_user.id)
     document, _, _ = await get_owned_document(session, room_id, document_id, requester_id, locale)
     await ensure_room_for_another_image(session, document, locale)
-    data = await fetch_url(session, str(body.url), current_user.id, locale)
+    files = await fetch_url(
+        session, str(body.url), current_user.id, locale, partial(normalize_files, locale=locale)
+    )
     # Again: any of it may have changed during the download.
     document, _, membership = await get_owned_document(
         session, room_id, document_id, requester_id, locale
     )
     current_images = await ensure_room_for_another_image(session, document, locale)
-    await store_image(session, document, requester_id, data, current_images, locale=locale)
+    await store_image(session, document, requester_id, files, current_images, locale=locale)
     await push_document(session, room_id, document_id)
     return await _to_response(session, document, membership)
 

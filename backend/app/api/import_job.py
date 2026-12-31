@@ -724,11 +724,14 @@ async def _attach_block(
             if entry["kind"] == "image":
                 async with gate:
                     data = await _image_bytes(entry["url"], room_id, job_id, importer_id)
-                if data is None:
-                    skipped["skipped"].append({**entry["skip"], "reason": "unreachable"})
-                    continue
-                async with database:
-                    reason = await _store_image(room_id, importer_id, target, data, job_id, index)
+                    if data is None:
+                        skipped["skipped"].append({**entry["skip"], "reason": "unreachable"})
+                        continue
+                    # Still inside the gate: until it is stored it is in memory.
+                    async with database:
+                        reason = await _store_image(
+                            room_id, importer_id, target, data, job_id, index
+                        )
                 if isinstance(reason, str):
                     skipped["skipped"].append({**entry["skip"], "reason": reason})
             elif entry["kind"] == "background":

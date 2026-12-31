@@ -6,6 +6,7 @@ square crop."""
 
 import uuid
 from dataclasses import replace
+from functools import partial
 
 from fastapi import APIRouter, UploadFile, status
 from pydantic import BaseModel, HttpUrl
@@ -18,6 +19,7 @@ from app.api.rooms import RoomResponse, signed_room_response
 from app.auth.dependencies import CurrentUserDep
 from app.db import rooms_repo, storage_cleanup
 from app.db.session import SessionDep
+from app.domain.images import NormalizedImage
 from app.domain.models import Room
 from app.domain.rooms import (
     OnlyAdministratorChangesImageError,
@@ -71,13 +73,11 @@ async def _replace_image(session: AsyncSession, room: Room, new_path: str | None
 
 
 async def _store_image(
-    session: AsyncSession, room_id: uuid.UUID, data: bytes, locale: str
+    session: AsyncSession, room_id: uuid.UUID, normalized: NormalizedImage, locale: str
 ) -> RoomResponse:
-    """Validates and re-encodes the image (not cropped: it is a page-sized
-    cover, spec 26 Decision 3), uploads it and swaps it in. Call after
-    `_require_administrator`. The file is validated before the Room is
-    locked, so a bad one doesn't hold the lock."""
-    normalized = await normalize(data, locale)
+    """Uploads the image, already re-encoded (`normalize`; not cropped: it is
+    a page-sized cover, spec 26 Decision 3), and swaps it in. Call after
+    `_require_administrator`."""
     room = await _lock_room(session, room_id, locale)
     path = plan_room_image_path(room_id)
     await upload_object(path, normalized, locale)
@@ -97,8 +97,8 @@ async def upload_room_image(
     413 for a file over the size limits, 422 for one that isn't a supported
     image."""
     await _require_administrator(session, room_id, uuid.UUID(current_user.id), locale)
-    data = await read_upload(file)
-    return await _store_image(session, room_id, data, locale)
+    normalized = await normalize(await read_upload(file), locale)
+    return await _store_image(session, room_id, normalized, locale)
 
 
 @router.post("/from-url", dependencies=[limit(Group.UPLOAD)])
@@ -113,10 +113,12 @@ async def import_room_image(
     only (403 otherwise); 422 for a URL that can't be fetched safely."""
     user_id = uuid.UUID(current_user.id)
     await _require_administrator(session, room_id, user_id, locale)
-    data = await fetch_url(session, str(body.url), current_user.id, locale)
+    normalized = await fetch_url(
+        session, str(body.url), current_user.id, locale, partial(normalize, locale=locale)
+    )
     # Again: they may have lost the role during the download.
     await _require_administrator(session, room_id, user_id, locale)
-    return await _store_image(session, room_id, data, locale)
+    return await _store_image(session, room_id, normalized, locale)
 
 
 @router.delete("")

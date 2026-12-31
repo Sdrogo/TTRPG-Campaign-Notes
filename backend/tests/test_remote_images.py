@@ -56,7 +56,7 @@ async def test_connection_is_pinned_to_the_validated_address(resolver: _FakeReso
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        return httpx.Response(200, content=b"image-bytes")
+        return httpx.Response(200, stream=httpx.ByteStream(b"image-bytes"))
 
     data = await fetch_image_bytes(
         "https://images.example.com/cat.png", transport=httpx.MockTransport(handler)
@@ -81,7 +81,7 @@ async def test_rebinding_to_a_private_address_is_never_connected_to(
 
     def handler(request: httpx.Request) -> httpx.Response:
         hosts.append(request.url.host)
-        return httpx.Response(200, content=b"ok")
+        return httpx.Response(200, stream=httpx.ByteStream(b"ok"))
 
     await fetch_image_bytes(
         "http://rebind.example.com/x.png", transport=httpx.MockTransport(handler)
@@ -163,7 +163,7 @@ async def test_a_body_over_the_size_cap_is_refused(
     monkeypatch.setattr(remote_images, "MAX_INPUT_BYTES", 5)
 
     def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, content=b"way too much data")
+        return httpx.Response(200, stream=httpx.ByteStream(b"way too much data"))
 
     with pytest.raises(RemoteImageError) as exc_info:
         await fetch_image_bytes(
@@ -225,3 +225,28 @@ async def test_a_download_that_never_ends_is_given_up(
             )
     assert exc_info.value.key == "errors.image.remoteDownloadFailed"
     assert closed == ([True] if slow == "body" else [])
+
+
+@pytest.mark.parametrize("encoding", ["br", "gzip, gzip"])
+async def test_a_compressed_answer_is_refused_unread(
+    resolver: _FakeResolver, encoding: str
+) -> None:
+    asked: list[str] = []
+    read: list[bool] = []
+
+    class Body(httpx.AsyncByteStream):
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            read.append(True)
+            yield b"."
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(request.headers["Accept-Encoding"])
+        return httpx.Response(200, headers={"Content-Encoding": encoding}, stream=Body())
+
+    with pytest.raises(RemoteImageError) as exc_info:
+        await fetch_image_bytes(
+            "http://public.example.com/x.png", transport=httpx.MockTransport(handler)
+        )
+    assert exc_info.value.key == "errors.image.remoteDownloadFailed"
+    assert asked == ["identity"]
+    assert not read
