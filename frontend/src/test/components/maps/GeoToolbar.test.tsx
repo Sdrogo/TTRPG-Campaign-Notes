@@ -85,4 +85,83 @@ describe('GeoToolbar (ticket #542)', () => {
     // The narrow filter, with a Tag chosen, is in the accent variant.
     expect(screen.getByRole('button', { name: 'Filtra per Tag' })).toHaveAttribute('data-variant', 'light');
   });
+
+  describe('"Luoghi" (ticket #544)', () => {
+    it('opens the places list from a labelled button after the filter, lit while the list shows', async () => {
+      const onToggle = vi.fn();
+      const { user } = render({ places: { open: false, onToggle } });
+      const button = screen.getByRole('button', { name: 'Luoghi' });
+      expect(button).toHaveTextContent('Luoghi');
+      expect(button).toHaveAttribute('aria-pressed', 'false');
+      expect(button).toHaveAttribute('data-variant', 'default');
+      const filter = screen.getByRole('combobox', { name: 'Filtra per Tag' });
+      expect(filter.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      await user.click(button);
+      expect(onToggle).toHaveBeenCalledOnce();
+    });
+
+    it('is an icon in the narrow strip, pressed while the list shows', () => {
+      render({ narrow: true, places: { open: true, onToggle: vi.fn() } });
+      const button = screen.getByRole('button', { name: 'Luoghi' });
+      expect(button).toHaveTextContent('');
+      expect(button).toHaveAttribute('aria-pressed', 'true');
+      expect(button).toHaveAttribute('data-variant', 'light');
+    });
+
+    it('is lit as a labelled button too', () => {
+      render({ places: { open: true, onToggle: vi.fn() } });
+      expect(screen.getByRole('button', { name: 'Luoghi' })).toHaveAttribute('data-variant', 'light');
+    });
+
+    it('has no button where the board has no list', () => {
+      render();
+      expect(screen.queryByRole('button', { name: 'Luoghi' })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("the phone's strip (ticket #544)", () => {
+    it('has the list, the filter and the names\' size, then the fits and full screen, as 40 px buttons', async () => {
+      const onToggle = vi.fn();
+      const full = vi.fn();
+      const { user, onFit } = render({
+        phone: true,
+        editable: false,
+        places: { open: false, onToggle },
+        fullScreen: { on: false, onToggle: full, name: 'Tokyo di notte' },
+      });
+      const names = screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'));
+      expect(names).toEqual([
+        'Luoghi',
+        'Filtra per Tag',
+        'Dimensione dei nomi',
+        'Mostra tutta la mappa',
+        'Riempi il riquadro',
+        'Schermo intero',
+      ]);
+      // AC7 and AC9: touch targets, and no zoom buttons to overlap anything.
+      for (const button of screen.getAllByRole('button')) expect(button.style.getPropertyValue('--ai-size')).toBe('calc(2.5rem * var(--mantine-scale))');
+      expect(screen.queryByRole('button', { name: 'Ingrandisci' })).not.toBeInTheDocument();
+      expect(screen.queryByTitle('Livello di zoom')).not.toBeInTheDocument();
+      expect(screen.getByRole('toolbar').style.minHeight).toBe('calc(3.25rem * var(--mantine-scale))');
+      await user.click(screen.getByRole('button', { name: 'Luoghi' }));
+      expect(onToggle).toHaveBeenCalledOnce();
+      await user.click(screen.getByRole('button', { name: 'Riempi il riquadro' }));
+      expect(onFit).toHaveBeenCalledWith('fill');
+      await user.click(screen.getByRole('button', { name: 'Schermo intero' }));
+      expect(full).toHaveBeenCalledOnce();
+    });
+
+    it('names the map in full screen, and leaves out what the board does not offer', () => {
+      render({ phone: true, editable: false, tags: [], fullScreen: { on: true, onToggle: vi.fn(), name: 'Tokyo di notte' } });
+      expect(screen.getByRole('heading', { level: 1, name: 'Tokyo di notte' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Luoghi' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Filtra per Tag' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Esci da schermo intero' })).toBeInTheDocument();
+    });
+
+    it('has no full-screen button where the board has none', () => {
+      render({ phone: true, editable: false });
+      expect(screen.queryByRole('button', { name: 'Schermo intero' })).not.toBeInTheDocument();
+    });
+  });
 });

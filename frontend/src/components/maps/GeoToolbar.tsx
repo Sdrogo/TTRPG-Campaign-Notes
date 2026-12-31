@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import { ActionIcon, Box, Button, Group, Menu, SegmentedControl, Select, Text, Title, Tooltip } from '@mantine/core';
 import {
   ArrowsOutLineHorizontalIcon,
@@ -7,6 +7,7 @@ import {
   CornersOutIcon,
   FrameCornersIcon,
   FunnelIcon,
+  ListBulletsIcon,
   MinusIcon,
   PencilSimpleIcon,
   PlusIcon,
@@ -18,6 +19,9 @@ import { LabelSizeMenu, type LabelSizeMenuProps } from './LabelSizeMenu';
 
 /** The strip's height with one row of controls, in pixels (ticket #542). */
 const GEO_TOOLBAR_HEIGHT = 48;
+/** On a phone the strip is taller and its buttons are touch targets (ticket #544). */
+const PHONE_TOOLBAR_HEIGHT = 52;
+const PHONE_BUTTON = 40;
 /** A board narrower than this, in pixels, gets the strip's narrow form (ticket #542). */
 export const GEO_NARROW_WIDTH = 720;
 
@@ -62,6 +66,18 @@ export interface GeoToolbarProps {
   fullScreen?: GeoFullScreen;
   /** "Dimensione dei nomi" (ticket #543), before the zoom. */
   names: LabelSizeMenuProps;
+  /**
+   * "Luoghi" (ticket #544), after the Tag filter: opens and closes the places
+   * list, in the accent variant while it shows. Left out where the board has
+   * no list (the small map on a Document's page).
+   */
+  places?: { open: boolean; onToggle: () => void; button?: Ref<HTMLButtonElement> };
+  /**
+   * The phone's strip (ticket #544): 40 px buttons, the list, the filter and
+   * the names' size on the left, the two fits and full screen on the right.
+   * No zoom buttons and no percentage: a phone zooms with two fingers.
+   */
+  phone?: boolean;
 }
 
 /** One icon button of the strip, with its tooltip and accessible name. */
@@ -69,6 +85,8 @@ function StripIcon({
   label,
   pressed,
   accent = pressed,
+  size = 'md',
+  buttonRef,
   onClick,
   children,
 }: {
@@ -77,13 +95,18 @@ function StripIcon({
   pressed?: boolean;
   /** The light accent variant: a toggle that is on. */
   accent?: boolean;
+  /** The button's side: a touch target on a phone. */
+  size?: number | 'md';
+  /** The button itself, for whoever gives it the focus back. */
+  buttonRef?: Ref<HTMLButtonElement>;
   onClick: () => void;
   children: ReactNode;
 }) {
   return (
     <Tooltip label={label} withArrow>
       <ActionIcon
-        size="md"
+        ref={buttonRef}
+        size={size}
         variant={accent ? 'light' : 'default'}
         aria-label={label}
         aria-pressed={pressed}
@@ -103,7 +126,12 @@ function Divider() {
  * The Tag filter of the narrow strip: a funnel that opens the Tags in a
  * menu, in the accent variant while one is chosen.
  */
-function TagFilterMenu({ tags, tagId, onTag }: Pick<GeoToolbarProps, 'tags' | 'tagId' | 'onTag'>) {
+function TagFilterMenu({
+  tags,
+  tagId,
+  onTag,
+  size,
+}: Pick<GeoToolbarProps, 'tags' | 'tagId' | 'onTag'> & { size: number | 'md' }) {
   const { t } = useTranslation();
   const [opened, setOpened] = useState(false);
   return (
@@ -111,7 +139,7 @@ function TagFilterMenu({ tags, tagId, onTag }: Pick<GeoToolbarProps, 'tags' | 't
       <Menu.Target>
         {/* Hidden while the menu is open, or it covers the first Tag. */}
         <Tooltip label={t('maps.geo.filter')} withArrow disabled={opened}>
-          <ActionIcon size="md" variant={tagId ? 'light' : 'default'} aria-label={t('maps.geo.filter')}>
+          <ActionIcon size={size} variant={tagId ? 'light' : 'default'} aria-label={t('maps.geo.filter')}>
             <FunnelIcon size={16} />
           </ActionIcon>
         </Tooltip>
@@ -138,12 +166,13 @@ function TagFilterMenu({ tags, tagId, onTag }: Pick<GeoToolbarProps, 'tags' | 't
 /**
  * The strip on top of a geographic map's board (ticket #542): on the left
  * "Modifica la mappa" (or, while editing, the tools and "Fine modifiche")
- * and the Tag filter; on the right the size of the names (ticket #543), the
- * zoom, the two fits and full screen,
- * in the same places while reading and while editing. It is part of the
- * board's box, never over the plane. In the narrow form the left controls
- * are icons, and where even those don't fit on one row the right group
- * wraps under them.
+ * the Tag filter and "Luoghi" (the places list, ticket #544); on the right
+ * the size of the names (ticket #543), the zoom, the two fits and full
+ * screen, in the same places while reading and while editing. It is part of
+ * the board's box, never over the plane. In the narrow form the left
+ * controls are icons, and where even those don't fit on one row the right
+ * group wraps under them. On a `phone` the buttons are 40 px, the names'
+ * size moves left and the zoom buttons go (two fingers zoom there).
  */
 export function GeoToolbar({
   narrow,
@@ -163,19 +192,76 @@ export function GeoToolbar({
   onFit,
   fullScreen,
   names,
+  places,
+  phone = false,
 }: GeoToolbarProps) {
   const { t } = useTranslation();
+  const size = phone ? PHONE_BUTTON : 'md';
+  const fits = (
+    <>
+      <StripIcon label={t('maps.geo.fit')} pressed={fit === 'whole'} size={size} onClick={() => onFit('whole')}>
+        <FrameCornersIcon size={16} />
+      </StripIcon>
+      <StripIcon label={t('maps.geo.fill')} pressed={fit === 'fill'} size={size} onClick={() => onFit('fill')}>
+        <ArrowsOutLineHorizontalIcon size={16} />
+      </StripIcon>
+      {fullScreen && (
+        <>
+          {!phone && <Divider />}
+          <StripIcon
+            label={fullScreen.on ? t('maps.geo.exitFullScreen') : t('maps.geo.fullScreen')}
+            // Its name says which way it goes, so it is not a pressed toggle too.
+            accent={fullScreen.on}
+            size={size}
+            onClick={fullScreen.onToggle}
+          >
+            {fullScreen.on ? <CornersInIcon size={16} /> : <CornersOutIcon size={16} />}
+          </StripIcon>
+        </>
+      )}
+    </>
+  );
+  const list =
+    places &&
+    (narrow || phone ? (
+      <StripIcon
+        label={t('maps.geo.places.title')}
+        pressed={places.open}
+        size={size}
+        buttonRef={places.button}
+        onClick={places.onToggle}
+      >
+        <ListBulletsIcon size={16} />
+      </StripIcon>
+    ) : (
+      <Button
+        ref={places.button}
+        size="xs"
+        variant={places.open ? 'light' : 'default'}
+        leftSection={<ListBulletsIcon size={16} />}
+        aria-pressed={places.open}
+        onClick={places.onToggle}
+      >
+        {t('maps.geo.places.title')}
+      </Button>
+    ));
   const percent = new Intl.NumberFormat(currentLanguage(), { style: 'percent' }).format(zoom);
   return (
     <Group
       role="toolbar"
       aria-label={t('maps.geo.toolbar')}
-      gap={8}
-      px={8}
+      gap={phone ? 6 : 8}
+      px={phone ? 6 : 8}
       // The tools are the tallest control (34 px): the strip is as tall with them as without.
       py={6}
-      mih={GEO_TOOLBAR_HEIGHT}
-      style={{ flex: 'none', background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-default)' }}
+      mih={phone ? PHONE_TOOLBAR_HEIGHT : GEO_TOOLBAR_HEIGHT}
+      // Across the board's whole width, over the docked places list too (ticket #544).
+      style={{
+        flex: 'none',
+        gridColumn: '1 / -1',
+        background: 'var(--bg-surface)',
+        borderBottom: '1px solid var(--border-default)',
+      }}
     >
       {fullScreen?.on && (
         <>
@@ -185,13 +271,15 @@ export function GeoToolbar({
             lineClamp={1}
             title={fullScreen.name}
             pl={4}
-            style={{ fontFamily: 'var(--font-display)', minWidth: 0, maxWidth: narrow ? 200 : 360 }}
+            style={{ fontFamily: 'var(--font-display)', minWidth: 0, maxWidth: narrow || phone ? 200 : 360 }}
           >
             {fullScreen.name}
           </Title>
           <Divider />
         </>
       )}
+      {/* First on a phone, where a thumb reaches it; after the filter elsewhere. */}
+      {phone && list}
       {editable &&
         !editing &&
         (narrow ? (
@@ -231,8 +319,8 @@ export function GeoToolbar({
         </>
       )}
       {tags.length > 0 &&
-        (narrow ? (
-          <TagFilterMenu tags={tags} tagId={tagId} onTag={onTag} />
+        (narrow || phone ? (
+          <TagFilterMenu tags={tags} tagId={tagId} onTag={onTag} size={size} />
         ) : (
           <Select
             size="xs"
@@ -247,49 +335,43 @@ export function GeoToolbar({
             data={tags.map((tag) => ({ value: tag.id, label: tag.name }))}
           />
         ))}
-      <Group gap={8} ml="auto" wrap="nowrap">
-        <LabelSizeMenu {...names} />
-        <Divider />
-        <StripIcon label={t('maps.geo.zoomOut')} onClick={onZoomOut}>
-          <MinusIcon size={16} />
-        </StripIcon>
-        {!narrow && (
-          <Text
-            component="span"
-            w={44}
-            ta="center"
-            c="dimmed"
-            fz={13}
-            title={t('maps.geo.zoomLevel')}
-            style={{ fontFamily: 'var(--font-mono)', flex: 'none' }}
-          >
-            {percent}
-          </Text>
-        )}
-        <StripIcon label={t('maps.geo.zoomIn')} onClick={onZoomIn}>
-          <PlusIcon size={16} />
-        </StripIcon>
-        <Divider />
-        <StripIcon label={t('maps.geo.fit')} pressed={fit === 'whole'} onClick={() => onFit('whole')}>
-          <FrameCornersIcon size={16} />
-        </StripIcon>
-        <StripIcon label={t('maps.geo.fill')} pressed={fit === 'fill'} onClick={() => onFit('fill')}>
-          <ArrowsOutLineHorizontalIcon size={16} />
-        </StripIcon>
-        {fullScreen && (
-          <>
+      {phone ? (
+        <>
+          <LabelSizeMenu {...names} size={size} />
+          <Group gap={6} ml="auto" wrap="nowrap">
+            {fits}
+          </Group>
+        </>
+      ) : (
+        <>
+          {list}
+          <Group gap={8} ml="auto" wrap="nowrap">
+            <LabelSizeMenu {...names} />
             <Divider />
-            <StripIcon
-              label={fullScreen.on ? t('maps.geo.exitFullScreen') : t('maps.geo.fullScreen')}
-              // Its name says which way it goes, so it is not a pressed toggle too.
-              accent={fullScreen.on}
-              onClick={fullScreen.onToggle}
-            >
-              {fullScreen.on ? <CornersInIcon size={16} /> : <CornersOutIcon size={16} />}
+            <StripIcon label={t('maps.geo.zoomOut')} onClick={onZoomOut}>
+              <MinusIcon size={16} />
             </StripIcon>
-          </>
-        )}
-      </Group>
+            {!narrow && (
+              <Text
+                component="span"
+                w={44}
+                ta="center"
+                c="dimmed"
+                fz={13}
+                title={t('maps.geo.zoomLevel')}
+                style={{ fontFamily: 'var(--font-mono)', flex: 'none' }}
+              >
+                {percent}
+              </Text>
+            )}
+            <StripIcon label={t('maps.geo.zoomIn')} onClick={onZoomIn}>
+              <PlusIcon size={16} />
+            </StripIcon>
+            <Divider />
+            {fits}
+          </Group>
+        </>
+      )}
     </Group>
   );
 }

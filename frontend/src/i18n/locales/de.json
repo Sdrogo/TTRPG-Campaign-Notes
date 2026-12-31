@@ -1599,6 +1599,30 @@
         "forAll": "{{size}} für alle verwenden",
         "reset": "Zurück zur Größe der Karte"
       },
+      "places": {
+        "title": "Orte",
+        "search": "Ort suchen",
+        "none": "Kein Ort mit diesem Namen.",
+        "noneForTag": "Kein Ort mit diesem Tag.",
+        "empty": "Diese Karte hat noch keine Orte.",
+        "count": "{{shown}} von {{total}}",
+        "kinds": {
+          "document": "Dokument",
+          "place": "Ort",
+          "area": "Gebiet",
+          "areas_one": "{{count}} Gebiet",
+          "areas_other": "{{count}} Gebiete"
+        }
+      },
+      "placeKind": {
+        "place": "Ort auf der Karte",
+        "area": "Gebiet auf der Karte",
+        "areaMeaning": "Gebiet auf der Karte · {{meaning}}"
+      },
+      "sheet": {
+        "expand": "Bereich vergrößern",
+        "collapse": "Bereich verkleinern"
+      },
       "toolbar": "Kartensteuerung",
       "openDocument": "Dokument öffnen",
       "linkBetween": "Verbindung von {{from}} nach {{to}}",

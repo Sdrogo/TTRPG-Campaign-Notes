@@ -38,6 +38,11 @@ interface PageLayoutProps {
    * its own heading.
    */
   fullScreen?: boolean;
+  /**
+   * The page shows the pane itself on a phone (a geographic map's bottom
+   * sheet, ticket #544): no lower half here, and the page keeps its height.
+   */
+  ownPhonePane?: boolean;
   children: ReactNode;
 }
 
@@ -50,7 +55,8 @@ interface PageLayoutProps {
  * On a Room page whose address names a Document to open beside it
  * (`?side=`, spec 37), the body shares the width with that Document, on a
  * screen wide enough for both; on a phone, a map page shows it in the lower
- * half of the screen instead, the page scrolling above it.
+ * half of the screen instead, the page scrolling above it, unless the page
+ * has its own way (`ownPhonePane`).
  */
 export function PageLayout({
   backTo,
@@ -61,6 +67,7 @@ export function PageLayout({
   allowEmptySide = false,
   renderSide,
   fullScreen = false,
+  ownPhonePane = false,
   children,
 }: PageLayoutProps) {
   usePageScroll();
@@ -71,7 +78,7 @@ export function PageLayout({
   const pane = (documentId: string | null) =>
     custom ?? <DocumentSidePane roomId={roomId!} documentId={documentId} onClose={close} />;
   const wide = useMediaQuery(SPLIT_QUERY, true);
-  const below = Boolean(roomId && allowEmptySide && sideId && !wide);
+  const below = Boolean(roomId && allowEmptySide && sideId && !wide && !ownPhonePane);
   const page = useRef<HTMLDivElement>(null);
   // Opening the lower half brings the map (`data-split-anchor`) to the top of the screen.
   useEffect(() => {

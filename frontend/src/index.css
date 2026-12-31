@@ -3194,3 +3194,8 @@ html body[data-scroll-locked] {
   max-height: calc(100dvh - 16px);
   overflow-y: auto;
 }
+
+/* A row of a geographic map's places list (ticket #544): the hover tint, under the pointer. */
+.geo-place-row:hover {
+  background: var(--mantine-color-dark-5);
+}

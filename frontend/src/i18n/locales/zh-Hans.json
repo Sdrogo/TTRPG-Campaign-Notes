@@ -1565,6 +1565,29 @@
         "forAll": "对所有人使用“{{size}}”",
         "reset": "恢复为地图的大小"
       },
+      "places": {
+        "title": "地点",
+        "search": "搜索地点",
+        "none": "没有这个名称的地点。",
+        "noneForTag": "没有带这个标签的地点。",
+        "empty": "这张地图还没有地点。",
+        "count": "{{shown}} / {{total}}",
+        "kinds": {
+          "document": "文档",
+          "place": "地点",
+          "area": "区域",
+          "areas_other": "{{count}} 个区域"
+        }
+      },
+      "placeKind": {
+        "place": "地图上的地点",
+        "area": "地图上的区域",
+        "areaMeaning": "地图上的区域 · {{meaning}}"
+      },
+      "sheet": {
+        "expand": "放大面板",
+        "collapse": "缩小面板"
+      },
       "toolbar": "地图控件",
       "openDocument": "打开文档",
       "linkBetween": "从 {{from}} 到 {{to}} 的连接",

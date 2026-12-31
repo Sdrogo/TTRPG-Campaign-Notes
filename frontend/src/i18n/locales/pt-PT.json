@@ -1601,6 +1601,30 @@
         "forAll": "Usar {{size}} para todos",
         "reset": "Voltar ao tamanho do mapa"
       },
+      "places": {
+        "title": "Locais",
+        "search": "Procurar um local",
+        "none": "Nenhum local com este nome.",
+        "noneForTag": "Nenhum local com esta Tag.",
+        "empty": "Este mapa ainda não tem locais.",
+        "count": "{{shown}} de {{total}}",
+        "kinds": {
+          "document": "Documento",
+          "place": "Local",
+          "area": "Zona",
+          "areas_one": "{{count}} zona",
+          "areas_other": "{{count}} zonas"
+        }
+      },
+      "placeKind": {
+        "place": "Local no mapa",
+        "area": "Zona no mapa",
+        "areaMeaning": "Zona no mapa · {{meaning}}"
+      },
+      "sheet": {
+        "expand": "Aumentar o painel",
+        "collapse": "Reduzir o painel"
+      },
       "toolbar": "Controlos do mapa",
       "openDocument": "Abrir o Documento",
       "linkBetween": "Ligação de {{from}} a {{to}}",

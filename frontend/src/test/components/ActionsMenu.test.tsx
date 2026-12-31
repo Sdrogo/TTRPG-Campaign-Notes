@@ -63,4 +63,45 @@ describe('ActionsMenu', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Azioni' }));
     expect(screen.getByRole('link', { name: 'Tutti gli strumenti' })).toBeInTheDocument();
   });
+
+  // Ticket #544: a geographic map's heading on a phone.
+  it('is an icon button where asked, named by its label, with a dimmed note first in the menu', async () => {
+    renderWithProviders(
+      <ActionsMenu
+        iconOnly
+        aria-label="Azioni per la mappa Tokyo di notte"
+        note="Su uno schermo così piccolo la mappa è in sola lettura."
+        groups={[{ key: 'map', items: [{ key: 'export', label: 'Esporta', icon: <svg /> }] }]}
+      />,
+    );
+    const user = userEvent.setup();
+    const button = screen.getByRole('button', { name: 'Azioni per la mappa Tokyo di notte' });
+    expect(button).toHaveTextContent('');
+    await user.click(button);
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByText('Su uno schermo così piccolo la mappa è in sola lettura.')).toBeInTheDocument();
+    // The note is no entry: the menu's only one is the action.
+    expect(within(menu).getAllByRole('menuitem')).toHaveLength(1);
+    // A line parts the note from the actions.
+    expect(menu.querySelectorAll('.mantine-Menu-divider')).toHaveLength(1);
+  });
+
+  it('is named "Azioni" with no label, and opens for a note alone', async () => {
+    renderWithProviders(<ActionsMenu iconOnly note="Solo lettura" groups={[]} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Azioni' }));
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByText('Solo lettura')).toBeInTheDocument();
+    expect(menu.querySelectorAll('.mantine-Menu-divider')).toHaveLength(0);
+  });
+
+  it('is a small quiet button under a list item when compact', () => {
+    renderWithProviders(
+      <ActionsMenu compact aria-label="Azioni per il Commento" groups={[{ key: 'c', items: [{ key: 'edit', label: 'Modifica', icon: <svg /> }] }]} />,
+    );
+    const button = screen.getByRole('button', { name: 'Azioni per il Commento' });
+    expect(button).toHaveTextContent('Azioni');
+    expect(button).toHaveAttribute('data-variant', 'subtle');
+    expect(button).toHaveAttribute('data-size', 'compact-sm');
+  });
 });

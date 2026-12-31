@@ -47,6 +47,7 @@ import {
   type View,
 } from '../../lib/geoMaps';
 import { LABEL_STYLES, MARKER_REACH, labelShift, placeLabels, type PlacedLabel } from '../../lib/geoLabels';
+import { geoPlaces, placeBounds, placeOfRef, viewOnPlace, PLACE_ZOOM, type GeoPlace, type Rect } from '../../lib/geoPlaces';
 import { setOwnLabelSize, useOwnLabelSize } from '../../lib/geoLabelSize';
 import { colorValue, type Point } from '../../lib/maps';
 import { forgetTextWidths, measureText } from '../../lib/textMeasure';
@@ -58,6 +59,8 @@ import { ArrowDialog } from './ArrowDialog';
 import { GeoLabelLayer } from './GeoLabelLayer';
 import { GeoPinMarker } from './GeoPinMarker';
 import { AreaDialog } from './AreaDialog';
+import { BottomSheet, SHEET_Z_INDEX } from './BottomSheet';
+import { GeoPlacesList } from './GeoPlacesList';
 import {
   GEO_NARROW_WIDTH,
   GeoToolbar,
@@ -88,6 +91,14 @@ const INSET = 12;
  * beside the map is nothing Escape closes, and must not hold full screen.
  */
 const OPEN_LAYER = '[role="dialog"], [role="menu"], [role="combobox"][aria-expanded="true"]';
+
+/** The places list docked left of the map on a wide board, and its popover on a narrow one (ticket #544). */
+const LIST_WIDTH = 312;
+/** How far in from the canvas's corner the list's popover sits, and its greatest height. */
+const POPOVER_INSET = 8;
+const POPOVER_MAX_HEIGHT = 520;
+/** The least of the board, in pixels, a sheet must leave free for the map to move a place into it. */
+const MIN_FREE_HEIGHT = 96;
 
 /** A hint's buttons keep their width where the hint is squeezed: its sentence wraps instead. */
 const KEEP_WIDTH = { flexShrink: 0 };
@@ -146,11 +157,16 @@ export interface GeographicBoardProps {
   /** The board's height; the full page's by default. */
   height?: string | number;
   /**
-   * Shape the board like the plane instead (on a phone): no taller than the
-   * full page's height and never under the board's minimum, so the map
-   * opens filling it with no empty bands.
+   * On a phone (ticket #544): the strip's phone form, and the places list in
+   * a sheet from the bottom of the screen.
    */
-  fitToPlane?: boolean;
+  phone?: boolean;
+  /**
+   * How much of the screen's bottom, in pixels, the page's sheet covers
+   * (the open place on a phone, ticket #544), 0 with none: the map moves the
+   * open place into what is left of the board above it.
+   */
+  sheetHeight?: number;
   /** Where a Document with several areas has its name (spec 77 Decision 5); every area by default. */
   areaLabels?: AreaLabels | null;
   /** The map's area color legend (spec 77b), bottom left of the board. */
@@ -161,7 +177,7 @@ export interface GeographicBoardProps {
    * nothing else is open. The page lays the board over the window.
    */
   fullScreen?: GeoFullScreen;
-  /** Always the strip's narrow form, whatever the width: the small board on a Document's page. */
+  /** Always the strip's narrow form, whatever the width, and no places list: the small board on a Document's page. */
   narrowToolbar?: boolean;
   /** Something the page must say over the map, top left: a failed save while full screen hides the heading. */
   notice?: ReactNode;
@@ -191,7 +207,12 @@ function midpoint(a: Point, b: Point): Point {
  * bottom left, the selected place's card top right and the drawing hint
  * bottom centre, so none covers another. It opens for reading (spec 38b): a click on
  * a Document's area or pin shows the Document in the split pane, on any
- * other its card; the Tag filter dims what lacks the Tag. Every name sits
+ * other its card; the Tag filter dims what lacks the Tag. "Luoghi" lists
+ * the map's areas and places by name (ticket #544), from the same board the
+ * viewer received and so with nothing hidden from them (VR-07): docked left
+ * of the map on a wide board, where it stays open, a popover on a narrow
+ * one and a sheet on a phone, both closing after a choice, which centres the
+ * map on the place and opens it as a click would. Every name sits
  * on a plate and is placed where it covers no other name and no place
  * (`placeLabels`, ticket #543): one with no room is left out until zooming in
  * makes some; "Dimensione dei nomi" draws them all in one of three sizes,
@@ -219,7 +240,8 @@ export function GeographicBoard({
   onSelectPlace,
   paneItem,
   height: heightProp,
-  fitToPlane = false,
+  phone = false,
+  sheetHeight = 0,
   areaLabels = null,
   legend,
   fullScreen,
@@ -230,7 +252,7 @@ export function GeographicBoard({
   onLabelSizeForAll,
   labelSizeSaving,
 }: GeographicBoardProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const backState = useBackState();
   const wrapper = useRef<HTMLDivElement>(null);
   // Down to the bottom of the screen, unless the page gives a height.
@@ -250,8 +272,15 @@ export function GeographicBoard({
   const fitShown: GeoFit | null =
     moved === null ? fitMode : fitMode === 'fill' && Math.abs(moved.k - filled.k) < 1e-9 ? 'fill' : null;
   const full = fullScreen?.on ?? false;
-  const shaped = fitToPlane && !full;
-  const narrow = narrowToolbar || box.width < GEO_NARROW_WIDTH;
+  // The board's own width: the canvas and, beside it, the docked places list.
+  const [boardWidth, setBoardWidth] = useState(FALLBACK_SIZE.width);
+  const narrow = narrowToolbar || boardWidth < GEO_NARROW_WIDTH;
+  // The places list (ticket #544): closed on opening the map, and not kept across visits.
+  const [listOpen, setListOpen] = useState(false);
+  // A choice closes the popover and the sheet, not the docked panel: it is back when the board is wide again.
+  const [listDismissed, setListDismissed] = useState(false);
+  const listForm = phone ? 'sheet' : narrow ? 'popover' : 'docked';
+  const listShown = !narrowToolbar && listOpen && (listForm === 'docked' || !listDismissed);
   // The map opens for reading; editing is asked for (spec 38b).
   const [editMode, setEditMode] = useState(false);
   const canEdit = editable && editMode;
@@ -261,12 +290,17 @@ export function GeographicBoard({
   const [areaLike, setAreaLike] = useState<GeoArea | null>(null);
   const [linkStart, setLinkStart] = useState<GeoItemRef | null>(null);
   const [selected, setSelected] = useState<GeoItemRef | { kind: 'link'; id: string } | null>(paneItem ?? null);
-  // A new place in the pane selects it, and closing the pane clears it, while reading.
+  // A new place in the pane selects it, and closing the pane clears it, while
+  // reading. The pane stands for a Document by its first area: when another
+  // of its areas is the one that was tapped, that one stays selected (it is
+  // the one the map centres above a phone's sheet, QA N1 of #544).
   const paneKey = paneItem ? `${paneItem.kind}:${paneItem.id}` : null;
   const [followed, setFollowed] = useState(paneKey);
   if (paneItem !== undefined && followed !== paneKey) {
     setFollowed(paneKey);
-    if (!canEdit) setSelected(paneItem);
+    const paneDocument = paneItem && findItem(board, paneItem)?.documentId;
+    const tapped = selected && selected.kind !== 'link' ? findItem(board, selected) : undefined;
+    if (!canEdit && !(paneDocument && tapped?.documentId === paneDocument)) setSelected(paneItem);
   }
   const [editing, setEditing] = useState<Editing>(null);
   const [tagId, setTagId] = useState<string | null>(null);
@@ -331,6 +365,9 @@ export function GeographicBoard({
       const before = boxRef.current;
       boxRef.current = { width, height };
       setBox({ width, height });
+      // The whole board's width says whether it is wide, whatever the docked
+      // places list takes of it (the canvas's own where nothing is laid out).
+      setBoardWidth(wrapper.current!.getBoundingClientRect().width || width);
       if (before && (before.width !== width || before.height !== height)) {
         setMoved((current) => current && keepMiddle(current, before, { width, height }));
       }
@@ -534,6 +571,8 @@ export function GeographicBoard({
     if (!full) return;
     const leave = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || highlight || document.querySelector(OPEN_LAYER)) return;
+      // In the docked places list Escape gives the focus back to the map (ticket #544).
+      if ((event.target as Element).closest('[data-geo-places]')) return;
       if (tool !== 'select') chooseTool('select');
       else leaveFullScreen!();
     };
@@ -627,19 +666,151 @@ export function GeographicBoard({
     handlers.current.openLink(linkId);
   }, []);
 
+  // --- The places list (ticket #544) ----------------------------------------
+
+  // Only what `board` holds, the map as the server filtered it for this viewer (VR-07).
+  const allPlaces = useMemo(
+    () => geoPlaces(board),
+    // The order follows the language's.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    [board, i18n.language],
+  );
+  // The Tag filter leaves the list what it leaves lit on the map.
+  const places = useMemo(
+    () => (tagId ? geoPlaces(board, tagId) : allPlaces),
+    [board, tagId, allPlaces],
+  );
+  const selectedPlace = selected && selected.kind !== 'link' ? placeOfRef(places, selected) : undefined;
+
+  /** The part of the canvas nothing covers, in its own pixels: all of it, or what is above the page's sheet. */
+  const freeRect = (): Rect => {
+    const top = sheetHeight ? canvas.current!.getBoundingClientRect().top : 0;
+    const height = sheetHeight ? Math.min(box.height, window.innerHeight - sheetHeight - top) : box.height;
+    return { x: 0, y: 0, width: box.width, height };
+  };
+  const atWhole = moved === null && fitMode === 'whole';
+  // The zoom that shows the whole plane: no place is shown from farther than this.
+  const wholeZoom = fitView(planeWidth, planeHeight, box.width, box.height).k;
+  // The zoom the reader had when a place was last brought into view, and the
+  // one it was shown at. Under a tall sheet an area is shown from farther
+  // out; the next place, or the same one once the sheet is shorter, goes back
+  // to the reader's zoom instead of starting from that one (QA M1 of #544:
+  // each choice made the map smaller, down to less than the whole plane).
+  const placeZoom = useRef<{ wanted: number; shown: number } | null>(null);
+  /**
+   * Moves the map so a place is in the middle of `free`; `closer` from the
+   * whole plane on a phone. `ref` is the one of its areas that was asked for:
+   * the one in the middle when they do not all fit `free` (QA N1 of #544).
+   */
+  const showPlace = (bounds: Rect, ref: GeoItemRef, free: Rect, closer: boolean) => {
+    const kept = placeZoom.current;
+    const wanted = closer ? view.k * PLACE_ZOOM : moved && kept?.shown === moved.k ? kept.wanted : view.k;
+    const next = viewOnPlace(wanted, bounds, free, wholeZoom, placeBounds(board, [ref])!);
+    placeZoom.current = { wanted, shown: next.k };
+    setMoved(next);
+  };
+
+  const placesButton = useRef<HTMLButtonElement>(null);
+
+  const choosePlace = (place: GeoPlace) => {
+    setListDismissed(true);
+    if (tool !== 'select') chooseTool('select');
+    // On a phone a place opened from the whole plane is also brought closer.
+    showPlace(placeBounds(board, place.refs)!, place.ref, freeRect(), phone && atWhole);
+    // Then as a click on it would.
+    setSelected(place.ref);
+    const documentId = findItem(board, place.ref)!.documentId;
+    if (documentId) onSelectDocument?.(documentId);
+    else if (!canEdit) onSelectPlace?.(place.ref);
+    // The focus goes with the choice, before the list that held it steps
+    // aside or closes: to the place's marker, which the keyboard's ring then
+    // shows on the map, or to the map itself for an area, which has none.
+    const marker = place.ref.kind === 'pin' ? svg.current!.querySelector<SVGElement>(`[data-pin="${CSS.escape(place.ref.id)}"]`) : null;
+    (marker ?? svg.current!).focus({ preventScroll: true });
+  };
+
+  const toggleList = () => {
+    setListOpen(!listShown);
+    setListDismissed(false);
+  };
+  /** The list's own close button: the focus back on "Luoghi", which opens it again. */
+  const closeList = () => {
+    setListOpen(false);
+    placesButton.current!.focus();
+  };
+  /** Escape: the docked panel gives the focus to the map; the popover and the sheet close, the focus back on "Luoghi". */
+  const escapeList = () => {
+    if (listForm === 'docked') {
+      svg.current!.focus();
+      return;
+    }
+    closeList();
+  };
+  // The popover and the sheet close on Escape wherever the focus is (on a
+  // phone it is not in the search field), unless something else is open over
+  // them. Heard before the page's own handlers, as full screen's is: this
+  // dialog is what holds full screen until it has closed.
+  const listLayer = listShown && listForm !== 'docked';
+  useEffect(() => {
+    if (!listLayer) return;
+    const onEscape = (event: KeyboardEvent) => {
+      // Inside the list, the list hears it itself.
+      if (event.key !== 'Escape' || (event.target as Element).closest('[data-geo-places]')) return;
+      const others = [...document.querySelectorAll(OPEN_LAYER)].some((layer) => !layer.querySelector('[data-geo-places]'));
+      if (!others) escapeList();
+    };
+    window.addEventListener('keydown', onEscape, true);
+    return () => window.removeEventListener('keydown', onEscape, true);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [listLayer, listForm]);
+
+  // A sheet over the board's bottom (the open place, on a phone): the map
+  // moves so the place sits in the middle of what is left above it, closer
+  // when it was showing the whole plane. Again when the sheet or the canvas
+  // changes size (the sheet dragged taller, the map going full screen).
+  const latest = useRef({ board, atWhole, selected, allPlaces, freeRect, showPlace });
+  useEffect(() => {
+    latest.current = { board, atWhole, selected, allPlaces, freeRect, showPlace };
+  });
+  useEffect(() => {
+    if (!sheetHeight || !paneKey) return;
+    const now = latest.current;
+    // The place tapped, where the pane's Document has several; else the pane's own.
+    const ref = now.selected && now.selected.kind !== 'link' ? now.selected : paneItem!;
+    const bounds = placeBounds(now.board, placeOfRef(now.allPlaces, ref)?.refs ?? [ref]);
+    const free = now.freeRect();
+    if (!bounds || free.height < MIN_FREE_HEIGHT) return;
+    now.showPlace(bounds, ref, free, now.atWhole);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [paneKey, sheetHeight, box.width, box.height]);
+
+  const list = listShown && (
+    <GeoPlacesList
+      places={places}
+      total={allPlaces.length}
+      selectedKey={selectedPlace?.key ?? null}
+      phone={phone}
+      onChoose={choosePlace}
+      onClose={closeList}
+      onEscape={escapeList}
+    />
+  );
+
+  const docked = list && listForm === 'docked';
+
   const zoomBy = (factor: number) => setMoved(zoomAt(view, factor, { x: box.width / 2, y: box.height / 2 }));
   const hinting = tool === 'area' || tool === 'pin' || tool === 'link';
 
   return (
     <Box
       ref={wrapper}
-      h={shaped ? undefined : height}
+      h={height}
       mih={300}
       style={{
-        display: 'flex',
-        flexDirection: 'column',
-        // On a phone no taller than the screen under it: the canvas gives way, the strip does not.
-        ...(shaped && { maxHeight: fill }),
+        // The strip across the top; under it the canvas, with the docked places list on its left.
+        display: 'grid',
+        gridTemplateRows: 'auto minmax(0, 1fr)',
+        gridTemplateColumns: docked ? `${LIST_WIDTH}px minmax(0, 1fr)` : 'minmax(0, 1fr)',
         // Over the whole window the board has no frame (ticket #542).
         border: full ? undefined : '1px solid var(--border-default)',
         borderRadius: full ? undefined : 'var(--mantine-radius-lg)',
@@ -649,6 +820,8 @@ export function GeographicBoard({
     >
       <GeoToolbar
         narrow={narrow}
+        phone={phone}
+        places={narrowToolbar ? undefined : { open: listShown, onToggle: toggleList, button: placesButton }}
         editable={editable}
         editing={editMode}
         onEdit={() => {
@@ -678,17 +851,23 @@ export function GeographicBoard({
           saving: labelSizeSaving,
         }}
       />
-      <Box
-        ref={canvas}
-        pos="relative"
-        style={{
-          flex: shaped ? '1 1 auto' : 1,
-          minHeight: 0,
-          overflow: 'hidden',
-          // On a phone the canvas takes the plane's shape, under the strip.
-          ...(shaped && { aspectRatio: `${planeWidth} / ${planeHeight}` }),
-        }}
-      >
+      {docked && (
+        // Beside the canvas, not over it: both fits use the width that is left, and the legend stays clear.
+        <Box
+          component="section"
+          aria-label={t('maps.geo.places.title')}
+          style={{
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            background: 'var(--bg-surface)',
+            borderRight: '1px solid var(--border-default)',
+          }}
+        >
+          {list}
+        </Box>
+      )}
+      <Box ref={canvas} pos="relative" style={{ minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
         <svg
           ref={svg}
           role="application"
@@ -811,6 +990,7 @@ export function GeographicBoard({
               return (
                 <g
                   key={pin.id}
+                  data-pin={pin.id}
                   role="button"
                   tabIndex={0}
                   aria-label={placeName(pin)}
@@ -943,6 +1123,25 @@ export function GeographicBoard({
             )}
           </g>
         </svg>
+
+        {list && listForm === 'popover' && (
+          <Paper
+            role="dialog"
+            aria-label={t('maps.geo.places.title')}
+            withBorder
+            radius="sm"
+            shadow="md"
+            pos="absolute"
+            top={POPOVER_INSET}
+            left={POPOVER_INSET}
+            w={LIST_WIDTH}
+            maw={`calc(100% - ${2 * POPOVER_INSET}px)`}
+            mah={`min(${POPOVER_MAX_HEIGHT}px, calc(100% - ${2 * POPOVER_INSET}px))`}
+            style={{ zIndex: 4, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: 'var(--bg-raised)' }}
+          >
+            {list}
+          </Paper>
+        )}
 
         {notice && (
           <Box pos="absolute" top={INSET} left={INSET} maw={`calc(100% - ${2 * INSET}px)`} style={{ zIndex: 2 }}>
@@ -1109,6 +1308,13 @@ export function GeographicBoard({
           )}
         </Box>
       </Box>
+
+      {list && listForm === 'sheet' && (
+        // Over the open place's sheet, if there is one.
+        <BottomSheet size="tall" dialogLabel={t('maps.geo.places.title')} zIndex={SHEET_Z_INDEX + 10} flush>
+          {list}
+        </BottomSheet>
+      )}
 
       {editing?.kind === 'area' && (
         <AreaDialog

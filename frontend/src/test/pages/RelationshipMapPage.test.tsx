@@ -96,6 +96,8 @@ vi.mock('../../components/maps/GeographicBoard', () => ({
     legend,
     fullScreen,
     height,
+    phone,
+    sheetHeight,
     notice,
     mapId,
     labelSize,
@@ -109,6 +111,8 @@ vi.mock('../../components/maps/GeographicBoard', () => ({
     legend?: { onEdit?: () => void };
     fullScreen?: { on: boolean; onToggle: () => void; name: string };
     height?: string | number;
+    phone?: boolean;
+    sheetHeight?: number;
     notice?: ReactNode;
     board: GeoBoard;
     editable: boolean;
@@ -127,6 +131,7 @@ vi.mock('../../components/maps/GeographicBoard', () => ({
       data-pane={paneItem ? `${paneItem.kind}:${paneItem.id}` : ''}
       data-full={`${String(fullScreen?.on)}:${fullScreen?.name}`}
       data-height={String(height)}
+      data-phone={`${String(phone)}:${String(sheetHeight)}`}
       data-names={`${mapId}:${labelSize}:${String(labelSizeSaving)}`}
     >
       {board.areas.length} areas
@@ -701,8 +706,124 @@ describe('RelationshipMapPage', () => {
       await user.tab();
     });
 
-    it('keeps the description on its own line on a phone, and on a free map', async () => {
-      routes.map = geographic;
+    describe('on a phone (ticket #544)', () => {
+      const sheet = () => document.querySelector<HTMLElement>('[data-bottom-sheet]');
+
+      // AC5: the heading is one row, so the map takes the screen.
+      it('has a one-row heading: the name, the bookmark, the spotlight and the actions as an icon', async () => {
+        routes.map = geographic;
+        const { user } = render();
+        const name = await screen.findByRole('heading', { name: 'Shibuya di notte' });
+        expect(name.style.flex).toBe('1 1 auto');
+        expect(name.parentElement!.style.getPropertyValue('--group-wrap')).toBe('nowrap');
+        const row = within(name.parentElement!);
+        expect(row.getByRole('button', { name: 'Aggiungi ai segnalibri' })).toBeInTheDocument();
+        expect(await row.findByRole('button', { name: 'Metti in evidenza' })).toBeInTheDocument();
+        // No description, no badge, and no line of its own for the read-only sentence.
+        expect(screen.queryByText('Chi serve chi')).not.toBeInTheDocument();
+        expect(screen.queryByText('Stanza')).not.toBeInTheDocument();
+        expect(screen.queryByText(/sola lettura/)).not.toBeInTheDocument();
+        const actions = row.getByRole('button', { name: 'Azioni per la mappa Shibuya di notte' });
+        expect(actions).toHaveTextContent('');
+        // Spec 38 Decision 12 still holds: the sentence is first in the menu, for who could edit.
+        await user.click(actions);
+        const menu = await screen.findByRole('menu');
+        expect(within(menu).getByText('Su uno schermo così piccolo la mappa è in sola lettura.')).toBeInTheDocument();
+        expect(within(menu).getByRole('menuitem', { name: 'Esporta la mappa (JSON)' })).toBeInTheDocument();
+        const board = screen.getByTestId('geo-board');
+        expect(board).toHaveAttribute('data-editable', 'false');
+        expect(board).toHaveAttribute('data-phone', 'true:0');
+        expect(board).toHaveAttribute('data-height', 'undefined');
+      });
+
+      it('says nothing about editing to who could not edit the map anyway', async () => {
+        routes.map = () => geographic().then((map) => ({ ...map, can_edit: false, can_manage: false }));
+        routes.geo = () => Promise.resolve(rawGeoMapDetail({ can_edit: false, can_manage: false }));
+        const { user } = render();
+        await openActions(user);
+        const menu = await screen.findByRole('menu');
+        expect(within(menu).queryByText(/sola lettura/)).not.toBeInTheDocument();
+      });
+
+      it('keeps the wide heading and no sheet on a wide screen', async () => {
+        wideScreen();
+        routes.map = geographic;
+        render(false, '/rooms/room-1/maps/map-1?side=place:area:area-2');
+        await screen.findByRole('complementary', { name: 'Luogo aperto accanto alla mappa' });
+        expect(sheet()).toBeNull();
+        expect(screen.getByTestId('geo-board')).toHaveAttribute('data-phone', 'false:0');
+        expect(screen.getByRole('button', { name: 'Azioni per la mappa Shibuya di notte' })).toHaveTextContent('Azioni');
+      });
+
+      // AC6: a plain place in a sheet as tall as what it says; the board is told how much it covers.
+      it('opens a plain place in a bottom sheet, tells the board its height, and closes it', async () => {
+        routes.map = geographic;
+        routes.geo = () => Promise.resolve(rawGeoMapDetail({ color_legend: { emerald: 'Terra di nessuno' } }));
+        const measure = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ height: 212, top: 0 } as DOMRect);
+        try {
+          const { user } = render();
+          await user.click(await screen.findByRole('button', { name: 'select place' }));
+          const pane = await screen.findByRole('complementary', { name: 'Luogo aperto accanto alla mappa' });
+          expect(sheet()).toContainElement(pane);
+          expect(sheet()!.style.maxHeight).toBe('50dvh');
+          // Not dragged taller: it is as tall as its content.
+          expect(screen.queryByRole('button', { name: 'Ingrandisci il pannello' })).not.toBeInTheDocument();
+          expect(pane).toHaveTextContent('Shibuya 109');
+          expect(pane).toHaveTextContent('Luogo sulla mappa');
+          const board = screen.getByTestId('geo-board');
+          await vi.waitFor(() => expect(board).toHaveAttribute('data-phone', 'true:212'));
+          expect(board).toHaveAttribute('data-pane', 'pin:pin-2');
+          // The page under it is not pushed up for a lower half.
+          expect(screen.getAllByRole('complementary')).toHaveLength(1);
+
+          await user.click(screen.getByRole('button', { name: 'Chiudi il pannello' }));
+          expect(sheet()).toBeNull();
+          expect(board).toHaveAttribute('data-phone', 'true:0');
+          expect(board).toHaveAttribute('data-pane', '');
+        } finally {
+          measure.mockRestore();
+        }
+      });
+
+      it("says what an area's color means in its sheet", async () => {
+        routes.map = geographic;
+        routes.geo = () => Promise.resolve(rawGeoMapDetail({ color_legend: { emerald: 'Terra di nessuno' } }));
+        render(false, '/rooms/room-1/maps/map-1?side=place:area:area-2');
+        const pane = await screen.findByRole('complementary', { name: 'Luogo aperto accanto alla mappa' });
+        expect(pane).toHaveTextContent('Area sulla mappa · Terra di nessuno');
+      });
+
+      it("opens a Document's place in a sheet half the screen tall, which drags taller", async () => {
+        routes.map = geographic;
+        const { user } = render();
+        await user.click(await screen.findByRole('button', { name: 'select' }));
+        const pane = await screen.findByRole('complementary', { name: 'Documento affiancato' });
+        expect(sheet()).toContainElement(pane);
+        expect(sheet()!.style.height).toBe('50dvh');
+        await user.click(screen.getByRole('button', { name: 'Ingrandisci il pannello' }));
+        expect(sheet()!.style.height).toMatch(/^calc\(100dvh [-+] \d+px\)$/);
+        // From a plain place to a Document's: a new sheet, at its own size.
+        await user.click(screen.getByRole('button', { name: 'select place' }));
+        expect(await screen.findByRole('complementary', { name: 'Luogo aperto accanto alla mappa' })).toBeInTheDocument();
+        expect(sheet()!.style.maxHeight).toBe('50dvh');
+      });
+
+      it('opens no sheet for an address that names no place, or nothing', async () => {
+        routes.map = geographic;
+        render(false, '/rooms/room-1/maps/map-1?side=place:zone:x');
+        await screen.findByTestId('geo-board');
+        expect(sheet()).toBeNull();
+      });
+
+      it('opens no sheet for an empty side', async () => {
+        routes.map = geographic;
+        render(false, '/rooms/room-1/maps/map-1?side=');
+        await screen.findByTestId('geo-board');
+        expect(sheet()).toBeNull();
+      });
+    });
+
+    it('keeps the description on its own line on a phone on a free map', async () => {
       render();
       expect(await screen.findByRole('button', { name: 'Chi serve chi' })).toHaveAttribute('aria-expanded', 'false');
     });
@@ -773,14 +894,18 @@ describe('RelationshipMapPage', () => {
         });
       });
 
-      it('leaves the lower half to an open place on a phone', async () => {
+      // Ticket #544: the place's sheet lies over the map, which keeps the whole window.
+      it('keeps the whole window with a place open on a phone, its sheet over the map', async () => {
         routes.map = geographic;
         const { user } = render(false, '/rooms/room-1/maps/map-1?side=place:area:area-2');
         const board = await screen.findByTestId('geo-board');
         await user.click(screen.getByRole('button', { name: 'full screen' }));
-        expect(board).toHaveAttribute('data-height', '50dvh');
-        // The phone's note about editing goes with the heading.
-        expect(screen.queryByText(/sola lettura/)).not.toBeInTheDocument();
+        expect(board).toHaveAttribute('data-height', '100dvh');
+        expect(document.querySelector('[data-bottom-sheet]')).toContainElement(
+          screen.getByRole('complementary', { name: 'Luogo aperto accanto alla mappa' }),
+        );
+        // The heading goes, and the actions with it.
+        expect(screen.queryByRole('button', { name: /^Azioni per la mappa/ })).not.toBeInTheDocument();
       });
     });
 

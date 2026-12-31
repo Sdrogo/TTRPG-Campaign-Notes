@@ -180,7 +180,9 @@ other icon set.
   "Room › Maps"; the Room home "My Rooms". A heading has at most one filled
   button (New map, New clock, New term, Modifica, Create Document) and at
   most two labelled default buttons ("Vedi come", "Invita", "Anteprima"),
-  then one `ActionsMenu`: a default "Azioni" button (toolbox icon, caret)
+  then one `ActionsMenu` (as a 40 px icon button with no word, `iconOnly`,
+  and an optional dimmed first line, `note`, on a geographic map's phone
+  heading, ticket #544): a default "Azioni" button (toolbox icon, caret)
   opening a 300px menu of labelled groups (`Menu.Label`), items with an
   icon, a name and, where useful, one dimmed line on what they do, the
   destructive ones last in `danger`, and on Room pages a last link "Tutti gli
@@ -1358,6 +1360,75 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   and the legend is its chip, opening the panel above it until folded again
   (nothing remembered). Where even that doesn't fit on a row (a phone in
   full screen, long labels) the right group wraps under the left.
+  **"Luoghi"** (ticket #544): after the filter, a default-variant button
+  (`ListBulletsIcon`), an icon in the narrow form, light accent with
+  `aria-pressed` while the places list shows; not on a Document's page.
+  **Phone form** (below `sm`, ticket #544): 52 px, 6 px gaps, every button a
+  40 px `ActionIcon`: Luoghi, the filter and "Dimensione dei nomi" on the
+  left; the two fits and full screen on the right. No zoom buttons, no
+  percentage and no dividers: a phone zooms with two fingers.
+- **Places list** (ticket #544, `GeoPlacesList`, rows from
+  `lib/geoPlaces.ts`): the map's areas and places, not its links, a
+  Document with several areas once, sorted by name (`compareNames`). It is
+  built only from the board the viewer received, so nothing hidden is in it
+  (VR-07), and it holds only what the Tag filter leaves lit. **Header**:
+  "Luoghi" (15 px / 600), the count in `--text-muted` ("7", or "3 di 7"
+  while the search or the Tag filter narrows it), a `sm` close button
+  (40 px on a phone).
+  **Search**: "Cerca un luogo" with a magnifier, on the name and the
+  subtitle, ignoring case and accents; it has the focus when the list
+  opens, except on a phone, where the list itself has it and the field
+  takes it when tapped (the on-screen keyboard would cover the list). An
+  empty list says why: "Nessun luogo con questo nome." for a search,
+  "Nessun luogo con questo Tag." with nothing typed under a Tag filter,
+  "Questa mappa non ha ancora luoghi." for a map with none. **Row** (at least
+  44 px, 7 x 8 px padding, radius `sm`): the place's sign (`GeoPlaceSign`:
+  the map's own marker for a pin, the legend's sample for an area) in its
+  color, the name (15 px) with the subtitle under it (13 px,
+  `--text-muted`), and right the kind in `--text-muted` (12.5 px):
+  "Documento", "Luogo", "Area" or "N aree"; a Master-only place has a 14 px
+  `EyeSlashIcon` before it. Hover and the selected place's row: dark-5; the
+  row the arrow keys are on: a 2 px `--accent-primary` outline. **Keyboard**:
+  the rows are a `listbox` named "Luoghi" the search field points at
+  (`aria-controls`, `aria-activedescendant`); Up and Down move through them
+  from the field, Enter chooses (the first row when none). Escape closes
+  the popover and the sheet wherever the focus is, with the focus back on
+  "Luoghi" (in full screen the next Escape then leaves it); in the docked
+  panel it gives the focus to the map. The list's own close button gives
+  the focus back to "Luoghi" in every form. After a choice the focus is on the
+  chosen place's marker, with the keyboard's ring, or on the map for an
+  area, which has no marker. **Three forms**: on a wide board (720 px or more) a panel
+  docked on the board's left, a grid column of 312 px on `--bg-surface`
+  with a right border, so both fits use the canvas that is left and the
+  legend stays clear of it; it stays open after a choice, until its close
+  button or "Luoghi". On a narrow board a popover over the canvas (8 px in,
+  312 px, `--bg-raised`, border, shadow, at most 520 px, a `dialog`), which
+  a choice closes; a docked list that a choice makes narrow (the split pane
+  opening) steps aside the same way and is back when the board is wide
+  again. On a phone a `BottomSheet` three quarters of the screen. Closed
+  when the map opens; not saved. **A choice** centres the map on the place
+  at the same zoom (an area on its middle, zoomed out until it fits with
+  24 px around; several areas on all of them), selects it and opens it as a
+  click would. It never zooms out past the whole-plane fit (under a tall
+  sheet an area may then be larger than the strip left free), and the zoom
+  a fit forced is not kept: the next place, or the same one once its sheet
+  is shorter, is shown at the zoom the reader had. When a Document's areas
+  do not fit the free part together at that zoom (far apart, above a
+  phone's sheet), the one that was tapped is centred there, the first one
+  for a choice from the list, so part of the place is always in view; an
+  area taller than the strip has its centre in it. The tapped area stays
+  the selected one when the pane opens for its Document.
+- **Bottom sheet** (ticket #544, `BottomSheet`, phones): fixed to the
+  bottom of the screen, `--bg-surface`, a top border, 14 px top corners, a
+  shadow above, a 40 x 4 px grab bar (dark-4), z-index 150 (over a map's
+  full screen, under dialogs and menus); its content scrolls inside. Not
+  modal: the map above still pans and zooms. A plain place's sheet is as
+  tall as its content, half the screen at most; a Document's is half the
+  screen and its bar is a button ("Ingrandisci il pannello" / "Riduci il
+  pannello", dragged or pressed; the click a mouse drag ends with is not a
+  press) that takes it up to the app's header and back; the places list is three quarters, over the place's sheet. The
+  panes inside paint their sticky header with `--pane-bg`, which the sheet
+  sets to its own color.
 - **Two fits** (ticket #542): the map opens with the **whole plane**, 12 px
   clear of the canvas edges; "Riempi il riquadro" fills the canvas on its
   looser side (a portrait plane takes the width), centered, the rest by
@@ -1385,15 +1456,32 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
 - **Page heading** (ticket #542, geographic maps from `sm`): the description
   sits on the name's line (15 px, muted, a left `--border-default` line,
   one line with an ellipsis, whole in a tooltip on hover or focus), and the
-  board starts 12 px under the heading. On a phone, and on a free map, the
-  description keeps its own line.
+  board starts 12 px under the heading. On a free map the description keeps
+  its own line. **On a phone** (ticket #544) a geographic map's heading is
+  the breadcrumb and one row: the name (one line, ellipsis), the bookmark,
+  the spotlight and "Azioni" as a 40 px icon button (`ActionsMenu
+  iconOnly`); no description, no visibility or "unlocked" badge, and the
+  sentence "Su uno schermo così piccolo la mappa è in sola lettura." is a
+  dimmed first line of the "Azioni" menu, for who could edit the map on a
+  larger screen. The board then runs from under the heading to the page's
+  bottom margin and opens with the whole plane. A free map's phone heading
+  is unchanged.
 - **A clicked place** (38b, 50): while reading, a Document's place opens in
   the split pane (opening it if needed), and so does a plain place
   (`?side=place:<area|pin>:<id>`, `PlaceSidePane`: sticky header with the
-  name and close button, then the area's subtitle, the note as Markdown or a
-  dimmed "Nessuna nota", and "Collegamenti", the linked places, each opening
-  in the pane; "Luogo non trovato" once it is gone); on a phone both open in
-  the lower half. The map's selection follows the pane. While editing, every
+  name and close button; a muted line with the place's sign in its color
+  and "Luogo sulla mappa" or "Area sulla mappa", followed by " · " and the
+  legend's meaning of the area's color when it has one; the area's
+  subtitle; the note as Markdown; and "Collegamenti", a row per link (top
+  border, at least 40 px) with the other end's sign, its name in
+  `--accent-primary` and the link's label in italic `--text-muted`, each
+  opening in the pane; a dimmed "Nessuna nota" only when there is no
+  subtitle, no note and no link; "Luogo non trovato" once it is gone). **On
+  a phone** (ticket #544) both open in a `BottomSheet` over the map, which
+  keeps its height: the map moves so the place sits in the middle of the
+  canvas left above the sheet, twice as close when it was showing the whole
+  plane, and closing the sheet keeps the view; the legend's chip stays
+  under the sheet. The map's selection follows the pane. While editing, every
   selected place shows the card top right with Modifica; on a phone a Document's card
   has "Apri il Documento". Area names (display font, subtitle under them)
   sit at the centroid unless pins or labels are there, then at the nearest
@@ -1442,6 +1530,8 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   still go to the Document.
 - **Split view**: `?side=<documentId>` on any Room page (`PageLayout`; an empty
   `?side=` counts as open only where `PageLayout` gets `allowEmptySide`, i.e. the two map pages, and is ignored elsewhere); a `place:` value shows what `PageLayout`'s `renderSide` gives (a geographic map's place, spec 50) and is ignored on a page without it
+  (on a phone a geographic map shows either in its own bottom sheet,
+  `PageLayout ownPhonePane`, ticket #544; a free map still in the lower half)
   splits it in `SplitView`: the page left, `DocumentSidePane` right (sticky
   header with the name, an "Apri il Documento" icon link and a close
   button, then the whole `DocumentView`). The divider is 8 px, a

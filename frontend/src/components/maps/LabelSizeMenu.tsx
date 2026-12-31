@@ -16,6 +16,8 @@ export interface LabelSizeMenuProps {
   onForAll?: (size: LabelSize) => void;
   /** While the map's size is being saved. */
   saving?: boolean;
+  /** The button's side: a touch target in the phone's strip (ticket #544). */
+  size?: number | 'md';
 }
 
 /**
@@ -26,7 +28,7 @@ export interface LabelSizeMenuProps {
  * the map's size: for a Player the action isn't there, and the backend
  * refuses it anyway.
  */
-export function LabelSizeMenu({ mapSize, own, onOwn, onForAll, saving = false }: LabelSizeMenuProps) {
+export function LabelSizeMenu({ mapSize, own, onOwn, onForAll, saving = false, size = 'md' }: LabelSizeMenuProps) {
   const { t } = useTranslation();
   const [opened, setOpened] = useState(false);
   const title = t('maps.geo.labelSize.title');
@@ -43,7 +45,7 @@ export function LabelSizeMenu({ mapSize, own, onOwn, onForAll, saving = false }:
         {/* Hidden while the menu is open, or it covers the menu's title. */}
         <Tooltip label={title} withArrow disabled={opened}>
           <ActionIcon
-            size="md"
+            size={size}
             variant={opened ? 'light' : 'default'}
             aria-label={title}
             aria-expanded={opened}
