@@ -10,6 +10,12 @@ import type { LegendSetup } from '../../../components/maps/MapLegend';
 import { rawGeoMapDetail } from '../../fixtures';
 import { renderWithProviders } from '../../utils';
 
+// A member's own size for a map's names is kept under the signed-in user's id (ticket #543).
+vi.mock('../../../lib/auth', async (original) => ({
+  ...(await original<typeof import('../../../lib/auth')>()),
+  signedInUserId: () => 'user-1',
+}));
+
 const map = toGeoMapDetail(rawGeoMapDetail() as unknown as RawGeoMapDetail);
 const initial: GeoBoard = { areas: map.areas, pins: map.pins, links: map.links };
 const documents = [{ id: 'doc-3', name: 'Elysium', subtitle: null, images: [], tagIds: [] }] as unknown as Document[];
@@ -1094,12 +1100,12 @@ describe('GeographicBoard: names and places (ticket #543)', () => {
     const large = render({ editable: false, labelSize: 'large' });
     expect(placeFont()).toBe(16);
     large.unmount();
-    // A choice kept in this browser for this map wins over the map's size; one for another map doesn't.
-    window.localStorage.setItem('ttrpg.geoLabelSize.map-2', 'small');
+    // The viewer's choice kept in this browser for this map wins over the map's size; one for another map doesn't.
+    window.localStorage.setItem('ttrpg.geoLabelSize.user-1.map-2', 'small');
     const other = render({ editable: false, labelSize: 'large' });
     expect(placeFont()).toBe(16);
     other.unmount();
-    window.localStorage.setItem('ttrpg.geoLabelSize.map-1', 'small');
+    window.localStorage.setItem('ttrpg.geoLabelSize.user-1.map-1', 'small');
     render({ editable: false, labelSize: 'large' });
     expect(placeFont()).toBe(11);
   });
@@ -1111,7 +1117,7 @@ describe('GeographicBoard: names and places (ticket #543)', () => {
     await user.click(screen.getByRole('button', { name: 'Dimensione dei nomi' }));
     await user.click(await screen.findByRole('radio', { name: 'Grandi' }));
     expect(sizes().map((size) => Math.round(size * 10) / 10)).toEqual([16, 20, 15.5]);
-    expect(window.localStorage.getItem('ttrpg.geoLabelSize.map-1')).toBe('large');
+    expect(window.localStorage.getItem('ttrpg.geoLabelSize.user-1.map-1')).toBe('large');
     // The markers keep their size.
     expect(Number(screen.getByRole('button', { name: 'Shibuya Sky' }).querySelector('rect')!.getAttribute('width')) * K).toBeCloseTo(15);
     // Not a manager of the map: nothing to give everyone.
@@ -1119,7 +1125,7 @@ describe('GeographicBoard: names and places (ticket #543)', () => {
     expect(onChange).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Torna alla misura della mappa' }));
     expect(placeFont()).toBe(13);
-    expect(window.localStorage.getItem('ttrpg.geoLabelSize.map-1')).toBeNull();
+    expect(window.localStorage.getItem('ttrpg.geoLabelSize.user-1.map-1')).toBeNull();
   });
 
   it('lets a manager of the map give their size to everyone (AC11)', async () => {

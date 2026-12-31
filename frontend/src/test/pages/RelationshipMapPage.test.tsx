@@ -20,6 +20,11 @@ vi.mock('../../lib/apiClient', async (original) => ({
   apiFetch: vi.fn(),
 }));
 vi.mock('../../hooks/useSession', () => ({ useSession: vi.fn() }));
+// A member's own size for a map's names is kept under the signed-in user's id (ticket #543).
+vi.mock('../../lib/auth', async (original) => ({
+  ...(await original<typeof import('../../lib/auth')>()),
+  signedInUserId: () => 'user-1',
+}));
 vi.mock('../../lib/roomExport', async (original) => ({
   ...(await original<typeof import('../../lib/roomExport')>()),
   saveBlob: vi.fn(),
@@ -792,7 +797,7 @@ describe('RelationshipMapPage', () => {
       });
 
       it("saves a manager's size as the map's, for everyone, and lets go of their own (AC11)", async () => {
-        window.localStorage.setItem('ttrpg.geoLabelSize.map-1', 'large');
+        window.localStorage.setItem('ttrpg.geoLabelSize.user-1.map-1', 'large');
         wideScreen();
         routes.map = geographic;
         const { user } = render();
@@ -801,12 +806,12 @@ describe('RelationshipMapPage', () => {
           expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/maps/map-1', { method: 'PATCH', json: { label_size: 'large' } }),
         );
         // Their own choice is everyone's now: they follow the map again.
-        await vi.waitFor(() => expect(window.localStorage.getItem('ttrpg.geoLabelSize.map-1')).toBeNull());
+        await vi.waitFor(() => expect(window.localStorage.getItem('ttrpg.geoLabelSize.user-1.map-1')).toBeNull());
         expect(notifyError).not.toHaveBeenCalled();
       });
 
       it('says why the size could not be saved, and keeps the choice', async () => {
-        window.localStorage.setItem('ttrpg.geoLabelSize.map-1', 'large');
+        window.localStorage.setItem('ttrpg.geoLabelSize.user-1.map-1', 'large');
         vi.mocked(notifyError).mockReset();
         wideScreen();
         routes.map = geographic;
@@ -814,7 +819,7 @@ describe('RelationshipMapPage', () => {
         const { user } = render();
         await user.click(await screen.findByRole('button', { name: 'names for all' }));
         await vi.waitFor(() => expect(notifyError).toHaveBeenCalledWith(new ApiError(403, 'Solo chi gestisce la mappa può farlo')));
-        expect(window.localStorage.getItem('ttrpg.geoLabelSize.map-1')).toBe('large');
+        expect(window.localStorage.getItem('ttrpg.geoLabelSize.user-1.map-1')).toBe('large');
       });
 
       it('gives it to a manager only: not to a Player, even one who can edit the map (AC12)', async () => {

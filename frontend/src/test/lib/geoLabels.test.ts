@@ -10,6 +10,8 @@ import {
   segmentInBox,
   shorten,
   wholeBox,
+  widestText,
+  type Measure,
   type PlacedLabel,
 } from '../../lib/geoLabels';
 import { overlap, type LabelBox } from '../../lib/geoMaps';
@@ -115,8 +117,15 @@ describe('the sizes of the names (ticket #543)', () => {
     expect(LABEL_SIZES.map((size) => LABEL_STYLES[size].area.font)).toEqual([14, 16, 20]);
     expect(LABEL_SIZES.map((size) => LABEL_STYLES[size].subtitle.font)).toEqual([11, 12, 15]);
     expect(LABEL_SIZES.map((size) => LABEL_STYLES[size].link.font)).toEqual([11, 12.5, 15.5]);
-    // A name is cut past 168 px, 210 px when large.
-    expect([style.maxWidth, LABEL_STYLES.large.maxWidth]).toEqual([168, 210]);
+    // A place's name is cut past 156 px of text at the medium size (a plate of 168 px), and at the same character at every size.
+    expect(LABEL_SIZES.map((size) => widestText('place', LABEL_STYLES[size]))).toEqual([132, 156, 192]);
+    for (const kind of ['place', 'area', 'subtitle', 'link'] as const) {
+      const ems = LABEL_SIZES.map((size) => widestText(kind, LABEL_STYLES[size]) / LABEL_STYLES[size][kind].font);
+      expect(ems[0]).toBeCloseTo(ems[1], 10);
+      expect(ems[2]).toBeCloseTo(ems[1], 10);
+    }
+    // The dot before a link's label grows with the names.
+    expect(LABEL_SIZES.map((size) => LABEL_STYLES[size].dot)).toEqual([6, 7, 9]);
   });
 
   it('writes each kind of name in its own font', () => {
@@ -205,14 +214,15 @@ describe("placing the places' names", () => {
     expect(labels['pin:Covo']).toMatchObject({ masterOnly: true, box: { width: plate('Covo').width + 18 } });
   });
 
-  it('cuts a name past the widest plate, the eye counted in', () => {
+  it('cuts a name past its widest, at the same character with a crossed eye before it', () => {
     const name = "L'ultimo posto noto del Registro";
     const labels = place({ pins: [pin('long', 500, 500, { name }), pin('secret', 500, 900, { name, masterOnly: true })] });
-    // 168 px less the padding leaves 156: fourteen characters and the ellipsis.
+    // 156 px of text: fourteen characters and the ellipsis, on a plate of 168 px at most.
     expect(labels['pin:long']).toMatchObject({ text: "L'ultimo posto…", full: name });
     expect(labels['pin:long'].box.width).toBeLessThanOrEqual(168);
-    expect(labels['pin:secret'].text).toBe("L'ultimo pos…");
-    expect(labels['pin:secret'].box.width).toBeLessThanOrEqual(168);
+    // The eye and its gap (18 px) are added to the plate, not taken from the name.
+    expect(labels['pin:secret'].text).toBe("L'ultimo posto…");
+    expect(labels['pin:secret'].box.width).toBe(labels['pin:long'].box.width + 18);
   });
 
   it('moves a name to another side when its own is taken or would leave the plane', () => {
@@ -279,7 +289,7 @@ describe("placing the areas' names", () => {
       area('large', rect(600, 100, 500, 400), { documentId: 'doc-1', document }),
     ];
     const labels = place({ areas });
-    expect(labels['area:large']).toMatchObject({ text: 'Porto di Odaiba', subtitle: 'Dove la città…', hidden: false });
+    expect(labels['area:large']).toMatchObject({ text: 'Porto di Odaiba', subtitle: 'Dove la città i…', hidden: false });
     // The small one keeps its full name for a hover.
     expect(labels['area:small']).toMatchObject({ hidden: true, full: 'Porto di Odaiba' });
     // With room on both, both are named.
@@ -296,10 +306,15 @@ describe("placing the areas' names", () => {
     expect(label.box.x + label.box.width / 2).toBe(575);
   });
 
-  it('cuts a name much wider than its area to fit inside, with no subtitle', () => {
-    const labels = place({ areas: [area('Porto container di Odaiba', rect(500, 500, 150, 200), { subtitle: 'La baia' })] });
-    const label = labels['area:Porto container di Odaiba'];
-    expect(label).toMatchObject({ text: 'Porto conta…', full: 'Porto container di Odaiba', subtitle: null, hidden: false });
+  it('writes a name much wider than its area whole beside it, and cuts it to fit inside only when the whole name has no free spot', () => {
+    const areas = [area('Porto container Odaiba', rect(500, 500, 150, 200), { subtitle: 'La baia' })];
+    // Nothing around: whole, with its subtitle, though it is wider than one and a half times the area (QA finding 2).
+    expect(place({ areas })['area:Porto container Odaiba']).toMatchObject({ text: 'Porto container Odaiba', subtitle: 'La baia', hidden: false });
+    // A row of places down each side of the area: the whole name (236 px) fits nowhere, a cut one fits between them.
+    const pins: GeoPin[] = [];
+    for (let y = 480; y <= 720; y += 20) pins.push(pin(`l${y}`, 490, y, { name: null }), pin(`r${y}`, 660, y, { name: null }));
+    const label = place({ areas, pins })['area:Porto container Odaiba'];
+    expect(label).toMatchObject({ text: 'Porto conta…', full: 'Porto container Odaiba', subtitle: null, hidden: false });
     expect(label.box.x >= 500 && label.box.x + label.box.width <= 650).toBe(true);
   });
 
@@ -341,27 +356,31 @@ describe("placing the areas' names", () => {
     expect(label.box.x + label.box.width / 2).toBe(500);
   });
 
-  it('leaves a subtitle out when the taller plate has no room, and cuts a long one', () => {
-    // Under the name, a place's marker.
-    const blocked = place({
-      areas: [area('Shibuya', rect(100, 100, 400, 300), { subtitle: 'Mille telefoni' })],
-      pins: [pin('p', 300, 270, { name: null })],
-    });
+  it('moves a name to where its subtitle has room too, leaves the subtitle out when nowhere has, and cuts a long one', () => {
+    // A place's marker just under the centre: the name moves so that the subtitle clears it.
+    const pins = [pin('p', 300, 270, { name: null })];
+    const moved = place({ areas: [area('Shibuya', rect(100, 100, 400, 300), { subtitle: 'Mille telefoni' })], pins });
+    expect(moved['area:Shibuya']).toMatchObject({ hidden: false, subtitle: 'Mille telefoni' });
+    expectClear(moved, pins);
+    // An area only as tall as the name, with places under it: the name stays inside, the subtitle has no room.
+    const row = [150, 250, 350, 450].map((x) => pin(`p${x}`, x, 345, { name: null }));
+    const blocked = place({ areas: [area('Shibuya', rect(100, 300, 400, 30), { subtitle: 'Mille telefoni' })], pins: row });
     expect(blocked['area:Shibuya']).toMatchObject({ hidden: false, subtitle: null });
+    expectClear(blocked, row);
     // At the bottom of the plane.
     const low = place({ areas: [area('Shibuya', rect(100, 970, 400, 30), { subtitle: 'Mille telefoni' })] }, { plane: [1000, 1000] });
     expect(low['area:Shibuya']).toMatchObject({ hidden: false, subtitle: null });
-    // A subtitle is as wide as a place's widest plate at most.
+    // A subtitle is 168 px of text at most, whatever its name's width.
     const long = place({ areas: [area('Shibuya', rect(100, 100, 600, 300), { subtitle: 'Dove mille telefoni squillano insieme' })] });
-    expect(long['area:Shibuya'].subtitle).toBe('Dove mille tel…');
-    expect(long['area:Shibuya'].box.width).toBeLessThanOrEqual(168);
+    expect(long['area:Shibuya'].subtitle).toBe('Dove mille tele…');
+    expect(long['area:Shibuya'].box.width).toBeLessThanOrEqual(168 + 16);
   });
 });
 
 describe("placing the links' labels", () => {
   const pins = [pin('a', 200, 500, { name: null }), pin('b', 800, 500, { name: null })];
 
-  it('writes a label beside its curve, in the link color', () => {
+  it("writes a label beside its curve, with room for the dot in the link's color", () => {
     const labels = place({ pins, links: [link('serve', 'a', 'b')] });
     const label = labels['link:serve:label'];
     expect(label).toMatchObject({ kind: 'link', itemId: 'serve', color: 'gold', text: 'serve', hidden: false });
@@ -382,8 +401,9 @@ describe("placing the links' labels", () => {
     const both = link('l', 'a', 'b', { direction: 'both', label: 'protegge', reverseLabel: 'una promessa fatta molto tempo fa', masterOnly: true });
     const labels = place({ pins, links: [both] });
     expect(shown(labels)).toEqual(['link:l:label', 'link:l:reverse']);
-    expect(labels['link:l:label']).toMatchObject({ masterOnly: true, box: { width: 80 + 18 + 12 } });
-    expect(labels['link:l:reverse'].text).toBe('una promessa…');
+    // The dot and its gap (12 px), the eye and its gap (18 px), the label, the padding.
+    expect(labels['link:l:label']).toMatchObject({ masterOnly: true, box: { width: 12 + 18 + 80 + 12 } });
+    expect(labels['link:l:reverse'].text).toBe('una promessa f…');
     expectClear(labels, pins);
   });
 
@@ -448,7 +468,7 @@ describe('what hides when there is no room (AC4)', () => {
   });
 
   it('hides the link labels first, then the subtitle and the area name; the places last', () => {
-    const steps = [0.5, 1.6, 2.6, 4, 6].map((s) => {
+    const steps = [0.5, 1.3, 2.6, 4, 5, 6].map((s) => {
       const labels = place({ pins, areas, links }, { s, plane: [1000, 600] });
       expectClear(labels, pins, s);
       return { ...kinds(shown(labels)), subtitle: labels['area:Shibuya'].subtitle !== null };
@@ -547,7 +567,7 @@ describe('a name shown whole (AC5)', () => {
     expect(wholeBox(areaLabel, 1, style, measure, 2000, 2000)).toEqual(areaLabel.box);
     const pins = [pin('a', 200, 500, { name: null }), pin('b', 800, 500, { name: null })];
     const linkLabel = place({ pins, links: [link('una promessa fatta molto tempo fa', 'a', 'b')] })['link:una promessa fatta molto tempo fa:label'];
-    expect(wholeBox(linkLabel, 1, style, measure, 2000, 2000).width).toBe(33 * 10 + 12);
+    expect(wholeBox(linkLabel, 1, style, measure, 2000, 2000).width).toBe(12 + 33 * 10 + 12);
   });
 });
 
@@ -579,5 +599,148 @@ describe('names that follow a drag', () => {
     for (const key of ['pin:a', 'area:Shibuya', 'link:serve:label']) expect(labelShift(labels[key], board, empty)).toEqual({ x: 0, y: 0 });
     // A link that lost an end.
     expect(labelShift(labels['link:serve:label'], board, { ...board, pins: [board.pins[0]] })).toEqual({ x: 0, y: 0 });
+  });
+});
+
+// Widths that follow the font's size, with fractions, as a real font's do.
+const scaled: Measure = (text, font) => text.length * Number(/([\d.]+)px/.exec(font)![1]) * 0.463;
+
+function placeScaled(board: Partial<GeoBoard>, size: LabelSize, s: number, plane: [number, number] = [1600, 1000]) {
+  const whole: GeoBoard = { areas: [], pins: [], links: [], ...board };
+  const labels = placeLabels({
+    board: whole,
+    named: new Set(whole.areas.map((item) => item.id)),
+    planeWidth: plane[0],
+    planeHeight: plane[1],
+    s,
+    style: LABEL_STYLES[size],
+    measure: scaled,
+  });
+  return Object.fromEntries(labels.map((label) => [label.key, label])) as Record<string, PlacedLabel>;
+}
+
+/** The zooms the buttons step through, from far out to far in, as plane units per pixel. */
+const ZOOMS = Array.from({ length: 24 }, (_, step) => 1 / (0.05 * 1.25 ** step));
+
+describe('fix round of ticket #543', () => {
+  it('shows a subtitle at every zoom where it has room (QA finding 1)', () => {
+    // A roomy area, nothing near its name: the subtitle is wider than the name, so its plate has side strips.
+    const areas = [area('Shibuya', rect(203.7, 151.3, 611.9, 437.1), { subtitle: 'Mille telefoni' })];
+    for (const size of LABEL_SIZES) {
+      const missing = ZOOMS.filter((s) => s < 2.5 && placeScaled({ areas }, size, s)['area:Shibuya'].subtitle === null);
+      expect(missing, size).toEqual([]);
+    }
+  });
+});
+
+// The Demo's map in small: two areas, one too narrow for its long name, places, a Master-only one, links.
+function sampleBoard(): GeoBoard {
+  const pins = [
+    pin('Il manga kissa', 420, 330),
+    pin("L'ultimo posto noto del Registro", 760, 300),
+    pin('Sala giochi', 520, 520),
+    pin('Covo', 300, 620, { masterOnly: true }),
+    pin('Molo 7', 1330, 700, { labelSide: 'left' }),
+  ];
+  return {
+    areas: [
+      area('Shibuya', rect(203.7, 151.3, 611.9, 437.1), { subtitle: 'Mille telefoni' }),
+      area('Porto container di Odaiba', rect(1180.4, 520.6, 262.1, 330.3), { subtitle: 'Dove la città incontra la baia' }),
+    ],
+    pins,
+    links: [
+      link('consegna ogni notte', 'Il manga kissa', 'Molo 7', { color: 'brown' }),
+      link('deve un favore', 'Sala giochi', 'Covo', { masterOnly: true, color: 'cobalt' }),
+    ],
+  };
+}
+
+/** How many characters of a name, and of its subtitle, are written; null for a name with no spot (or no subtitle). */
+function written(labels: Record<string, PlacedLabel>): Record<string, [number | null, number | null]> {
+  const count = (text: string) => text.replace('…', '').length;
+  return Object.fromEntries(
+    Object.values(labels).map((label) => [label.key, label.hidden ? [null, null] : [count(label.text), label.subtitle === null ? null : count(label.subtitle)]]),
+  );
+}
+
+describe('fix round of ticket #543: a smaller size never shows less, and nothing leaves the plane', () => {
+  it('cuts each kind of name at the same character at every size (QA finding 2)', () => {
+    const board: GeoBoard = {
+      areas: [area('Il grande porto dei container della baia di Odaiba', rect(100, 100, 1400, 800), { subtitle: 'Dove la città incontra la baia, tra le gru e i magazzini' })],
+      pins: [pin("L'ultimo posto noto del Registro", 300, 200), pin('b', 1300, 200, { name: null })],
+      links: [link('una promessa fatta molto tempo fa', "L'ultimo posto noto del Registro", 'b')],
+    };
+    const texts = LABEL_SIZES.map((size) => Object.values(placeScaled(board, size, 1)).map((label) => [label.key, label.text, label.subtitle]));
+    expect(texts[0]).toEqual(texts[1]);
+    expect(texts[2]).toEqual(texts[1]);
+    // And they are cut: the test is not passing on whole names.
+    expect(texts[1].every(([, text]) => String(text).endsWith('…'))).toBe(true);
+  });
+
+  it('writes an area name whole at the small size where the larger ones write it whole (QA finding 2)', () => {
+    // On a phone: the area is 105 px wide at this zoom, the small plate a hair over one and a half times that.
+    const areas = [area('Porto container di Odaiba', rect(1180.4, 520.6, 262.1, 330.3), { subtitle: 'Dove la città incontra la baia' })];
+    const s = 262.1 / 105;
+    const names = LABEL_SIZES.map((size) => placeScaled({ areas }, size, s)['area:Porto container di Odaiba']);
+    expect(names.map((label) => label.text)).toEqual(Array(3).fill('Porto container di Odaiba'));
+    expect(names.map((label) => label.subtitle)).toEqual(Array(3).fill('Dove la città incontra la baia'));
+    expect(names.every((label) => !label.hidden)).toBe(true);
+  });
+
+  it('writes at each zoom at least as much of a name at a smaller size as at a larger one, wherever both have a spot', () => {
+    // Which names find a spot on a crowded map is another matter (AC4): this is about how much of a name is written.
+    const board = sampleBoard();
+    let compared = 0;
+    for (const s of [100, 40, 25, 16, 12.5, ...ZOOMS]) {
+      const sizes = LABEL_SIZES.map((size) => written(placeScaled(board, size, s)));
+      for (const key of Object.keys(sizes[0])) {
+        for (const line of [0, 1]) {
+          for (const [smaller, larger] of [[sizes[0], sizes[1]], [sizes[1], sizes[2]]]) {
+            const [less, more] = [larger[key][line], smaller[key][line]];
+            if (less === null || more === null) continue;
+            compared += 1;
+            expect(more, `${key} at ${s}`).toBeGreaterThanOrEqual(less);
+          }
+        }
+      }
+    }
+    expect(compared).toBeGreaterThan(200);
+  });
+
+  it('keeps every plate inside the plane and off the others at every zoom and size, far zoomed out too (AC2, AC3, QA finding 6)', () => {
+    const board = sampleBoard();
+    for (const size of LABEL_SIZES) {
+      // From 1% (the plane is 16 px wide) to the closest zoom.
+      for (const s of [100, 40, 25, 16, 12.5, ...ZOOMS]) {
+        const labels = placeScaled(board, size, s);
+        expectClear(labels, board.pins, s);
+        for (const label of Object.values(labels)) {
+          const { box } = label;
+          // Hidden names keep a box for the hover: it is inside the plane too whenever the plane can hold it.
+          if (label.hidden && (box.width > 1600 || box.height > 1000)) continue;
+          expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= 1600 + 1e-9 && box.y + box.height <= 1000 + 1e-9, `${label.key} ${size} ${s}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('cuts a name to what a narrow plane holds, and leaves it out when not even that fits (QA finding 6)', () => {
+    const pins = [pin('Il manga kissa', 50, 50)];
+    // The plane is 100 px wide: 88 px for the text, seven characters and the ellipsis.
+    const narrow = place({ pins }, { plane: [100, 100] })['pin:Il manga kissa'];
+    expect(narrow).toMatchObject({ text: 'Il mang…', hidden: false });
+    expect(narrow.box.x >= 0 && narrow.box.x + narrow.box.width <= 100).toBe(true);
+    // 20 px wide: not one character and the ellipsis.
+    expect(place({ pins }, { plane: [20, 100] })['pin:Il manga kissa'].hidden).toBe(true);
+    // Lower than a plate.
+    expect(place({ pins }, { plane: [400, 15] })['pin:Il manga kissa'].hidden).toBe(true);
+    // An area's name and a link's label the same way.
+    const areas = [area('Porto container di Odaiba', rect(10, 10, 80, 80))];
+    expect(place({ areas }, { plane: [100, 100] })['area:Porto container di Odaiba']).toMatchObject({ text: 'Porto c…', hidden: false });
+    expect(place({ areas }, { plane: [20, 100] })['area:Porto container di Odaiba'].hidden).toBe(true);
+    const ends = [pin('a', 10, 50, { name: null }), pin('b', 90, 50, { name: null })];
+    const label = place({ pins: ends, links: [link('consegna ogni notte', 'a', 'b')] }, { plane: [100, 100] })['link:consegna ogni notte:label'];
+    expect(label.text).toBe('conseg…');
+    expect(label.box.x >= 0 && label.box.x + label.box.width <= 100).toBe(true);
   });
 });

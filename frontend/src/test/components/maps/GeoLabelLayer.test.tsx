@@ -25,7 +25,7 @@ function placed(overrides: Partial<PlacedLabel> = {}): PlacedLabel {
 
 const cut = placed({ key: 'pin:long', itemId: 'long', text: "L'ultimo posto…", full: "L'ultimo posto noto del Registro", box: { x: 300, y: 100, width: 162, height: 20 } });
 const areaName = placed({ key: 'area:area-1', kind: 'area', itemId: 'area-1', anchor: 'middle', text: 'Shibuya', full: 'Shibuya', subtitle: 'Mille telefoni', box: { x: 100, y: 300, width: 156, height: 40 } });
-const linkLabel = placed({ key: 'link:link-1:label', kind: 'link', itemId: 'link-1', anchor: 'middle', text: 'serve', full: 'serve', color: 'gold', box: { x: 100, y: 500, width: 62, height: 20 } });
+const linkLabel = placed({ key: 'link:link-1:label', kind: 'link', itemId: 'link-1', anchor: 'middle', text: 'serve', full: 'serve', color: 'gold', box: { x: 100, y: 500, width: 74, height: 20 } });
 
 function layer(props: Partial<GeoLabelLayerProps> = {}) {
   const handlers = { onPress: vi.fn(), onHover: vi.fn(), onOpenLink: vi.fn() };
@@ -91,11 +91,27 @@ describe('GeoLabelLayer (ticket #543)', () => {
     expect(subtitle).toHaveAttribute('x', '178');
   });
 
-  it("writes a link's label in italics in the link's color, and opens the link only while editing", () => {
+  it("writes a link's label in italics in the text color after a dot in the link's color, and opens the link only while editing", () => {
     const reading = layer({ labels: [linkLabel] });
     const text = reading.label('link:link-1:label')!.querySelector('text')!;
     expect(text).toHaveAttribute('font-style', 'italic');
-    expect(text).toHaveAttribute('fill', 'var(--palette-gold)');
+    // Readable whatever the link's color (fix round, decision 1): the color is the dot's.
+    expect(text).toHaveAttribute('fill', 'var(--text-primary)');
+    const dot = reading.label('link:link-1:label')!.querySelector('[data-link-dot]')!;
+    expect(dot).toHaveAttribute('fill', 'var(--palette-gold)');
+    // 7 px across, 6 px in from the plate's edge, 5 px before the text: all inside the plate.
+    expect(dot).toHaveAttribute('r', '3.5');
+    expect(dot).toHaveAttribute('cx', '109.5');
+    expect(dot).toHaveAttribute('cy', '510');
+    expect(text).toHaveAttribute('x', '118');
+    // A place's name has no dot.
+    expect(layer().label('pin:pin-1')!.querySelector('[data-link-dot]')).toBeNull();
+    // A Master-only link: the dot, the crossed eye, then the muted label.
+    const secret = layer({ labels: [{ ...linkLabel, masterOnly: true, box: { ...linkLabel.box, width: 92 } }] }).label('link:link-1:label')!;
+    expect(secret.querySelector('[data-link-dot]')).toHaveAttribute('cx', '109.5');
+    expect(secret.querySelector('svg')).toHaveAttribute('x', '118');
+    expect(secret.querySelector('text')).toHaveAttribute('x', '136');
+    expect(secret.querySelector('text')).toHaveAttribute('fill', 'var(--text-muted)');
     expect(reading.label('link:link-1:label')).toHaveStyle({ cursor: 'default' });
     fireEvent.click(reading.label('link:link-1:label')!);
     expect(reading.onOpenLink).toHaveBeenCalledWith('link-1');
@@ -190,6 +206,16 @@ describe('GeoLabelLayer (ticket #543)', () => {
     // A hidden area's name comes back raised under the pointer.
     const area = layer({ labels: [{ ...areaName, hidden: true }], hovered: 'area:area-1' });
     expect(area.label('area:area-1')!.querySelector('rect')).toHaveAttribute('fill', 'var(--bg-raised)');
+  });
+
+  it('draws no plate larger than the plane, and keeps a cut name cut when the plane is too narrow for it whole (QA finding 6)', () => {
+    // The plane is 150 px wide: the whole name needs 332.
+    const narrow = layer({ labels: [{ ...cut, box: { x: 0, y: 100, width: 142, height: 20 } }], hovered: 'pin:long', planeWidth: 150 });
+    expect(narrow.label('pin:long')!.querySelector('text')).toHaveTextContent("L'ultimo posto…");
+    expect(narrow.label('pin:long')!.querySelector('rect')).toHaveAttribute('width', '142');
+    // A plate wider or taller than the plane is not drawn, even for the item under the pointer.
+    expect(layer({ labels: [{ ...placed(), hidden: true }], hovered: 'pin:pin-1', planeWidth: 50 }).keys()).toEqual([]);
+    expect(layer({ labels: [placed()], planeHeight: 15 }).keys()).toEqual([]);
   });
 
   it('moves a name with its item while it is dragged', () => {
