@@ -10,6 +10,7 @@
       "signedOut": "You are signed out"
     },
     "room": {
+      "busy": "Others are changing this room right now: wait a moment and try again",
       "notFound": "Room not found",
       "notAMember": "Not a member of this room",
       "onlyMasterCanChangeSettings": "Only the Master can change this Room's settings",

@@ -231,14 +231,17 @@ async def get_image_by_storage_path(
     return _image_from_row(row) if row is not None else None
 
 
-async def lock_documents_for_room(session: AsyncSession, room_id: uuid.UUID) -> list[uuid.UUID]:
+async def lock_documents_for_room(
+    session: AsyncSession, room_id: uuid.UUID, *, nowait: bool = False
+) -> list[uuid.UUID]:
     """Row-locks every Document of the Room, in id order so two calls can't
-    deadlock, and returns their ids. Held until the transaction ends."""
+    deadlock, and returns their ids. Held until the transaction ends. With
+    `nowait`, an error instead of waiting for one that is locked."""
     result = await session.execute(
         select(DocumentRow.id)
         .where(DocumentRow.room_id == room_id)
         .order_by(DocumentRow.id)
-        .with_for_update()
+        .with_for_update(nowait=nowait)
     )
     return list(result.scalars())
 

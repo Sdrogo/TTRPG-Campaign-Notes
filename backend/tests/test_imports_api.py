@@ -2808,14 +2808,14 @@ async def test_staged_pictures_are_kept_while_the_job_is_active_and_removed_when
     # A shutdown cut the job off: it is still active, so nothing is removed,
     # not by the job's own cleanup and not by the sweep, however old the row.
     await import_job._discard_staged(job_id)
-    await storage_cleanup.sweep(db_session, now=_later())
+    await storage_cleanup.sweep(now=_later())
     assert _staged(fake_storage) == staged
 
     # Once the job has failed, the sweep removes what its own cleanup missed.
     async with session_module.independent_session() as session:
         await import_jobs_repo.mark_failed(session, job_id, "failed", datetime.now(UTC))
         await session.commit()
-    await storage_cleanup.sweep(db_session, now=_later())
+    await storage_cleanup.sweep(now=_later())
     assert _staged(fake_storage) == [] and await _cleanup_rows(db_session) == []
 
 

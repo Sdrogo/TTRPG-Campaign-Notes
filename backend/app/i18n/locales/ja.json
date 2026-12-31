@@ -10,6 +10,7 @@
       "signedOut": "ログアウトしています"
     },
     "room": {
+      "busy": "ほかのメンバーがこのルームを変更しています。少し待ってからもう一度お試しください",
       "notFound": "ルームが見つかりません",
       "notAMember": "このルームのメンバーではありません",
       "onlyMasterCanChangeSettings": "このルームの設定を変更できるのはMasterだけです",

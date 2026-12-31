@@ -609,7 +609,7 @@ async def test_upload_whose_transaction_fails_is_swept_later(
     assert await _cleanup_rows(db_session, [orphan]) == [orphan]
 
     # ... and the sweep removes it, leaving the recorded image alone.
-    await storage_cleanup.sweep(db_session, now=_after_grace())
+    await storage_cleanup.sweep(now=_after_grace())
     assert set(fake_storage) == {kept}
     assert await _cleanup_rows(db_session, [orphan]) == []
 
@@ -669,7 +669,7 @@ async def test_removal_while_storage_is_down_is_retried_by_the_sweep(
     assert await _cleanup_rows(db_session, [path]) == [path]
 
     monkeypatch.setattr(storage, "remove", working_remove)
-    await storage_cleanup.sweep(db_session, now=_after_grace())
+    await storage_cleanup.sweep(now=_after_grace())
     assert fake_storage == {}
     assert await _cleanup_rows(db_session, [path]) == []
 

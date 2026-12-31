@@ -293,7 +293,7 @@ async def test_sweep_never_removes_an_avatar_in_use(
 
     # E.g. a stale cleanup row left behind for the same path.
     await storage_cleanup.record_pending_upload(path)
-    await storage_cleanup.sweep(db_session, now=_after_grace())
+    await storage_cleanup.sweep(now=_after_grace())
 
     assert path in fake_storage
     assert await _cleanup_rows(db_session, [path]) == []
@@ -316,7 +316,7 @@ async def test_avatar_upload_whose_transaction_fails_is_swept_later(
     (orphan,) = fake_storage
     assert await _cleanup_rows(db_session, [orphan]) == [orphan]
 
-    await storage_cleanup.sweep(db_session, now=_after_grace())
+    await storage_cleanup.sweep(now=_after_grace())
     assert fake_storage == {}
 
 

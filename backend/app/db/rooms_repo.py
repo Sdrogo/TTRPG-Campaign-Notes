@@ -225,11 +225,14 @@ async def set_room_image(session: AsyncSession, room_id: uuid.UUID, path: str | 
     await session.execute(update(RoomRow).where(RoomRow.id == room_id).values(image_path=path))
 
 
-async def lock_room(session: AsyncSession, room_id: uuid.UUID) -> None:
+async def lock_room(session: AsyncSession, room_id: uuid.UUID, *, nowait: bool = False) -> None:
     """Row lock held until the transaction ends: serializes writes that rely
     on the Room's Tags or members staying as read (deleting a Tag, saving the
-    Main items, linking a Character's player against a member leaving)."""
-    await session.execute(select(RoomRow.id).where(RoomRow.id == room_id).with_for_update())
+    Main items, linking a Character's player against a member leaving). With
+    `nowait`, an error instead of waiting for it."""
+    await session.execute(
+        select(RoomRow.id).where(RoomRow.id == room_id).with_for_update(nowait=nowait)
+    )
 
 
 async def delete_room(session: AsyncSession, room_id: uuid.UUID) -> None:

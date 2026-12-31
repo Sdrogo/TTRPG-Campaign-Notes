@@ -10,6 +10,7 @@
       "signedOut": "Je bent uitgelogd"
     },
     "room": {
+      "busy": "Anderen wijzigen deze Kamer op dit moment: wacht even en probeer het opnieuw",
       "notFound": "Kamer niet gevonden",
       "notAMember": "Je bent geen lid van deze Kamer",
       "onlyMasterCanChangeSettings": "Alleen de Master kan de instellingen van deze Kamer wijzigen",

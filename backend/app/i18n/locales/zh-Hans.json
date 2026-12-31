@@ -10,6 +10,7 @@
       "signedOut": "你尚未登录"
     },
     "room": {
+      "busy": "其他人正在修改此房间：请稍等片刻后重试",
       "notFound": "未找到房间",
       "notAMember": "你不是此房间的成员",
       "onlyMasterCanChangeSettings": "只有 Master 可以更改此房间的设置",
