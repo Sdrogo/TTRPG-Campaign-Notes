@@ -111,8 +111,11 @@ async def import_room_image(
 ) -> RoomResponse:
     """Replaces the Room's image with one fetched from a URL. Administrators
     only (403 otherwise); 422 for a URL that can't be fetched safely."""
-    await _require_administrator(session, room_id, uuid.UUID(current_user.id), locale)
-    data = await fetch_url(str(body.url), locale)
+    user_id = uuid.UUID(current_user.id)
+    await _require_administrator(session, room_id, user_id, locale)
+    data = await fetch_url(session, str(body.url), current_user.id, locale)
+    # Again: they may have lost the role during the download.
+    await _require_administrator(session, room_id, user_id, locale)
     return await _store_image(session, room_id, data, locale)
 
 

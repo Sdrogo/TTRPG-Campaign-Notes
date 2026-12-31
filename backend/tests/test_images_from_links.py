@@ -1,0 +1,182 @@
+"""Downloading an image from a link holds nothing the others need: the other
+server decides how long it takes. On real connections (`running_app`)."""
+
+import asyncio
+import uuid
+from collections.abc import Callable
+from typing import Any
+
+import pytest
+import pytest_asyncio
+from conftest import RunningApp, image_file
+from sqlalchemy import delete, update
+
+from app.api import image_uploads
+from app.db import remote_images
+from app.db import session as session_module
+from app.db.models import MembershipRow
+from app.domain.models import RoomRole
+
+
+class _SlowServer:
+    """`fetch_image_bytes` that answers only once `open` is set."""
+
+    def __init__(self) -> None:
+        self.open = asyncio.Event()
+        self.started = asyncio.Event()
+        self.at_once = 0
+        self.most_at_once = 0
+
+    async def fetch(self, url: str) -> bytes:
+        self.at_once += 1
+        self.most_at_once = max(self.most_at_once, self.at_once)
+        self.started.set()
+        try:
+            await self.open.wait()
+        finally:
+            self.at_once -= 1
+        data: bytes = image_file()["file"][1]
+        return data
+
+
+@pytest.fixture
+def server(monkeypatch: pytest.MonkeyPatch) -> _SlowServer:
+    slow = _SlowServer()
+    monkeypatch.setattr(remote_images, "fetch_image_bytes", slow.fetch)
+    return slow
+
+
+@pytest_asyncio.fixture
+async def targets(running_app: RunningApp) -> dict[str, str]:
+    """Every route that takes a link, by what the image is for."""
+    room = await running_app.room()
+    url = f"/rooms/{room}"
+    document = await running_app.document(room)
+    comment = await running_app.call("POST", f"{document}/comments", json={"body": "Look"})
+    section = await running_app.call("POST", f"{url}/sections", json={"title": "News"})
+    return {
+        "document": f"{document}/images/from-url",
+        "comment": f"{document}/comments/{comment['id']}/images/from-url",
+        "background": f"{await running_app.geo_map(room)}/background/from-url",
+        "room": f"{url}/image/from-url",
+        "section": f"{url}/sections/{section['id']}/image/from-url",
+        "avatar": "/account/avatar/from-url",
+    }
+
+
+TARGETS = ["document", "comment", "background", "room", "section", "avatar"]
+LINK = {"url": "https://example.com/a.png"}
+
+
+@pytest.mark.parametrize("target", TARGETS)
+async def test_a_slow_download_holds_no_connection_or_lock(
+    running_app: RunningApp, targets: dict[str, str], server: _SlowServer, target: str
+) -> None:
+    importing = asyncio.create_task(running_app.call("POST", targets[target], json=LINK))
+    await asyncio.wait_for(server.started.wait(), 5)
+
+    assert running_app.engine.pool.checkedout() == 0  # type: ignore[attr-defined]
+    # The Document, the Comment and the map can still be changed.
+    async with asyncio.timeout(2):
+        document = targets["document"].removesuffix("/images/from-url")
+        await running_app.call("PATCH", document, json={"name": "Rahadin"})
+        geo_map = targets["background"].removesuffix("/background/from-url")
+        await running_app.call("PATCH", geo_map, json={"name": "Krezk"})
+
+    server.open.set()
+    await asyncio.wait_for(importing, 5)
+    if target == "document":
+        assert len((await running_app.call("GET", document))["images"]) == 2
+
+
+@pytest.mark.parametrize("target", TARGETS[:-1])
+@pytest.mark.parametrize("change", ["left", "demoted"])
+async def test_rights_lost_during_the_download_count(
+    running_app: RunningApp,
+    targets: dict[str, str],
+    server: _SlowServer,
+    fake_storage: dict[str, bytes],
+    target: str,
+    change: str,
+) -> None:
+    """The caller is checked again before anything is stored."""
+    stored = set(fake_storage)
+    importing = asyncio.create_task(
+        running_app.client.post(targets[target], json=LINK, headers=running_app.headers)
+    )
+    await asyncio.wait_for(server.started.wait(), 5)
+    mine = MembershipRow.user_id == running_app.user_id
+    async with session_module.async_session_factory() as session:
+        if change == "left":
+            await session.execute(delete(MembershipRow).where(mine))
+        else:
+            await session.execute(
+                update(MembershipRow).where(mine).values(role=RoomRole.PLAYER.value, is_admin=False)
+            )
+        await session.commit()
+    server.open.set()
+    status = (await asyncio.wait_for(importing, 5)).status_code
+
+    if change == "demoted" and target in ("document", "comment", "background"):
+        # Theirs all the same, as the creator.
+        assert status in (200, 201)
+    else:
+        assert status == 403
+        assert set(fake_storage) == stored
+
+
+async def test_downloads_at_once_are_limited(
+    running_app: RunningApp,
+    targets: dict[str, str],
+    server: _SlowServer,
+    make_token: Callable[..., str],
+) -> None:
+    """Three at a time each, six in all; whoever is over the first gets 429, over
+    the second waits, holding no connection."""
+
+    def start(headers: dict[str, str]) -> asyncio.Task[Any]:
+        return asyncio.create_task(
+            running_app.client.post(targets["avatar"], json=LINK, headers=headers)
+        )
+
+    # Their own row is only written once the download is over: refused before.
+    others = [{"Authorization": f"Bearer {make_token(str(uuid.uuid4()))}"} for _ in range(2)]
+    everyone = [running_app.headers, *others]
+    waiting = [start(headers) for headers in everyone for _ in range(3)]
+    async with asyncio.timeout(5):
+        while server.at_once < 6 or sum(image_uploads._fetching.values()) < 9:
+            await asyncio.sleep(0.01)
+
+    refused = await asyncio.wait_for(start(running_app.headers), 5)
+    assert refused.status_code == 429
+    assert refused.headers["Retry-After"]
+    assert running_app.engine.pool.checkedout() == 0  # type: ignore[attr-defined]
+    assert server.most_at_once == 6
+
+    for task in waiting:
+        task.cancel()
+    await asyncio.gather(*waiting, return_exceptions=True)
+    assert not image_uploads._fetching
+    # The slots are free again.
+    server.open.set()
+    assert (await asyncio.wait_for(start(running_app.headers), 5)).status_code == 200
+
+
+async def test_the_picture_of_a_new_user_is_downloaded_before_their_row_is_locked(
+    running_app: RunningApp, server: _SlowServer, make_token: Callable[..., str]
+) -> None:
+    token = make_token(
+        str(running_app.user_id), name="Ireena", picture="https://lh3.googleusercontent.com/a/x"
+    )
+    running_app.headers = {"Authorization": f"Bearer {token}"}
+    first = asyncio.create_task(running_app.call("GET", "/account"))
+    await asyncio.wait_for(server.started.wait(), 5)
+    assert running_app.engine.pool.checkedout() == 0  # type: ignore[attr-defined]
+    async with asyncio.timeout(2):
+        await running_app.call("PATCH", "/account", json={"bio": "Of Barovia"})
+
+    server.open.set()
+    account = await asyncio.wait_for(first, 5)
+    assert account["display_name"] == "Ireena"
+    assert account["bio"] == "Of Barovia"
+    assert account["avatar_url"]

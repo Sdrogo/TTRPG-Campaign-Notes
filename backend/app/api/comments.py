@@ -800,31 +800,44 @@ async def delete_comment(
     await push_comment(session, room_id, document_id, comment_id)
 
 
+async def _attachable(
+    session: AsyncSession,
+    membership: Membership,
+    document: Document,
+    comment_id: uuid.UUID,
+    locale: str,
+) -> tuple[_VisibleComment, list[DocumentImage], list[DocumentImage]]:
+    """The Comment, once the caller may attach one more image to it, with the
+    Document's images and the Comment's own. Locks the Document first, so
+    neither count can race a concurrent attachment."""
+    found = await _get_visible_comment(session, document.id, comment_id, membership, locale)
+    document_images = await ensure_room_for_another_image(session, document, locale)
+    images = await _comment_images(session, comment_id)
+    try:
+        ensure_can_attach_image(found.comment, membership.user_id, len(images))
+    except (NotCommentAuthorError, CommentDeletedError, TooManyCommentImagesError) as exc:
+        raise _author_error(exc, locale) from exc
+    return found, document_images, images
+
+
 async def _attach_image(
     session: AsyncSession,
     viewer: _Viewer,
     document: Document,
     comment_id: uuid.UUID,
-    source: UploadFile | str,
+    source: UploadFile | bytes,
     locale: str,
 ) -> CommentResponse:
-    """Attaches one image (an uploaded file, or a URL to import) to a
-    Comment. It becomes a Document image too, linked to the Comment."""
+    """Attaches one image (an uploaded file, or the bytes of one already
+    fetched) to a Comment. It becomes a Document image too, linked to the
+    Comment."""
     membership = viewer.membership
-    found = await _get_visible_comment(session, document.id, comment_id, membership, locale)
-    comment = found.comment
-    # Locks the Document first, so the Comment's own count below can't race
-    # a concurrent attachment either.
-    document_images = await ensure_room_for_another_image(session, document, locale)
-    images = await _comment_images(session, comment_id)
-    try:
-        ensure_can_attach_image(comment, membership.user_id, len(images))
-    except (NotCommentAuthorError, CommentDeletedError, TooManyCommentImagesError) as exc:
-        raise _author_error(exc, locale) from exc
-
-    data = await fetch_url(source, locale) if isinstance(source, str) else await read_upload(source)
+    found, document_images, images = await _attachable(
+        session, membership, document, comment_id, locale
+    )
+    data = source if isinstance(source, bytes) else await read_upload(source)
     image = await store_image(
-        session, document, membership.user_id, data, document_images, locale, post_id=comment.id
+        session, document, membership.user_id, data, document_images, locale, post_id=comment_id
     )
     await push_comment(session, document.room_id, document.id, comment_id)
     return await _single_response(session, found, viewer, images=[*images, image])
@@ -870,7 +883,13 @@ async def import_comment_image(
     viewer, document = await _require_visible_document(
         session, room_id, document_id, requester_id, locale
     )
-    return await _attach_image(session, viewer, document, comment_id, str(body.url), locale)
+    await _attachable(session, viewer.membership, document, comment_id, locale)
+    data = await fetch_url(session, str(body.url), current_user.id, locale)
+    # Again: any of it may have changed during the download.
+    viewer, document = await _require_visible_document(
+        session, room_id, document_id, requester_id, locale
+    )
+    return await _attach_image(session, viewer, document, comment_id, data, locale)
 
 
 @router.delete("/{comment_id}/images/{image_id}", status_code=status.HTTP_204_NO_CONTENT)

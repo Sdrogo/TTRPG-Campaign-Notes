@@ -1,5 +1,6 @@
 import asyncio
 import socket
+from collections.abc import AsyncIterator
 
 import httpx
 import pytest
@@ -191,3 +192,36 @@ async def test_too_many_redirects_is_refused(resolver: _FakeResolver) -> None:
             "http://public.example.com/x.png", transport=httpx.MockTransport(handler)
         )
     assert exc_info.value.key == "errors.image.remoteTooManyRedirects"
+
+
+@pytest.mark.parametrize("slow", ["body", "name"])
+async def test_a_download_that_never_ends_is_given_up(
+    resolver: _FakeResolver, monkeypatch: pytest.MonkeyPatch, slow: str
+) -> None:
+    """Every piece arrives in time, but there is always another."""
+    monkeypatch.setattr(remote_images, "TOTAL_TIMEOUT_SECONDS", 0.2)
+    closed: list[bool] = []
+
+    class Drip(httpx.AsyncByteStream):
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            while True:
+                yield b"."
+                await asyncio.sleep(0.01)
+
+        async def aclose(self) -> None:
+            closed.append(True)
+
+    async def never(*args: object, **kwargs: object) -> list[object]:
+        await asyncio.sleep(60)
+        return []
+
+    if slow == "name":
+        monkeypatch.setattr(asyncio.get_running_loop(), "getaddrinfo", never)
+    async with asyncio.timeout(2):
+        with pytest.raises(RemoteImageError) as exc_info:
+            await fetch_image_bytes(
+                "http://public.example.com/x.png",
+                transport=httpx.MockTransport(lambda _: httpx.Response(200, stream=Drip())),
+            )
+    assert exc_info.value.key == "errors.image.remoteDownloadFailed"
+    assert closed == ([True] if slow == "body" else [])

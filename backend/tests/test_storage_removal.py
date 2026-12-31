@@ -1,32 +1,23 @@
 """Removing Storage objects without holding the database, and without breaking
-a Room being copied (ticket #536). Unlike the other tests, these need several
-transactions at once, so they run on real connections and commit: `running_app`
-deletes what they wrote."""
+a Room being copied (ticket #536), on real connections (`running_app`)."""
 
 import asyncio
 import contextlib
-import io
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
-from dataclasses import dataclass, field
+from collections.abc import Awaitable, Callable, Coroutine
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-import pytest_asyncio
-from httpx import ASGITransport, AsyncClient, ReadTimeout
-from PIL import Image
-from sqlalchemy import delete, select, text, update
+from conftest import RunningApp, image_file
+from httpx import ReadTimeout
+from sqlalchemy import text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import (
-    AsyncEngine,
     AsyncSession,
-    async_sessionmaker,
-    create_async_engine,
 )
 
 from app import background
-from app.config import settings
 from app.db import (
     documents_repo,
     relationship_maps_repo,
@@ -37,126 +28,12 @@ from app.db import (
 )
 from app.db import session as session_module
 from app.db.models import (
-    AuditLogRow,
     DocumentImageRow,
     MembershipRow,
-    RoomRow,
-    StorageCleanupRow,
-    UserRow,
 )
-from app.db.session import get_session
 from app.domain.models import RoomRole
-from app.main import app
 
 Hook = Callable[..., Awaitable[Any]]
-
-
-@dataclass
-class _App:
-    client: AsyncClient
-    engine: AsyncEngine
-    user_id: uuid.UUID
-    headers: dict[str, str]
-    rooms: list[str] = field(default_factory=list)
-
-    async def call(self, method: str, url: str, **kwargs: Any) -> Any:
-        response = await self.client.request(method, url, headers=self.headers, **kwargs)
-        assert response.is_success, response.text
-        return response.json() if response.content else None
-
-    async def room(self) -> str:
-        room = await self.call("POST", "/rooms", json={"name": "Barovia"})
-        self.rooms.append(room["id"])
-        return str(room["id"])
-
-    async def duplicate(self, room_id: str) -> str:
-        copy = await self.call("POST", f"/rooms/{room_id}/duplicate")
-        self.rooms.append(copy["room"]["id"])
-        return str(copy["room"]["id"])
-
-    async def document(self, room_id: str) -> str:
-        """A Document with one image; its URL."""
-        url = f"/rooms/{room_id}/documents"
-        document = await self.call("POST", url, json={"name": "Strahd"})
-        await self.call("POST", f"{url}/{document['id']}/images", files=_file())
-        return f"{url}/{document['id']}"
-
-    async def geo_map(self, room_id: str) -> str:
-        """A geographic map with a background; its URL."""
-        url = f"/rooms/{room_id}/maps"
-        created = await self.call("POST", url, json={"name": "Vallaki", "kind": "geographic"})
-        await self.call("POST", f"{url}/{created['id']}/background", files=_file())
-        return f"{url}/{created['id']}"
-
-    async def paths_in(self, room_id: str) -> set[str]:
-        """Every object the Room's images and maps point at."""
-        async with self.engine.connect() as connection:
-            rows = await connection.execute(
-                text(
-                    "select unnest(array[i.storage_path, i.small_path]) from document_images i"
-                    " join documents d on d.id = i.document_id where d.room_id = :room"
-                    " union select background_path from relationship_maps where room_id = :room"
-                ),
-                {"room": uuid.UUID(room_id)},
-            )
-            return {path for path in rows.scalars() if path is not None}
-
-    async def cleanup_rows(self, paths: set[str]) -> set[str]:
-        async with self.engine.connect() as connection:
-            rows = await connection.execute(
-                select(StorageCleanupRow.storage_path).where(
-                    StorageCleanupRow.storage_path.in_(paths)
-                )
-            )
-            return set(rows.scalars())
-
-
-def _file() -> dict[str, Any]:
-    buffer = io.BytesIO()
-    # Large enough to get a small copy.
-    Image.new("RGB", (1600, 1200), color=(120, 40, 200)).save(buffer, format="PNG")
-    return {"file": ("a.png", buffer.getvalue(), "image/png")}
-
-
-@pytest_asyncio.fixture
-async def running_app(
-    monkeypatch: pytest.MonkeyPatch,
-    make_token: Callable[..., str],
-    fake_storage: dict[str, bytes],
-) -> AsyncIterator[_App]:
-    """The app as in production: its own transactions on a pool of the
-    production size, and removals left to run in the background."""
-    engine = create_async_engine(settings.database_url, pool_size=5, max_overflow=2, pool_timeout=5)
-    monkeypatch.setattr(
-        session_module, "async_session_factory", async_sessionmaker(engine, expire_on_commit=False)
-    )
-    monkeypatch.delitem(app.dependency_overrides, get_session, raising=False)
-    monkeypatch.setattr(storage_cleanup, "spawn", background.spawn)
-    monkeypatch.setattr(storage_cleanup, "_removals", asyncio.Semaphore(2))
-    user_id = uuid.uuid4()
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        running = _App(
-            client, engine, user_id, {"Authorization": f"Bearer {make_token(str(user_id))}"}
-        )
-        try:
-            yield running
-        finally:
-            for task in list(background._tasks):
-                task.cancel()
-            await asyncio.gather(*background._tasks, return_exceptions=True)
-            rooms = [uuid.UUID(room) for room in running.rooms]
-            async with engine.begin() as connection:
-                await connection.execute(delete(RoomRow).where(RoomRow.id.in_(rooms)))
-                await connection.execute(delete(AuditLogRow).where(AuditLogRow.room_id.in_(rooms)))
-                await connection.execute(delete(UserRow).where(UserRow.id == user_id))
-                # Object names start with the Room's id, some after a folder.
-                for room in running.rooms:
-                    await connection.execute(
-                        delete(StorageCleanupRow).where(
-                            StorageCleanupRow.storage_path.contains(room)
-                        )
-                    )
-            await engine.dispose()
 
 
 async def _settled() -> None:
@@ -185,7 +62,7 @@ class _HangingStorage:
 
 
 async def test_a_stuck_storage_holds_no_connection(
-    running_app: _App, fake_storage: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
+    running_app: RunningApp, fake_storage: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """AC1, AC2, AC6: ten Documents deleted while Storage hangs answer at once,
     leave every connection free, and their files go once it answers again."""
@@ -216,7 +93,7 @@ async def test_a_stuck_storage_holds_no_connection(
 
 
 async def test_a_sweep_holds_no_connection_either(
-    running_app: _App, fake_storage: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
+    running_app: RunningApp, fake_storage: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """AC2 for the sweep and for the pictures staged for an import."""
     room = await running_app.room()
@@ -245,7 +122,7 @@ async def test_a_sweep_holds_no_connection_either(
 
 @pytest.mark.parametrize("cut_off", [False, True], ids=["fails", "cut off"])
 async def test_a_removal_that_did_not_finish_is_retried_by_the_sweep(
-    running_app: _App,
+    running_app: RunningApp,
     fake_storage: dict[str, bytes],
     monkeypatch: pytest.MonkeyPatch,
     cut_off: bool,
@@ -289,7 +166,7 @@ async def test_a_removal_that_did_not_finish_is_retried_by_the_sweep(
 
 @pytest.mark.parametrize("deleted", ["before", "during"])
 async def test_a_removal_leaves_the_row_to_a_deletion_going_on(
-    running_app: _App,
+    running_app: RunningApp,
     fake_storage: dict[str, bytes],
     monkeypatch: pytest.MonkeyPatch,
     deleted: str,
@@ -345,7 +222,7 @@ class _Pause:
 @pytest.mark.parametrize("shared", ["image", "document", "background", "new background"])
 @pytest.mark.parametrize("first", ["copy", "deletion"])
 async def test_a_room_copied_while_a_file_is_deleted_keeps_no_broken_image(
-    running_app: _App,
+    running_app: RunningApp,
     fake_storage: dict[str, bytes],
     monkeypatch: pytest.MonkeyPatch,
     shared: str,
@@ -373,7 +250,7 @@ async def test_a_room_copied_while_a_file_is_deleted_keeps_no_broken_image(
 
     async def drop() -> None:
         if shared == "new background":
-            await running_app.call("POST", url, files=_file())
+            await running_app.call("POST", url, files=image_file())
         else:
             await running_app.call("DELETE", url)
         await _settled()
@@ -426,7 +303,7 @@ async def test_a_room_copied_while_a_file_is_deleted_keeps_no_broken_image(
 
 @pytest.mark.parametrize("takes_first", ["the map", "the Room"])
 async def test_a_copy_and_a_change_never_wait_for_each_other(
-    running_app: _App, takes_first: str
+    running_app: RunningApp, takes_first: str
 ) -> None:
     """A map edit that ends by writing an audit row needs the Room last; the
     Room's deletion takes it first. Neither may deadlock with the copy."""
@@ -450,7 +327,7 @@ async def test_a_copy_and_a_change_never_wait_for_each_other(
     assert await running_app.paths_in(copy_id) == await running_app.paths_in(room)
 
 
-async def test_a_waiting_copy_locks_nothing_meanwhile(running_app: _App) -> None:
+async def test_a_waiting_copy_locks_nothing_meanwhile(running_app: RunningApp) -> None:
     """A slow upload to a Document holds up the copy, not the Room's maps, and
     the waiting copy keeps no connection."""
     room = await running_app.room()
@@ -470,7 +347,7 @@ async def test_a_waiting_copy_locks_nothing_meanwhile(running_app: _App) -> None
 
 
 async def test_a_room_deleted_while_its_copy_starts_is_not_found(
-    running_app: _App, monkeypatch: pytest.MonkeyPatch
+    running_app: RunningApp, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The deletion has the Room and its Documents, and still needs its maps."""
     room = await running_app.room()
@@ -489,7 +366,7 @@ async def test_a_room_deleted_while_its_copy_starts_is_not_found(
 
 
 async def test_a_copy_gives_up_on_a_room_that_stays_locked(
-    running_app: _App, monkeypatch: pytest.MonkeyPatch
+    running_app: RunningApp, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(room_copy_repo, "_LOCK_WAIT_SECONDS", 0.2)
     room = await running_app.room()
@@ -503,7 +380,7 @@ async def test_a_copy_gives_up_on_a_room_that_stays_locked(
 
 
 async def test_only_a_taken_lock_makes_the_copy_try_again(
-    running_app: _App, monkeypatch: pytest.MonkeyPatch
+    running_app: RunningApp, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Any other database error is not hidden by the retries."""
 
@@ -516,7 +393,7 @@ async def test_only_a_taken_lock_makes_the_copy_try_again(
         await running_app.duplicate(room)
 
 
-async def test_a_master_demoted_while_the_copy_waits_gets_no_copy(running_app: _App) -> None:
+async def test_a_master_demoted_while_the_copy_waits_gets_no_copy(running_app: RunningApp) -> None:
     room = await running_app.room()
     async with session_module.async_session_factory() as session:
         await rooms_repo.lock_room(session, uuid.UUID(room))
@@ -535,7 +412,7 @@ async def test_a_master_demoted_while_the_copy_waits_gets_no_copy(running_app: _
 
 
 async def test_a_sweep_of_many_rows_works_in_batches(
-    running_app: _App, fake_storage: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
+    running_app: RunningApp, fake_storage: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Thousands of objects still in use once made one statement too long for
     Postgres; and a batch that fails must not stop the others."""

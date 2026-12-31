@@ -133,27 +133,41 @@ async def _store_avatar(
     return await _replace_avatar(session, profile, path)
 
 
-async def _prefill_from_google(
+async def _google_picture(
     session: AsyncSession, current_user: CurrentUser, locale: str
+) -> NormalizedImage | None:
+    """The caller's Google picture, ready to store; None when they have none or
+    it can't be fetched. Ends the transaction (`fetch_url`)."""
+    source = google_avatar_source(current_user.google_picture_url)
+    if source is None:
+        return None
+    try:
+        data = await fetch_url(session, source, current_user.id, locale)
+        return await _normalize_avatar(data, locale)
+    except HTTPException as exc:
+        logger.warning("Could not import the Google picture: %s", exc.detail)
+        return None
+
+
+async def _prefill_from_google(
+    session: AsyncSession, current_user: CurrentUser, has_avatar: bool, locale: str
 ) -> UserProfile:
     """Copies the Google name and picture in as defaults, once per user,
     for whatever the user hasn't set. Best effort for the picture: if it
-    can't be fetched or stored, the user just starts without an avatar."""
+    can't be fetched or stored, the user just starts without an avatar. It is
+    fetched first, before the row is locked."""
+    picture = None if has_avatar else await _google_picture(session, current_user, locale)
     profile = await _load_for_update(session, current_user)
     if profile.google_prefilled:
         return profile  # Another request got here first.
 
     updated = plan_google_prefill(profile, current_user.google_name)
     await users_repo.save_profile(session, updated)
-    source = google_avatar_source(current_user.google_picture_url)
-    if updated.avatar_path is None and source is not None:
+    if updated.avatar_path is None and picture is not None:
         try:
-            data = await fetch_url(source, locale)
-            path = await _upload_avatar(
-                profile.user_id, await _normalize_avatar(data, locale), locale
-            )
+            path = await _upload_avatar(profile.user_id, picture, locale)
         except HTTPException as exc:
-            logger.warning("Could not import the Google picture: %s", exc.detail)
+            logger.warning("Could not store the Google picture: %s", exc.detail)
         else:
             updated = await _replace_avatar(session, updated, path)
     await users_repo.mark_prefilled(session, profile.user_id)
@@ -169,7 +183,9 @@ async def get_account(
     user_id = uuid.UUID(current_user.id)
     profile = await users_repo.get_profile(session, user_id)
     if not profile.google_prefilled:
-        profile = await _prefill_from_google(session, current_user, locale)
+        profile = await _prefill_from_google(
+            session, current_user, profile.avatar_path is not None, locale
+        )
     if profile.email is None:
         # No mirror row yet (or no stored email): the token still knows it.
         profile = replace(profile, email=current_user.email)
@@ -218,7 +234,7 @@ async def import_avatar(
     body: AvatarFromUrlRequest, current_user: CurrentUserDep, session: SessionDep, locale: LocaleDep
 ) -> AccountResponse:
     """Replaces the avatar with an image fetched from a URL."""
-    data = await fetch_url(str(body.url), locale)
+    data = await fetch_url(session, str(body.url), current_user.id, locale)
     return await _response(await _store_avatar(session, current_user, data, locale))
 
 

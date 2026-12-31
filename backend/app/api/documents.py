@@ -865,11 +865,14 @@ async def import_document_image(
 ) -> DocumentDetailResponse:
     """Like `upload_document_image`, with the image fetched from a URL."""
     requester_id = uuid.UUID(current_user.id)
+    document, _, _ = await get_owned_document(session, room_id, document_id, requester_id, locale)
+    await ensure_room_for_another_image(session, document, locale)
+    data = await fetch_url(session, str(body.url), current_user.id, locale)
+    # Again: any of it may have changed during the download.
     document, _, membership = await get_owned_document(
         session, room_id, document_id, requester_id, locale
     )
     current_images = await ensure_room_for_another_image(session, document, locale)
-    data = await fetch_url(str(body.url), locale)
     await store_image(session, document, requester_id, data, current_images, locale=locale)
     await push_document(session, room_id, document_id)
     return await _to_response(session, document, membership)

@@ -598,7 +598,9 @@ async def import_background(
     upload; 422 for a URL that can't be fetched safely."""
     membership = await require_membership(session, room_id, uuid.UUID(current_user.id), locale)
     await _check_manager(session, room_id, map_id, membership, locale)
-    data = await fetch_url(str(body.url), locale)
+    data = await fetch_url(session, str(body.url), current_user.id, locale)
+    # Again: they may have left the Room, or lost the role, during the download.
+    membership = await require_membership(session, room_id, membership.user_id, locale)
     return await _store_background(session, room_id, map_id, membership, data, locale)
 
 

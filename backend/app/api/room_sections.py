@@ -710,7 +710,7 @@ async def import_section_image(
     """Replaces the Section card's image with one fetched from a URL (422
     for a URL that can't be fetched safely)."""
     await _require_master(session, room_id, section_id, uuid.UUID(current_user.id), locale)
-    data = await fetch_url(str(body.url), locale)
+    data = await fetch_url(session, str(body.url), current_user.id, locale)
     return await _store_image(
         session, room_id, section_id, uuid.UUID(current_user.id), data, locale
     )

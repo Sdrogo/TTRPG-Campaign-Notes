@@ -7,6 +7,7 @@ app/db/storage_cleanup.py's job."""
 
 import asyncio
 import uuid
+from collections import Counter
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from functools import partial
@@ -16,6 +17,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.errors import http_error, translated_error
+from app.auth.dependencies import rate_limited
 from app.db import documents_repo, remote_images, storage, storage_cleanup
 from app.db.remote_images import RemoteImageError
 from app.domain.documents import (
@@ -35,6 +37,15 @@ from app.domain.images import (
     normalize_image,
 )
 from app.domain.models import Document, DocumentImage
+from app.domain.throttle import RateLimitedError
+
+# Images being downloaded from other servers at once, for the whole process: each
+# may take `MAX_INPUT_BYTES` of memory and `remote_images.TOTAL_TIMEOUT_SECONDS`.
+# The others wait. No user may have more than half of them, waiting included.
+_fetches = asyncio.Semaphore(6)
+_FETCHES_PER_USER = 3
+_FETCH_RETRY_SECONDS = 10
+_fetching: Counter[str] = Counter()
 
 
 class ImageResponse(BaseModel):
@@ -91,13 +102,31 @@ async def read_upload(file: UploadFile) -> bytes:
     return await file.read(MAX_INPUT_BYTES + 1)
 
 
-async def fetch_url(url: str, locale: str) -> bytes:
+async def fetch_url(session: AsyncSession, url: str, user_id: str, locale: str) -> bytes:
     """An image's bytes from a remote URL; a URL that can't be fetched safely
-    is a 422."""
+    is a 422, more than `_FETCHES_PER_USER` at once a 429.
+
+    The other server decides how long it takes, so this ends the request's
+    transaction first, giving back its connection and locks. Call it before
+    writing anything, and check again afterwards whatever was checked before
+    it: the caller's rights, the limits, that the target still exists."""
+    if _fetching[user_id] >= _FETCHES_PER_USER:
+        raise rate_limited(
+            RateLimitedError("errors.rateLimit.tooMany", _FETCH_RETRY_SECONDS), locale
+        )
+    _fetching[user_id] += 1
     try:
-        return await remote_images.fetch_image_bytes(url)
+        await session.commit()
+        # Whatever is read next is read as of then.
+        session.expire_all()
+        async with _fetches:
+            return await remote_images.fetch_image_bytes(url)
     except RemoteImageError as exc:
         raise translated_error(status.HTTP_422_UNPROCESSABLE_CONTENT, exc, locale) from exc
+    finally:
+        _fetching[user_id] -= 1
+        if not _fetching[user_id]:
+            del _fetching[user_id]
 
 
 async def ensure_room_for_another_image(
