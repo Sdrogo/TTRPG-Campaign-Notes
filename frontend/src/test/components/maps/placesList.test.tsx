@@ -319,6 +319,8 @@ describe('GeographicBoard: the places list on a narrow board (ticket #544)', () 
     await user.click(luoghi());
     await user.click(within(popover()!).getByRole('button', { name: 'Chiudi' }));
     expect(popover()).not.toBeInTheDocument();
+    // Its own close button leaves the focus where Escape does.
+    expect(luoghi()).toHaveFocus();
   });
 
   // The split pane a choice opens makes a wide board narrow: the docked list
@@ -465,6 +467,68 @@ describe('GeographicBoard: places on a phone (ticket #544)', () => {
     // 1800 × 1200 in 800 × 468 with 24 px around would be 0.35: no farther
     // than the whole plane's 0.388, the areas together in the middle.
     expectView(400 - 1000 * 0.388, 234 - 700 * 0.388, 0.388);
+  });
+
+  // QA N1: at the whole-plane zoom two areas far apart were centred together,
+  // the tapped one under the sheet and the other above the canvas.
+  it('centres the tapped area above the sheet when the areas of its Document do not fit there together (AC6)', () => {
+    const report = watchSize();
+    const { rerender } = render({ phone: true, board: twoAreas, paneItem: null });
+    // 1200 units at 0.388 are 466 px; a sheet 400 px tall leaves 368.
+    rerender(<Harness phone board={twoAreas} paneItem={{ kind: 'area', id: 'area-3' }} sheetHeight={400} />);
+    expectView(400 - 1700 * 0.388, 184 - 1100 * 0.388, 0.388);
+    // The sheet dragged tall, 148 px left: the area is 155 px there, its centre in the strip.
+    rerender(<Harness phone board={twoAreas} paneItem={{ kind: 'area', id: 'area-3' }} sheetHeight={620} />);
+    expectView(400 - 1700 * 0.388, 74 - 1100 * 0.388, 0.388);
+    // Short again, the two fit: together in the middle.
+    rerender(<Harness phone board={twoAreas} paneItem={{ kind: 'area', id: 'area-3' }} sheetHeight={300} />);
+    expectView(400 - 1000 * 0.388, 234 - 700 * 0.388, 0.388);
+    // The canvas changing size (full screen) under a taller sheet: the whole
+    // plane is at 0.338 in 700 x 768, the areas 406 px there and 368 left.
+    rerender(<Harness phone board={twoAreas} paneItem={{ kind: 'area', id: 'area-3' }} sheetHeight={400} />);
+    report(700, 768);
+    expectView(350 - 1700 * 0.338, 184 - 1100 * 0.338, 0.338);
+  });
+
+  // The pane stands for a Document by its first area: the one tapped stays the selected one.
+  it("centres the area that was tapped, not the first one the Document's pane stands for", () => {
+    const { rerender } = render({ phone: true, board: twoAreas, paneItem: null });
+    const second = screen.getAllByRole('button', { name: 'Incrocio' })[1];
+    fireEvent.pointerDown(second, { button: 0, pointerId: 1, clientX: 700, clientY: 450 });
+    fireEvent.pointerUp(board(), { pointerId: 1, clientX: 700, clientY: 450 });
+    expect(second).toHaveAttribute('aria-pressed', 'true');
+    rerender(<Harness phone board={twoAreas} paneItem={{ kind: 'area', id: 'area-1' }} sheetHeight={400} />);
+    expect(second).toHaveAttribute('aria-pressed', 'true');
+    expectView(400 - 1700 * 0.388, 184 - 1100 * 0.388, 0.388);
+    // Another Document's place in the pane is followed as before.
+    rerender(<Harness phone board={twoAreas} paneItem={{ kind: 'pin', id: 'pin-1' }} sheetHeight={400} />);
+    expect(second).toHaveAttribute('aria-pressed', 'false');
+    expectView(400 - 300 * 0.776, 184 - 250 * 0.776, 0.776);
+  });
+
+  it('centres the first area of a Document chosen from the list when its areas do not fit above the sheet', async () => {
+    const onSelectDocument = vi.fn();
+    const { user } = render({ phone: true, board: twoAreas, paneItem: { kind: 'pin', id: 'pin-2' }, sheetHeight: 400, onSelectDocument });
+    expectView(400 - 800 * 0.776, 184 - 700 * 0.776, 0.776);
+    await user.click(luoghi());
+    await user.click(row(/Incrocio/));
+    expectView(400 - 300 * 0.388, 184 - 250 * 0.388, 0.388);
+    expect(onSelectDocument).toHaveBeenCalledWith('doc-1');
+    // The whole-plane zoom was for that place only: the next is at the reader's zoom again.
+    await user.click(luoghi());
+    await user.click(row(/Shibuya 109/));
+    expectView(400 - 800 * 0.776, 184 - 700 * 0.776, 0.776);
+    await user.click(luoghi());
+    await user.click(row(/Incrocio/));
+    expectView(400 - 300 * 0.388, 184 - 250 * 0.388, 0.388);
+  });
+
+  it('gives the focus back to "Luoghi" from the close button of the sheet', async () => {
+    const { user } = render({ phone: true });
+    await user.click(luoghi());
+    await user.click(within(sheet()!).getByRole('button', { name: 'Chiudi' }));
+    expect(sheet()).toBeNull();
+    expect(luoghi()).toHaveFocus();
   });
 
   it('centres a place chosen from the list above a sheet already open', async () => {

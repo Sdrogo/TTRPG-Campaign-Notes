@@ -157,16 +157,23 @@ export const PLACE_ZOOM = 2;
  * Never farther out than `floor`, the zoom that shows the whole plane: under
  * a tall sheet an area is then larger than the strip left free, and stays
  * centred in it. A view already farther out than `floor` is kept as it is.
+ *
+ * `focus` is the one area that was asked for among a Document's several
+ * (`bounds` is all of them): when they do not fit `free` together at that
+ * zoom, it is the one in the middle, so part of the place is always in view
+ * and not all of it under the sheet (QA N1 of #544).
  */
-export function viewOnPlace(wanted: number, bounds: Rect, free: Rect, floor = MIN_ZOOM): View {
+export function viewOnPlace(wanted: number, bounds: Rect, free: Rect, floor = MIN_ZOOM, focus: Rect = bounds): View {
   const fits = Math.min(
     bounds.width > 0 ? (free.width - 2 * PLACE_MARGIN) / bounds.width : Infinity,
     bounds.height > 0 ? (free.height - 2 * PLACE_MARGIN) / bounds.height : Infinity,
   );
   const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(wanted, floor), Math.min(wanted, fits)));
+  const together = bounds.width * k <= free.width && bounds.height * k <= free.height;
+  const middle = together ? bounds : focus;
   return {
-    x: free.x + free.width / 2 - (bounds.x + bounds.width / 2) * k,
-    y: free.y + free.height / 2 - (bounds.y + bounds.height / 2) * k,
+    x: free.x + free.width / 2 - (middle.x + middle.width / 2) * k,
+    y: free.y + free.height / 2 - (middle.y + middle.height / 2) * k,
     k,
   };
 }

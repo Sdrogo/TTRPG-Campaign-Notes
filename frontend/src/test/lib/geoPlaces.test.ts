@@ -167,4 +167,22 @@ describe('viewOnPlace', () => {
     // A view the reader zoomed out past the whole plane is not zoomed in.
     expect(viewOnPlace(0.2, area, strip, 0.388).k).toBe(0.2);
   });
+
+  // QA N1: with the floor, areas far apart were centred together under the sheet, none of them in the strip.
+  it('centres the area asked for when the areas together do not fit the free part', () => {
+    const strip = { x: 0, y: 0, width: 800, height: 368 };
+    const both = { x: 100, y: 100, width: 1800, height: 1200 };
+    const tapped = { x: 1500, y: 900, width: 400, height: 400 };
+    // 1200 units at the whole plane's 0.388 are 466 px, the strip 368: the tapped area in the middle.
+    expect(viewOnPlace(0.776, both, strip, 0.388, tapped)).toEqual({ x: 400 - 1700 * 0.388, y: 184 - 1100 * 0.388, k: 0.388 });
+    // Too wide for the free part: the same.
+    expect(viewOnPlace(0.776, both, { ...strip, width: 600, height: 500 }, 0.388, tapped).x).toBeCloseTo(300 - 1700 * 0.388);
+    // An area larger than the strip itself has its centre in it.
+    const low = viewOnPlace(0.776, both, { ...strip, height: 123 }, 0.388, tapped);
+    expect(low.k).toBe(0.388);
+    expect(low.y + 1100 * 0.388).toBeCloseTo(61.5);
+    // Areas that fit together, edge to edge at the most, stay together.
+    expect(viewOnPlace(0.776, both, { ...strip, height: 468 }, 0.388, tapped)).toEqual({ x: 400 - 1000 * 0.388, y: 234 - 700 * 0.388, k: 0.388 });
+    expect(viewOnPlace(0.776, both, { x: 0, y: 0, width: 800, height: 600 }, 0.388, tapped).k).toBeCloseTo(752 / 1800);
+  });
 });

@@ -290,12 +290,17 @@ export function GeographicBoard({
   const [areaLike, setAreaLike] = useState<GeoArea | null>(null);
   const [linkStart, setLinkStart] = useState<GeoItemRef | null>(null);
   const [selected, setSelected] = useState<GeoItemRef | { kind: 'link'; id: string } | null>(paneItem ?? null);
-  // A new place in the pane selects it, and closing the pane clears it, while reading.
+  // A new place in the pane selects it, and closing the pane clears it, while
+  // reading. The pane stands for a Document by its first area: when another
+  // of its areas is the one that was tapped, that one stays selected (it is
+  // the one the map centres above a phone's sheet, QA N1 of #544).
   const paneKey = paneItem ? `${paneItem.kind}:${paneItem.id}` : null;
   const [followed, setFollowed] = useState(paneKey);
   if (paneItem !== undefined && followed !== paneKey) {
     setFollowed(paneKey);
-    if (!canEdit) setSelected(paneItem);
+    const paneDocument = paneItem && findItem(board, paneItem)?.documentId;
+    const tapped = selected && selected.kind !== 'link' ? findItem(board, selected) : undefined;
+    if (!canEdit && !(paneDocument && tapped?.documentId === paneDocument)) setSelected(paneItem);
   }
   const [editing, setEditing] = useState<Editing>(null);
   const [tagId, setTagId] = useState<string | null>(null);
@@ -692,11 +697,15 @@ export function GeographicBoard({
   // to the reader's zoom instead of starting from that one (QA M1 of #544:
   // each choice made the map smaller, down to less than the whole plane).
   const placeZoom = useRef<{ wanted: number; shown: number } | null>(null);
-  /** Moves the map so a place is in the middle of `free`; `closer` from the whole plane on a phone. */
-  const showPlace = (bounds: Rect, free: Rect, closer: boolean) => {
+  /**
+   * Moves the map so a place is in the middle of `free`; `closer` from the
+   * whole plane on a phone. `ref` is the one of its areas that was asked for:
+   * the one in the middle when they do not all fit `free` (QA N1 of #544).
+   */
+  const showPlace = (bounds: Rect, ref: GeoItemRef, free: Rect, closer: boolean) => {
     const kept = placeZoom.current;
     const wanted = closer ? view.k * PLACE_ZOOM : moved && kept?.shown === moved.k ? kept.wanted : view.k;
-    const next = viewOnPlace(wanted, bounds, free, wholeZoom);
+    const next = viewOnPlace(wanted, bounds, free, wholeZoom, placeBounds(board, [ref])!);
     placeZoom.current = { wanted, shown: next.k };
     setMoved(next);
   };
@@ -707,7 +716,7 @@ export function GeographicBoard({
     setListDismissed(true);
     if (tool !== 'select') chooseTool('select');
     // On a phone a place opened from the whole plane is also brought closer.
-    showPlace(placeBounds(board, place.refs)!, freeRect(), phone && atWhole);
+    showPlace(placeBounds(board, place.refs)!, place.ref, freeRect(), phone && atWhole);
     // Then as a click on it would.
     setSelected(place.ref);
     const documentId = findItem(board, place.ref)!.documentId;
@@ -724,14 +733,18 @@ export function GeographicBoard({
     setListOpen(!listShown);
     setListDismissed(false);
   };
+  /** The list's own close button: the focus back on "Luoghi", which opens it again. */
+  const closeList = () => {
+    setListOpen(false);
+    placesButton.current!.focus();
+  };
   /** Escape: the docked panel gives the focus to the map; the popover and the sheet close, the focus back on "Luoghi". */
   const escapeList = () => {
     if (listForm === 'docked') {
       svg.current!.focus();
       return;
     }
-    setListOpen(false);
-    placesButton.current!.focus();
+    closeList();
   };
   // The popover and the sheet close on Escape wherever the focus is (on a
   // phone it is not in the search field), unless something else is open over
@@ -740,14 +753,14 @@ export function GeographicBoard({
   const listLayer = listShown && listForm !== 'docked';
   useEffect(() => {
     if (!listLayer) return;
-    const closeList = (event: KeyboardEvent) => {
+    const onEscape = (event: KeyboardEvent) => {
       // Inside the list, the list hears it itself.
       if (event.key !== 'Escape' || (event.target as Element).closest('[data-geo-places]')) return;
       const others = [...document.querySelectorAll(OPEN_LAYER)].some((layer) => !layer.querySelector('[data-geo-places]'));
       if (!others) escapeList();
     };
-    window.addEventListener('keydown', closeList, true);
-    return () => window.removeEventListener('keydown', closeList, true);
+    window.addEventListener('keydown', onEscape, true);
+    return () => window.removeEventListener('keydown', onEscape, true);
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [listLayer, listForm]);
 
@@ -767,7 +780,7 @@ export function GeographicBoard({
     const bounds = placeBounds(now.board, placeOfRef(now.allPlaces, ref)?.refs ?? [ref]);
     const free = now.freeRect();
     if (!bounds || free.height < MIN_FREE_HEIGHT) return;
-    now.showPlace(bounds, free, now.atWhole);
+    now.showPlace(bounds, ref, free, now.atWhole);
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [paneKey, sheetHeight, box.width, box.height]);
 
@@ -778,7 +791,7 @@ export function GeographicBoard({
       selectedKey={selectedPlace?.key ?? null}
       phone={phone}
       onChoose={choosePlace}
-      onClose={() => setListOpen(false)}
+      onClose={closeList}
       onEscape={escapeList}
     />
   );

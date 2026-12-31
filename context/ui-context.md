@@ -1394,7 +1394,8 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   from the field, Enter chooses (the first row when none). Escape closes
   the popover and the sheet wherever the focus is, with the focus back on
   "Luoghi" (in full screen the next Escape then leaves it); in the docked
-  panel it gives the focus to the map. After a choice the focus is on the
+  panel it gives the focus to the map. The list's own close button gives
+  the focus back to "Luoghi" in every form. After a choice the focus is on the
   chosen place's marker, with the keyboard's ring, or on the map for an
   area, which has no marker. **Three forms**: on a wide board (720 px or more) a panel
   docked on the board's left, a grid column of 312 px on `--bg-surface`
@@ -1411,7 +1412,12 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   click would. It never zooms out past the whole-plane fit (under a tall
   sheet an area may then be larger than the strip left free), and the zoom
   a fit forced is not kept: the next place, or the same one once its sheet
-  is shorter, is shown at the zoom the reader had.
+  is shorter, is shown at the zoom the reader had. When a Document's areas
+  do not fit the free part together at that zoom (far apart, above a
+  phone's sheet), the one that was tapped is centred there, the first one
+  for a choice from the list, so part of the place is always in view; an
+  area taller than the strip has its centre in it. The tapped area stays
+  the selected one when the pane opens for its Document.
 - **Bottom sheet** (ticket #544, `BottomSheet`, phones): fixed to the
   bottom of the screen, `--bg-surface`, a top border, 14 px top corners, a
   shadow above, a 40 x 4 px grab bar (dark-4), z-index 150 (over a map's
