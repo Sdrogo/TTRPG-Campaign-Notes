@@ -39,8 +39,8 @@ export interface GeoLabelLayerProps {
  * itself is `--text-primary`: several link colors are too faint to read on
  * the plate). A name with no room at this zoom is not drawn until its item
  * is hovered, focused or selected; a shortened one is shown whole, raised
- * over the others, under the pointer or on keyboard focus, and always
- * carries its full text as its title. A Master-only name is muted, after a
+ * over the others, under the pointer or on keyboard focus (off its own
+ * marker: `wholeBox`), and always carries its full text as its title. A Master-only name is muted, after a
  * crossed eye. No plate is drawn wider or taller than the plane. Memoized:
  * panning the map redraws none of it.
  */
@@ -136,6 +136,10 @@ export const GeoLabelLayer = memo(function GeoLabelLayer({
             >
               {text}
             </text>
+            {/* The whole name moved off its marker: where the cut name was still takes the pointer, so it does not flicker. */}
+            {placed.y !== label.box.y && (
+              <rect data-label-rest x={box.x - placed.x + label.box.x} y={box.y - placed.y + label.box.y} width={label.box.width} height={label.box.height} fill="transparent" />
+            )}
             {label.subtitle && (
               <text
                 aria-hidden
