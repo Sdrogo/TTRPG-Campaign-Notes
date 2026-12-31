@@ -169,7 +169,10 @@ async def test_a_player_changes_the_size_of_a_map_they_created_and_the_master_to
     await _join(client, room.id, room.master, other)
 
     assert (await _resize(client, room, mine["id"], room.player, "small")).status_code == 200
-    assert (await _resize(client, room, mine["id"], other, "large")).status_code in (403, 404)
+    # The map has the Room's default visibility: the other Player sees it, so
+    # the refusal is 403, never the 404 of a map hidden from them (VR-07).
+    assert await _size(client, room, mine["id"], other) == "small"
+    assert (await _resize(client, room, mine["id"], other, "large")).status_code == 403
     assert (await _resize(client, room, mine["id"], room.master, "large")).status_code == 200
     assert await _size(client, room, mine["id"], room.player) == "large"
 

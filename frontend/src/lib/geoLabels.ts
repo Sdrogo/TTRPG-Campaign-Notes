@@ -37,12 +37,12 @@ export interface LabelStyle {
   area: LineStyle;
   /** An area's subtitle: Inter 400, muted. */
   subtitle: { font: number; line: number };
-  /** A link's label: Inter italic, in the link's color. */
+  /** A link's label: Inter italic, after a dot in the link's color. */
   link: LineStyle;
-  /** The crossed eye before a Master-only name, and the gap after it. */
+  /** The crossed eye before a Master-only name. */
   icon: number;
-  /** The widest a place's or link's plate gets before its name is cut with an ellipsis. */
-  maxWidth: number;
+  /** The dot in the link's color before a link's label. */
+  dot: number;
 }
 
 /** The measures of each size: medium is the handoff's, small and large scale every name together. */
@@ -53,7 +53,7 @@ export const LABEL_STYLES: Record<LabelSize, LabelStyle> = {
     subtitle: { font: 11, line: 14 },
     link: { font: 11, line: 15, padX: 5, padTop: 1, padBottom: 1 },
     icon: 11,
-    maxWidth: 142,
+    dot: 6,
   },
   medium: {
     place: { font: 13, line: 18, padX: 6, padTop: 1, padBottom: 1 },
@@ -61,7 +61,7 @@ export const LABEL_STYLES: Record<LabelSize, LabelStyle> = {
     subtitle: { font: 12, line: 15 },
     link: { font: 12.5, line: 18, padX: 6, padTop: 1, padBottom: 1 },
     icon: 13,
-    maxWidth: 168,
+    dot: 7,
   },
   large: {
     place: { font: 16, line: 22, padX: 8, padTop: 2, padBottom: 2 },
@@ -69,12 +69,19 @@ export const LABEL_STYLES: Record<LabelSize, LabelStyle> = {
     subtitle: { font: 15, line: 19 },
     link: { font: 15.5, line: 22, padX: 8, padTop: 2, padBottom: 2 },
     icon: 16,
-    maxWidth: 210,
+    dot: 9,
   },
 };
 
-/** The gap between the crossed eye and the name after it, in screen pixels. */
+/** The gap after the crossed eye, and after a link's dot, before the name, in screen pixels. */
 export const ICON_GAP = 5;
+/**
+ * The widest text of each kind at the medium size, in screen pixels, before
+ * it is cut with an ellipsis (a place's plate: 168 px). The other sizes get
+ * the same width in ems (`widestText`), so a name is cut at the same
+ * character at every size: a smaller size never shows less of it.
+ */
+const WIDEST_TEXT: Record<LabelText, number> = { place: 156, area: 236, subtitle: 168, link: 156 };
 /** Half the room a place's marker takes, stroke included, in screen pixels: no plate goes over it. */
 export const MARKER_REACH = 11;
 /** From a place's point to its plate's near edge, beside it and above or under it, in screen pixels. */
@@ -86,8 +93,6 @@ const PLATE_GAP = 2;
 const ALONG_OUTLINE = 1.5;
 /** How far a link's plate keeps from its curve, in screen pixels. */
 const CURVE_GAP = 4;
-/** How much wider than a place's an area's name may be before it is cut. */
-const AREA_WIDTH_RATIO = 1.5;
 /** How much wider than its area a whole name may be and still be written over the area's edges. */
 const AREA_OVERHANG = 1.5;
 /** The shares of its width an area's name is cut down to, in turn, to fit inside its area. */
@@ -96,6 +101,8 @@ const AREA_CUTS = [0.75, 0.55];
 const MIN_CUT = 4;
 /** How many steps across an area's bounds the search for its name's spot tries, each way. */
 const AREA_GRID = 10;
+/** Two plates that only share an edge do not overlap: rounding may say they do by this little, in screen pixels. */
+const TOUCH = 1e-6;
 /** How far along its curve, either way, a link's label may slide from its own spot. */
 const LINK_SLIDES = [0, -0.1, 0.1, -0.2, 0.2, -0.3, 0.3];
 
@@ -118,6 +125,20 @@ export function labelFont(kind: LabelText, style: LabelStyle): string {
 
 /** How wide a text is in a CSS font, in screen pixels. */
 export type Measure = (text: string, font: string) => number;
+
+function fontSize(kind: LabelText, style: LabelStyle): number {
+  return style[kind].font;
+}
+
+/** The widest a text of this kind is written at a size, in screen pixels: the medium size's width, scaled with the font. */
+export function widestText(kind: LabelText, style: LabelStyle): number {
+  return (WIDEST_TEXT[kind] * fontSize(kind, style)) / fontSize(kind, LABEL_STYLES.medium);
+}
+
+/** What comes before a name on its plate, in screen pixels: a link's dot, then the crossed eye of a Master-only item. */
+export function leadWidth(kind: PlacedLabel['kind'], masterOnly: boolean, style: LabelStyle): number {
+  return (kind === 'link' ? style.dot + ICON_GAP : 0) + (masterOnly ? style.icon + ICON_GAP : 0);
+}
 
 /**
  * The text cut with an ellipsis so it is no wider than `maxWidth`; whole
@@ -152,7 +173,7 @@ export interface PlacedLabel {
   subtitle: string | null;
   /** A Master-only item: a crossed eye before the name. */
   masterOnly: boolean;
-  /** A link's color, which its label is written in. */
+  /** A link's color: the dot before its label. */
   color: MapColor | null;
   /** No free spot at this zoom: not drawn, until zooming in makes room (or its item is hovered or selected). */
   hidden: boolean;
@@ -176,8 +197,12 @@ class BoxIndex {
   private readonly cells = new Map<string, LabelBox[]>();
   private readonly cell: number;
 
-  constructor(cell: number) {
+  private readonly touch: number;
+
+  /** `cell` is the grid's step and `touch` what counts as only touching, both in plane units. */
+  constructor(cell: number, touch: number) {
     this.cell = cell;
+    this.touch = touch;
   }
 
   private span(box: LabelBox): [number, number, number, number] {
@@ -201,15 +226,24 @@ class BoxIndex {
     }
   }
 
-  hits(box: LabelBox): boolean {
+  /** Whether the box covers a taken one, `except` (its own name's plate, which it grows from) left out. */
+  hits(box: LabelBox, except?: LabelBox): boolean {
     const [left, right, top, bottom] = this.span(box);
     for (let i = left; i <= right; i++) {
       for (let j = top; j <= bottom; j++) {
-        if (this.cells.get(`${i},${j}`)?.some((other) => overlap(box, other) > 0)) return true;
+        if (this.cells.get(`${i},${j}`)?.some((other) => other !== except && covers(box, other, this.touch))) return true;
       }
     }
     return false;
   }
+}
+
+/** Whether two boxes share a surface more than `touch` wide and tall: sharing an edge is not covering. */
+function covers(a: LabelBox, b: LabelBox, touch: number): boolean {
+  return (
+    Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > touch &&
+    Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > touch
+  );
 }
 
 function grown(box: LabelBox, by: number): LabelBox {
@@ -295,14 +329,19 @@ function sidesFrom(preferred: LabelSide): LabelSide[] {
  * when zooming in makes room.
  *
  * - A place's name goes on the side chosen for it, else on another side,
- *   first where it runs along no area's outline. Past `style.maxWidth` it is cut.
+ *   first where it runs along no area's outline. Past its widest (`widestText`) it is cut.
  * - An area's name goes inside its area, as near its centre as it can; when
  *   it doesn't fit it is left out if another area of the same Document shows
  *   the name, else written whole over the area's edges when it is only a
- *   little too wide, else cut shorter to fit inside, else written whole
- *   beside the area.
+ *   little too wide, else whole beside the area; only when the whole name
+ *   has no free spot is it cut shorter to fit inside. Whole always comes
+ *   before cut, so a smaller size, whose plate is smaller, never shows less
+ *   of a name than a larger one would in the same room.
  * - A subtitle is written under its area's name, on the same plate, when the
- *   name is whole and the taller plate still has room.
+ *   name is whole and the taller plate still has room; the name takes a spot
+ *   with room for its subtitle before one without.
+ * - No plate is wider than the plane: far zoomed out a name is cut to what
+ *   the plane holds, and left out when not even that fits.
  * - A link's label goes beside its curve, sliding along it, else over the
  *   curve, never across an area's outline.
  *
@@ -311,8 +350,8 @@ function sidesFrom(preferred: LabelSide): LabelSide[] {
  * Returned lowest priority first, the order they are drawn in.
  */
 export function placeLabels({ board, named, planeWidth, planeHeight, s, style, measure }: LabelSetup): PlacedLabel[] {
-  const taken = new BoxIndex(96 * s);
-  const free = (box: LabelBox) => !taken.hits(grown(box, PLATE_GAP * s));
+  const taken = new BoxIndex(96 * s, TOUCH * s);
+  const free = (box: LabelBox, except?: LabelBox) => !taken.hits(grown(box, PLATE_GAP * s), except);
   const outlines = board.areas.map((area) => ({ area, bounds: boundsOf(area.points) }));
   // The longest stretch of an area's outline under a plate.
   const outlineUnder = (box: LabelBox) =>
@@ -326,7 +365,20 @@ export function placeLabels({ board, named, planeWidth, planeHeight, s, style, m
   const alongOutline = (box: LabelBox) => outlineUnder(box) > ALONG_OUTLINE * box.height;
   const onOutline = (box: LabelBox) => outlineUnder(box) > 0;
   const width = (text: string, kind: LabelText) => measure(text, labelFont(kind, style));
-  const iconWidth = (masterOnly: boolean) => (masterOnly ? style.icon + ICON_GAP : 0);
+  // A plate is never wider than the plane: far zoomed out, a name is cut to what the plane holds, or left out.
+  const cut = (full: string, kind: Exclude<LabelText, 'subtitle'>, lead: number) =>
+    shorten(full, Math.min(widestText(kind, style), planeWidth / s - 2 * style[kind].padX - lead), labelFont(kind, style), measure);
+  const fitsPlane = (size: { width: number; height: number }) => size.width <= planeWidth && size.height <= planeHeight;
+
+  // An area's plate with its subtitle under the name: as wide as the longer line, centred on the name's.
+  const subtitlePlate = (name: LabelBox, subtitle: string): { box: LabelBox; text: string } => {
+    const text = shorten(subtitle, widestText('subtitle', style), labelFont('subtitle', style), measure);
+    const plateWidth = Math.max(name.width, (width(text, 'subtitle') + 2 * style.area.padX) * s);
+    return {
+      text,
+      box: { x: name.x + name.width / 2 - plateWidth / 2, y: name.y, width: plateWidth, height: name.height + style.subtitle.line * s },
+    };
+  };
 
   // No plate goes over a place's marker, whatever its priority.
   for (const pin of board.pins) {
@@ -338,9 +390,9 @@ export function placeLabels({ board, named, planeWidth, planeHeight, s, style, m
     const full = placeName(pin);
     if (!full) return [];
     const { padX, padTop, padBottom, line } = style.place;
-    const room = style.maxWidth - 2 * padX - iconWidth(pin.masterOnly);
-    const text = shorten(full, room, labelFont('place', style), measure);
-    const size = { width: (width(text, 'place') + iconWidth(pin.masterOnly) + 2 * padX) * s, height: (padTop + line + padBottom) * s };
+    const lead = leadWidth('pin', pin.masterOnly, style);
+    const text = cut(full, 'place', lead);
+    const size = { width: (width(text, 'place') + lead + 2 * padX) * s, height: (padTop + line + padBottom) * s };
     const boxOn = (side: LabelSide): LabelBox =>
       clampBox(
         {
@@ -351,7 +403,7 @@ export function placeLabels({ board, named, planeWidth, planeHeight, s, style, m
         planeWidth,
         planeHeight,
       );
-    const sides = sidesFrom(pin.labelSide);
+    const sides = fitsPlane(size) ? sidesFrom(pin.labelSide) : [];
     const side = sides.find((candidate) => free(boxOn(candidate)) && !alongOutline(boxOn(candidate))) ?? sides.find((candidate) => free(boxOn(candidate)));
     const box = boxOn(side ?? pin.labelSide);
     if (side) taken.add(box);
@@ -385,7 +437,7 @@ export function placeLabels({ board, named, planeWidth, planeHeight, s, style, m
     const subtitle = placeSubtitle(area);
     const { padX, padTop, padBottom, line } = style.area;
     const font = labelFont('area', style);
-    const icon = iconWidth(area.masterOnly);
+    const icon = leadWidth('area', area.masterOnly, style);
     const nameHeight = (padTop + line + padBottom) * s;
     // The name is the top of a block that holds the subtitle too: the block is what is centred.
     const blockHeight = nameHeight + (subtitle ? style.subtitle.line * s : 0);
@@ -405,28 +457,29 @@ export function placeLabels({ board, named, planeWidth, planeHeight, s, style, m
     spots.sort((a, b) => distance(a) - distance(b));
     const inPlane = (box: LabelBox) => insidePlane(box, planeWidth, planeHeight) && free(box);
     const inside = (box: LabelBox) => inPlane(box) && corners(box).every((corner) => insideShape(corner, area.points));
+    // Whether the subtitle has room under a name written here: such a spot is taken before one where the name is alone.
+    const roomy = (box: LabelBox) => {
+      const taller = subtitle ? subtitlePlate(box, subtitle).box : box;
+      return insidePlane(taller, planeWidth, planeHeight) && free(taller);
+    };
     const firstSpot = (text: string, fits: (box: LabelBox) => boolean) => {
-      const spot = spots.find((at) => fits(boxAt(at, text)));
+      const spot = spots.find((at) => fits(boxAt(at, text)) && roomy(boxAt(at, text))) ?? spots.find((at) => fits(boxAt(at, text)));
       return spot && { box: boxAt(spot, text), text };
     };
 
-    const whole = shorten(full, style.maxWidth * AREA_WIDTH_RATIO - 2 * padX - icon, font, measure);
+    const whole = cut(full, 'area', icon);
+    // A plate larger than the plane has no spot at all.
+    const fits = fitsPlane(boxAt(center, whole));
     // Whole inside its area, as near the centre as it can.
-    let placed = firstSpot(whole, inside);
+    let placed = fits ? firstSpot(whole, inside) : undefined;
     // Another of its Document's areas has the name: this one goes without (it is still shown on hover).
     const sibling = area.documentId !== null && namedDocuments.has(area.documentId);
-    if (!placed && !sibling) {
-      // Whole over the area's edges, centred in it, when it is only a little too wide.
-      if (boxAt(center, whole).width <= bounds.width * AREA_OVERHANG) {
-        placed = firstSpot(whole, (box) => inPlane(box) && insideShape({ x: box.x + box.width / 2, y: box.y + box.height / 2 }, area.points));
-      }
-      // Else cut shorter, to fit inside.
-      for (const share of AREA_CUTS) {
-        const text = shorten(whole, width(whole, 'area') * share, font, measure);
-        if (!placed && text.length > MIN_CUT) placed = firstSpot(text, inside);
-      }
+    const elsewhere = fits && !placed && !sibling;
+    // Whole over the area's edges, centred in it, when it is only a little too wide.
+    if (elsewhere && boxAt(center, whole).width <= bounds.width * AREA_OVERHANG) {
+      placed = firstSpot(whole, (box) => inPlane(box) && insideShape({ x: box.x + box.width / 2, y: box.y + box.height / 2 }, area.points));
     }
-    if (!placed && !sibling) {
+    if (elsewhere && !placed) {
       // Too small or too crowded: whole, where it is least out of the area and nearest its centre.
       const reach = Math.hypot(bounds.width, bounds.height) || 1;
       let best: { box: LabelBox; score: number } | undefined;
@@ -434,11 +487,16 @@ export function placeLabels({ board, named, planeWidth, planeHeight, s, style, m
         const box = clampBox(boxAt(at, whole), planeWidth, planeHeight);
         if (!free(box)) continue;
         const outside = corners(box).filter((corner) => !insideShape(corner, area.points)).length / 4;
-        const elsewhere = outlines.some((other) => other.area !== area && insideShape(at, other.area.points)) ? 1 : 0;
-        const score = outside + elsewhere + distance(at) / reach;
+        const neighbour = outlines.some((other) => other.area !== area && insideShape(at, other.area.points)) ? 1 : 0;
+        const score = outside + neighbour + (roomy(box) ? 0 : 1) + distance(at) / reach;
         if (!best || score < best.score) best = { box, score };
       }
       if (best) placed = { box: best.box, text: whole };
+    }
+    // Only a name with no free spot whole is cut shorter, to fit inside its area.
+    for (const share of AREA_CUTS) {
+      const text = shorten(whole, width(whole, 'area') * share, font, measure);
+      if (elsewhere && !placed && text.length > MIN_CUT) placed = firstSpot(text, inside);
     }
     const box = placed?.box ?? clampBox(boxAt(center, whole), planeWidth, planeHeight);
     if (placed) {
@@ -468,22 +526,9 @@ export function placeLabels({ board, named, planeWidth, planeHeight, s, style, m
     const { label, area } = plate;
     const subtitle = placeSubtitle(area);
     if (!subtitle || label.hidden || label.text !== label.full) continue;
-    const { padX } = style.area;
-    const text = shorten(subtitle, Math.max(label.box.width / s, style.maxWidth) - 2 * padX, labelFont('subtitle', style), measure);
-    const plateWidth = Math.max(label.box.width, (width(text, 'subtitle') + 2 * padX) * s);
-    const taller: LabelBox = {
-      x: label.box.x + label.box.width / 2 - plateWidth / 2,
-      y: label.box.y,
-      width: plateWidth,
-      height: label.box.height + style.subtitle.line * s,
-    };
-    // Only what the subtitle adds is new: the name's own plate is already taken.
-    const added: LabelBox[] = [
-      { x: taller.x, y: label.box.y + label.box.height, width: plateWidth, height: style.subtitle.line * s },
-      { x: taller.x, y: label.box.y, width: (plateWidth - label.box.width) / 2, height: label.box.height },
-      { x: label.box.x + label.box.width, y: label.box.y, width: (plateWidth - label.box.width) / 2, height: label.box.height },
-    ];
-    if (!insidePlane(taller, planeWidth, planeHeight) || added.some((part) => taken.hits(part))) continue;
+    const { box: taller, text } = subtitlePlate(label.box, subtitle);
+    // The taller plate grows from the name's own, which is already taken: it is tested against every other.
+    if (!insidePlane(taller, planeWidth, planeHeight) || !free(taller, label.box)) continue;
     taken.add(taller);
     label.box = taller;
     label.subtitle = text;
@@ -494,10 +539,10 @@ export function placeLabels({ board, named, planeWidth, planeHeight, s, style, m
     const geometry = linkGeometry(board, link, (MARKER_REACH + 2) * s);
     if (!geometry) return [];
     const { padX, padTop, padBottom, line } = style.link;
-    const icon = iconWidth(link.masterOnly);
+    const lead = leadWidth('link', link.masterOnly, style);
     return linkLabelSpots(link).map((spot) => {
-      const text = shorten(spot.text, style.maxWidth - 2 * padX - icon, labelFont('link', style), measure);
-      const size = { width: (width(text, 'link') + icon + 2 * padX) * s, height: (padTop + line + padBottom) * s };
+      const text = cut(spot.text, 'link', lead);
+      const size = { width: (width(text, 'link') + lead + 2 * padX) * s, height: (padTop + line + padBottom) * s };
       const boxAt = (at: Point): LabelBox => ({ ...size, x: at.x - size.width / 2, y: at.y - size.height / 2 });
       const spots: Point[] = [];
       // A spot chosen by hand comes first.
@@ -558,8 +603,8 @@ export function labelItemKey(label: Pick<PlacedLabel, 'kind' | 'itemId'>): strin
  */
 export function wholeBox(label: PlacedLabel, s: number, style: LabelStyle, measure: Measure, planeWidth: number, planeHeight: number): LabelBox {
   const kind = label.kind === 'pin' ? 'place' : label.kind;
-  const icon = label.masterOnly ? style.icon + ICON_GAP : 0;
-  const width = Math.max(label.box.width, (measure(label.full, labelFont(kind, style)) + icon + 2 * style[kind].padX) * s);
+  const lead = leadWidth(label.kind, label.masterOnly, style);
+  const width = Math.max(label.box.width, (measure(label.full, labelFont(kind, style)) + lead + 2 * style[kind].padX) * s);
   const x =
     label.anchor === 'start' ? label.box.x : label.anchor === 'end' ? label.box.x + label.box.width - width : label.box.x + (label.box.width - width) / 2;
   return clampBox({ ...label.box, x, width }, planeWidth, planeHeight);

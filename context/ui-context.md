@@ -1275,9 +1275,13 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   Inter 13 px / 500, `--text-primary`, beside its marker on the side chosen
   for it. An area's name: EB Garamond 16 px / 600 with its subtitle (Inter
   12 px, `--text-muted`) on the same plate, centred. A link's label: Inter
-  12.5 px italic in the link's color, beside the curve. **Master only**: the
+  12.5 px italic in `--text-primary`, after a **dot in the link's color**
+  (`colorValue`; 6 / 7 / 9 px at the three sizes, 5 px before the text,
+  inside the plate and counted in its width), beside the curve. Never write
+  a link's label in the link's color: `brown`, `midnight` and `cobalt` stay
+  under 4.5:1 on the plate (fix round of #543). **Master only**: the
   name in `--text-muted` after an `EyeSlashIcon` (13 px), the plate at full
-  strength. **Left out by the Tag filter** (or by a legend row): name and
+  strength; on a link the dot comes first, then the eye. **Left out by the Tag filter** (or by a legend row): name and
   plate at 20%. Do not put a halo or a text stroke back: the plate is what
   makes a name readable on a picture.
 - **Where names go** (ticket #543): no plate covers another plate or a
@@ -1286,13 +1290,21 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   free spot at this zoom is **not drawn**, and comes back when zooming in
   makes room (no fixed zoom threshold). A place's name moves to another
   side when its own is taken, first where it runs along no area's outline.
-  An area's name goes inside its area near the centre; when it doesn't fit
-  it is left out if the same Document is named on another of its areas,
-  else written whole over the area's edges (up to half as wide again as the
-  area), else cut, else whole beside the area. A link's label slides along
-  its curve, never onto an area's outline. Names longer than 168 px (210 px
-  at the large size; an area's name half as much again) are cut with an
-  ellipsis. The **whole name** shows on hover and on keyboard focus of its
+  An area's name goes inside its area near the centre, first where its
+  subtitle has room under it too; when it doesn't fit it is left out if the
+  same Document is named on another of its areas, else written whole over
+  the area's edges (up to half as wide again as the area), else whole
+  beside the area; it is cut to fit inside only when the whole name has no
+  free spot. A link's label slides along its curve, never onto an area's
+  outline. **Widest text** before the ellipsis, at the medium size: a
+  place's name and a link's label 156 px (a plate of 168 px), an area's name
+  236 px, a subtitle 168 px; the eye and the dot are added to the plate, not
+  taken from the name. The other sizes get the same widths in ems
+  (`widestText`), so every name is cut at the same character at the three
+  sizes and a smaller size never shows less of it; do not give a size a
+  width of its own. No plate is wider than the plane: zoomed far out a name
+  is cut to what the plane holds and left out when not even that fits, on
+  hover too. The **whole name** shows on hover and on keyboard focus of its
   item, raised (`--bg-raised`, 1 px `--text-primary` ring, over the other
   names); a name with no room shows the same way, and the selected item's
   name is always drawn. The full name is always the item's accessible name.
@@ -1314,7 +1326,13 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   anyone with a choice of their own. The three sizes scale every name
   together: places 11 / 13 / 16 px, areas 14 / 16 / 20, subtitles 11 / 12 /
   15, link labels 11 / 12.5 / 15.5. With no choice of their own a member
-  sees the map's size, selected in the control. On a Document's page (the
+  sees the map's size, selected in the control. A member's own choice is
+  kept in the browser **per member and per map** (`lib/geoLabelSize.ts`,
+  `localStorage` key `ttrpg.geoLabelSize.<userId>.<mapId>`): another member
+  signing in on the same browser starts from the map's size. The Master's
+  "Vedi come" does not inherit the Master's choice: the preview has its own
+  (`<masterId>.as.<memberId>`), apart from that member's too. The Demo keeps
+  it under the sample Master's id. On a Document's page (the
   linked map) the menu is there without "per tutti".
 - **Toolbar strip** (`GeoToolbar`, ticket #542): one strip on top of the
   board's box, never over the plane: 48 px, `--bg-surface`, a

@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { EyeSlashIcon } from '@phosphor-icons/react';
-import { ICON_GAP, labelFont, labelItemKey, wholeBox, type LabelStyle, type Measure, type PlacedLabel } from '../../lib/geoLabels';
+import { ICON_GAP, labelFont, labelItemKey, leadWidth, wholeBox, type LabelStyle, type Measure, type PlacedLabel } from '../../lib/geoLabels';
 import { colorValue, type Point } from '../../lib/maps';
 
 export interface GeoLabelLayerProps {
@@ -35,12 +35,14 @@ export interface GeoLabelLayerProps {
  * The names of a geographic map (ticket #543), each on its plate
  * (`--bg-base` at 90%) so it reads on any background image: places in the
  * text font, areas in the display font with their subtitle on the same
- * plate, link labels in italics in the link's color. A name with no room at
- * this zoom is not drawn until its item is hovered, focused or selected; a
- * shortened one is shown whole, raised over the others, under the pointer
- * or on keyboard focus, and always carries its full text as its title. A
- * Master-only name is muted, after a crossed eye. Memoized: panning the map
- * redraws none of it.
+ * plate, link labels in italics after a dot in the link's color (the text
+ * itself is `--text-primary`: several link colors are too faint to read on
+ * the plate). A name with no room at this zoom is not drawn until its item
+ * is hovered, focused or selected; a shortened one is shown whole, raised
+ * over the others, under the pointer or on keyboard focus, and always
+ * carries its full text as its title. A Master-only name is muted, after a
+ * crossed eye. No plate is drawn wider or taller than the plane. Memoized:
+ * panning the map redraws none of it.
  */
 export const GeoLabelLayer = memo(function GeoLabelLayer({
   labels,
@@ -64,9 +66,12 @@ export const GeoLabelLayer = memo(function GeoLabelLayer({
     const item = labelItemKey(label);
     const [isHovered, isFocused] = [hovered === item, focused === item];
     if (label.hidden && !isHovered && !isFocused && selected !== item) return [];
+    // Zoomed so far out that the plane is smaller than the plate: nothing to draw inside it.
+    if (label.box.width > planeWidth || label.box.height > planeHeight) return [];
     const cut = label.text !== label.full;
-    // The whole name while the pointer or the keyboard is on it.
-    const whole = (isHovered || isFocused) && (cut || label.hidden);
+    // The whole name while the pointer or the keyboard is on it, when the plane is wide enough for it.
+    const whole =
+      (isHovered || isFocused) && (cut || label.hidden) && wholeBox(label, s, style, measure, planeWidth, planeHeight).width <= planeWidth;
     // A place's plate rises under the pointer; any other only to show a name that was cut or left out.
     const raised = isHovered && (label.kind === 'pin' || cut || label.hidden);
     return [{ label, item, isFocused, cut, whole, raised }];
@@ -84,12 +89,15 @@ export const GeoLabelLayer = memo(function GeoLabelLayer({
         const box = shift ? { ...placed, x: placed.x + shift.x, y: placed.y + shift.y } : placed;
         const text = whole ? label.full : label.text;
         const icon = label.masterOnly ? style.icon * s : 0;
-        // The eye and the name together are centred on the plate.
-        const content = measure(text, labelFont(kind, style)) * s + (icon ? icon + ICON_GAP * s : 0);
+        const dot = label.kind === 'link' ? style.dot * s : 0;
+        const lead = leadWidth(label.kind, label.masterOnly, style) * s;
+        // The dot, the eye and the name together are centred on the plate.
+        const content = measure(text, labelFont(kind, style)) * s + lead;
         const left = box.x + (box.width - content) / 2;
         const middle = box.y + (line.padTop + line.line / 2) * s;
-        const color =
-          label.kind === 'link' ? colorValue(label.color!) : label.masterOnly && !raised ? 'var(--text-muted)' : 'var(--text-primary)';
+        // After the dot, when there is one.
+        const eyeLeft = left + (dot ? dot + ICON_GAP * s : 0);
+        const color = label.masterOnly && !raised ? 'var(--text-muted)' : 'var(--text-primary)';
         return (
           <g
             key={label.key}
@@ -113,10 +121,11 @@ export const GeoLabelLayer = memo(function GeoLabelLayer({
               stroke={isFocused ? 'var(--accent-primary)' : raised ? 'var(--text-primary)' : undefined}
               strokeWidth={isFocused ? 2 * s : raised ? s : undefined}
             />
-            {label.masterOnly && <EyeSlashIcon aria-hidden x={left} y={middle - icon / 2} size={icon} color={color} />}
+            {label.kind === 'link' && <circle data-link-dot cx={left + dot / 2} cy={middle} r={dot / 2} fill={colorValue(label.color!)} />}
+            {label.masterOnly && <EyeSlashIcon aria-hidden x={eyeLeft} y={middle - icon / 2} size={icon} color={color} />}
             <text
               aria-hidden
-              x={left + (icon ? icon + ICON_GAP * s : 0)}
+              x={left + lead}
               y={middle}
               fontSize={line.font * s}
               fontWeight={label.kind === 'pin' ? 500 : label.kind === 'area' ? 600 : 400}

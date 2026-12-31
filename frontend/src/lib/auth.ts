@@ -100,6 +100,11 @@ export async function getSession(): Promise<AuthSession | null> {
   return refreshSession();
 }
 
+/** The signed-in user's id as last known, without asking the backend; null when nobody is signed in or nothing is known yet. */
+export function signedInUserId(): string | null {
+  return current?.user.id ?? null;
+}
+
 /** Calls `listener` whenever the session changes; returns the unsubscribe. */
 export function onSessionChange(listener: (session: AuthSession | null) => void): () => void {
   listeners.add(listener);
