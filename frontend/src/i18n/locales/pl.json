@@ -1671,6 +1671,8 @@
         "title": "Miejsca",
         "search": "Szukaj miejsca",
         "none": "Brak miejsca o tej nazwie.",
+        "noneForTag": "Brak miejsca z tym Tagiem.",
+        "empty": "Ta mapa nie ma jeszcze miejsc.",
         "count": "{{shown}} z {{total}}",
         "kinds": {
           "document": "Dokument",

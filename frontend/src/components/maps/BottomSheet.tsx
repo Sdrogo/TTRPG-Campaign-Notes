@@ -63,7 +63,10 @@ export function BottomSheet({
   // The height under the finger while the handle is dragged.
   const [dragged, setDragged] = useState<number | null>(null);
   const drag = useRef<{ y: number; height: number; moved: boolean } | null>(null);
-  // A drag ends with a click on the handle too: that one is not a tap.
+  // A drag by mouse ends with a click on the handle too: that one is not a
+  // tap. A drag by touch ends with none, so the mark never outlives the
+  // release: the next press, or the next turn of the event loop (for Enter
+  // and Space, which click with no press), clears it.
   const skipClick = useRef(false);
 
   useLayoutEffect(() => {
@@ -80,6 +83,7 @@ export function BottomSheet({
 
   const pressHandle = (event: PointerEvent) => {
     event.currentTarget.setPointerCapture(event.pointerId);
+    skipClick.current = false;
     drag.current = { y: event.clientY, height: root!.getBoundingClientRect().height, moved: false };
   };
   const moveHandle = (event: PointerEvent) => {
@@ -95,6 +99,9 @@ export function BottomSheet({
     drag.current = null;
     if (!current?.moved) return;
     skipClick.current = true;
+    window.setTimeout(() => {
+      skipClick.current = false;
+    });
     // Left nearer the top than the middle of the screen, it stays expanded.
     const full = window.innerHeight - headerBottom();
     setTop(dragged! > (window.innerHeight / 2 + full) / 2 ? headerBottom() : null);

@@ -1368,10 +1368,15 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   built only from the board the viewer received, so nothing hidden is in it
   (VR-07), and it holds only what the Tag filter leaves lit. **Header**:
   "Luoghi" (15 px / 600), the count in `--text-muted` ("7", or "3 di 7"
-  while the search or the Tag filter narrows it), a `sm` close button.
+  while the search or the Tag filter narrows it), a `sm` close button
+  (40 px on a phone).
   **Search**: "Cerca un luogo" with a magnifier, on the name and the
   subtitle, ignoring case and accents; it has the focus when the list
-  opens; no result says "Nessun luogo con questo nome.". **Row** (at least
+  opens, except on a phone, where the list itself has it and the field
+  takes it when tapped (the on-screen keyboard would cover the list). An
+  empty list says why: "Nessun luogo con questo nome." for a search,
+  "Nessun luogo con questo Tag." with nothing typed under a Tag filter,
+  "Questa mappa non ha ancora luoghi." for a map with none. **Row** (at least
   44 px, 7 x 8 px padding, radius `sm`): the place's sign (`GeoPlaceSign`:
   the map's own marker for a pin, the legend's sample for an area) in its
   color, the name (15 px) with the subtitle under it (13 px,
@@ -1381,9 +1386,12 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   row the arrow keys are on: a 2 px `--accent-primary` outline. **Keyboard**:
   the rows are a `listbox` named "Luoghi" the search field points at
   (`aria-controls`, `aria-activedescendant`); Up and Down move through them
-  from the field, Enter chooses (the first row when none), Escape closes
-  the popover and the sheet, and in the docked panel gives the focus back
-  to the map. **Three forms**: on a wide board (720 px or more) a panel
+  from the field, Enter chooses (the first row when none). Escape closes
+  the popover and the sheet wherever the focus is, with the focus back on
+  "Luoghi" (in full screen the next Escape then leaves it); in the docked
+  panel it gives the focus to the map. After a choice the focus is on the
+  chosen place's marker, with the keyboard's ring, or on the map for an
+  area, which has no marker. **Three forms**: on a wide board (720 px or more) a panel
   docked on the board's left, a grid column of 312 px on `--bg-surface`
   with a right border, so both fits use the canvas that is left and the
   legend stays clear of it; it stays open after a choice, until its close
@@ -1395,7 +1403,10 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   when the map opens; not saved. **A choice** centres the map on the place
   at the same zoom (an area on its middle, zoomed out until it fits with
   24 px around; several areas on all of them), selects it and opens it as a
-  click would.
+  click would. It never zooms out past the whole-plane fit (under a tall
+  sheet an area may then be larger than the strip left free), and the zoom
+  a fit forced is not kept: the next place, or the same one once its sheet
+  is shorter, is shown at the zoom the reader had.
 - **Bottom sheet** (ticket #544, `BottomSheet`, phones): fixed to the
   bottom of the screen, `--bg-surface`, a top border, 14 px top corners, a
   shadow above, a 40 x 4 px grab bar (dark-4), z-index 150 (over a map's
@@ -1403,8 +1414,8 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   modal: the map above still pans and zooms. A plain place's sheet is as
   tall as its content, half the screen at most; a Document's is half the
   screen and its bar is a button ("Ingrandisci il pannello" / "Riduci il
-  pannello", dragged or pressed) that takes it up to the app's header and
-  back; the places list is three quarters, over the place's sheet. The
+  pannello", dragged or pressed; the click a mouse drag ends with is not a
+  press) that takes it up to the app's header and back; the places list is three quarters, over the place's sheet. The
   panes inside paint their sticky header with `--pane-bg`, which the sheet
   sets to its own color.
 - **Two fits** (ticket #542): the map opens with the **whole plane**, 12 px

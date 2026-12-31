@@ -70,13 +70,25 @@ describe('PlaceSidePane (spec 50)', () => {
         { ...board.links[0], id: 'link-3', from: { areaId: 'area-2', pinId: null }, to: { areaId: null, pinId: 'pin-2' }, label: null },
       ];
       const { onPick, user } = render({ kind: 'pin', id: 'pin-2' }, { ...board, links });
+      // A heading, so the pane's outline has it.
+      expect(screen.getByRole('heading', { level: 3, name: 'Collegamenti' })).toBeInTheDocument();
       const rows = screen.getAllByRole('button').filter((button) => button.textContent !== '');
       expect(rows.map((row) => row.textContent)).toEqual(['Shibuya Skyla vista', 'Il boscoconfina con', 'Il bosco']);
+      // None of these is Master-only.
+      expect(screen.queryByRole('img', { name: 'Visibile solo ai Master' })).not.toBeInTheDocument();
       expect(rows[0].querySelector('[data-sign="document"]')).not.toBeNull();
       expect(within(rows[1]).getByTestId('area-sample')).toBeInTheDocument();
       // With links and no note there is no "Nessuna nota".
       await user.click(rows[1]);
       expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ id: 'area-2' }), { kind: 'area', id: 'area-2' });
+    });
+
+    // A Master's board holds Master-only places: a link to one carries the mark the list gives it.
+    it('marks a link to a Master-only place', () => {
+      const pins = board.pins.map((pin) => (pin.id === 'pin-1' ? { ...pin, masterOnly: true } : pin));
+      render({ kind: 'pin', id: 'pin-2' }, { ...board, pins });
+      const link = screen.getByRole('button', { name: /Shibuya Sky/ });
+      expect(within(link).getByRole('img', { name: 'Visibile solo ai Master' })).toBeInTheDocument();
     });
 
     it('says "Nessuna nota" only when there is no subtitle, no note and no link', () => {

@@ -151,17 +151,19 @@ export const PLACE_ZOOM = 2;
 
 /**
  * The view with a place in the middle of `free`, the part of the board
- * nothing covers, in screen pixels (ticket #544): the same zoom, or twice it
- * with `zoomIn` (a place opened from the whole plane on a phone), and never
- * so close that an area (or a Document's areas together) no longer fits.
+ * nothing covers, in screen pixels (ticket #544), at the zoom `wanted`, or
+ * farther out when an area (or a Document's areas together) would not fit.
+ *
+ * Never farther out than `floor`, the zoom that shows the whole plane: under
+ * a tall sheet an area is then larger than the strip left free, and stays
+ * centred in it. A view already farther out than `floor` is kept as it is.
  */
-export function viewOnPlace(view: View, bounds: Rect, free: Rect, zoomIn = false): View {
-  const wanted = zoomIn ? view.k * PLACE_ZOOM : view.k;
+export function viewOnPlace(wanted: number, bounds: Rect, free: Rect, floor = MIN_ZOOM): View {
   const fits = Math.min(
     bounds.width > 0 ? (free.width - 2 * PLACE_MARGIN) / bounds.width : Infinity,
     bounds.height > 0 ? (free.height - 2 * PLACE_MARGIN) / bounds.height : Infinity,
   );
-  const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(wanted, fits)));
+  const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(wanted, floor), Math.min(wanted, fits)));
   return {
     x: free.x + free.width / 2 - (bounds.x + bounds.width / 2) * k,
     y: free.y + free.height / 2 - (bounds.y + bounds.height / 2) * k,

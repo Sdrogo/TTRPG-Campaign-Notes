@@ -1569,6 +1569,8 @@
         "title": "장소",
         "search": "장소 검색",
         "none": "이 이름의 장소가 없습니다.",
+        "noneForTag": "이 태그의 장소가 없습니다.",
+        "empty": "이 지도에는 아직 장소가 없습니다.",
         "count": "{{total}}개 중 {{shown}}개",
         "kinds": {
           "document": "문서",

@@ -1603,6 +1603,8 @@
         "title": "Lugares",
         "search": "Buscar un lugar",
         "none": "Ningún lugar con este nombre.",
+        "noneForTag": "Ningún lugar con esta Etiqueta.",
+        "empty": "Este mapa aún no tiene lugares.",
         "count": "{{shown}} de {{total}}",
         "kinds": {
           "document": "Documento",

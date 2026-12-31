@@ -125,11 +125,10 @@ describe('placeBounds', () => {
 describe('viewOnPlace', () => {
   const free = { x: 0, y: 0, width: 800, height: 600 };
 
-  it('puts a pin in the middle of the free part, at the same zoom', () => {
-    const view = viewOnPlace({ x: 0, y: 0, k: 0.5 }, { x: 300, y: 250, width: 0, height: 0 }, free);
-    expect(view).toEqual({ x: 250, y: 175, k: 0.5 });
+  it('puts a pin in the middle of the free part, at the zoom asked for', () => {
+    expect(viewOnPlace(0.5, { x: 300, y: 250, width: 0, height: 0 }, free)).toEqual({ x: 250, y: 175, k: 0.5 });
     // The part a sheet leaves free starts lower or is shorter.
-    expect(viewOnPlace({ x: 0, y: 0, k: 1 }, { x: 300, y: 250, width: 0, height: 0 }, { x: 10, y: 20, width: 300, height: 200 })).toEqual({
+    expect(viewOnPlace(1, { x: 300, y: 250, width: 0, height: 0 }, { x: 10, y: 20, width: 300, height: 200 })).toEqual({
       x: -140,
       y: -130,
       k: 1,
@@ -139,19 +138,33 @@ describe('viewOnPlace', () => {
   it('zooms out until an area fits, and never in on its own', () => {
     // 1800 × 1200 in 800 × 600 with 24 px around: the width decides, 752 / 1800.
     const k = 752 / 1800;
-    const all = viewOnPlace({ x: 0, y: 0, k: 1 }, { x: 100, y: 100, width: 1800, height: 1200 }, free);
+    const all = viewOnPlace(1, { x: 100, y: 100, width: 1800, height: 1200 }, free);
     expect(all.k).toBeCloseTo(k);
     expect(all.x).toBeCloseTo(400 - 1000 * k);
     expect(all.y).toBeCloseTo(300 - 700 * k);
-    expect(viewOnPlace({ x: 0, y: 0, k: 0.1 }, { x: 100, y: 100, width: 400, height: 300 }, free).k).toBe(0.1);
+    expect(viewOnPlace(0.1, { x: 100, y: 100, width: 400, height: 300 }, free).k).toBe(0.1);
     // A line fits by its one side.
-    expect(viewOnPlace({ x: 0, y: 0, k: 1 }, { x: 0, y: 0, width: 0, height: 1104 }, free).k).toBeCloseTo(0.5);
+    expect(viewOnPlace(1, { x: 0, y: 0, width: 0, height: 1104 }, free).k).toBeCloseTo(0.5);
   });
 
-  it('zooms in twice from the whole plane on a phone, within the limits', () => {
-    expect(viewOnPlace({ x: 0, y: 0, k: 0.2 }, { x: 300, y: 250, width: 0, height: 0 }, free, true).k).toBe(0.4);
-    expect(viewOnPlace({ x: 0, y: 0, k: 6 }, { x: 300, y: 250, width: 0, height: 0 }, free, true).k).toBe(8);
+  it('stays within the zoom limits', () => {
+    expect(viewOnPlace(12, { x: 300, y: 250, width: 0, height: 0 }, free).k).toBe(8);
     // No room at all left: the closest it gets is the farthest zoom.
-    expect(viewOnPlace({ x: 0, y: 0, k: 1 }, { x: 0, y: 0, width: 100, height: 100 }, { x: 0, y: 0, width: 10, height: 10 }).k).toBe(0.02);
+    expect(viewOnPlace(1, { x: 0, y: 0, width: 100, height: 100 }, { x: 0, y: 0, width: 10, height: 10 }).k).toBe(0.02);
+  });
+
+  // QA M1: under a tall sheet an area was fitted into the strip left free, smaller than the whole plane.
+  it('never zooms out past the whole-plane zoom to fit an area', () => {
+    const strip = { x: 0, y: 0, width: 800, height: 123 };
+    const area = { x: 100, y: 100, width: 600, height: 500 };
+    // 75 px for 500 units would be 0.15: the whole plane's 0.388 is as far as it goes.
+    const view = viewOnPlace(0.776, area, strip, 0.388);
+    expect(view.k).toBe(0.388);
+    // Still centred in the strip.
+    expect(view.y).toBeCloseTo(61.5 - 350 * 0.388);
+    // An area that fits between the two keeps the fit.
+    expect(viewOnPlace(0.776, { ...area, height: 150 }, strip, 0.388).k).toBeCloseTo(0.5);
+    // A view the reader zoomed out past the whole plane is not zoomed in.
+    expect(viewOnPlace(0.2, area, strip, 0.388).k).toBe(0.2);
   });
 });

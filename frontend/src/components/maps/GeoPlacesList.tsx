@@ -12,10 +12,16 @@ export interface GeoPlacesListProps {
   total: number;
   /** The row of the place selected on the map, if it is in the list. */
   selectedKey: string | null;
+  /**
+   * The phone's sheet: the search field does not take the focus on opening
+   * (the on-screen keyboard would cover the list), the list itself does; and
+   * the close button is a 40 px touch target.
+   */
+  phone?: boolean;
   onChoose: (place: GeoPlace) => void;
   /** The close button. */
   onClose: () => void;
-  /** Escape in the search field: the popover and the sheet close, the docked panel gives the focus back to the map. */
+  /** Escape in the list: the popover and the sheet close, the docked panel gives the focus back to the map. */
   onEscape: () => void;
 }
 
@@ -28,15 +34,17 @@ export interface GeoPlacesListProps {
  * It shows what it is given and nothing else: `places` comes from the board
  * the viewer received, so a hidden place is never here (VR-07).
  *
- * By keyboard: the focus is in the search field when the list opens; the
- * arrow keys move through the rows from there, Enter chooses the row they
+ * By keyboard: the focus is in the search field when the list opens (on a
+ * phone on the list itself, and in the field once it is tapped); the arrow
+ * keys move through the rows from there, Enter chooses the row they
  * are on (the first one when none), Escape goes to `onEscape`. The rows are
  * a `listbox` the field points at, so a screen reader announces each row as
  * the arrows reach it.
  */
-export function GeoPlacesList({ places, total, selectedKey, onChoose, onClose, onEscape }: GeoPlacesListProps) {
+export function GeoPlacesList({ places, total, selectedKey, phone = false, onChoose, onClose, onEscape }: GeoPlacesListProps) {
   const { t } = useTranslation();
   const id = useId();
+  const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   // The row the arrow keys are on, by its key: a search that drops it leaves none.
@@ -47,7 +55,9 @@ export function GeoPlacesList({ places, total, selectedKey, onChoose, onClose, o
   const title = t('maps.geo.places.title');
 
   useEffect(() => {
-    input.current!.focus();
+    (phone ? root : input).current!.focus();
+    // On opening only.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // The row the arrows reach is brought into view.
   useEffect(() => {
@@ -73,13 +83,21 @@ export function GeoPlacesList({ places, total, selectedKey, onChoose, onClose, o
     } else if (event.key === 'Enter') {
       const place = shown[Math.max(active, 0)];
       if (place) onChoose(place);
-    } else if (event.key === 'Escape') {
-      onEscape();
     }
   };
 
   return (
-    <Box data-geo-places style={{ display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0 }}>
+    <Box
+      ref={root}
+      data-geo-places
+      // Focused on a phone's opening, never reached with Tab.
+      tabIndex={-1}
+      // From the search field, and from the list itself where a phone's opening leaves the focus.
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') onEscape();
+      }}
+      style={{ display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0, outline: 'none' }}
+    >
       <Group gap={8} wrap="nowrap" pt={10} pb={8} pl={14} pr={10} style={{ flex: 'none' }}>
         <Text fw={600} fz={15}>
           {title}
@@ -87,7 +105,7 @@ export function GeoPlacesList({ places, total, selectedKey, onChoose, onClose, o
         <Text c="var(--text-muted)" fz={14} aria-live="polite">
           {shown.length < total ? t('maps.geo.places.count', { shown: shown.length, total }) : total}
         </Text>
-        <CloseButton size="sm" ml="auto" aria-label={t('common.close')} onClick={onClose} />
+        <CloseButton size={phone ? 40 : 'sm'} ml="auto" aria-label={t('common.close')} onClick={onClose} />
       </Group>
       <TextInput
         ref={input}
@@ -159,7 +177,8 @@ export function GeoPlacesList({ places, total, selectedKey, onChoose, onClose, o
       </Box>
       {shown.length === 0 && (
         <Text role="status" c="var(--text-muted)" fz={14} px={14} pb={14}>
-          {t('maps.geo.places.none')}
+          {/* Nothing matches the search; or nothing typed, and the map has no place, or none with the Tag chosen. */}
+          {t(query.trim() ? 'maps.geo.places.none' : total === 0 ? 'maps.geo.places.empty' : 'maps.geo.places.noneForTag')}
         </Text>
       )}
     </Box>

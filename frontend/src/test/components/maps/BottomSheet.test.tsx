@@ -89,6 +89,32 @@ describe('BottomSheet (ticket #544)', () => {
     expect(sheet.style.height).toBe('50dvh');
   });
 
+  // QA L1: a touch drag ends with no click, and the next tap on the handle was taken for it.
+  it('toggles on the first tap after a drag by touch, which no click follows', () => {
+    vi.useFakeTimers();
+    const { sheet } = render({ expandable: true }, false);
+    measures(sheet, 384);
+    const handle = screen.getByRole('button', { name: 'Ingrandisci il pannello' });
+    const dragUp = () => {
+      fireEvent.pointerDown(handle, { pointerId: 1, clientY: 384 });
+      fireEvent.pointerMove(handle, { pointerId: 1, clientY: 0 });
+      fireEvent.pointerUp(handle, { pointerId: 1 });
+    };
+    dragUp();
+    expect(sheet.style.height).toMatch(FULL);
+    // A tap: a press and a release in place, then its click.
+    fireEvent.pointerDown(handle, { pointerId: 1, clientY: 20 });
+    fireEvent.pointerUp(handle, { pointerId: 1 });
+    fireEvent.click(handle);
+    expect(sheet.style.height).toBe('50dvh');
+    // Enter and Space click with no press before: after a drag by touch they toggle too.
+    dragUp();
+    vi.runAllTimers();
+    fireEvent.click(handle);
+    expect(sheet.style.height).toBe('50dvh');
+    vi.useRealTimers();
+  });
+
   it('goes back to its size when left low, and never shorter than its handle and a line', () => {
     const { sheet } = render({ expandable: true });
     measures(sheet, 384);

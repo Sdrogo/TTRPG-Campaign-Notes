@@ -1,5 +1,5 @@
 import { ActionIcon, Box, Group, Stack, Text, Tooltip, UnstyledButton } from '@mantine/core';
-import { XIcon } from '@phosphor-icons/react';
+import { EyeSlashIcon, XIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { MarkdownText } from '../mentions/MarkdownText';
 import { placeConnections, placeName, placeSubtitle, findItem, type GeoItemRef } from '../../lib/geoMaps';
@@ -92,7 +92,7 @@ export function PlaceSidePane({
           {!subtitle && !item.note && connections.length === 0 && <Text c="dimmed">{t('maps.geo.noNote')}</Text>}
           {connections.length > 0 && (
             <Stack gap={0}>
-              <Text fw={600} mb={4}>
+              <Text component="h3" fw={600} fz="md" m={0} mb={4}>
                 {t('maps.geo.connections')}
               </Text>
               {connections.map((connection) => (
@@ -112,6 +112,16 @@ export function PlaceSidePane({
                     <Text component="span" c="var(--text-muted)" fz={14} fs="italic">
                       {connection.label}
                     </Text>
+                  )}
+                  {/* Only a Master's board holds a Master-only place: the mark the list gives it. */}
+                  {connection.item.masterOnly && (
+                    <EyeSlashIcon
+                      size={14}
+                      role="img"
+                      aria-label={t('maps.geo.masterOnly')}
+                      color="var(--text-muted)"
+                      style={{ flex: 'none', marginLeft: 'auto' }}
+                    />
                   )}
                 </UnstyledButton>
               ))}

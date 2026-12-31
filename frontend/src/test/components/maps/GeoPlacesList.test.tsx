@@ -13,7 +13,10 @@ const board: GeoBoard = { areas: map.areas, pins: map.pins, links: map.links };
 // The Document of `area-1` with a second area: one row, "2 aree".
 const twoAreas: GeoBoard = { ...board, areas: [...board.areas, { ...board.areas[0], id: 'area-3' }] };
 
-function render(places: GeoPlace[] = geoPlaces(twoAreas), props: { total?: number; selectedKey?: string | null } = {}) {
+function render(
+  places: GeoPlace[] = geoPlaces(twoAreas),
+  props: { total?: number; selectedKey?: string | null; phone?: boolean } = {},
+) {
   const onChoose = vi.fn();
   const onClose = vi.fn();
   const onEscape = vi.fn();
@@ -22,6 +25,7 @@ function render(places: GeoPlace[] = geoPlaces(twoAreas), props: { total?: numbe
       places={places}
       total={props.total ?? places.length}
       selectedKey={props.selectedKey ?? null}
+      phone={props.phone}
       onChoose={onChoose}
       onClose={onClose}
       onEscape={onEscape}
@@ -69,6 +73,42 @@ describe('GeoPlacesList (ticket #544)', () => {
     render(geoPlaces(twoAreas, 'tag-1'), { total: 4 });
     expect(rows().map((row) => row.textContent)).toEqual(['IncrocioIl cuore2 aree']);
     expect(screen.getByText('1 di 4')).toBeInTheDocument();
+  });
+
+  // QA L3: "no place with this name" is about a search, and was said with nothing typed.
+  it('says why it is empty: the search, the Tag filter, or a map with no place', async () => {
+    const { user } = render([], { total: 4 });
+    expect(screen.getByRole('status')).toHaveTextContent('Nessun luogo con questo Tag.');
+    expect(screen.getByText('0 di 4')).toBeInTheDocument();
+    // Once something is typed, it is the name that finds nothing.
+    await user.keyboard('bosco');
+    expect(screen.getByRole('status')).toHaveTextContent('Nessun luogo con questo nome.');
+    await user.clear(search());
+    await user.keyboard('  ');
+    expect(screen.getByRole('status')).toHaveTextContent('Nessun luogo con questo Tag.');
+  });
+
+  it('says a map with no place has none yet', () => {
+    render([], { total: 0 });
+    expect(screen.getByRole('status')).toHaveTextContent('Questa mappa non ha ancora luoghi.');
+  });
+
+  it('takes the focus in the search field on opening, with a small close button', () => {
+    render();
+    expect(search()).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Chiudi' }).style.getPropertyValue('--cb-size')).not.toContain('2.5rem');
+  });
+
+  // Product owner, fix round of #544: the on-screen keyboard would cover the list. QA L4: a 40 px close button.
+  it('on a phone leaves the search field alone until it is tapped, and has a 40 px close button', async () => {
+    const { onChoose, user } = render(undefined, { phone: true });
+    expect(search()).not.toHaveFocus();
+    expect(document.querySelector('[data-geo-places]')).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Chiudi' }).style.getPropertyValue('--cb-size')).toContain('2.5rem');
+    await user.click(search());
+    expect(search()).toHaveFocus();
+    await user.keyboard('bosco{Enter}');
+    expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({ name: 'Il bosco' }));
   });
 
   it('chooses a row on a click, and marks the selected place', async () => {

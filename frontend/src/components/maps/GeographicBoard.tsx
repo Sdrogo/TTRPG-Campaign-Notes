@@ -47,7 +47,7 @@ import {
   type View,
 } from '../../lib/geoMaps';
 import { LABEL_STYLES, MARKER_REACH, labelShift, placeLabels, type PlacedLabel } from '../../lib/geoLabels';
-import { geoPlaces, placeBounds, placeOfRef, viewOnPlace, type GeoPlace, type Rect } from '../../lib/geoPlaces';
+import { geoPlaces, placeBounds, placeOfRef, viewOnPlace, PLACE_ZOOM, type GeoPlace, type Rect } from '../../lib/geoPlaces';
 import { setOwnLabelSize, useOwnLabelSize } from '../../lib/geoLabelSize';
 import { colorValue, type Point } from '../../lib/maps';
 import { forgetTextWidths, measureText } from '../../lib/textMeasure';
@@ -684,35 +684,80 @@ export function GeographicBoard({
     return { x: 0, y: 0, width: box.width, height };
   };
   const atWhole = moved === null && fitMode === 'whole';
+  // The zoom that shows the whole plane: no place is shown from farther than this.
+  const wholeZoom = fitView(planeWidth, planeHeight, box.width, box.height).k;
+  // The zoom the reader had when a place was last brought into view, and the
+  // one it was shown at. Under a tall sheet an area is shown from farther
+  // out; the next place, or the same one once the sheet is shorter, goes back
+  // to the reader's zoom instead of starting from that one (QA M1 of #544:
+  // each choice made the map smaller, down to less than the whole plane).
+  const placeZoom = useRef<{ wanted: number; shown: number } | null>(null);
+  /** Moves the map so a place is in the middle of `free`; `closer` from the whole plane on a phone. */
+  const showPlace = (bounds: Rect, free: Rect, closer: boolean) => {
+    const kept = placeZoom.current;
+    const wanted = closer ? view.k * PLACE_ZOOM : moved && kept?.shown === moved.k ? kept.wanted : view.k;
+    const next = viewOnPlace(wanted, bounds, free, wholeZoom);
+    placeZoom.current = { wanted, shown: next.k };
+    setMoved(next);
+  };
+
+  const placesButton = useRef<HTMLButtonElement>(null);
 
   const choosePlace = (place: GeoPlace) => {
     setListDismissed(true);
     if (tool !== 'select') chooseTool('select');
     // On a phone a place opened from the whole plane is also brought closer.
-    setMoved(viewOnPlace(view, placeBounds(board, place.refs)!, freeRect(), phone && atWhole));
+    showPlace(placeBounds(board, place.refs)!, freeRect(), phone && atWhole);
     // Then as a click on it would.
     setSelected(place.ref);
     const documentId = findItem(board, place.ref)!.documentId;
     if (documentId) onSelectDocument?.(documentId);
     else if (!canEdit) onSelectPlace?.(place.ref);
+    // The focus goes with the choice, before the list that held it steps
+    // aside or closes: to the place's marker, which the keyboard's ring then
+    // shows on the map, or to the map itself for an area, which has none.
+    const marker = place.ref.kind === 'pin' ? svg.current!.querySelector<SVGElement>(`[data-pin="${CSS.escape(place.ref.id)}"]`) : null;
+    (marker ?? svg.current!).focus({ preventScroll: true });
   };
 
   const toggleList = () => {
     setListOpen(!listShown);
     setListDismissed(false);
   };
+  /** Escape: the docked panel gives the focus to the map; the popover and the sheet close, the focus back on "Luoghi". */
   const escapeList = () => {
-    if (listForm !== 'docked') setListOpen(false);
-    svg.current!.focus();
+    if (listForm === 'docked') {
+      svg.current!.focus();
+      return;
+    }
+    setListOpen(false);
+    placesButton.current!.focus();
   };
+  // The popover and the sheet close on Escape wherever the focus is (on a
+  // phone it is not in the search field), unless something else is open over
+  // them. Heard before the page's own handlers, as full screen's is: this
+  // dialog is what holds full screen until it has closed.
+  const listLayer = listShown && listForm !== 'docked';
+  useEffect(() => {
+    if (!listLayer) return;
+    const closeList = (event: KeyboardEvent) => {
+      // Inside the list, the list hears it itself.
+      if (event.key !== 'Escape' || (event.target as Element).closest('[data-geo-places]')) return;
+      const others = [...document.querySelectorAll(OPEN_LAYER)].some((layer) => !layer.querySelector('[data-geo-places]'));
+      if (!others) escapeList();
+    };
+    window.addEventListener('keydown', closeList, true);
+    return () => window.removeEventListener('keydown', closeList, true);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [listLayer, listForm]);
 
   // A sheet over the board's bottom (the open place, on a phone): the map
   // moves so the place sits in the middle of what is left above it, closer
   // when it was showing the whole plane. Again when the sheet or the canvas
   // changes size (the sheet dragged taller, the map going full screen).
-  const latest = useRef({ board, view, atWhole, selected, allPlaces, freeRect });
+  const latest = useRef({ board, atWhole, selected, allPlaces, freeRect, showPlace });
   useEffect(() => {
-    latest.current = { board, view, atWhole, selected, allPlaces, freeRect };
+    latest.current = { board, atWhole, selected, allPlaces, freeRect, showPlace };
   });
   useEffect(() => {
     if (!sheetHeight || !paneKey) return;
@@ -722,7 +767,7 @@ export function GeographicBoard({
     const bounds = placeBounds(now.board, placeOfRef(now.allPlaces, ref)?.refs ?? [ref]);
     const free = now.freeRect();
     if (!bounds || free.height < MIN_FREE_HEIGHT) return;
-    setMoved(viewOnPlace(now.view, bounds, free, now.atWhole));
+    now.showPlace(bounds, free, now.atWhole);
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [paneKey, sheetHeight, box.width, box.height]);
 
@@ -731,6 +776,7 @@ export function GeographicBoard({
       places={places}
       total={allPlaces.length}
       selectedKey={selectedPlace?.key ?? null}
+      phone={phone}
       onChoose={choosePlace}
       onClose={() => setListOpen(false)}
       onEscape={escapeList}
@@ -762,7 +808,7 @@ export function GeographicBoard({
       <GeoToolbar
         narrow={narrow}
         phone={phone}
-        places={narrowToolbar ? undefined : { open: listShown, onToggle: toggleList }}
+        places={narrowToolbar ? undefined : { open: listShown, onToggle: toggleList, button: placesButton }}
         editable={editable}
         editing={editMode}
         onEdit={() => {
@@ -931,6 +977,7 @@ export function GeographicBoard({
               return (
                 <g
                   key={pin.id}
+                  data-pin={pin.id}
                   role="button"
                   tabIndex={0}
                   aria-label={placeName(pin)}

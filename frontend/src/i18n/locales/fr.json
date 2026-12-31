@@ -1605,6 +1605,8 @@
         "title": "Lieux",
         "search": "Chercher un lieu",
         "none": "Aucun lieu avec ce nom.",
+        "noneForTag": "Aucun lieu avec ce Tag.",
+        "empty": "Cette carte n’a pas encore de lieux.",
         "count": "{{shown}} sur {{total}}",
         "kinds": {
           "document": "Document",

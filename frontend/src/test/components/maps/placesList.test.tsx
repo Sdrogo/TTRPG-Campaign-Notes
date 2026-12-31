@@ -155,6 +155,18 @@ describe('GeographicBoard: the places list on a wide board (ticket #544)', () =>
     expect(row(/Il bosco/)).toHaveAttribute('aria-selected', 'false');
   });
 
+  // QA L2: the list steps aside for the pane, and the focus fell to the page.
+  it("gives the focus to the chosen place's marker, or to the map for an area", async () => {
+    const { user } = render({ onSelectPlace: vi.fn(), onSelectDocument: vi.fn() });
+    await user.click(luoghi());
+    // An area has no marker of its own.
+    await user.click(row(/Il bosco/));
+    expect(board()).toHaveFocus();
+    await user.click(search());
+    await user.keyboard('109{Enter}');
+    expect(within(board()).getByRole('button', { name: 'Shibuya 109' })).toHaveFocus();
+  });
+
   it('opens a plain place in the pane, centred on an area (AC2)', async () => {
     const onSelectDocument = vi.fn();
     const onSelectPlace = vi.fn();
@@ -276,15 +288,34 @@ describe('GeographicBoard: the places list on a narrow board (ticket #544)', () 
     expect(popover()).toBeInTheDocument();
   });
 
-  it('closes on Escape, the focus back on the map, without leaving full screen (AC9)', async () => {
+  // Product owner, fix round of #544: the focus goes back to "Luoghi", not to the map.
+  it('closes on Escape, the focus back on "Luoghi", and only the next Escape leaves full screen (AC9)', async () => {
     const report = watchSize();
     const { user } = render({ full: true });
     report(600, 500);
     await user.click(luoghi());
-    fireEvent.keyDown(search(), { key: 'Escape' });
+    expect(search()).toHaveFocus();
+    await user.keyboard('{Escape}');
     expect(popover()).not.toBeInTheDocument();
-    expect(board()).toHaveFocus();
+    expect(luoghi()).toHaveFocus();
     expect(screen.getByRole('button', { name: 'Esci da schermo intero' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Schermo intero' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Schermo intero' }));
+    // With the focus outside the list too.
+    await user.click(luoghi());
+    act(() => luoghi().focus());
+    await user.keyboard('{Escape}');
+    expect(popover()).not.toBeInTheDocument();
+    expect(luoghi()).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Esci da schermo intero' })).toBeInTheDocument();
+    // Another key is not its business.
+    await user.click(luoghi());
+    act(() => luoghi().focus());
+    await user.keyboard('a');
+    expect(popover()).toBeInTheDocument();
+    await user.click(luoghi());
     await user.click(luoghi());
     await user.click(within(popover()!).getByRole('button', { name: 'Chiudi' }));
     expect(popover()).not.toBeInTheDocument();
@@ -330,12 +361,78 @@ describe('GeographicBoard: places on a phone (ticket #544)', () => {
     expectView(400 - 800 * 0.776, 300 - 700 * 0.776, 0.776);
   });
 
-  it('closes the sheet on Escape', async () => {
-    const { user } = render({ phone: true });
+  it('opens the sheet without the focus in the search field, and closes it on Escape, the focus back on "Luoghi"', async () => {
+    const { user } = render({ phone: true, full: true });
     await user.click(luoghi());
+    // No on-screen keyboard over the list: the field is focused when tapped.
+    expect(search()).not.toHaveFocus();
+    expect(sheet()!.querySelector('[data-geo-places]')).toHaveFocus();
     await user.keyboard('{Escape}');
     expect(sheet()).toBeNull();
-    expect(board()).toHaveFocus();
+    expect(luoghi()).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Esci da schermo intero' })).toBeInTheDocument();
+    // From the field, once tapped, too.
+    await user.click(luoghi());
+    await user.click(search());
+    await user.keyboard('{Escape}');
+    expect(sheet()).toBeNull();
+    expect(luoghi()).toHaveFocus();
+  });
+
+  it('leaves Escape to a menu open over the list', async () => {
+    const { user } = render({ phone: true });
+    await user.click(luoghi());
+    const menu = document.body.appendChild(document.createElement('div'));
+    menu.setAttribute('role', 'menu');
+    // The focus is in what is open over the list, not in the list.
+    act(() => luoghi().focus());
+    await user.keyboard('{Escape}');
+    expect(sheet()).not.toBeNull();
+    menu.remove();
+    await user.keyboard('{Escape}');
+    expect(sheet()).toBeNull();
+  });
+
+  // QA M1: under a Document's tall sheet an area was fitted into the strip
+  // left free, and every later choice started from that zoom.
+  it('never shows a chosen place from farther than the whole plane, nor keeps a zoom a tall sheet forced', async () => {
+    const onSelectPlace = vi.fn();
+    const { user, rerender } = render({ phone: true, paneItem: { kind: 'pin', id: 'pin-2' }, sheetHeight: 300, onSelectPlace });
+    expectView(400 - 800 * 0.776, 234 - 700 * 0.776, 0.776);
+    // The sheet dragged tall: 148 px of the canvas left.
+    rerender(<Harness phone paneItem={{ kind: 'pin', id: 'pin-2' }} sheetHeight={620} onSelectPlace={onSelectPlace} />);
+    expectView(400 - 800 * 0.776, 74 - 700 * 0.776, 0.776);
+    // "Il bosco" is 400 units tall: in 100 px it would show at 0.25, less than the whole plane's 0.388.
+    await user.click(luoghi());
+    await user.click(row(/Il bosco/));
+    expectView(400 - 1200 * 0.388, 74 - 300 * 0.388, 0.388);
+    // Its own sheet is shorter: back at the zoom the reader had.
+    rerender(<Harness phone paneItem={{ kind: 'area', id: 'area-2' }} sheetHeight={300} onSelectPlace={onSelectPlace} />);
+    expectView(400 - 1200 * 0.776, 234 - 300 * 0.776, 0.776);
+    // And so for every choice after it, over and over.
+    for (const [name, x, y] of [
+      [/Shibuya 109/, 800, 700],
+      [/Il bosco/, 1200, 300],
+      [/Shibuya Sky/, 300, 250],
+      [/Il bosco/, 1200, 300],
+    ] as const) {
+      await user.click(luoghi());
+      await user.click(row(name));
+      expectView(400 - x * 0.776, 234 - y * 0.776, 0.776);
+    }
+  });
+
+  it('keeps a zoom the reader chose after a tall sheet forced another', async () => {
+    const { user, rerender } = render({ phone: true, paneItem: { kind: 'pin', id: 'pin-2' }, sheetHeight: 620, onSelectPlace: vi.fn() });
+    await user.click(luoghi());
+    await user.click(row(/Il bosco/));
+    expectView(400 - 1200 * 0.388, 74 - 300 * 0.388, 0.388);
+    // Zoomed by hand from there: that is the zoom to keep now.
+    fireEvent.wheel(board(), { deltaY: -100, clientX: 400, clientY: 74 });
+    const k = Number(/scale\((\S+)\)/.exec(board().querySelector('g')!.getAttribute('transform')!)![1]);
+    expect(k).not.toBeCloseTo(0.388);
+    rerender(<Harness phone paneItem={{ kind: 'area', id: 'area-2' }} sheetHeight={300} onSelectPlace={vi.fn()} />);
+    expectView(400 - 1200 * k, 234 - 300 * k, k);
   });
 
   // jsdom's window is 768 px tall and the canvas starts at its top: a sheet
@@ -362,12 +459,12 @@ describe('GeographicBoard: places on a phone (ticket #544)', () => {
     expectView(400 - 300 * 0.776, 184 - 250 * 0.776, 0.776);
   });
 
-  it("shows all the areas of a tapped Document above the sheet", () => {
+  it("centres all the areas of a tapped Document above the sheet, no farther than the whole plane", () => {
     const { rerender } = render({ phone: true, board: twoAreas, paneItem: null });
     rerender(<Harness phone board={twoAreas} paneItem={{ kind: 'area', id: 'area-1' }} sheetHeight={300} />);
-    // 1800 × 1200 in 800 × 468 with 24 px around: the height decides.
-    const k = 420 / 1200;
-    expectView(400 - 1000 * k, 234 - 700 * k, k);
+    // 1800 × 1200 in 800 × 468 with 24 px around would be 0.35: no farther
+    // than the whole plane's 0.388, the areas together in the middle.
+    expectView(400 - 1000 * 0.388, 234 - 700 * 0.388, 0.388);
   });
 
   it('centres a place chosen from the list above a sheet already open', async () => {

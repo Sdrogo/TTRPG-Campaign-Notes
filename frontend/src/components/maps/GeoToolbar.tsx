@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import { ActionIcon, Box, Button, Group, Menu, SegmentedControl, Select, Text, Title, Tooltip } from '@mantine/core';
 import {
   ArrowsOutLineHorizontalIcon,
@@ -71,7 +71,7 @@ export interface GeoToolbarProps {
    * list, in the accent variant while it shows. Left out where the board has
    * no list (the small map on a Document's page).
    */
-  places?: { open: boolean; onToggle: () => void };
+  places?: { open: boolean; onToggle: () => void; button?: Ref<HTMLButtonElement> };
   /**
    * The phone's strip (ticket #544): 40 px buttons, the list, the filter and
    * the names' size on the left, the two fits and full screen on the right.
@@ -86,6 +86,7 @@ function StripIcon({
   pressed,
   accent = pressed,
   size = 'md',
+  buttonRef,
   onClick,
   children,
 }: {
@@ -96,12 +97,15 @@ function StripIcon({
   accent?: boolean;
   /** The button's side: a touch target on a phone. */
   size?: number | 'md';
+  /** The button itself, for whoever gives it the focus back. */
+  buttonRef?: Ref<HTMLButtonElement>;
   onClick: () => void;
   children: ReactNode;
 }) {
   return (
     <Tooltip label={label} withArrow>
       <ActionIcon
+        ref={buttonRef}
         size={size}
         variant={accent ? 'light' : 'default'}
         aria-label={label}
@@ -220,11 +224,18 @@ export function GeoToolbar({
   const list =
     places &&
     (narrow || phone ? (
-      <StripIcon label={t('maps.geo.places.title')} pressed={places.open} size={size} onClick={places.onToggle}>
+      <StripIcon
+        label={t('maps.geo.places.title')}
+        pressed={places.open}
+        size={size}
+        buttonRef={places.button}
+        onClick={places.onToggle}
+      >
         <ListBulletsIcon size={16} />
       </StripIcon>
     ) : (
       <Button
+        ref={places.button}
         size="xs"
         variant={places.open ? 'light' : 'default'}
         leftSection={<ListBulletsIcon size={16} />}

@@ -1569,6 +1569,8 @@
         "title": "地点",
         "search": "搜索地点",
         "none": "没有这个名称的地点。",
+        "noneForTag": "没有带这个标签的地点。",
+        "empty": "这张地图还没有地点。",
         "count": "{{shown}} / {{total}}",
         "kinds": {
           "document": "文档",

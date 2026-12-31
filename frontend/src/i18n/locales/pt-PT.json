@@ -1605,6 +1605,8 @@
         "title": "Locais",
         "search": "Procurar um local",
         "none": "Nenhum local com este nome.",
+        "noneForTag": "Nenhum local com esta Tag.",
+        "empty": "Este mapa ainda não tem locais.",
         "count": "{{shown}} de {{total}}",
         "kinds": {
           "document": "Documento",
