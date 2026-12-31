@@ -984,10 +984,26 @@ html body[data-scroll-locked] {
   .comment-composer-reply-to {
     display: none;
   }
-  .comment-composer-text textarea::placeholder {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  /* The placeholder wraps like the text: the field's height is measured
+     from the wrapped placeholder, so one kept on a single line was cut
+     mid-word and left the box taller than what it showed (#553). */
+}
+/* A phone, empty (#553): the text takes a whole row, where it stays once it
+   grows, instead of a strip a few letters wide beside the controls. With a
+   "Post as" chip, the chip and Post share the row above it; without one,
+   Post sits on the row below. */
+@media (max-width: 36em) {
+  .comment-composer-line {
+    flex-wrap: wrap;
+  }
+  .comment-composer-text {
+    flex-basis: 100%;
+  }
+  .comment-composer-tools {
+    margin-left: auto;
+  }
+  .comment-composer-line:has(.post-as-trigger) .comment-composer-text {
+    order: 1;
   }
 }
 

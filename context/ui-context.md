@@ -498,7 +498,10 @@ other icon set.
   a "Nuovi: N" badge and the toolbar (search, sort, "Filtri" popover with a
   count badge). The composer is one line (`PostAsPicker` chip, text, icon
   buttons, compact `VisibilitySelect`, Pubblica) that expands while
-  writing. `PostAsPicker`: square 40px thumbnails (lazy), Main Tag chips
+  writing. Up to 576 px (#553) the empty composer is two rows: the text
+  takes a whole row, below the chip and Pubblica (above Pubblica when there
+  is no chip), and its placeholder wraps: the field's height follows the
+  wrapped placeholder, so never force it onto one line. `PostAsPicker`: square 40px thumbnails (lazy), Main Tag chips
   (`.post-as-chip`, square), group titles uppercase dimmed `xs`, preview
   pane 260px on desktop, bottom `Drawer` on a phone.
 - **Mentions** (built 2026-09-22, `components/mentions/`, specs
