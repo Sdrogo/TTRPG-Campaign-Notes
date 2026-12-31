@@ -1261,14 +1261,59 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
 - **The board** (`GeographicBoard`): the plane on `--bg-surface` (or its
   background image, stretched) inside the same bordered box as the free
   board, under the toolbar strip (below). Areas: a polygon in their
-  palette color, filled at 22% or outline only, dashed when "proposed",
-  name in the display font at the center with the subtitle under it in
-  `--text-muted`. Pins: a diamond (a Document) or a circle (plain), the name
-  on the chosen side. Links: a dashed curve with an arrowhead, from an
-  area's outline or short of a pin, labels in italic. Every label has a
-  `--bg-base` halo so it reads on any background; pins, labels, handles and
-  strokes keep their screen size whatever the zoom. Master-only items are
-  drawn at 65%, items the Tag filter leaves out at 20%.
+  palette color, filled at 22% or outline only, dashed when "proposed".
+  Links: a 2 px dashed curve over a 4.5 px `--bg-base` line at 70%, with an
+  arrowhead (1 px `--bg-base` edge), from an area's outline or short of a
+  pin. Markers, names, handles and strokes keep their screen size whatever
+  the zoom. Master-only items are drawn at 65%, items the Tag filter leaves
+  out at 20%.
+- **Names** (ticket #543, `GeoLabelLayer`, placed by `lib/geoLabels.ts`):
+  every name is SVG text on a **plate**, `--bg-base` at 90%, radius 3 px,
+  padding 1 x 6 px, no border; the picture is not dimmed. A place's name:
+  Inter 13 px / 500, `--text-primary`, beside its marker on the side chosen
+  for it. An area's name: EB Garamond 16 px / 600 with its subtitle (Inter
+  12 px, `--text-muted`) on the same plate, centred. A link's label: Inter
+  12.5 px italic in the link's color, beside the curve. **Master only**: the
+  name in `--text-muted` after an `EyeSlashIcon` (13 px), the plate at full
+  strength. **Left out by the Tag filter** (or by a legend row): name and
+  plate at 20%. Do not put a halo or a text stroke back: the plate is what
+  makes a name readable on a picture.
+- **Where names go** (ticket #543): no plate covers another plate or a
+  marker, and none leaves the plane. Names are placed in priority order,
+  places, then areas, then area subtitles, then link labels; one with no
+  free spot at this zoom is **not drawn**, and comes back when zooming in
+  makes room (no fixed zoom threshold). A place's name moves to another
+  side when its own is taken, first where it runs along no area's outline.
+  An area's name goes inside its area near the centre; when it doesn't fit
+  it is left out if the same Document is named on another of its areas,
+  else written whole over the area's edges (up to half as wide again as the
+  area), else cut, else whole beside the area. A link's label slides along
+  its curve, never onto an area's outline. Names longer than 168 px (210 px
+  at the large size; an area's name half as much again) are cut with an
+  ellipsis. The **whole name** shows on hover and on keyboard focus of its
+  item, raised (`--bg-raised`, 1 px `--text-primary` ring, over the other
+  names); a name with no room shows the same way, and the selected item's
+  name is always drawn. The full name is always the item's accessible name.
+- **Places** (ticket #543, `GeoPinMarker`): a Document's place is a 15 px
+  square turned 45° with a 2.4 px `--bg-base` dot in its centre, a plain one
+  a 16 px circle: they differ in shape, not only in color. Both in their
+  palette color with a 2 px `--bg-base` stroke and a soft shadow. Hover: a
+  30 px ring (`--text-primary` 1.5 px, 18% fill) and the raised plate.
+  Keyboard focus (places are reached with Tab; Enter or Space opens one): a
+  2 px `--accent-primary` ring on marker and plate. Selected: a 2 px
+  `--text-primary` ring. Markers do not change with the names' size.
+- **"Dimensione dei nomi"** (ticket #543, `LabelSizeMenu`): a `md`
+  `ActionIcon` (`TextAaIcon`) first in the strip's right group, before the
+  zoom, light accent while its popover is open. The popover (270 px): the
+  title, a `SegmentedControl` Piccoli / Medi / Grandi, a muted line "Vale
+  solo per te. Misura della mappa: <size>.", then, default-variant and full
+  width: "Usa <size> per tutti" only for a manager of the map whose choice
+  differs from the map's size, and "Torna alla misura della mappa" for
+  anyone with a choice of their own. The three sizes scale every name
+  together: places 11 / 13 / 16 px, areas 14 / 16 / 20, subtitles 11 / 12 /
+  15, link labels 11 / 12.5 / 15.5. With no choice of their own a member
+  sees the map's size, selected in the control. On a Document's page (the
+  linked map) the menu is there without "per tutti".
 - **Toolbar strip** (`GeoToolbar`, ticket #542): one strip on top of the
   board's box, never over the plane: 48 px, `--bg-surface`, a
   `--border-default` line under it, 8 px gaps, `role="toolbar"`. Left: the
@@ -1276,7 +1321,8 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   la mappa" button (`PencilSimpleIcon`), which swaps in the tools Seleziona /
   Area / Luogo / Collegamento (a `SegmentedControl`) and a light "Fine
   modifiche" (`CheckIcon`); "Filtra per Tag" (a `Select`, 180 px) is for
-  everyone. Right, in the same places while reading and editing: zoom out,
+  everyone. Right, in the same places while reading and editing:
+  "Dimensione dei nomi" (ticket #543, see below) | zoom out,
   the zoom as a percentage (`--font-mono`, 13 px, muted, written the
   language's way), zoom in | "Mostra tutta la mappa" (`FrameCornersIcon`) and
   "Riempi il riquadro" (`ArrowsOutLineHorizontalIcon`) | "Schermo intero" /

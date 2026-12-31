@@ -48,6 +48,8 @@ export interface RawMap {
   can_edit: boolean;
   can_manage: boolean;
   area_labels?: 'every' | 'largest' | null;
+  /** Absent from a response cached before ticket #543: medium. */
+  label_size?: 'small' | 'medium' | 'large';
 }
 
 export interface RawMapGroup {
@@ -144,6 +146,7 @@ export function toMap(raw: RawMap): RelationshipMap {
     canEdit: raw.can_edit,
     canManage: raw.can_manage,
     areaLabels: raw.area_labels ?? null,
+    labelSize: raw.label_size ?? 'medium',
   };
 }
 

@@ -100,6 +100,9 @@ function LinkedGeoBoard({ roomId, mapId }: { roomId: string; mapId: string }) {
   return (
     <GeographicBoard
       roomId={roomId}
+      mapId={mapId}
+      // The map's size for its names, or the viewer's own (ticket #543); the map's size is set on its page.
+      labelSize={geo.data.labelSize}
       board={geo.data}
       planeWidth={geo.data.planeWidth}
       planeHeight={geo.data.planeHeight}

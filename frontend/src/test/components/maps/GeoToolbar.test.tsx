@@ -27,6 +27,7 @@ function render(props: Partial<GeoToolbarProps> = {}) {
       tagId={null}
       zoom={0.31}
       fit="whole"
+      names={{ mapSize: 'medium', own: null, onOwn: vi.fn() }}
       {...handlers}
       {...props}
     />,

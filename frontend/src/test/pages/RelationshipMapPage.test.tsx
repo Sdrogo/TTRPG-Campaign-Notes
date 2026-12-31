@@ -92,7 +92,15 @@ vi.mock('../../components/maps/GeographicBoard', () => ({
     fullScreen,
     height,
     notice,
+    mapId,
+    labelSize,
+    onLabelSizeForAll,
+    labelSizeSaving,
   }: {
+    mapId: string;
+    labelSize?: string;
+    onLabelSizeForAll?: (size: 'small' | 'medium' | 'large') => void;
+    labelSizeSaving?: boolean;
     legend?: { onEdit?: () => void };
     fullScreen?: { on: boolean; onToggle: () => void; name: string };
     height?: string | number;
@@ -114,8 +122,14 @@ vi.mock('../../components/maps/GeographicBoard', () => ({
       data-pane={paneItem ? `${paneItem.kind}:${paneItem.id}` : ''}
       data-full={`${String(fullScreen?.on)}:${fullScreen?.name}`}
       data-height={String(height)}
+      data-names={`${mapId}:${labelSize}:${String(labelSizeSaving)}`}
     >
       {board.areas.length} areas
+      {onLabelSizeForAll && (
+        <button type="button" onClick={() => onLabelSizeForAll('large')}>
+          names for all
+        </button>
+      )}
       {notice}
       <button type="button" onClick={fullScreen?.onToggle}>
         full screen
@@ -762,6 +776,54 @@ describe('RelationshipMapPage', () => {
         expect(board).toHaveAttribute('data-height', '50dvh');
         // The phone's note about editing goes with the heading.
         expect(screen.queryByText(/sola lettura/)).not.toBeInTheDocument();
+      });
+    });
+
+    describe('the size of its names (ticket #543)', () => {
+      afterEach(() => {
+        window.localStorage.clear();
+      });
+
+      it("draws the names at the map's size", async () => {
+        routes.map = geographic;
+        routes.geo = () => Promise.resolve(rawGeoMapDetail({ label_size: 'small' }));
+        render();
+        expect(await screen.findByTestId('geo-board')).toHaveAttribute('data-names', 'map-1:small:false');
+      });
+
+      it("saves a manager's size as the map's, for everyone, and lets go of their own (AC11)", async () => {
+        window.localStorage.setItem('ttrpg.geoLabelSize.map-1', 'large');
+        wideScreen();
+        routes.map = geographic;
+        const { user } = render();
+        await user.click(await screen.findByRole('button', { name: 'names for all' }));
+        await vi.waitFor(() =>
+          expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/maps/map-1', { method: 'PATCH', json: { label_size: 'large' } }),
+        );
+        // Their own choice is everyone's now: they follow the map again.
+        await vi.waitFor(() => expect(window.localStorage.getItem('ttrpg.geoLabelSize.map-1')).toBeNull());
+        expect(notifyError).not.toHaveBeenCalled();
+      });
+
+      it('says why the size could not be saved, and keeps the choice', async () => {
+        window.localStorage.setItem('ttrpg.geoLabelSize.map-1', 'large');
+        vi.mocked(notifyError).mockReset();
+        wideScreen();
+        routes.map = geographic;
+        routes.update = () => Promise.reject(new ApiError(403, 'Solo chi gestisce la mappa può farlo'));
+        const { user } = render();
+        await user.click(await screen.findByRole('button', { name: 'names for all' }));
+        await vi.waitFor(() => expect(notifyError).toHaveBeenCalledWith(new ApiError(403, 'Solo chi gestisce la mappa può farlo')));
+        expect(window.localStorage.getItem('ttrpg.geoLabelSize.map-1')).toBe('large');
+      });
+
+      it('gives it to a manager only: not to a Player, even one who can edit the map (AC12)', async () => {
+        wideScreen();
+        routes.map = () => geographic().then((map) => ({ ...map, can_edit: true, can_manage: false }));
+        routes.geo = () => Promise.resolve(rawGeoMapDetail({ can_edit: true, can_manage: false }));
+        render();
+        expect(await screen.findByTestId('geo-board')).toHaveAttribute('data-editable', 'true');
+        expect(screen.queryByRole('button', { name: 'names for all' })).not.toBeInTheDocument();
       });
     });
 

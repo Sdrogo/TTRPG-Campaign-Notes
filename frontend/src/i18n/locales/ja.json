@@ -1554,6 +1554,17 @@
       "fullScreen": "全画面",
       "exitFullScreen": "全画面を終了",
       "zoomLevel": "ズーム倍率",
+      "labelSize": {
+        "title": "名前の大きさ",
+        "sizes": {
+          "small": "小",
+          "medium": "中",
+          "large": "大"
+        },
+        "onlyYou": "自分だけに適用されます。マップの大きさ：{{size}}。",
+        "forAll": "全員に「{{size}}」を使う",
+        "reset": "マップの大きさに戻す"
+      },
       "toolbar": "マップの操作",
       "openDocument": "ドキュメントを開く",
       "linkBetween": "{{from}} から {{to}} へのリンク",

@@ -194,7 +194,10 @@ describe('the wire shape', () => {
       canEdit: false,
       canManage: true,
       areaLabels: null,
+      // A map with no size of its own shows its names at the medium one (ticket #543).
+      labelSize: 'medium',
     });
+    expect(toMap(rawMap({ label_size: 'large' }) as never).labelSize).toBe('large');
     const detail = toMapDetail(rawMapDetail() as unknown as RawMapDetail);
     expect(detail.groups[0]).toMatchObject({
       id: 'group-1',

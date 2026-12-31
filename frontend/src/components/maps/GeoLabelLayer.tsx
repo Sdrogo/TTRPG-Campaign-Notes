@@ -1,0 +1,148 @@
+import { memo } from 'react';
+import { EyeSlashIcon } from '@phosphor-icons/react';
+import { ICON_GAP, labelFont, labelItemKey, wholeBox, type LabelStyle, type Measure, type PlacedLabel } from '../../lib/geoLabels';
+import { colorValue, type Point } from '../../lib/maps';
+
+export interface GeoLabelLayerProps {
+  /** Every name of the map as `placeLabels` placed it, lowest priority first. */
+  labels: PlacedLabel[];
+  /** How many plane units one screen pixel is, at the zoom the names were placed for. */
+  s: number;
+  style: LabelStyle;
+  measure: Measure;
+  planeWidth: number;
+  planeHeight: number;
+  /** The item (`labelItemKey`) under the pointer, reached with the keyboard, and selected; null for none. */
+  hovered: string | null;
+  focused: string | null;
+  selected: string | null;
+  /** The items the Tag filter or a legend row leaves out: their names are drawn at 20%. */
+  faded: ReadonlySet<string>;
+  /** While a drag shows a change: how far each name (by its key) follows its item. */
+  shifts: ReadonlyMap<string, Point> | null;
+  /** Whether a click on a link's label opens the link (the map is being edited). */
+  linksOpen: boolean;
+  /** Whether places and areas are dragged rather than opened (the select tool while editing). */
+  shaping: boolean;
+  /** A press on a name: it stands for its item. */
+  onPress: (event: React.PointerEvent, label: PlacedLabel) => void;
+  /** The pointer came over a name's item (`labelItemKey`), or left it (null). */
+  onHover: (item: string | null) => void;
+  onOpenLink: (linkId: string) => void;
+}
+
+/**
+ * The names of a geographic map (ticket #543), each on its plate
+ * (`--bg-base` at 90%) so it reads on any background image: places in the
+ * text font, areas in the display font with their subtitle on the same
+ * plate, link labels in italics in the link's color. A name with no room at
+ * this zoom is not drawn until its item is hovered, focused or selected; a
+ * shortened one is shown whole, raised over the others, under the pointer
+ * or on keyboard focus, and always carries its full text as its title. A
+ * Master-only name is muted, after a crossed eye. Memoized: panning the map
+ * redraws none of it.
+ */
+export const GeoLabelLayer = memo(function GeoLabelLayer({
+  labels,
+  s,
+  style,
+  measure,
+  planeWidth,
+  planeHeight,
+  hovered,
+  focused,
+  selected,
+  faded,
+  shifts,
+  linksOpen,
+  shaping,
+  onPress,
+  onHover,
+  onOpenLink,
+}: GeoLabelLayerProps) {
+  const drawn = labels.flatMap((label) => {
+    const item = labelItemKey(label);
+    const [isHovered, isFocused] = [hovered === item, focused === item];
+    if (label.hidden && !isHovered && !isFocused && selected !== item) return [];
+    const cut = label.text !== label.full;
+    // The whole name while the pointer or the keyboard is on it.
+    const whole = (isHovered || isFocused) && (cut || label.hidden);
+    // A place's plate rises under the pointer; any other only to show a name that was cut or left out.
+    const raised = isHovered && (label.kind === 'pin' || cut || label.hidden);
+    return [{ label, item, isFocused, cut, whole, raised }];
+  });
+  // What is raised or focused is drawn last, over the other names.
+  drawn.sort((a, b) => Number(a.raised || a.isFocused) - Number(b.raised || b.isFocused));
+
+  return (
+    <g style={{ userSelect: 'none' }}>
+      {drawn.map(({ label, item, isFocused, cut, whole, raised }) => {
+        const kind = label.kind === 'pin' ? 'place' : label.kind;
+        const line = style[kind];
+        const shift = shifts?.get(label.key);
+        const placed = whole ? wholeBox(label, s, style, measure, planeWidth, planeHeight) : label.box;
+        const box = shift ? { ...placed, x: placed.x + shift.x, y: placed.y + shift.y } : placed;
+        const text = whole ? label.full : label.text;
+        const icon = label.masterOnly ? style.icon * s : 0;
+        // The eye and the name together are centred on the plate.
+        const content = measure(text, labelFont(kind, style)) * s + (icon ? icon + ICON_GAP * s : 0);
+        const left = box.x + (box.width - content) / 2;
+        const middle = box.y + (line.padTop + line.line / 2) * s;
+        const color =
+          label.kind === 'link' ? colorValue(label.color!) : label.masterOnly && !raised ? 'var(--text-muted)' : 'var(--text-primary)';
+        return (
+          <g
+            key={label.key}
+            data-label={label.key}
+            opacity={faded.has(item) ? 0.2 : 1}
+            style={{ cursor: label.kind === 'link' ? (linksOpen ? 'pointer' : 'default') : shaping ? 'move' : 'pointer' }}
+            onPointerDown={(event) => onPress(event, label)}
+            onPointerEnter={() => onHover(item)}
+            onPointerLeave={() => onHover(null)}
+            onClick={label.kind === 'link' ? () => onOpenLink(label.itemId) : undefined}
+          >
+            {cut && !whole && <title>{label.full}</title>}
+            <rect
+              x={box.x}
+              y={box.y}
+              width={box.width}
+              height={box.height}
+              rx={3 * s}
+              fill={raised ? 'var(--bg-raised)' : 'var(--bg-base)'}
+              fillOpacity={raised ? 1 : 0.9}
+              stroke={isFocused ? 'var(--accent-primary)' : raised ? 'var(--text-primary)' : undefined}
+              strokeWidth={isFocused ? 2 * s : raised ? s : undefined}
+            />
+            {label.masterOnly && <EyeSlashIcon aria-hidden x={left} y={middle - icon / 2} size={icon} color={color} />}
+            <text
+              aria-hidden
+              x={left + (icon ? icon + ICON_GAP * s : 0)}
+              y={middle}
+              fontSize={line.font * s}
+              fontWeight={label.kind === 'pin' ? 500 : label.kind === 'area' ? 600 : 400}
+              fontStyle={label.kind === 'link' ? 'italic' : undefined}
+              dominantBaseline="central"
+              fill={color}
+              style={label.kind === 'area' ? { fontFamily: 'var(--font-display)' } : undefined}
+            >
+              {text}
+            </text>
+            {label.subtitle && (
+              <text
+                aria-hidden
+                x={box.x + box.width / 2}
+                y={box.y + (line.padTop + line.line + style.subtitle.line / 2) * s}
+                fontSize={style.subtitle.font * s}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fill="var(--text-muted)"
+              >
+                {label.subtitle}
+              </text>
+            )}
+          </g>
+        );
+      })}
+    </g>
+  );
+});

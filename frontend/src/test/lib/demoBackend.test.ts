@@ -362,6 +362,8 @@ describe('demoFetch', () => {
       expect(master.pins).toHaveLength(5);
       expect(master.areas[0].document).toBeNull();
       expect(master.background_url).toBe('/demo/marunouchi.webp');
+      // Its names at the medium size for everyone (ticket #543).
+      expect([summary.label_size, master.label_size, giulia.label_size]).toEqual(['medium', 'medium', 'medium']);
       expect(master.links).toHaveLength(2);
       expect(giulia.pins).toHaveLength(3);
       expect(giulia.links).toHaveLength(1);

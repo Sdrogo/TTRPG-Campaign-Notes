@@ -77,6 +77,8 @@ export interface RelationshipMap {
   canEdit: boolean;
   /** A geographic map's names setting for a Document with several areas (spec 77); null on a free map. */
   areaLabels: 'every' | 'largest' | null;
+  /** How large a geographic map's names are drawn for everyone (ticket #543); `medium` on a free map. */
+  labelSize: 'small' | 'medium' | 'large';
   /** May change its settings or delete it: its creator and the Master. */
   canManage: boolean;
 }

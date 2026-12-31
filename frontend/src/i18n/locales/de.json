@@ -1588,6 +1588,17 @@
       "fullScreen": "Vollbild",
       "exitFullScreen": "Vollbild verlassen",
       "zoomLevel": "Zoomstufe",
+      "labelSize": {
+        "title": "Größe der Namen",
+        "sizes": {
+          "small": "Klein",
+          "medium": "Mittel",
+          "large": "Groß"
+        },
+        "onlyYou": "Gilt nur für dich. Größe der Karte: {{size}}.",
+        "forAll": "{{size}} für alle verwenden",
+        "reset": "Zurück zur Größe der Karte"
+      },
       "toolbar": "Kartensteuerung",
       "openDocument": "Dokument öffnen",
       "linkBetween": "Verbindung von {{from}} nach {{to}}",

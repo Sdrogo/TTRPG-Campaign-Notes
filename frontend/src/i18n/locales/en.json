@@ -1588,6 +1588,17 @@
       "fullScreen": "Full screen",
       "exitFullScreen": "Exit full screen",
       "zoomLevel": "Zoom level",
+      "labelSize": {
+        "title": "Size of the names",
+        "sizes": {
+          "small": "Small",
+          "medium": "Medium",
+          "large": "Large"
+        },
+        "onlyYou": "Only for you. The map's size: {{size}}.",
+        "forAll": "Use {{size}} for everyone",
+        "reset": "Back to the map's size"
+      },
       "toolbar": "Map controls",
       "openDocument": "Open the Document",
       "linkBetween": "Link from {{from}} to {{to}}",

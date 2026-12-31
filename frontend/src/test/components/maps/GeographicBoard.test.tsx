@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GeographicBoard } from '../../../components/maps/GeographicBoard';
 import { toGeoMapDetail, type GeoItemRef, type RawGeoMapDetail } from '../../../lib/geoMaps';
 import type { Document } from '../../../types/document';
-import type { GeoBoard, GeoLink } from '../../../types/geoMap';
+import type { GeoBoard, GeoLink, LabelSize } from '../../../types/geoMap';
 import type { LegendSetup } from '../../../components/maps/MapLegend';
 import { rawGeoMapDetail } from '../../fixtures';
 import { renderWithProviders } from '../../utils';
@@ -39,6 +39,8 @@ interface HarnessProps {
   fullScreen?: boolean;
   narrowToolbar?: boolean;
   notice?: ReactNode;
+  labelSize?: LabelSize;
+  onLabelSizeForAll?: (size: LabelSize) => void;
 }
 
 const onChange = vi.fn();
@@ -57,12 +59,15 @@ function Harness({
   fullScreen,
   narrowToolbar,
   notice,
+  labelSize,
+  onLabelSizeForAll,
 }: HarnessProps) {
   const [current, setCurrent] = useState(board);
   const [full, setFull] = useState(fullScreen ?? false);
   return (
     <GeographicBoard
       roomId="room-1"
+      mapId="map-1"
       board={current}
       planeWidth={planeWidth}
       planeHeight={1400}
@@ -85,6 +90,8 @@ function Harness({
       }
       narrowToolbar={narrowToolbar}
       notice={notice}
+      labelSize={labelSize}
+      onLabelSizeForAll={onLabelSizeForAll}
     />
   );
 }
@@ -120,6 +127,22 @@ function drag(target: Element, from: [number, number], to: [number, number]) {
   fireEvent.pointerUp(board(), { pointerId: 1, ...at(...to) });
 }
 
+/** The name drawn for a pin (`pin:<id>`), an area (`area:<id>`) or a link (`link:<id>:label`), with its plate. */
+function label(key: string) {
+  return board().querySelector(`[data-label="${key}"]`)!;
+}
+
+function labelKeys() {
+  return [...board().querySelectorAll('[data-label]')].map((node) => node.getAttribute('data-label'));
+}
+
+/** Where a name's plate is, in plane units. */
+function plate(key: string) {
+  const rect = label(key).querySelector('rect')!;
+  const [x, y, width, height] = ['x', 'y', 'width', 'height'].map((name) => Number(rect.getAttribute(name)));
+  return { x, y, width, height };
+}
+
 function lastBoard(): GeoBoard {
   return onChange.mock.lastCall![0] as GeoBoard;
 }
@@ -148,10 +171,13 @@ describe('GeographicBoard: what it draws (spec 38)', () => {
     expect(screen.getByRole('button', { name: 'Incrocio' }).tagName).toBe('polygon');
     expect(screen.getByRole('button', { name: 'Il bosco' })).toHaveAttribute('fill-opacity', '0');
     expect(screen.getByRole('button', { name: 'Il bosco' })).toHaveAttribute('stroke-dasharray');
-    expect(screen.getByText('Il cuore')).toBeInTheDocument();
-    // A Document's pin is a diamond, a plain one a circle.
-    expect(screen.getByRole('button', { name: 'Shibuya Sky' }).querySelector('polygon')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Shibuya 109' }).querySelector('circle')).not.toBeNull();
+    // An area's subtitle is written under its name, on the same plate.
+    expect(label('area:area-2')).toHaveTextContent('Il boscoSacro');
+    expect(label('area:area-2').querySelectorAll('rect')).toHaveLength(1);
+    // A Document's pin is a square turned 45° with a dot, a plain one a circle (ticket #543, AC6).
+    expect(screen.getByRole('button', { name: 'Shibuya Sky' }).querySelector('rect')).toHaveAttribute('transform', 'rotate(45 300 250)');
+    expect(screen.getByRole('button', { name: 'Shibuya 109' }).querySelector('rect')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Shibuya 109' }).querySelectorAll('circle')).toHaveLength(2);
     // A Master-only place is drawn faded for the Master.
     expect(screen.getByRole('button', { name: 'Shibuya 109' })).toHaveAttribute('opacity', '0.65');
     expect(screen.getByRole('button', { name: 'Collegamento da Shibuya Sky a Shibuya 109' })).toBeInTheDocument();
@@ -190,14 +216,14 @@ describe('GeographicBoard: what it draws (spec 38)', () => {
         ],
       },
     });
-    for (const [name, anchor] of [
-      ['Shibuya Sky', 'end'],
-      ['Shibuya 109', 'middle'],
-      ['Destra', 'start'],
-      ['Sotto', 'middle'],
-    ]) {
-      expect(screen.getByText(name, { selector: 'text' })).toHaveAttribute('text-anchor', anchor);
-    }
+    // Each name's plate is on its side of its point: (300, 250) for the first pin, (800, 700) for the others.
+    const left = plate('pin:pin-1');
+    expect(left.x + left.width).toBeLessThan(300);
+    const above = plate('pin:pin-2');
+    expect(above.y + above.height).toBeLessThan(700);
+    expect(above.x + above.width / 2).toBeCloseTo(800);
+    expect(plate('pin:p-right').x).toBeGreaterThan(800);
+    expect(plate('pin:p-below').y).toBeGreaterThan(700);
     expect(screen.getByText('protegge')).toBeInTheDocument();
     expect(screen.getByText('serve')).toBeInTheDocument();
     expect(screen.getByText('solo andata')).toBeInTheDocument();
@@ -214,6 +240,10 @@ describe('GeographicBoard: what it draws (spec 38)', () => {
     await user.click(await screen.findByRole('option', { name: 'Camarilla' }));
     expect(screen.getByRole('button', { name: 'Incrocio' })).toHaveAttribute('opacity', '1');
     expect(screen.getByRole('button', { name: 'Shibuya Sky' })).toHaveAttribute('opacity', '0.2');
+    // Their names and plates fade with them (ticket #543, AC7).
+    expect(label('area:area-1')).toHaveAttribute('opacity', '1');
+    expect(label('pin:pin-1')).toHaveAttribute('opacity', '0.2');
+    expect(label('area:area-2')).toHaveAttribute('opacity', '0.2');
     await user.click(screen.getByLabelText('Togli il filtro'));
     expect(screen.getByRole('button', { name: 'Shibuya Sky' })).toHaveAttribute('opacity', '1');
   });
@@ -907,5 +937,219 @@ describe('GeographicBoard: the strip, the fits and full screen (ticket #542)', (
   it('shows what the page has to say over the map', () => {
     render({ notice: <p>Salvataggio non riuscito</p> });
     expect(within(board().parentElement!).getByText('Salvataggio non riuscito')).toBeInTheDocument();
+  });
+});
+
+describe('GeographicBoard: names and places (ticket #543)', () => {
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  /** The size the places' names are written at, in screen pixels. */
+  function placeFont() {
+    return Math.round(Number(label('pin:pin-1').querySelector('text')!.getAttribute('font-size')) * K);
+  }
+
+  it('writes every name on its own plate, none over another or over a place (AC2)', () => {
+    render({ editable: false });
+    expect(labelKeys()).toEqual(['link:link-1:label', 'area:area-1', 'area:area-2', 'pin:pin-1', 'pin:pin-2']);
+    const plates = labelKeys().map((key) => plate(key!));
+    const shared = (a: (typeof plates)[0], b: (typeof plates)[0]) =>
+      Math.min(a.x + a.width, b.x + b.width) > Math.max(a.x, b.x) && Math.min(a.y + a.height, b.y + b.height) > Math.max(a.y, b.y);
+    plates.forEach((one, index) => {
+      for (const other of plates.slice(index + 1)) expect(shared(one, other)).toBe(false);
+      // Neither place's marker, 11 px around its point.
+      for (const [x, y] of [[300, 250], [800, 700]]) {
+        expect(shared(one, { x: x - 11 / K, y: y - 11 / K, width: 22 / K, height: 22 / K })).toBe(false);
+      }
+      // Inside the plane (AC3).
+      expect(one.x >= 0 && one.y >= 0 && one.x + one.width <= 2000 && one.y + one.height <= 1400).toBe(true);
+    });
+    // A Master-only place: the marker at 65%, the name muted after a crossed eye on a plate at full strength (AC7).
+    expect(label('pin:pin-2')).toHaveAttribute('opacity', '1');
+    expect(label('pin:pin-2').querySelector('svg')).not.toBeNull();
+    expect(label('pin:pin-2').querySelector('text')).toHaveAttribute('fill', 'var(--text-muted)');
+  });
+
+  it('hides the names that find no room and brings them back on zooming in (AC4)', async () => {
+    // Twelve places in a row, 40 units apart: 15 px on screen, far too close for every name.
+    const pins = Array.from({ length: 12 }, (_, index) => ({ ...map.pins[1], id: `p-${index}`, name: `Luogo numero ${index}`, x: 600 + index * 40, masterOnly: false }));
+    const crowded: GeoBoard = { areas: [], pins, links: [{ ...map.links[0], from: { areaId: null, pinId: 'p-5' }, to: { areaId: null, pinId: 'p-6' }, bend: 0, label: 'sa' }] };
+    const { user } = render({ board: crowded, editable: false });
+    const before = labelKeys();
+    expect(before.length).toBeLessThan(13);
+    expect(before).not.toContain('link:link-1:label');
+    // The place that has no name on the map still has it for a screen reader, and under the pointer.
+    const unnamed = pins.find((pin) => !before.includes(`pin:${pin.id}`))!;
+    const marker = screen.getByRole('button', { name: unnamed.name! });
+    fireEvent.pointerEnter(marker);
+    expect(label(`pin:${unnamed.id}`)).toHaveTextContent(unnamed.name!);
+    fireEvent.pointerLeave(marker);
+    expect(labelKeys()).toEqual(before);
+    // Selected, its name is always written.
+    tap(marker, unnamed.x, unnamed.y);
+    expect(labelKeys()).toContain(`pin:${unnamed.id}`);
+    tap(plane(), 100, 1300);
+    for (let step = 0; step < 8; step++) await user.click(screen.getByRole('button', { name: 'Ingrandisci' }));
+    expect(labelKeys().length).toBeGreaterThan(before.length);
+    expect(labelKeys()).toContain('link:link-1:label');
+  });
+
+  it('keeps the names where they are while the map is only panned (AC8)', () => {
+    render({ editable: false });
+    const before = label('pin:pin-1');
+    const placed = plate('pin:pin-1');
+    drag(plane(), [1800, 1300], [1500, 1100]);
+    expect(viewTransform()).not.toBe('translate(12 28.4) scale(0.388)');
+    // The same element at the same spot of the plane: nothing was placed or drawn again.
+    expect(label('pin:pin-1')).toBe(before);
+    expect(plate('pin:pin-1')).toEqual(placed);
+  });
+
+  it('shows a place under the pointer with a ring and a raised plate, and an area or a link by its name (AC6)', () => {
+    render({ editable: false });
+    const pin = screen.getByRole('button', { name: 'Shibuya Sky' });
+    expect(pin.querySelector('[data-ring]')).toBeNull();
+    fireEvent.pointerEnter(pin);
+    expect(pin.querySelector('[data-ring]')).toHaveAttribute('data-ring', 'hover');
+    expect(label('pin:pin-1').querySelector('rect')).toHaveAttribute('fill', 'var(--bg-raised)');
+    fireEvent.pointerLeave(pin);
+    expect(pin.querySelector('[data-ring]')).toBeNull();
+    expect(label('pin:pin-1').querySelector('rect')).toHaveAttribute('fill', 'var(--bg-base)');
+    // The name stands for its place: the pointer on it rings the marker too.
+    fireEvent.pointerEnter(label('pin:pin-1'));
+    expect(pin.querySelector('[data-ring]')).toHaveAttribute('data-ring', 'hover');
+    fireEvent.pointerLeave(label('pin:pin-1'));
+    expect(pin.querySelector('[data-ring]')).toBeNull();
+    // An area and a link are hovered by their shape; a whole name stays as it is.
+    for (const shape of [screen.getByRole('button', { name: 'Incrocio' }), screen.getByRole('button', { name: /^Collegamento/ })]) {
+      fireEvent.pointerEnter(shape);
+      fireEvent.pointerLeave(shape);
+    }
+    expect(label('area:area-1').querySelector('rect')).toHaveAttribute('fill', 'var(--bg-base)');
+  });
+
+  it('reaches a place with Tab, rings it in the accent color and opens it with Enter or Space (AC6)', async () => {
+    const onSelectPlace = vi.fn();
+    const { user } = render({ editable: false, onSelectPlace });
+    const pin = screen.getByRole('button', { name: 'Shibuya 109' });
+    expect(pin).toHaveAttribute('tabindex', '0');
+    act(() => pin.focus());
+    expect(pin.querySelector('[data-ring]')).toHaveAttribute('data-ring', 'focus');
+    expect(label('pin:pin-2').querySelector('rect')).toHaveAttribute('stroke', 'var(--accent-primary)');
+    // Any other key is not the board's.
+    await user.keyboard('a');
+    expect(onSelectPlace).not.toHaveBeenCalled();
+    await user.keyboard('{Enter}');
+    expect(onSelectPlace).toHaveBeenLastCalledWith({ kind: 'pin', id: 'pin-2' });
+    await user.keyboard(' ');
+    expect(onSelectPlace).toHaveBeenCalledTimes(2);
+    act(() => pin.blur());
+    expect(pin.querySelector('[data-ring]')?.getAttribute('data-ring')).not.toBe('focus');
+  });
+
+  it('shows no keyboard ring on a place focused by a press', () => {
+    render({ editable: false });
+    const pin = screen.getByRole('button', { name: 'Shibuya 109' });
+    fireEvent.pointerDown(pin, { button: 0, pointerId: 1, ...at(800, 700) });
+    act(() => pin.focus());
+    expect(pin.querySelector('[data-ring="focus"]')).toBeNull();
+    fireEvent.pointerUp(board(), { pointerId: 1, ...at(800, 700) });
+    // Selected: the light ring.
+    expect(pin.querySelector('[data-ring]')).toHaveAttribute('data-ring', 'selected');
+  });
+
+  it('opens a place from its name, and a link from its label only while editing', async () => {
+    const { user } = render();
+    tap(label('pin:pin-2'), 800, 640);
+    expect(screen.getByText('Il cilindro argentato.')).toBeInTheDocument();
+    // Reading: a press on a link's label neither opens the link nor lets go of the place.
+    tap(label('link:link-1:label'), 500, 480);
+    fireEvent.click(label('link:link-1:label'));
+    expect(screen.queryByRole('dialog', { name: 'Relazione' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Modifica la mappa' }));
+    fireEvent.click(label('link:link-1:label'));
+    expect(await screen.findByRole('dialog', { name: 'Relazione' })).toBeInTheDocument();
+  });
+
+  it("moves a place's name with it while it is dragged", async () => {
+    await renderEditing();
+    const before = plate('pin:pin-1');
+    const pin = screen.getByRole('button', { name: 'Shibuya Sky' });
+    fireEvent.pointerDown(pin, { button: 0, pointerId: 1, ...at(300, 250) });
+    fireEvent.pointerMove(board(), { pointerId: 1, ...at(400, 300) });
+    fireEvent.pointerMove(board(), { pointerId: 1, ...at(500, 350) });
+    expect(plate('pin:pin-1').x).toBeCloseTo(before.x + 200, 4);
+    expect(plate('pin:pin-1').y).toBeCloseTo(before.y + 100, 4);
+    // The others stay.
+    expect(plate('pin:pin-2')).toEqual(plate('pin:pin-2'));
+    fireEvent.pointerUp(board(), { pointerId: 1, ...at(500, 350) });
+    expect(lastBoard().pins[0]).toMatchObject({ x: 500, y: 350 });
+  });
+
+  it("writes the names at the map's size, or at the viewer's own for this map (AC9, AC10)", async () => {
+    const first = render({ editable: false });
+    expect(placeFont()).toBe(13);
+    first.unmount();
+    const large = render({ editable: false, labelSize: 'large' });
+    expect(placeFont()).toBe(16);
+    large.unmount();
+    // A choice kept in this browser for this map wins over the map's size; one for another map doesn't.
+    window.localStorage.setItem('ttrpg.geoLabelSize.map-2', 'small');
+    const other = render({ editable: false, labelSize: 'large' });
+    expect(placeFont()).toBe(16);
+    other.unmount();
+    window.localStorage.setItem('ttrpg.geoLabelSize.map-1', 'small');
+    render({ editable: false, labelSize: 'large' });
+    expect(placeFont()).toBe(11);
+  });
+
+  it('resizes every name at once from "Dimensione dei nomi", for the viewer only (AC9, AC10, AC12)', async () => {
+    const { user } = render({ editable: false });
+    const sizes = () => ['pin:pin-1', 'area:area-1', 'link:link-1:label'].map((key) => Number(label(key).querySelector('text')!.getAttribute('font-size')) * K);
+    expect(sizes().map((size) => Math.round(size * 10) / 10)).toEqual([13, 16, 12.5]);
+    await user.click(screen.getByRole('button', { name: 'Dimensione dei nomi' }));
+    await user.click(await screen.findByRole('radio', { name: 'Grandi' }));
+    expect(sizes().map((size) => Math.round(size * 10) / 10)).toEqual([16, 20, 15.5]);
+    expect(window.localStorage.getItem('ttrpg.geoLabelSize.map-1')).toBe('large');
+    // The markers keep their size.
+    expect(Number(screen.getByRole('button', { name: 'Shibuya Sky' }).querySelector('rect')!.getAttribute('width')) * K).toBeCloseTo(15);
+    // Not a manager of the map: nothing to give everyone.
+    expect(screen.queryByRole('button', { name: /per tutti/ })).not.toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Torna alla misura della mappa' }));
+    expect(placeFont()).toBe(13);
+    expect(window.localStorage.getItem('ttrpg.geoLabelSize.map-1')).toBeNull();
+  });
+
+  it('lets a manager of the map give their size to everyone (AC11)', async () => {
+    const onLabelSizeForAll = vi.fn();
+    const { user } = render({ onLabelSizeForAll });
+    await user.click(screen.getByRole('button', { name: 'Dimensione dei nomi' }));
+    await user.click(await screen.findByRole('radio', { name: 'Piccoli' }));
+    await user.click(screen.getByRole('button', { name: 'Usa Piccoli per tutti' }));
+    expect(onLabelSizeForAll).toHaveBeenCalledWith('small');
+  });
+
+  it('places the names again once a webfont has loaded', () => {
+    const fonts = new EventTarget();
+    const real = Object.getOwnPropertyDescriptor(document, 'fonts')!;
+    Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
+    try {
+      const { unmount } = render({ editable: false });
+      const before = label('pin:pin-1');
+      act(() => {
+        fonts.dispatchEvent(new Event('loadingdone'));
+      });
+      // Placed afresh: the same name, drawn from a new placement.
+      expect(label('pin:pin-1')).toHaveTextContent('Shibuya Sky');
+      expect(labelKeys()).toHaveLength(5);
+      expect(before).toBeInTheDocument();
+      const listening = vi.spyOn(fonts, 'removeEventListener');
+      unmount();
+      expect(listening).toHaveBeenCalledWith('loadingdone', expect.any(Function));
+    } finally {
+      Object.defineProperty(document, 'fonts', real);
+    }
   });
 });

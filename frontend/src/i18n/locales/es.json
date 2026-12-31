@@ -1588,6 +1588,17 @@
       "fullScreen": "Pantalla completa",
       "exitFullScreen": "Salir de pantalla completa",
       "zoomLevel": "Nivel de zoom",
+      "labelSize": {
+        "title": "Tamaño de los nombres",
+        "sizes": {
+          "small": "Pequeños",
+          "medium": "Medianos",
+          "large": "Grandes"
+        },
+        "onlyYou": "Solo vale para ti. Tamaño del mapa: {{size}}.",
+        "forAll": "Usar {{size}} para todos",
+        "reset": "Volver al tamaño del mapa"
+      },
       "toolbar": "Controles del mapa",
       "openDocument": "Abrir el Documento",
       "linkBetween": "Enlace de {{from}} a {{to}}",
