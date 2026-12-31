@@ -20,10 +20,10 @@ from app.api.access import get_visible_images_for_documents, require_membership,
 from app.api.errors import http_error, translated_error
 from app.api.image_uploads import (
     ImageResponse,
+    ImageSource,
     fetch_url,
     image_responses,
     normalize,
-    read_upload,
     sign_images,
     upload_object,
 )
@@ -50,7 +50,7 @@ from app.db import (
     storage,
     storage_cleanup,
 )
-from app.db.session import SessionDep
+from app.db.session import SessionDep, release
 from app.domain.errors import DomainError
 from app.domain.geographic_maps import (
     MAX_BACKGROUND_DIMENSION,
@@ -533,7 +533,7 @@ async def _replace_background(
     return await geo_detail(session, updated, grants, membership)
 
 
-async def _normalize_background(data: bytes, locale: str) -> NormalizedImage:
+async def _normalize_background(data: ImageSource, locale: str) -> NormalizedImage:
     """Not cropped, at most 4096 px on its longest side."""
     return await normalize(data, locale, max_dimension=MAX_BACKGROUND_DIMENSION)
 
@@ -585,7 +585,10 @@ async def upload_background(
     supported image."""
     membership = await require_membership(session, room_id, uuid.UUID(current_user.id), locale)
     await _check_manager(session, room_id, map_id, membership, locale)
-    normalized = await _normalize_background(await read_upload(file), locale)
+    await release(session)
+    normalized = await _normalize_background(file, locale)
+    # Again: they may have left the Room, or lost the role, meanwhile.
+    membership = await require_membership(session, room_id, membership.user_id, locale)
     return await _store_background(session, room_id, map_id, membership, normalized, locale)
 
 

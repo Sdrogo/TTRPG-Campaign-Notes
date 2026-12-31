@@ -13,12 +13,12 @@ from pydantic import BaseModel, HttpUrl
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.errors import http_error, translated_error
-from app.api.image_uploads import fetch_url, normalize, read_upload, upload_object
+from app.api.image_uploads import fetch_url, normalize, upload_object
 from app.api.rate_limits import Group, limit
 from app.api.rooms import RoomResponse, signed_room_response
 from app.auth.dependencies import CurrentUserDep
 from app.db import rooms_repo, storage_cleanup
-from app.db.session import SessionDep
+from app.db.session import SessionDep, release
 from app.domain.images import NormalizedImage
 from app.domain.models import Room
 from app.domain.rooms import (
@@ -96,8 +96,12 @@ async def upload_room_image(
     most 1920 px on its longest side). Administrators only: 403 otherwise;
     413 for a file over the size limits, 422 for one that isn't a supported
     image."""
-    await _require_administrator(session, room_id, uuid.UUID(current_user.id), locale)
-    normalized = await normalize(await read_upload(file), locale)
+    user_id = uuid.UUID(current_user.id)
+    await _require_administrator(session, room_id, user_id, locale)
+    await release(session)
+    normalized = await normalize(file, locale)
+    # Again: they may have lost the role meanwhile.
+    await _require_administrator(session, room_id, user_id, locale)
     return await _store_image(session, room_id, normalized, locale)
 
 

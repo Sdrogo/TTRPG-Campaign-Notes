@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.access import require_membership
 from app.api.clocks import visible_chip_targets
 from app.api.errors import http_error, translated_error
-from app.api.image_uploads import fetch_url, normalize, read_upload, upload_object
+from app.api.image_uploads import fetch_url, normalize, upload_object
 from app.api.rate_limits import Group, limit
 from app.api.session_zero import (
     ModuleResponse,
@@ -38,7 +38,7 @@ from app.db import (
     storage_cleanup,
     tags_repo,
 )
-from app.db.session import SessionDep
+from app.db.session import SessionDep, release
 from app.domain.errors import DomainError
 from app.domain.images import NormalizedImage
 from app.domain.models import Membership, RoomRole
@@ -654,8 +654,8 @@ async def _store_image(
 ) -> SectionResponse:
     """Uploads the image, already re-encoded (`normalize`; not cropped, like
     the Room image), and swaps it in. Call after `_require_master`: the
-    role is checked again once the Room is locked, as reading the file
-    takes a while."""
+    role is checked again once the Room is locked, as preparing the
+    image takes a while."""
     await _begin_write(session, room_id, user_id, locale)
     section = await _section_or_404(session, room_id, section_id, locale)
     path = plan_section_image_path(room_id)
@@ -693,7 +693,8 @@ async def upload_section_image(
     most 1920 px). 413 for a file over the limits, 422 for one that isn't a
     supported image."""
     await _require_master(session, room_id, section_id, uuid.UUID(current_user.id), locale)
-    normalized = await normalize(await read_upload(file), locale)
+    await release(session)
+    normalized = await normalize(file, locale)
     return await _store_image(
         session, room_id, section_id, uuid.UUID(current_user.id), normalized, locale
     )

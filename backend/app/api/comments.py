@@ -27,7 +27,6 @@ from app.api.image_uploads import (
     fetch_url,
     image_responses,
     normalize_files,
-    read_upload,
     remove_images,
     sign_images,
     store_image,
@@ -44,7 +43,7 @@ from app.api.reveals import (
 )
 from app.auth.dependencies import CurrentUserDep
 from app.db import comments_repo, documents_repo, reactions_repo, rooms_repo
-from app.db.session import SessionDep
+from app.db.session import SessionDep, release
 from app.domain.characters import CannotPostAsError, character_shown_to, ensure_can_post_as
 from app.domain.comments import (
     CannotDeleteCommentError,
@@ -825,28 +824,26 @@ async def _attachable(
 
 async def _attach_image(
     session: AsyncSession,
-    viewer: _Viewer,
-    document: Document,
+    room_id: uuid.UUID,
+    document_id: uuid.UUID,
     comment_id: uuid.UUID,
-    source: UploadFile | DocumentImageFiles,
+    requester_id: uuid.UUID,
+    files: DocumentImageFiles,
     locale: str,
 ) -> CommentResponse:
-    """Attaches one image (an uploaded file, or one already
-    fetched) to a Comment. It becomes a Document image too, linked to the
-    Comment."""
-    membership = viewer.membership
-    found, document_images, images = await _attachable(
-        session, membership, document, comment_id, locale
+    """Attaches the image to the Comment, checking everything again: it may have
+    changed while the image was prepared. It becomes a Document image too, linked
+    to the Comment."""
+    viewer, document = await _require_visible_document(
+        session, room_id, document_id, requester_id, locale
     )
-    files = (
-        source
-        if isinstance(source, DocumentImageFiles)
-        else await normalize_files(await read_upload(source), locale)
+    found, document_images, images = await _attachable(
+        session, viewer.membership, document, comment_id, locale
     )
     image = await store_image(
-        session, document, membership.user_id, files, document_images, locale, post_id=comment_id
+        session, document, requester_id, files, document_images, locale, post_id=comment_id
     )
-    await push_comment(session, document.room_id, document.id, comment_id)
+    await push_comment(session, room_id, document_id, comment_id)
     return await _single_response(session, found, viewer, images=[*images, image])
 
 
@@ -868,7 +865,12 @@ async def upload_comment_image(
     viewer, document = await _require_visible_document(
         session, room_id, document_id, requester_id, locale
     )
-    return await _attach_image(session, viewer, document, comment_id, file, locale)
+    await _attachable(session, viewer.membership, document, comment_id, locale)
+    await release(session)
+    files = await normalize_files(file, locale)
+    return await _attach_image(
+        session, room_id, document_id, comment_id, requester_id, files, locale
+    )
 
 
 @router.post(
@@ -894,11 +896,9 @@ async def import_comment_image(
     files = await fetch_url(
         session, str(body.url), current_user.id, locale, partial(normalize_files, locale=locale)
     )
-    # Again: any of it may have changed during the download.
-    viewer, document = await _require_visible_document(
-        session, room_id, document_id, requester_id, locale
+    return await _attach_image(
+        session, room_id, document_id, comment_id, requester_id, files, locale
     )
-    return await _attach_image(session, viewer, document, comment_id, files, locale)
 
 
 @router.delete("/{comment_id}/images/{image_id}", status_code=status.HTTP_204_NO_CONTENT)

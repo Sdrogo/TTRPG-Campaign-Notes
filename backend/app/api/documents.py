@@ -28,7 +28,6 @@ from app.api.image_uploads import (
     fetch_url,
     image_responses,
     normalize_files,
-    read_upload,
     remove_images,
     sign_images,
     store_image,
@@ -65,7 +64,7 @@ from app.db import (
     rooms_repo,
     tags_repo,
 )
-from app.db.session import SessionDep
+from app.db.session import SessionDep, release
 from app.domain.characters import PlayerNotAMemberError, plan_player_change
 from app.domain.document_edit import (
     InvalidNoteListError,
@@ -87,6 +86,7 @@ from app.domain.documents import (
     plan_add_owner,
     plan_new_document,
 )
+from app.domain.images import DocumentImageFiles
 from app.domain.models import (
     ContentKind,
     Document,
@@ -828,6 +828,40 @@ async def delete_document(
     await push_document(session, room_id, document_id, before=before)
 
 
+async def _ensure_can_add_image(
+    session: AsyncSession,
+    room_id: uuid.UUID,
+    document_id: uuid.UUID,
+    requester_id: uuid.UUID,
+    locale: str,
+) -> tuple[Document, Membership, list[DocumentImage]]:
+    """The Document, the caller's membership and the current images, once the
+    caller may add one more. Locks the Document."""
+    document, _, membership = await get_owned_document(
+        session, room_id, document_id, requester_id, locale
+    )
+    images = await ensure_room_for_another_image(session, document, locale)
+    return document, membership, images
+
+
+async def _add_image(
+    session: AsyncSession,
+    room_id: uuid.UUID,
+    document_id: uuid.UUID,
+    requester_id: uuid.UUID,
+    files: DocumentImageFiles,
+    locale: str,
+) -> DocumentDetailResponse:
+    """Stores the image, checking everything again: it may have changed while
+    the image was prepared."""
+    document, membership, images = await _ensure_can_add_image(
+        session, room_id, document_id, requester_id, locale
+    )
+    await store_image(session, document, requester_id, files, images, locale=locale)
+    await push_document(session, room_id, document_id)
+    return await _to_response(session, document, membership)
+
+
 @router.post(
     "/{document_id}/images", status_code=status.HTTP_201_CREATED, dependencies=[limit(Group.UPLOAD)]
 )
@@ -842,14 +876,10 @@ async def upload_document_image(
     """An Owner adds an uploaded image, up to `MAX_IMAGES_PER_DOCUMENT` (409
     beyond). The first image becomes the favorite (spec 07)."""
     requester_id = uuid.UUID(current_user.id)
-    document, _, membership = await get_owned_document(
-        session, room_id, document_id, requester_id, locale
-    )
-    current_images = await ensure_room_for_another_image(session, document, locale)
-    files = await normalize_files(await read_upload(file), locale)
-    await store_image(session, document, requester_id, files, current_images, locale=locale)
-    await push_document(session, room_id, document_id)
-    return await _to_response(session, document, membership)
+    await _ensure_can_add_image(session, room_id, document_id, requester_id, locale)
+    await release(session)
+    files = await normalize_files(file, locale)
+    return await _add_image(session, room_id, document_id, requester_id, files, locale)
 
 
 @router.post(
@@ -867,19 +897,11 @@ async def import_document_image(
 ) -> DocumentDetailResponse:
     """Like `upload_document_image`, with the image fetched from a URL."""
     requester_id = uuid.UUID(current_user.id)
-    document, _, _ = await get_owned_document(session, room_id, document_id, requester_id, locale)
-    await ensure_room_for_another_image(session, document, locale)
+    await _ensure_can_add_image(session, room_id, document_id, requester_id, locale)
     files = await fetch_url(
         session, str(body.url), current_user.id, locale, partial(normalize_files, locale=locale)
     )
-    # Again: any of it may have changed during the download.
-    document, _, membership = await get_owned_document(
-        session, room_id, document_id, requester_id, locale
-    )
-    current_images = await ensure_room_for_another_image(session, document, locale)
-    await store_image(session, document, requester_id, files, current_images, locale=locale)
-    await push_document(session, room_id, document_id)
-    return await _to_response(session, document, membership)
+    return await _add_image(session, room_id, document_id, requester_id, files, locale)
 
 
 @router.delete("/{document_id}/images/{image_id}", status_code=status.HTTP_204_NO_CONTENT)

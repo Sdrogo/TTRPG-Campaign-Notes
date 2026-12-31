@@ -60,6 +60,15 @@ async def run_after_commit(session: AsyncSession) -> None:
             logger.exception("After-commit work failed; it will be retried by the sweep")
 
 
+async def release(session: AsyncSession) -> None:
+    """Ends the request's transaction, giving back its connection and locks,
+    before something slow. Call it before writing anything, and check again
+    afterwards whatever was checked before it: the caller's rights, the limits,
+    that the target still exists. What is read next is read as of then."""
+    await session.commit()
+    session.expire_all()
+
+
 async def get_session() -> AsyncGenerator[AsyncSession, None]:
     """The request's session, as a FastAPI dependency (always through
     `SessionDep`, whose scope puts the commit before the response). Commits

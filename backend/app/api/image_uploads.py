@@ -10,16 +10,17 @@ import uuid
 from collections import Counter
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager
-from functools import partial
 
 from fastapi import UploadFile, status
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import image_work
 from app.api.errors import http_error, translated_error
 from app.auth.dependencies import rate_limited
 from app.db import documents_repo, remote_images, storage, storage_cleanup
 from app.db.remote_images import RemoteImageError
+from app.db.session import release
 from app.domain.documents import (
     TooManyImagesError,
     ensure_can_add_image,
@@ -46,6 +47,10 @@ _fetches = asyncio.Semaphore(6)
 _FETCHES_PER_USER = 3
 _FETCH_RETRY_SECONDS = 10
 _fetching: Counter[str] = Counter()
+
+
+# An image to normalize: its bytes, or the uploaded file.
+type ImageSource = bytes | UploadFile
 
 
 class ImageResponse(BaseModel):
@@ -94,14 +99,6 @@ def image_responses(
     ]
 
 
-async def read_upload(file: UploadFile) -> bytes:
-    # Read one byte past the limit so an oversized file is detectable
-    # without buffering all of it.
-    """An uploaded file's bytes, capped one byte past `MAX_INPUT_BYTES` so an
-    oversized file is caught without buffering all of it."""
-    return await file.read(MAX_INPUT_BYTES + 1)
-
-
 async def fetch_url[T](
     session: AsyncSession,
     url: str,
@@ -124,9 +121,7 @@ async def fetch_url[T](
         )
     _fetching[user_id] += 1
     try:
-        await session.commit()
-        # Whatever is read next is read as of then.
-        session.expire_all()
+        await release(session)
         async with _fetches:
             return await normalize_with(await remote_images.fetch_image_bytes(url))
     except RemoteImageError as exc:
@@ -159,23 +154,33 @@ async def ensure_room_for_another_image(
 
 
 async def normalize(
-    data: bytes, locale: str, max_dimension: int = MAX_DIMENSION, square: bool = False
+    source: ImageSource, locale: str, max_dimension: int = MAX_DIMENSION, square: bool = False
 ) -> NormalizedImage:
     """`normalize_image` off the event loop, with its errors mapped to 413 (too
     large) and 422 (not a supported image)."""
-    return await _normalized(partial(normalize_image, data, max_dimension, square), locale)
+    return await _normalized(
+        lambda data: normalize_image(data, max_dimension, square), source, locale
+    )
 
 
-async def normalize_files(data: bytes, locale: str) -> DocumentImageFiles:
+async def normalize_files(source: ImageSource, locale: str) -> DocumentImageFiles:
     """Like `normalize`, for a Document's image: the full file and its small
     copy."""
-    return await _normalized(partial(normalize_document_image, data), locale)
+    return await _normalized(normalize_document_image, source, locale)
 
 
-async def _normalized[T](work: Callable[[], T], locale: str) -> T:
-    """Runs one of `app.domain.images`' functions for `normalize`."""
+async def _normalized[T](function: Callable[[bytes], T], source: ImageSource, locale: str) -> T:
+    """Runs one of `app.domain.images`' functions for `normalize`, when its turn
+    comes (`image_work`)."""
+
+    def work() -> T:
+        # An uploaded file is read only now, so those waiting take no memory; one
+        # byte past the limit, enough to see that it is over.
+        data = source if isinstance(source, bytes) else source.file.read(MAX_INPUT_BYTES + 1)
+        return function(data)
+
     try:
-        return await asyncio.to_thread(work)
+        return await image_work.run(work)
     except ImageTooLargeError as exc:
         raise translated_error(status.HTTP_413_CONTENT_TOO_LARGE, exc, locale) from exc
     except InvalidImageError as exc:

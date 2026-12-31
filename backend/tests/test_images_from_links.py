@@ -2,6 +2,7 @@
 server decides how long it takes. On real connections (`running_app`)."""
 
 import asyncio
+import threading
 import uuid
 from collections.abc import Callable
 from typing import Any
@@ -236,3 +237,44 @@ async def test_many_images_stored_at_once_leave_the_others_alone(
             assert response.status_code == 200
             await asyncio.sleep(0.01)
     await asyncio.gather(*uploads)
+
+
+@pytest.mark.parametrize("target", TARGETS)
+async def test_images_are_prepared_two_at_a_time_holding_nothing(
+    running_app: RunningApp,
+    targets: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    target: str,
+) -> None:
+    """Files too, not only links; those waiting are not even read."""
+    may_end = threading.Event()
+    lock = threading.Lock()
+    running = most = 0
+
+    def slow(data: bytes, *args: Any) -> Any:
+        nonlocal running, most
+        with lock:
+            running += 1
+            most = max(most, running)
+        may_end.wait(5)
+        with lock:
+            running -= 1
+        return original(data, *args)
+
+    name = "normalize_document_image" if target in ("document", "comment") else "normalize_image"
+    original = getattr(image_uploads, name)
+    monkeypatch.setattr(image_uploads, name, slow)
+    url = targets[target].removesuffix("/from-url")
+    uploads = [
+        asyncio.create_task(running_app.call("POST", url, files=image_file())) for _ in range(4)
+    ]
+    try:
+        async with asyncio.timeout(4):
+            while running < 2 or running_app.engine.pool.checkedout():  # type: ignore[attr-defined]
+                await asyncio.sleep(0.01)
+            document = targets["document"].removesuffix("/images/from-url")
+            await running_app.call("PATCH", document, json={"name": "Rahadin"})
+    finally:
+        may_end.set()
+    await asyncio.wait_for(asyncio.gather(*uploads), 20)
+    assert most == 2

@@ -13,13 +13,13 @@ from pydantic import BaseModel, HttpUrl
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.errors import translated_error
-from app.api.image_uploads import fetch_url, normalize, read_upload, upload_object
+from app.api.image_uploads import ImageSource, fetch_url, normalize, upload_object
 from app.api.profiles import ProfileFields, profile_fields, sign_avatars
 from app.api.rate_limits import Group, limit
 from app.auth.dependencies import CurrentUser, CurrentUserDep
 from app.config import settings
 from app.db import remote_images, storage_cleanup, users_repo
-from app.db.session import SessionDep
+from app.db.session import SessionDep, release
 from app.domain.admin_stats import is_admin
 from app.domain.images import AVATAR_DIMENSION, NormalizedImage
 from app.domain.models import UserProfile
@@ -112,7 +112,7 @@ async def _replace_avatar(
     return updated
 
 
-async def _normalize_avatar(data: bytes, locale: str) -> NormalizedImage:
+async def _normalize_avatar(data: ImageSource, locale: str) -> NormalizedImage:
     """The shared image pipeline with the avatar settings: a square crop at
     `AVATAR_DIMENSION`."""
     return await normalize(data, locale, max_dimension=AVATAR_DIMENSION, square=True)
@@ -146,8 +146,7 @@ async def _google_picture(
     source = google_avatar_source(current_user.google_picture_url)
     if source is None:
         return None
-    await session.commit()
-    session.expire_all()
+    await release(session)
     try:
         async with asyncio.timeout(_PICTURE_SECONDS):
             data = await remote_images.fetch_image_bytes(source)
@@ -233,7 +232,8 @@ async def upload_avatar(
 ) -> AccountResponse:
     """Replaces the avatar with an uploaded image (cropped square, re-encoded
     as WebP)."""
-    normalized = await _normalize_avatar(await read_upload(file), locale)
+    await release(session)
+    normalized = await _normalize_avatar(file, locale)
     return await _response(await _store_avatar(session, current_user, normalized, locale))
 
 
