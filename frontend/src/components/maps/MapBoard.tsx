@@ -7,12 +7,14 @@ import {
   ReactFlow,
   ReactFlowProvider,
   SelectionMode,
+  useNodesInitialized,
   useReactFlow,
   type Connection,
   type NodeChange,
   type OnNodeDrag,
   type OnNodesChange,
   type OnBeforeDelete,
+  type Viewport,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Box, Button, Group, Kbd, Text } from '@mantine/core';
@@ -49,6 +51,7 @@ import {
   type Rect,
 } from '../../lib/maps';
 import type { RelationPlace } from '../../lib/relationCard';
+import { fitPadding } from '../../lib/mapFit';
 import { relationControls } from '../../lib/relationLayout';
 import { useBoardGesture } from '../../hooks/useBoardGesture';
 import { useOnScreenSize } from '../../hooks/useOnScreenSize';
@@ -136,6 +139,11 @@ type Editing =
  * A free map being edited also has undo and redo (ticket #501), by button and
  * by key; guides a dragged card or group snaps to, except with Alt held; and
  * a menu that aligns and distributes the selected cards.
+ *
+ * A map opens with all its cards in the room its toolbar, legend, zoom
+ * controls and help line leave free (ticket #554, `fitPadding`), and the "fit
+ * view" control gives that view again. Until the view is moved it follows the
+ * board's size, which the page settles after the first render.
  */
 export function MapBoard(props: MapBoardProps) {
   return (
@@ -591,6 +599,68 @@ function BoardCanvas({
       ends: [source, target].map(inBoard),
     };
   };
+  // The view fitted to the room the board's own controls leave free (ticket #554).
+  const fitting = useRef(0);
+  const fitted = useRef<Viewport | null>(null);
+  const fit = () => {
+    const frame = wrapper.current!.getBoundingClientRect();
+    // Something drawn over the cards, in the board's own pixels; what shows nothing takes no room.
+    const drawnOver = (selector: string): Rect | null => {
+      const box = wrapper.current!.querySelector(selector)?.getBoundingClientRect();
+      if (!box || box.width === 0 || box.height === 0) return null;
+      return { x: box.left - frame.left, y: box.top - frame.top, width: box.width, height: box.height };
+    };
+    const padding = fitPadding({
+      board: { width: frame.width, height: frame.height },
+      content: flow.getNodesBounds(flow.getNodes()),
+      toolbar: drawnOver('[data-fit="toolbar"]'),
+      hint: drawnOver('[data-fit="hint"]'),
+      controls: drawnOver('.react-flow__controls'),
+      legend: drawnOver('[data-fit="legend"]'),
+    });
+    fitting.current += 1;
+    void flow
+      .fitView({
+        padding: {
+          top: `${padding.top}px`,
+          right: `${padding.right}px`,
+          bottom: `${padding.bottom}px`,
+          left: `${padding.left}px`,
+        },
+      })
+      .then(() => {
+        fitting.current -= 1;
+        fitted.current = flow.getViewport();
+      });
+  };
+  const refit = useRef(fit);
+  useEffect(() => {
+    refit.current = fit;
+  });
+  // Once, when the cards the map opens with are measured: a map opened empty
+  // keeps its view when the first card comes, and so does any map later on.
+  const measured = useNodesInitialized();
+  const opened = useRef(nodes.length === 0);
+  useEffect(() => {
+    if (!measured || opened.current) return;
+    opened.current = true;
+    refit.current();
+  }, [measured]);
+  // The page gives the board its height after the first render, and a split
+  // pane changes its width: the fitted view follows, until it is moved.
+  useEffect(() => {
+    const observer = new ResizeObserver(() => {
+      const was = fitted.current;
+      const now = flow.getViewport();
+      const moved = !was || was.x !== now.x || was.y !== now.y || was.zoom !== now.zoom;
+      if (fitting.current > 0 || !moved) refit.current();
+    });
+    observer.observe(wrapper.current!);
+    return () => observer.disconnect();
+    // `flow` is the same store for the board's life.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const onControls = (box: Rect): boolean => {
     const frame = wrapper.current!.getBoundingClientRect();
     const { controls = [] } = locateArrow(selectedArrow!);
@@ -682,10 +752,10 @@ function BoardCanvas({
         fitView
       >
         <Background gap={24} color="var(--border-default)" />
-        <Controls showInteractive={false} />
+        <Controls showInteractive={false} onFitView={fit} />
         <AlignmentGuides guides={guides} />
         {shaping && (
-          <Panel position="top-left">
+          <Panel position="top-left" data-fit="toolbar">
             <Group gap="xs">
               <Button size="xs" leftSection={<PlusIcon size={16} />} onClick={() => setAddOpened(true)}>
                 {t('maps.addDocuments')}
@@ -740,7 +810,7 @@ function BoardCanvas({
           </Panel>
         )}
         {legend && (
-          <Panel position="bottom-right">
+          <Panel position="bottom-right" data-fit="legend">
             <YieldingLegend
               {...legend}
               colored={board.arrows}
@@ -770,7 +840,7 @@ function BoardCanvas({
           </Panel>
         )}
         {boxSelect && !endKeys && (
-          <Panel position="bottom-center">
+          <Panel position="bottom-center" data-fit="hint">
             <Text size="xs" c="dimmed">
               {t('maps.selectHint')}
             </Text>
