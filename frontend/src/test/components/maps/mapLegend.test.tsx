@@ -431,6 +431,36 @@ describe('area legend (spec 77b)', () => {
     expect(screen.getByRole('button', { name: /Legenda aree · 1/ })).toBeInTheDocument();
   });
 
+  it('is a chip on a narrow board, opening the panel for now and remembering nothing (ticket #542)', async () => {
+    const user = userEvent.setup();
+    const legend = (narrow: boolean) => (
+      <MapLegend
+        mapId="map-1"
+        meanings={{ red: 'Yakuza' }}
+        presetName={null}
+        colored={areas}
+        kind="areas"
+        highlight={null}
+        onHighlight={() => {}}
+        narrow={narrow}
+      />
+    );
+    const { rerender } = renderWithProviders(legend(true));
+    // The member never folded this map's legend: the narrow board does.
+    expect(screen.queryByRole('list', { name: 'Legenda aree' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Legenda aree · 1/ }));
+    expect(screen.getByRole('list', { name: 'Legenda aree' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Chiudi legenda' }));
+    expect(screen.getByRole('button', { name: /Legenda aree · 1/ })).toBeInTheDocument();
+    expect(localStorage.getItem(legendFoldKey('map-1'))).toBeNull();
+    // Opened, then the board widens and narrows again: the panel of the wide board, then the chip.
+    await user.click(screen.getByRole('button', { name: /Legenda aree · 1/ }));
+    rerender(legend(false));
+    expect(screen.getByRole('list', { name: 'Legenda aree' })).toBeInTheDocument();
+    rerender(legend(true));
+    expect(screen.queryByRole('list', { name: 'Legenda aree' })).not.toBeInTheDocument();
+  });
+
   it('opens a drawer of area rows on a phone', async () => {
     renderWithProviders(
       <MapLegend

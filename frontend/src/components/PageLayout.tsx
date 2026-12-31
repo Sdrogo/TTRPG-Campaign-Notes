@@ -32,6 +32,12 @@ interface PageLayoutProps {
    * value on a page without it counts as no pane.
    */
   renderSide?: (sideId: string) => ReactNode | null;
+  /**
+   * A map's full screen (ticket #542): no top bar (and so no Demo banner),
+   * and the page body, with its pane, over the whole window. The page hides
+   * its own heading.
+   */
+  fullScreen?: boolean;
   children: ReactNode;
 }
 
@@ -54,6 +60,7 @@ export function PageLayout({
   index,
   allowEmptySide = false,
   renderSide,
+  fullScreen = false,
   children,
 }: PageLayoutProps) {
   usePageScroll();
@@ -77,7 +84,7 @@ export function PageLayout({
   );
   return (
     <>
-      <AppHeader roomId={roomId} backTo={backTo} backLabel={backLabel} />
+      {!fullScreen && <AppHeader roomId={roomId} backTo={backTo} backLabel={backLabel} />}
       {roomId && showIndex && <RoomIndex roomId={roomId} {...index} />}
       {/* With the Index tab on the left edge the page keeps clear of it (spec 57):
           the tab used to cover the first letters of the title on a phone. */}
@@ -95,6 +102,7 @@ export function PageLayout({
             left={body}
             // A map page fits the screen: the pane scrolls inside the map's height, never the page.
             fitRight={allowEmptySide}
+            cover={fullScreen}
             right={(sideId || (allowEmptySide && sideId === '')) && wide ? pane(sideId || null) : null}
           />
         ) : (

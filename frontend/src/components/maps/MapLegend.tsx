@@ -30,6 +30,13 @@ export interface MapLegendProps extends LegendSetup {
   yielding?: boolean;
   /** The chip was pressed: the legend shows whole. */
   onUnfold?: () => void;
+  /**
+   * A board too narrow for the panel (a geographic map beside the split
+   * pane, ticket #542): the legend is its chip until pressed, then the panel
+   * above it until folded again, whatever the member chose for this map,
+   * which is left as it is.
+   */
+  narrow?: boolean;
 }
 
 /**
@@ -80,8 +87,8 @@ export function LegendSample({
 /**
  * The legend on a map's board (spec 68 Decisions 4, 7-9, 12, 16): a panel of
  * the colors in use with a meaning, foldable to a chip and remembered per map;
- * on a phone or a small board a chip opening a drawer. A row highlights its
- * color's relations. Nothing for a viewer when no row would show; for an
+ * on a phone or a small board a chip opening a drawer, on a `narrow` board a
+ * chip opening the panel for now. A row highlights its color's relations. Nothing for a viewer when no row would show; for an
  * editor a chip opening the legend dialog.
  */
 export function MapLegend({
@@ -96,6 +103,7 @@ export function MapLegend({
   onHighlight,
   yielding = false,
   onUnfold,
+  narrow = false,
 }: MapLegendProps) {
   const { t } = useTranslation();
   const rows = legendRows(meanings, colored);
@@ -106,8 +114,19 @@ export function MapLegend({
     : t('maps.legend.chip', { count: rows.length });
   const [folded, setFolded] = useState(() => storedLegendFolded(mapId));
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // On a narrow board the panel is open only while asked for, and closed again when the board changes form.
+  const [narrowOpen, setNarrowOpen] = useState(false);
+  const [wasNarrow, setWasNarrow] = useState(narrow);
+  if (wasNarrow !== narrow) {
+    setWasNarrow(narrow);
+    setNarrowOpen(false);
+  }
 
   const fold = (value: boolean) => {
+    if (narrow) {
+      setNarrowOpen(!value);
+      return;
+    }
     setFolded(value);
     storeLegendFolded(mapId, value);
   };
@@ -187,11 +206,11 @@ export function MapLegend({
     );
   }
 
-  if (folded || yielding) {
+  if (narrow ? !narrowOpen : folded || yielding) {
     return (
       <Chip
         onClick={() => {
-          if (folded) fold(false);
+          if (narrow || folded) fold(false);
           onUnfold?.();
         }}
         label={chip}

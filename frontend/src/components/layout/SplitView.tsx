@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { clampRatio, KEY_STEP, storedRatio, storeRatio } from '../../lib/splitView';
 
 const DIVIDER_WIDTH = 8;
+/** Where a covering split sits: above the page, below the phone's lower pane, dialogs and menus. */
+const COVER_Z_INDEX = 140;
 
 /**
  * Two panes side by side with a divider between them (spec 37 Decision 3):
@@ -20,11 +22,16 @@ const DIVIDER_WIDTH = 8;
  * scrolls on its own, with its own scrollbar on its own right edge, the
  * window no longer scrolling (ticket 84 Decision 4); the page's scroll
  * position carries over to the left half on opening and back on closing.
+ *
+ * With `cover` the two panes lie over the whole window, a fixed layer above
+ * the rest of the page (a map's full screen, ticket #542); the panes stay
+ * the same elements, so what they show is not remounted.
  */
 export function SplitView({
   left,
   right = null,
   fitRight = false,
+  cover = false,
 }: {
   left: ReactNode;
   right?: ReactNode;
@@ -34,6 +41,8 @@ export function SplitView({
    * make the whole page scroll.
    */
   fitRight?: boolean;
+  /** The split covers the window, over the page's header and margins (ticket #542). */
+  cover?: boolean;
 }) {
   const { t } = useTranslation();
   const container = useRef<HTMLDivElement>(null);
@@ -110,6 +119,14 @@ export function SplitView({
         width: '100%',
         // Down to the page's bottom padding, so the window has nothing left to scroll.
         height: independent ? `calc(100dvh - ${top}px - var(--mantine-spacing-md))` : undefined,
+        ...(cover && {
+          position: 'fixed',
+          inset: 0,
+          // Under the lower half a phone shows the pane in (150), and under dialogs and menus.
+          zIndex: COVER_Z_INDEX,
+          overflow: 'hidden',
+          background: 'var(--bg-base)',
+        }),
       }}
     >
       <Box
@@ -159,6 +176,10 @@ export function SplitView({
             <Box style={{ flex: 1, minWidth: 0, position: 'relative' }}>
               <Box
                 pl={8}
+                // Over the window the pane keeps clear of its edges.
+                pt={cover ? 'md' : undefined}
+                pr={cover ? 'md' : undefined}
+                pb={cover ? 'md' : undefined}
                 style={{
                   position: 'absolute',
                   inset: 0,

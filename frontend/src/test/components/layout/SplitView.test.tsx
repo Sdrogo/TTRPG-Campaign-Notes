@@ -41,6 +41,22 @@ describe('SplitView (spec 37 Decision 3)', () => {
     expect(holder.parentElement!.style.position).toBe('relative');
   });
 
+  // Ticket #542: a map's full screen.
+  it('covers the window with both panes when asked to, the same elements as before', () => {
+    const { rerender } = renderWithProviders(<SplitView fitRight left={<p>Mappa</p>} right={<p>Thorn</p>} />);
+    const layer = screen.getByRole('separator').parentElement!;
+    const left = screen.getByText('Mappa');
+    expect(layer.style.position).toBe('');
+    rerender(<SplitView fitRight cover left={<p>Mappa</p>} right={<p>Thorn</p>} />);
+    expect(screen.getByText('Mappa')).toBe(left);
+    expect(layer.style.position).toBe('fixed');
+    expect(layer.style.inset).toBe('0px');
+    // Under the phone's lower pane (150) and Mantine's dialogs (200).
+    expect(Number(layer.style.zIndex)).toBeLessThan(150);
+    // The pane keeps clear of the window's edges.
+    expect(screen.getByText('Thorn').parentElement!.style.paddingTop).not.toBe('');
+  });
+
   // Ticket 84 Decision 4: open without fitRight, each half scrolls on its own and the window stays put.
   it('fills the screen below its top and lets each half scroll on its own', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 120, width: 1000 } as DOMRect);

@@ -1,19 +1,7 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  ActionIcon,
-  Box,
-  Button,
-  CloseButton,
-  Group,
-  Paper,
-  SegmentedControl,
-  Select,
-  Stack,
-  Text,
-  Tooltip,
-} from '@mantine/core';
-import { ArrowsInIcon, CheckIcon, MinusIcon, PencilSimpleIcon, PlusIcon } from '@phosphor-icons/react';
+import { Box, Button, CloseButton, Group, Paper, Stack, Text } from '@mantine/core';
+import { PlusIcon } from '@phosphor-icons/react';
 import { useFillHeight } from '../../hooks/useFillHeight';
 import { useTranslation } from 'react-i18next';
 import { useBackState } from '../../lib/backNav';
@@ -27,6 +15,7 @@ import {
   curvePath,
   endPoint,
   endRef,
+  fillView,
   findItem,
   fitView,
   keepMiddle,
@@ -70,6 +59,13 @@ import type { MapColor } from '../../types/map';
 import type { Tag } from '../../types/tag';
 import { ArrowDialog } from './ArrowDialog';
 import { AreaDialog } from './AreaDialog';
+import {
+  GEO_NARROW_WIDTH,
+  GeoToolbar,
+  type GeoFit,
+  type GeoFullScreen,
+  type GeoTool,
+} from './GeoToolbar';
 import { MapLegend, type LegendSetup } from './MapLegend';
 import { PinDialog } from './PinDialog';
 
@@ -84,8 +80,19 @@ const AREA_FONT = 14;
 const LABEL_FONT = 12;
 /** How much one press of a zoom button zooms. */
 const ZOOM_STEP = 1.25;
+/** How far, in pixels, the legend, the place's card and the hint keep from the canvas edges (ticket #542). */
+const INSET = 12;
+/**
+ * What Escape closes before it leaves full screen (ticket #542): a dialog or
+ * drawer, a menu, the Tag filter's options (whose list stays on the page
+ * while closed, so its field says whether it is open).
+ */
+const OPEN_LAYER = '[role="dialog"], [role="menu"], [aria-expanded="true"]';
 
-type Tool = 'select' | 'area' | 'pin' | 'link';
+/** A hint's buttons keep their width where the hint is squeezed: its sentence wraps instead. */
+const KEEP_WIDTH = { flexShrink: 0 };
+
+type Tool = GeoTool;
 
 /**
  * A press on the board, until it is released: `pan` moves the view (and is a
@@ -144,8 +151,18 @@ export interface GeographicBoardProps {
   fitToPlane?: boolean;
   /** Where a Document with several areas has its name (spec 77 Decision 5); every area by default. */
   areaLabels?: AreaLabels | null;
-  /** The map's area color legend (spec 77b), shown in a corner of the board. */
+  /** The map's area color legend (spec 77b), bottom left of the board. */
   legend?: LegendSetup;
+  /**
+   * The full-screen view (ticket #542), where the page offers it: the strip
+   * gets its button and, while on, the map's name; Escape leaves it once
+   * nothing else is open. The page lays the board over the window.
+   */
+  fullScreen?: GeoFullScreen;
+  /** Always the strip's narrow form, whatever the width: the small board on a Document's page. */
+  narrowToolbar?: boolean;
+  /** Something the page must say over the map, top left: a failed save while full screen hides the heading. */
+  notice?: ReactNode;
 }
 
 /** The point halfway between two others. */
@@ -176,7 +193,11 @@ function labelPlacement(side: LabelSide): {
 /**
  * A geographic map (spec 38): the plane with its background, the areas, the
  * links and the pins, in one SVG the viewer pans (drag) and zooms (wheel,
- * two-finger pinch or buttons). It opens for reading (spec 38b): a click on
+ * two-finger pinch or buttons), under a strip with every control
+ * (`GeoToolbar`, ticket #542). It opens with the whole plane in view;
+ * "Riempi il riquadro" fills the board with it instead. The legend sits
+ * bottom left, the selected place's card top right and the drawing hint
+ * bottom centre, so none covers another. It opens for reading (spec 38b): a click on
  * a Document's area or pin shows the Document in the split pane, on any
  * other its card; the Tag filter dims what lacks the Tag. Area names move off pins and labels.
  * After "Modifica la mappa": draw an area corner by corner, place a pin, link
@@ -204,6 +225,9 @@ export function GeographicBoard({
   fitToPlane = false,
   areaLabels = null,
   legend,
+  fullScreen,
+  narrowToolbar = false,
+  notice,
 }: GeographicBoardProps) {
   const { t } = useTranslation();
   const backState = useBackState();
@@ -212,11 +236,21 @@ export function GeographicBoard({
   const fill = useFillHeight(wrapper, heightProp === undefined);
   const height = heightProp ?? fill;
   const svg = useRef<SVGSVGElement>(null);
-  // The board's size on screen, followed as it changes.
+  // The canvas under the strip: its size on screen, followed as it changes.
+  const canvas = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState(FALLBACK_SIZE);
-  // Null while the whole plane is shown, as on opening; set once panned or zoomed.
+  // How the plane is fitted until the view is moved: whole on opening (ticket #542, option B).
+  const [fitMode, setFitMode] = useState<GeoFit>('whole');
+  // Null while a fit is shown, as on opening; set once panned or zoomed.
   const [moved, setMoved] = useState<View | null>(null);
-  const view = moved ?? fitView(planeWidth, planeHeight, box.width, box.height);
+  const filled = fillView(planeWidth, planeHeight, box.width, box.height);
+  const view = moved ?? (fitMode === 'fill' ? filled : fitView(planeWidth, planeHeight, box.width, box.height));
+  // The fit to mark: the one in view, and "fill" still while it is only panned.
+  const fitShown: GeoFit | null =
+    moved === null ? fitMode : fitMode === 'fill' && Math.abs(moved.k - filled.k) < 1e-9 ? 'fill' : null;
+  const full = fullScreen?.on ?? false;
+  const shaped = fitToPlane && !full;
+  const narrow = narrowToolbar || box.width < GEO_NARROW_WIDTH;
   // The map opens for reading; editing is asked for (spec 38b).
   const [editMode, setEditMode] = useState(false);
   const canEdit = editable && editMode;
@@ -265,6 +299,7 @@ export function GeographicBoard({
   if (plane.planeWidth !== planeWidth || plane.planeHeight !== planeHeight) {
     setPlane({ planeWidth, planeHeight });
     setMoved(null);
+    setFitMode('whole');
   }
 
   // A board that changes size (the split pane opening or closing beside it)
@@ -281,7 +316,7 @@ export function GeographicBoard({
         setMoved((current) => current && keepMiddle(current, before, { width, height }));
       }
     });
-    observer.observe(wrapper.current!);
+    observer.observe(canvas.current!);
     return () => observer.disconnect();
   }, []);
 
@@ -470,6 +505,22 @@ export function GeographicBoard({
     setEditMode(false);
   };
 
+  // Escape leaves full screen (ticket #542), after whatever else it closes:
+  // a dialog, a menu or the filter's options, a highlighted color, a tool.
+  // Heard before the page's own handlers run, while those are still open.
+  const leaveFullScreen = fullScreen?.onToggle;
+  useEffect(() => {
+    if (!full) return;
+    const leave = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || highlight || document.querySelector(OPEN_LAYER)) return;
+      if (tool !== 'select') chooseTool('select');
+      else leaveFullScreen!();
+    };
+    window.addEventListener('keydown', leave, true);
+    return () => window.removeEventListener('keydown', leave, true);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [full, highlight, tool, leaveFullScreen]);
+
   const handleKey = (event: React.KeyboardEvent) => {
     if (event.key === 'Escape') {
       chooseTool('select');
@@ -531,348 +582,356 @@ export function GeographicBoard({
     return { x: placed.x + now.x - before.x, y: placed.y + now.y - before.y };
   };
 
+  const zoomBy = (factor: number) => setMoved(zoomAt(view, factor, { x: box.width / 2, y: box.height / 2 }));
+  const hinting = tool === 'area' || tool === 'pin' || tool === 'link';
+
   return (
     <Box
       ref={wrapper}
-      h={fitToPlane ? undefined : height}
+      h={shaped ? undefined : height}
       mih={300}
-      pos="relative"
       style={{
-        ...(fitToPlane && { aspectRatio: `${planeWidth} / ${planeHeight}`, maxHeight: fill }),
-        border: '1px solid var(--border-default)',
-        borderRadius: 'var(--mantine-radius-lg)',
+        display: 'flex',
+        flexDirection: 'column',
+        // On a phone no taller than the screen under it: the canvas gives way, the strip does not.
+        ...(shaped && { maxHeight: fill }),
+        // Over the whole window the board has no frame (ticket #542).
+        border: full ? undefined : '1px solid var(--border-default)',
+        borderRadius: full ? undefined : 'var(--mantine-radius-lg)',
         overflow: 'hidden',
         background: 'var(--bg-base)',
       }}
     >
-      <svg
-        ref={svg}
-        role="application"
-        aria-label={t('maps.geo.board')}
-        tabIndex={0}
-        width="100%"
-        height="100%"
-        style={{ display: 'block', touchAction: 'none', cursor: tool === 'select' ? 'grab' : 'crosshair', outline: 'none' }}
-        onPointerDown={pressPlane}
-        onPointerMove={move}
-        onPointerUp={release}
-        onPointerCancel={cancel}
-        onKeyDown={handleKey}
+      <GeoToolbar
+        narrow={narrow}
+        editable={editable}
+        editing={editMode}
+        onEdit={() => {
+          setEditMode(true);
+          setSelected(null);
+        }}
+        onDone={stopEditing}
+        tool={tool}
+        onTool={chooseTool}
+        tags={tags}
+        tagId={tagId}
+        onTag={setTagId}
+        zoom={view.k}
+        onZoomIn={() => zoomBy(ZOOM_STEP)}
+        onZoomOut={() => zoomBy(1 / ZOOM_STEP)}
+        fit={fitShown}
+        onFit={(fit) => {
+          setFitMode(fit);
+          setMoved(null);
+        }}
+        fullScreen={fullScreen}
+      />
+      <Box
+        ref={canvas}
+        pos="relative"
+        style={{
+          flex: shaped ? '1 1 auto' : 1,
+          minHeight: 0,
+          overflow: 'hidden',
+          // On a phone the canvas takes the plane's shape, under the strip.
+          ...(shaped && { aspectRatio: `${planeWidth} / ${planeHeight}` }),
+        }}
       >
-        <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
-          <rect
-            x={0}
-            y={0}
-            width={planeWidth}
-            height={planeHeight}
-            fill="var(--bg-surface)"
-            stroke="var(--border-default)"
-            strokeWidth={s}
-          />
-          {backgroundUrl && (
-            <image
-              href={backgroundUrl}
+        <svg
+          ref={svg}
+          role="application"
+          aria-label={t('maps.geo.board')}
+          tabIndex={0}
+          width="100%"
+          height="100%"
+          style={{ display: 'block', touchAction: 'none', cursor: tool === 'select' ? 'grab' : 'crosshair', outline: 'none' }}
+          onPointerDown={pressPlane}
+          onPointerMove={move}
+          onPointerUp={release}
+          onPointerCancel={cancel}
+          onKeyDown={handleKey}
+        >
+          <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
+            <rect
               x={0}
               y={0}
               width={planeWidth}
               height={planeHeight}
-              preserveAspectRatio="none"
-              style={{ pointerEvents: 'none' }}
+              fill="var(--bg-surface)"
+              stroke="var(--border-default)"
+              strokeWidth={s}
             />
-          )}
-          {shown.areas.filter(outlined).map((area) => (
-            // A halo in the text color behind each of the selected Document's
-            // areas: not told apart by hue alone (spec 77, ticket 78).
-            <polygon
-              key={`halo-${area.id}`}
-              data-testid="area-halo"
-              points={area.points.map(([x, y]) => `${x},${y}`).join(' ')}
-              fill="none"
-              stroke="var(--text-primary)"
-              strokeOpacity={0.45}
-              strokeWidth={(isSelected('area', area.id) ? 9 : 7) * s}
-              strokeLinejoin="round"
-              style={{ pointerEvents: 'none' }}
-            />
-          ))}
-          {shown.areas.map((area) => {
-            const color = colorValue(area.color);
-            return (
+            {backgroundUrl && (
+              <image
+                href={backgroundUrl}
+                x={0}
+                y={0}
+                width={planeWidth}
+                height={planeHeight}
+                preserveAspectRatio="none"
+                style={{ pointerEvents: 'none' }}
+              />
+            )}
+            {shown.areas.filter(outlined).map((area) => (
+              // A halo in the text color behind each of the selected Document's
+              // areas: not told apart by hue alone (spec 77, ticket 78).
               <polygon
-                key={area.id}
-                role="button"
-                aria-label={placeName(area)}
-                aria-pressed={isSelected('area', area.id)}
+                key={`halo-${area.id}`}
+                data-testid="area-halo"
                 points={area.points.map(([x, y]) => `${x},${y}`).join(' ')}
-                fill={color}
-                fillOpacity={area.filled ? 0.22 : 0}
-                stroke={color}
-                strokeWidth={(isSelected('area', area.id) ? 4 : outlined(area) ? 3 : 2) * s}
-                strokeDasharray={area.dashed ? `${10 * s} ${7 * s}` : undefined}
+                fill="none"
+                stroke="var(--text-primary)"
+                strokeOpacity={0.45}
+                strokeWidth={(isSelected('area', area.id) ? 9 : 7) * s}
                 strokeLinejoin="round"
-                opacity={itemOpacity(area)}
-                style={{ cursor: shaping ? 'move' : 'pointer' }}
-                onPointerDown={(event) => pressItem(event, { kind: 'area', id: area.id })}
-              >
-                {!named.has(area.id) && <title>{placeName(area)}</title>}
-              </polygon>
-            );
-          })}
-          {linkShapes.map(({ link, curve, from, to }) => {
-            const color = colorValue(link.color);
-            const path = curvePath(curve);
-            return (
-              <g key={link.id} opacity={link.masterOnly ? 0.65 : 1}>
-                <path
-                  d={path}
-                  fill="none"
-                  stroke="transparent"
-                  strokeWidth={14 * s}
+                style={{ pointerEvents: 'none' }}
+              />
+            ))}
+            {shown.areas.map((area) => {
+              const color = colorValue(area.color);
+              return (
+                <polygon
+                  key={area.id}
                   role="button"
-                  aria-label={t('maps.geo.linkBetween', { from: nameOfEnd(link.from), to: nameOfEnd(link.to) })}
-                  style={{ cursor: canEdit ? 'pointer' : 'default' }}
-                  onPointerDown={(event) => event.stopPropagation()}
-                  onClick={() => openLink(link)}
-                />
-                <path
-                  d={path}
-                  fill="none"
+                  aria-label={placeName(area)}
+                  aria-pressed={isSelected('area', area.id)}
+                  points={area.points.map(([x, y]) => `${x},${y}`).join(' ')}
+                  fill={color}
+                  fillOpacity={area.filled ? 0.22 : 0}
                   stroke={color}
-                  strokeWidth={(isSelected('link', link.id) ? 3.5 : 2) * s}
-                  strokeDasharray={`${7 * s} ${5 * s}`}
-                  style={{ pointerEvents: 'none' }}
-                />
-                {link.direction !== 'none' && (
-                  <polygon points={arrowHead(curve.control, curve.to, 12 * s)} fill={color} style={{ pointerEvents: 'none' }} />
-                )}
-                {link.direction === 'both' && (
-                  <polygon points={arrowHead(curve.control, curve.from, 12 * s)} fill={color} style={{ pointerEvents: 'none' }} />
-                )}
-                {linkLabels(link, from, to, curve).map((label) => (
-                  <text
-                    key={label.key}
-                    x={label.at.x}
-                    y={label.at.y}
-                    fontSize={LABEL_FONT * s}
-                    fontStyle="italic"
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                    fill={color}
-                    {...halo}
-                    style={{ cursor: canEdit ? 'pointer' : 'default', userSelect: 'none' }}
+                  strokeWidth={(isSelected('area', area.id) ? 4 : outlined(area) ? 3 : 2) * s}
+                  strokeDasharray={area.dashed ? `${10 * s} ${7 * s}` : undefined}
+                  strokeLinejoin="round"
+                  opacity={itemOpacity(area)}
+                  style={{ cursor: shaping ? 'move' : 'pointer' }}
+                  onPointerDown={(event) => pressItem(event, { kind: 'area', id: area.id })}
+                >
+                  {!named.has(area.id) && <title>{placeName(area)}</title>}
+                </polygon>
+              );
+            })}
+            {linkShapes.map(({ link, curve, from, to }) => {
+              const color = colorValue(link.color);
+              const path = curvePath(curve);
+              return (
+                <g key={link.id} opacity={link.masterOnly ? 0.65 : 1}>
+                  <path
+                    d={path}
+                    fill="none"
+                    stroke="transparent"
+                    strokeWidth={14 * s}
+                    role="button"
+                    aria-label={t('maps.geo.linkBetween', { from: nameOfEnd(link.from), to: nameOfEnd(link.to) })}
+                    style={{ cursor: canEdit ? 'pointer' : 'default' }}
                     onPointerDown={(event) => event.stopPropagation()}
                     onClick={() => openLink(link)}
-                  >
-                    {label.text}
-                  </text>
-                ))}
-              </g>
-            );
-          })}
-          {shown.areas.filter((area) => named.has(area.id)).map((area) => {
-            const center = labelPoint(area);
-            const subtitle = placeSubtitle(area);
-            return (
-              <g key={area.id} opacity={itemOpacity(area)} style={{ pointerEvents: 'none', userSelect: 'none' }}>
-                <text
-                  x={center.x}
-                  y={center.y}
-                  fontSize={AREA_FONT * s}
-                  fontWeight={700}
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  fill="var(--text-primary)"
-                  {...halo}
-                  style={{ fontFamily: 'var(--font-display)' }}
-                >
-                  {placeName(area)}
-                </text>
-                {subtitle && (
-                  <text
-                    x={center.x}
-                    y={center.y + AREA_FONT * 1.2 * s}
-                    fontSize={LABEL_FONT * s}
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                    fill="var(--text-muted)"
-                    {...halo}
-                  >
-                    {subtitle}
-                  </text>
-                )}
-              </g>
-            );
-          })}
-          {shown.pins.map((pin) => {
-            const color = colorValue(pin.color);
-            const r = (isSelected('pin', pin.id) ? PIN_RADIUS + 3 : PIN_RADIUS) * s;
-            const label = labelPlacement(pin.labelSide);
-            return (
-              <g
-                key={pin.id}
-                role="button"
-                aria-label={placeName(pin)}
-                aria-pressed={isSelected('pin', pin.id)}
-                opacity={itemOpacity(pin)}
-                style={{ cursor: shaping ? 'move' : 'pointer' }}
-                onPointerDown={(event) => pressItem(event, { kind: 'pin', id: pin.id })}
-              >
-                {pin.documentId ? (
-                  <polygon
-                    points={`${pin.x},${pin.y - r} ${pin.x + r},${pin.y} ${pin.x},${pin.y + r} ${pin.x - r},${pin.y}`}
-                    fill={color}
-                    stroke="var(--bg-base)"
-                    strokeWidth={2 * s}
                   />
-                ) : (
-                  <circle cx={pin.x} cy={pin.y} r={r * 0.85} fill={color} stroke="var(--bg-base)" strokeWidth={2 * s} />
-                )}
-                <text
-                  x={pin.x + label.dx * s}
-                  y={pin.y + label.dy * s}
-                  fontSize={LABEL_FONT * s}
-                  fontWeight={600}
-                  textAnchor={label.anchor}
-                  dominantBaseline={label.baseline}
-                  fill="var(--text-primary)"
-                  {...halo}
-                  style={{ userSelect: 'none' }}
-                >
-                  {placeName(pin)}
-                </text>
-              </g>
-            );
-          })}
-          {selectedArea &&
-            selectedArea.points.map(([x, y], index) => {
-              const [nx, ny] = selectedArea.points[(index + 1) % selectedArea.points.length];
-              return (
-                <g key={index}>
-                  <circle
-                    role="button"
-                    aria-label={t('maps.geo.addCorner')}
-                    cx={(x + nx) / 2}
-                    cy={(y + ny) / 2}
-                    r={(HANDLE_SIZE / 2) * s}
-                    fill="var(--bg-base)"
-                    stroke="var(--text-muted)"
-                    strokeWidth={1.5 * s}
-                    style={{ cursor: 'copy' }}
-                    onPointerDown={(event) => {
-                      event.stopPropagation();
-                      onChange(putArea(board, { ...selectedArea, points: insertCorner(selectedArea.points, index) }));
-                    }}
+                  <path
+                    d={path}
+                    fill="none"
+                    stroke={color}
+                    strokeWidth={(isSelected('link', link.id) ? 3.5 : 2) * s}
+                    strokeDasharray={`${7 * s} ${5 * s}`}
+                    style={{ pointerEvents: 'none' }}
                   />
-                  <rect
-                    role="button"
-                    aria-label={t('maps.geo.corner', { number: index + 1 })}
-                    x={x - (HANDLE_SIZE / 2) * s}
-                    y={y - (HANDLE_SIZE / 2) * s}
-                    width={HANDLE_SIZE * s}
-                    height={HANDLE_SIZE * s}
-                    fill="var(--text-primary)"
-                    stroke="var(--bg-base)"
-                    strokeWidth={1.5 * s}
-                    style={{ cursor: 'grab' }}
-                    onPointerDown={(event) =>
-                      press(event, { kind: 'corner', areaId: selectedArea.id, index, start: local(event), moved: false })
-                    }
-                    onDoubleClick={() =>
-                      onChange(putArea(board, { ...selectedArea, points: removeCorner(selectedArea.points, index) }))
-                    }
-                  />
+                  {link.direction !== 'none' && (
+                    <polygon points={arrowHead(curve.control, curve.to, 12 * s)} fill={color} style={{ pointerEvents: 'none' }} />
+                  )}
+                  {link.direction === 'both' && (
+                    <polygon points={arrowHead(curve.control, curve.from, 12 * s)} fill={color} style={{ pointerEvents: 'none' }} />
+                  )}
+                  {linkLabels(link, from, to, curve).map((label) => (
+                    <text
+                      key={label.key}
+                      x={label.at.x}
+                      y={label.at.y}
+                      fontSize={LABEL_FONT * s}
+                      fontStyle="italic"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fill={color}
+                      {...halo}
+                      style={{ cursor: canEdit ? 'pointer' : 'default', userSelect: 'none' }}
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={() => openLink(link)}
+                    >
+                      {label.text}
+                    </text>
+                  ))}
                 </g>
               );
             })}
-          {selectedLink && (
-            <circle
-              role="button"
-              aria-label={t('maps.geo.bend')}
-              cx={pointOnCurve(selectedLink.curve, 0.5).x}
-              cy={pointOnCurve(selectedLink.curve, 0.5).y}
-              r={(HANDLE_SIZE / 2 + 1) * s}
-              fill={colorValue(selectedLink.link.color)}
-              stroke="var(--bg-base)"
-              strokeWidth={1.5 * s}
-              style={{ cursor: 'grab' }}
-              onPointerDown={(event) => press(event, { kind: 'bend', linkId: selectedLink.link.id, start: local(event), moved: false })}
-              onDoubleClick={() => onChange(updateLink(board, selectedLink.link.id, { bend: null }))}
-            />
-          )}
-          {draft && draft.corners.length > 0 && (
-            <g style={{ pointerEvents: 'none' }}>
-              <polyline
-                points={draft.corners.map(([x, y]) => `${x},${y}`).join(' ')}
-                fill="none"
-                stroke="var(--accent-strong)"
-                strokeWidth={2 * s}
-                strokeDasharray={`${6 * s} ${4 * s}`}
+            {shown.areas.filter((area) => named.has(area.id)).map((area) => {
+              const center = labelPoint(area);
+              const subtitle = placeSubtitle(area);
+              return (
+                <g key={area.id} opacity={itemOpacity(area)} style={{ pointerEvents: 'none', userSelect: 'none' }}>
+                  <text
+                    x={center.x}
+                    y={center.y}
+                    fontSize={AREA_FONT * s}
+                    fontWeight={700}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fill="var(--text-primary)"
+                    {...halo}
+                    style={{ fontFamily: 'var(--font-display)' }}
+                  >
+                    {placeName(area)}
+                  </text>
+                  {subtitle && (
+                    <text
+                      x={center.x}
+                      y={center.y + AREA_FONT * 1.2 * s}
+                      fontSize={LABEL_FONT * s}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fill="var(--text-muted)"
+                      {...halo}
+                    >
+                      {subtitle}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+            {shown.pins.map((pin) => {
+              const color = colorValue(pin.color);
+              const r = (isSelected('pin', pin.id) ? PIN_RADIUS + 3 : PIN_RADIUS) * s;
+              const label = labelPlacement(pin.labelSide);
+              return (
+                <g
+                  key={pin.id}
+                  role="button"
+                  aria-label={placeName(pin)}
+                  aria-pressed={isSelected('pin', pin.id)}
+                  opacity={itemOpacity(pin)}
+                  style={{ cursor: shaping ? 'move' : 'pointer' }}
+                  onPointerDown={(event) => pressItem(event, { kind: 'pin', id: pin.id })}
+                >
+                  {pin.documentId ? (
+                    <polygon
+                      points={`${pin.x},${pin.y - r} ${pin.x + r},${pin.y} ${pin.x},${pin.y + r} ${pin.x - r},${pin.y}`}
+                      fill={color}
+                      stroke="var(--bg-base)"
+                      strokeWidth={2 * s}
+                    />
+                  ) : (
+                    <circle cx={pin.x} cy={pin.y} r={r * 0.85} fill={color} stroke="var(--bg-base)" strokeWidth={2 * s} />
+                  )}
+                  <text
+                    x={pin.x + label.dx * s}
+                    y={pin.y + label.dy * s}
+                    fontSize={LABEL_FONT * s}
+                    fontWeight={600}
+                    textAnchor={label.anchor}
+                    dominantBaseline={label.baseline}
+                    fill="var(--text-primary)"
+                    {...halo}
+                    style={{ userSelect: 'none' }}
+                  >
+                    {placeName(pin)}
+                  </text>
+                </g>
+              );
+            })}
+            {selectedArea &&
+              selectedArea.points.map(([x, y], index) => {
+                const [nx, ny] = selectedArea.points[(index + 1) % selectedArea.points.length];
+                return (
+                  <g key={index}>
+                    <circle
+                      role="button"
+                      aria-label={t('maps.geo.addCorner')}
+                      cx={(x + nx) / 2}
+                      cy={(y + ny) / 2}
+                      r={(HANDLE_SIZE / 2) * s}
+                      fill="var(--bg-base)"
+                      stroke="var(--text-muted)"
+                      strokeWidth={1.5 * s}
+                      style={{ cursor: 'copy' }}
+                      onPointerDown={(event) => {
+                        event.stopPropagation();
+                        onChange(putArea(board, { ...selectedArea, points: insertCorner(selectedArea.points, index) }));
+                      }}
+                    />
+                    <rect
+                      role="button"
+                      aria-label={t('maps.geo.corner', { number: index + 1 })}
+                      x={x - (HANDLE_SIZE / 2) * s}
+                      y={y - (HANDLE_SIZE / 2) * s}
+                      width={HANDLE_SIZE * s}
+                      height={HANDLE_SIZE * s}
+                      fill="var(--text-primary)"
+                      stroke="var(--bg-base)"
+                      strokeWidth={1.5 * s}
+                      style={{ cursor: 'grab' }}
+                      onPointerDown={(event) =>
+                        press(event, { kind: 'corner', areaId: selectedArea.id, index, start: local(event), moved: false })
+                      }
+                      onDoubleClick={() =>
+                        onChange(putArea(board, { ...selectedArea, points: removeCorner(selectedArea.points, index) }))
+                      }
+                    />
+                  </g>
+                );
+              })}
+            {selectedLink && (
+              <circle
+                role="button"
+                aria-label={t('maps.geo.bend')}
+                cx={pointOnCurve(selectedLink.curve, 0.5).x}
+                cy={pointOnCurve(selectedLink.curve, 0.5).y}
+                r={(HANDLE_SIZE / 2 + 1) * s}
+                fill={colorValue(selectedLink.link.color)}
+                stroke="var(--bg-base)"
+                strokeWidth={1.5 * s}
+                style={{ cursor: 'grab' }}
+                onPointerDown={(event) => press(event, { kind: 'bend', linkId: selectedLink.link.id, start: local(event), moved: false })}
+                onDoubleClick={() => onChange(updateLink(board, selectedLink.link.id, { bend: null }))}
               />
-              {draft.corners.map(([x, y], index) => (
-                <circle
-                  key={index}
-                  cx={x}
-                  cy={y}
-                  r={(index === 0 ? HANDLE_SIZE : HANDLE_SIZE / 2) * s}
-                  fill={index === 0 ? 'var(--accent-strong)' : 'var(--text-primary)'}
+            )}
+            {draft && draft.corners.length > 0 && (
+              <g style={{ pointerEvents: 'none' }}>
+                <polyline
+                  points={draft.corners.map(([x, y]) => `${x},${y}`).join(' ')}
+                  fill="none"
+                  stroke="var(--accent-strong)"
+                  strokeWidth={2 * s}
+                  strokeDasharray={`${6 * s} ${4 * s}`}
                 />
-              ))}
-            </g>
-          )}
-        </g>
-      </svg>
+                {draft.corners.map(([x, y], index) => (
+                  <circle
+                    key={index}
+                    cx={x}
+                    cy={y}
+                    r={(index === 0 ? HANDLE_SIZE : HANDLE_SIZE / 2) * s}
+                    fill={index === 0 ? 'var(--accent-strong)' : 'var(--text-primary)'}
+                  />
+                ))}
+              </g>
+            )}
+          </g>
+        </svg>
 
-      <Group gap="xs" pos="absolute" top={8} left={8} right={8} justify="space-between" align="flex-start" style={{ pointerEvents: 'none' }}>
-        <Group gap="xs" style={{ pointerEvents: 'auto' }}>
-          {editable && !editMode && (
-            <Button
-              size="xs"
-              variant="default"
-              leftSection={<PencilSimpleIcon size={16} />}
-              onClick={() => {
-                setEditMode(true);
-                setSelected(null);
-              }}
-            >
-              {t('maps.geo.editMap')}
-            </Button>
-          )}
-          {canEdit && (
-            <>
-              <SegmentedControl
-                size="xs"
-                value={tool}
-                onChange={(value) => chooseTool(value as Tool)}
-                aria-label={t('maps.geo.tool')}
-                data={[
-                  { value: 'select', label: t('maps.geo.tools.select') },
-                  { value: 'area', label: t('maps.geo.tools.area') },
-                  { value: 'pin', label: t('maps.geo.tools.pin') },
-                  { value: 'link', label: t('maps.geo.tools.link') },
-                ]}
-              />
-              <Button size="xs" variant="light" leftSection={<CheckIcon size={16} />} onClick={stopEditing}>
-                {t('maps.geo.doneEditing')}
-              </Button>
-            </>
-          )}
-          {tags.length > 0 && (
-            <Select
-              size="xs"
-              w={180}
-              clearable
-              clearButtonProps={{ 'aria-label': t('maps.geo.clearFilter') }}
-              searchable
-              placeholder={t('maps.geo.filter')}
-              aria-label={t('maps.geo.filter')}
-              value={tagId}
-              onChange={setTagId}
-              data={tags.map((tag) => ({ value: tag.id, label: tag.name }))}
-            />
-          )}
-        </Group>
+        {notice && (
+          <Box pos="absolute" top={INSET} left={INSET} maw={`calc(100% - ${2 * INSET}px)`} style={{ zIndex: 2 }}>
+            {notice}
+          </Box>
+        )}
+
         {showCard && selectedItem && (
-          <Paper withBorder radius="md" p="sm" w={260} shadow="md" style={{ pointerEvents: 'auto' }}>
+          <Paper
+            withBorder
+            radius="md"
+            p="sm"
+            w={260}
+            maw={`calc(100% - ${2 * INSET}px)`}
+            shadow="md"
+            pos="absolute"
+            top={INSET}
+            right={INSET}
+          >
             <Stack gap={4}>
               <Group justify="space-between" wrap="nowrap" align="flex-start">
                 <Text fw={700} style={{ fontFamily: 'var(--font-display)' }}>
@@ -942,91 +1001,84 @@ export function GeographicBoard({
             </Stack>
           </Paper>
         )}
-      </Group>
 
-      {(tool === 'area' || tool === 'pin' || tool === 'link') && (
-        <Paper
-          withBorder
-          radius="md"
-          px="sm"
-          py={6}
+        {/* The bottom of the canvas: the legend on the left, the drawing hint
+            in the middle when there is room and beside the legend when there
+            is not, never over it; the right corner stays empty. */}
+        <Box
           pos="absolute"
-          bottom={8}
-          left="50%"
-          style={{ transform: 'translateX(-50%)' }}
+          left={INSET}
+          right={INSET}
+          bottom={INSET}
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr auto 1fr',
+            alignItems: 'end',
+            columnGap: INSET,
+            pointerEvents: 'none',
+            zIndex: 2,
+          }}
         >
-          <Group gap="xs" wrap="nowrap">
-            <Text size="xs" c="dimmed" role="status">
-              {tool === 'area'
-                ? t('maps.geo.areaHint')
-                : tool === 'pin'
-                  ? t('maps.geo.pinHint')
-                  : linkStart
-                    ? t('maps.geo.linkHintSecond', { name: placeName(findItem(board, linkStart)!) })
-                    : t('maps.geo.linkHintFirst')}
-            </Text>
-            {tool === 'area' && draft && (
-              <>
-                <Button size="compact-xs" variant="default" onClick={() => setDraft(undoCorner(draft))}>
-                  {t('maps.geo.undoCorner')}
-                </Button>
-                <Button
-                  size="compact-xs"
-                  disabled={!canClose(draft)}
-                  onClick={() => {
-                    setDraft(null);
-                    setTool('select');
-                    setEditing({ kind: 'area', area: newArea(draft.corners), isNew: true });
-                  }}
-                >
-                  {t('maps.geo.finishArea')}
-                </Button>
-              </>
+          <Box
+            style={{
+              justifySelf: 'start',
+              // Its own width, never squeezed by the hint; the whole row when there is none.
+              width: 'max-content',
+              maxWidth: '100%',
+              gridColumn: hinting ? undefined : '1 / -1',
+              pointerEvents: 'auto',
+            }}
+          >
+            {legend && (
+              <MapLegend
+                {...legend}
+                kind="areas"
+                colored={board.areas}
+                highlight={shownHighlight}
+                onHighlight={setHighlight}
+                narrow={narrow}
+              />
             )}
-            <Button size="compact-xs" variant="subtle" color="gray" onClick={() => chooseTool('select')}>
-              {t('common.cancel')}
-            </Button>
-          </Group>
-        </Paper>
-      )}
-
-      {legend && (
-        <Box pos="absolute" bottom={8} right={52} style={{ zIndex: 2 }}>
-          <MapLegend
-            {...legend}
-            kind="areas"
-            colored={board.areas}
-            highlight={shownHighlight}
-            onHighlight={setHighlight}
-          />
+          </Box>
+          {hinting && (
+            <Paper withBorder radius="md" px="sm" py={6} style={{ pointerEvents: 'auto' }}>
+              <Group gap="xs" wrap="nowrap">
+                <Text size="xs" c="dimmed" role="status">
+                  {tool === 'area'
+                    ? t('maps.geo.areaHint')
+                    : tool === 'pin'
+                      ? t('maps.geo.pinHint')
+                      : linkStart
+                        ? t('maps.geo.linkHintSecond', { name: placeName(findItem(board, linkStart)!) })
+                        : t('maps.geo.linkHintFirst')}
+                </Text>
+                {tool === 'area' && draft && (
+                  <>
+                    <Button size="compact-xs" variant="default" style={KEEP_WIDTH} onClick={() => setDraft(undoCorner(draft))}>
+                      {t('maps.geo.undoCorner')}
+                    </Button>
+                    <Button
+                      size="compact-xs"
+                      style={KEEP_WIDTH}
+                      disabled={!canClose(draft)}
+                      onClick={() => {
+                        setDraft(null);
+                        setTool('select');
+                        setEditing({ kind: 'area', area: newArea(draft.corners), isNew: true });
+                      }}
+                    >
+                      {t('maps.geo.finishArea')}
+                    </Button>
+                  </>
+                )}
+                <Button size="compact-xs" variant="subtle" color="gray" style={KEEP_WIDTH} onClick={() => chooseTool('select')}>
+                  {t('common.cancel')}
+                </Button>
+              </Group>
+            </Paper>
+          )}
         </Box>
-      )}
-
-      <Stack gap={4} pos="absolute" bottom={8} right={8}>
-        <Tooltip label={t('maps.geo.zoomIn')} position="left" withArrow>
-          <ActionIcon
-            variant="default"
-            aria-label={t('maps.geo.zoomIn')}
-            onClick={() => setMoved(zoomAt(view, ZOOM_STEP, { x: box.width / 2, y: box.height / 2 }))}
-          >
-            <PlusIcon size={18} />
-          </ActionIcon>
-        </Tooltip>
-        <Tooltip label={t('maps.geo.zoomOut')} position="left" withArrow>
-          <ActionIcon
-            variant="default"
-            aria-label={t('maps.geo.zoomOut')}
-            onClick={() => setMoved(zoomAt(view, 1 / ZOOM_STEP, { x: box.width / 2, y: box.height / 2 }))}
-          >
-            <MinusIcon size={18} />
-          </ActionIcon>
-        </Tooltip>
-        <Tooltip label={t('maps.geo.fit')} position="left" withArrow>
-          <ActionIcon variant="default" aria-label={t('maps.geo.fit')} onClick={() => setMoved(null)}>
-            <ArrowsInIcon size={18} />
-          </ActionIcon>
-        </Tooltip>
-      </Stack>
+      </Box>
 
       {editing?.kind === 'area' && (
         <AreaDialog
