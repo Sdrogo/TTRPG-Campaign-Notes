@@ -38,6 +38,7 @@ function layer(props: Partial<GeoLabelLayerProps> = {}) {
         measure={measure}
         planeWidth={2000}
         planeHeight={1400}
+        markers={[]}
         hovered={null}
         focused={null}
         selected={null}
@@ -203,15 +204,50 @@ describe('GeoLabelLayer (ticket #543)', () => {
     expect(plate).toHaveAttribute('y', String(110 - 14 - 20));
     expect(label('pin:long')!.querySelector('text')).toHaveAttribute('y', String(110 - 14 - 20 + 10));
     // Where the cut name was stays part of the name: the pointer does not leave it.
+    // And so does the way from there to the plate (ticket #549): a straight line between the two never leaves the name.
     const rest = label('pin:long')!.querySelector('[data-label-rest]')!;
     expect(rest).toHaveAttribute('fill', 'transparent');
-    expect(rest).toHaveAttribute('x', '300');
-    expect(rest).toHaveAttribute('y', '100');
-    expect(rest).toHaveAttribute('width', '162');
+    expect(rest).toHaveAttribute('points', '68,76 400,76 462,100 462,120 300,120 68,96');
     // On a plane wide enough the whole name stays beside its place, with nothing more.
     const wide = layer({ labels: [beside], hovered: 'pin:long' });
     expect(wide.label('pin:long')!.querySelector('rect')).toHaveAttribute('y', '100');
     expect(wide.label('pin:long')!.querySelector('[data-label-rest]')).toBeNull();
+  });
+
+  it("puts the whole name where it covers no other place's marker, or leaves the name as at rest (ticket #549)", () => {
+    const beside = { ...cut, marker: { x: 285, y: 110 } };
+    // A neighbour where the plate would go, over its own marker: it goes under instead.
+    const neighbour = { x: 120, y: 80 };
+    const { label } = layer({ labels: [beside], planeWidth: 400, markers: [beside.marker, neighbour], focused: 'pin:long' });
+    const plate = label('pin:long')!.querySelector('rect')!;
+    expect(plate).toHaveAttribute('y', String(110 + 14));
+    expect(label('pin:long')!.querySelector('text')).toHaveTextContent("L'ultimo posto noto del Registro");
+    expect(label('pin:long')!.querySelector('[data-label-rest]')).toHaveAttribute('points', '300,100 462,100 462,120 400,144 68,144 68,124');
+    // Neighbours on every line near it: the name stays cut where it is, with its full text as its title.
+    const crowded = [beside.marker, ...[-64, -30, 30, 64].map((dy) => ({ x: 120, y: 110 + dy }))];
+    for (const state of [{ hovered: 'pin:long' }, { focused: 'pin:long' }]) {
+      const kept = layer({ labels: [beside], planeWidth: 400, markers: crowded, ...state }).label('pin:long')!;
+      expect(kept.querySelector('text')).toHaveTextContent("L'ultimo posto…");
+      expect(kept.querySelector('title')).toHaveTextContent("L'ultimo posto noto del Registro");
+      expect(kept.querySelector('rect')).toHaveAttribute('x', '300');
+      expect(kept.querySelector('rect')).toHaveAttribute('width', '162');
+      expect(kept.querySelector('[data-label-rest]')).toBeNull();
+    }
+    // A name left out at rest is not drawn where it had no room, unless its item is selected.
+    const hidden = { ...beside, hidden: true };
+    expect(layer({ labels: [hidden], planeWidth: 400, markers: crowded, hovered: 'pin:long' }).keys()).toEqual([]);
+    expect(layer({ labels: [hidden], planeWidth: 400, markers: crowded, hovered: 'pin:long', selected: 'pin:long' }).keys()).toEqual(['pin:long']);
+    // With room, it comes whole on a free line; nothing was there at rest, so nothing else takes the pointer.
+    const shown = layer({ labels: [hidden], planeWidth: 400, markers: [beside.marker, neighbour], hovered: 'pin:long' }).label('pin:long')!;
+    expect(shown.querySelector('rect')).toHaveAttribute('y', String(110 + 14));
+    expect(shown.querySelector('[data-label-rest]')).toBeNull();
+  });
+
+  it('follows its item with the way to its whole plate while it is dragged', () => {
+    const beside = { ...cut, marker: { x: 285, y: 110 } };
+    const { label } = layer({ labels: [beside], planeWidth: 400, hovered: 'pin:long', shifts: new Map([['pin:long', { x: 10, y: 20 }]]) });
+    expect(label('pin:long')!.querySelector('rect')).toHaveAttribute('y', String(76 + 20));
+    expect(label('pin:long')!.querySelector('[data-label-rest]')).toHaveAttribute('points', '78,96 410,96 472,120 472,140 310,140 78,116');
   });
 
   it('leaves out a name with no room, until its item is hovered, focused or selected', () => {

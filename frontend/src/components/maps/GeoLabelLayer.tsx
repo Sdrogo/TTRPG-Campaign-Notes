@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { EyeSlashIcon } from '@phosphor-icons/react';
-import { ICON_GAP, labelFont, labelItemKey, leadWidth, wholeBox, type LabelStyle, type Measure, type PlacedLabel } from '../../lib/geoLabels';
+import { ICON_GAP, bridgeOutline, labelFont, labelItemKey, leadWidth, wholeBox, type LabelStyle, type Measure, type PlacedLabel } from '../../lib/geoLabels';
 import { colorValue, type Point } from '../../lib/maps';
 
 export interface GeoLabelLayerProps {
@@ -12,6 +12,8 @@ export interface GeoLabelLayerProps {
   measure: Measure;
   planeWidth: number;
   planeHeight: number;
+  /** Every place's point, named or not: a name shown whole keeps off their markers (ticket #549). */
+  markers: readonly Point[];
   /** The item (`labelItemKey`) under the pointer, reached with the keyboard, and selected; null for none. */
   hovered: string | null;
   focused: string | null;
@@ -39,9 +41,10 @@ export interface GeoLabelLayerProps {
  * itself is `--text-primary`: several link colors are too faint to read on
  * the plate). A name with no room at this zoom is not drawn until its item
  * is hovered, focused or selected; a shortened one is shown whole, raised
- * over the others, under the pointer or on keyboard focus (off its own
- * marker: `wholeBox`), and always carries its full text as its title. A Master-only name is muted, after a
- * crossed eye. No plate is drawn wider or taller than the plane. Memoized:
+ * over the others, under the pointer or on keyboard focus, on no place's
+ * marker (`wholeBox`, ticket #549: with no such spot it stays as at rest),
+ * and always carries its full text as its title. A Master-only name is
+ * muted, after a crossed eye. No plate is drawn wider or taller than the plane. Memoized:
  * panning the map redraws none of it.
  */
 export const GeoLabelLayer = memo(function GeoLabelLayer({
@@ -51,6 +54,7 @@ export const GeoLabelLayer = memo(function GeoLabelLayer({
   measure,
   planeWidth,
   planeHeight,
+  markers,
   hovered,
   focused,
   selected,
@@ -69,9 +73,11 @@ export const GeoLabelLayer = memo(function GeoLabelLayer({
     // Zoomed so far out that the plane is smaller than the plate: nothing to draw inside it.
     if (label.box.width > planeWidth || label.box.height > planeHeight) return [];
     const cut = label.text !== label.full;
-    // The whole name while the pointer or the keyboard is on it, when the plane is wide enough for it.
-    const whole =
-      (isHovered || isFocused) && (cut || label.hidden) && wholeBox(label, s, style, measure, planeWidth, planeHeight).width <= planeWidth;
+    // The whole name while the pointer or the keyboard is on it, when the plane is wide enough for it and it has a spot off every marker.
+    const spot = (isHovered || isFocused) && (cut || label.hidden) ? wholeBox(label, s, style, measure, planeWidth, planeHeight, markers) : null;
+    const whole = spot && spot.width <= planeWidth ? spot : null;
+    // A name left out at rest has no plate of its own to fall back on: only the selected one is drawn where it was.
+    if (label.hidden && !whole && selected !== item) return [];
     // A place's plate rises under the pointer; any other only to show a name that was cut or left out.
     const raised = isHovered && (label.kind === 'pin' || cut || label.hidden);
     return [{ label, item, isFocused, cut, whole, raised }];
@@ -85,7 +91,7 @@ export const GeoLabelLayer = memo(function GeoLabelLayer({
         const kind = label.kind === 'pin' ? 'place' : label.kind;
         const line = style[kind];
         const shift = shifts?.get(label.key);
-        const placed = whole ? wholeBox(label, s, style, measure, planeWidth, planeHeight) : label.box;
+        const placed = whole ?? label.box;
         const box = shift ? { ...placed, x: placed.x + shift.x, y: placed.y + shift.y } : placed;
         const text = whole ? label.full : label.text;
         const icon = label.masterOnly ? style.icon * s : 0;
@@ -136,9 +142,15 @@ export const GeoLabelLayer = memo(function GeoLabelLayer({
             >
               {text}
             </text>
-            {/* The whole name moved off its marker: where the cut name was still takes the pointer, so it does not flicker. */}
-            {placed.y !== label.box.y && (
-              <rect data-label-rest x={box.x - placed.x + label.box.x} y={box.y - placed.y + label.box.y} width={label.box.width} height={label.box.height} fill="transparent" />
+            {/* The whole name moved off a marker: where the cut name was, and the way from there to the plate, still take the pointer, so it does not flicker. */}
+            {!label.hidden && placed.y !== label.box.y && (
+              <polygon
+                data-label-rest
+                points={bridgeOutline(label.box, placed)
+                  .map((point) => `${point.x + box.x - placed.x},${point.y + box.y - placed.y}`)
+                  .join(' ')}
+                fill="transparent"
+              />
             )}
             {label.subtitle && (
               <text

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   LABEL_SIZES,
   LABEL_STYLES,
+  bridgeOutline,
   clampBox,
   labelFont,
   labelShift,
@@ -621,14 +622,14 @@ describe('a name shown whole (AC5)', () => {
     const whole = wholeBox(right, 1, style, measure, 2000, 2000);
     expect(whole).toEqual({ ...right.box, width: name.length * 10 + 12 });
     const left = place({ pins: [pin('p', 900, 500, { name, labelSide: 'left', masterOnly: true })] })['pin:p'];
-    const grown = wholeBox(left, 1, style, measure, 2000, 2000);
+    const grown = wholeBox(left, 1, style, measure, 2000, 2000)!;
     expect(grown.x + grown.width).toBe(left.box.x + left.box.width);
     expect(grown.width).toBe(name.length * 10 + 18 + 12);
     const below = place({ pins: [pin('p', 900, 500, { name, labelSide: 'below' })] })['pin:p'];
-    const centred = wholeBox(below, 1, style, measure, 2000, 2000);
+    const centred = wholeBox(below, 1, style, measure, 2000, 2000)!;
     expect(centred.x + centred.width / 2).toBe(900);
     // Near the edge it is moved inside the plane.
-    expect(wholeBox(right, 1, style, measure, 400, 2000).x).toBe(400 - (name.length * 10 + 12));
+    expect(wholeBox(right, 1, style, measure, 400, 2000)!.x).toBe(400 - (name.length * 10 + 12));
   });
 
   it('goes over or under its own marker when the plane is too narrow to stay beside it (QA fix round, note 2)', () => {
@@ -637,20 +638,20 @@ describe('a name shown whole (AC5)', () => {
     // A phone: the plane is 400 px wide, the whole name 332 px, the place in the middle.
     const middle = place({ pins: [pin('p', 200, 500, { name })] }, { plane: [400, 2000] })['pin:p'];
     expect(middle.marker).toEqual({ x: 200, y: 500 });
-    const over = wholeBox(middle, 1, style, measure, 400, 2000);
+    const over = wholeBox(middle, 1, style, measure, 400, 2000)!;
     expect(over).toEqual({ x: 400 - 332, y: 500 - 14 - 20, width: 332, height: 20 });
     expect(covered(over, { x: 200, y: 500 })).toBe(0);
     // No room over it at the top of the plane: under it.
     const top = place({ pins: [pin('p', 200, 20, { name })] }, { plane: [400, 2000] })['pin:p'];
-    const under = wholeBox(top, 1, style, measure, 400, 2000);
+    const under = wholeBox(top, 1, style, measure, 400, 2000)!;
     expect(under.y).toBe(20 + 14);
     expect(covered(under, { x: 200, y: 20 })).toBe(0);
-    // A plane too low for either: it stays where it is.
+    // A plane too low for either: no whole name, it stays as at rest (ticket #549).
     const low = place({ pins: [pin('p', 200, 20, { name })] }, { plane: [400, 40] })['pin:p'];
-    expect(wholeBox(low, 1, style, measure, 400, 40).y).toBe(low.box.y);
+    expect(wholeBox(low, 1, style, measure, 400, 40)).toBeNull();
     // Twice the plane units at half the zoom.
     const far = place({ pins: [pin('p', 400, 1000, { name })] }, { plane: [800, 4000], s: 2 })['pin:p'];
-    expect(wholeBox(far, 2, style, measure, 800, 4000).y).toBe(1000 - 28 - 40);
+    expect(wholeBox(far, 2, style, measure, 800, 4000)!.y).toBe(1000 - 28 - 40);
   });
 
   it("keeps an area's plate when its name is whole, and widens a link's", () => {
@@ -658,7 +659,108 @@ describe('a name shown whole (AC5)', () => {
     expect(wholeBox(areaLabel, 1, style, measure, 2000, 2000)).toEqual(areaLabel.box);
     const pins = [pin('a', 200, 500, { name: null }), pin('b', 800, 500, { name: null })];
     const linkLabel = place({ pins, links: [link('una promessa fatta molto tempo fa', 'a', 'b')] })['link:una promessa fatta molto tempo fa:label'];
-    expect(wholeBox(linkLabel, 1, style, measure, 2000, 2000).width).toBe(12 + 33 * 10 + 12);
+    expect(wholeBox(linkLabel, 1, style, measure, 2000, 2000)!.width).toBe(12 + 33 * 10 + 12);
+  });
+
+  describe("next to other places' markers (ticket #549)", () => {
+    const covered = (box: LabelBox, at: { x: number; y: number }) => overlap(box, { x: at.x - 11, y: at.y - 11, width: 22, height: 22 });
+    // A phone: the plane is 400 px wide, the whole name 332 px, so its plate runs from 68 to 400 whatever the line.
+    const own = { x: 200, y: 500 };
+    const board = (others: { x: number; y: number }[]) => ({
+      pins: [pin('p', own.x, own.y, { name }), ...others.map((at, index) => pin(`n${index}`, at.x, at.y, { name: null }))],
+    });
+    const whole = (others: { x: number; y: number }[], plane: [number, number] = [400, 2000]) => {
+      const label = place(board(others), { plane })['pin:p'];
+      expect(label.box.y).toBe(490);
+      return wholeBox(label, 1, style, measure, plane[0], plane[1], [own, ...others]);
+    };
+
+    it('goes under its marker when the line over it lies on a neighbour, and the other way round', () => {
+      // Over its marker the plate (466 to 486) would lie on the neighbour at (120, 470).
+      const over = { x: 120, y: 470 };
+      const under = whole([over])!;
+      expect(under).toEqual({ x: 68, y: 500 + 14, width: 332, height: 20 });
+      expect(covered(under, over) + covered(under, own)).toBe(0);
+      // A neighbour under it only: over its marker, as before.
+      expect(whole([{ x: 120, y: 530 }])!.y).toBe(500 - 14 - 20);
+      // A neighbour the plate does not reach changes nothing.
+      expect(whole([{ x: 30, y: 470 }])!.y).toBe(500 - 14 - 20);
+    });
+
+    it('goes one line further, over the neighbour, when neither side of its marker is free', () => {
+      const [over, under] = [
+        { x: 120, y: 470 },
+        { x: 120, y: 530 },
+      ];
+      const box = whole([over, under])!;
+      // Over the neighbour that is over it: 14 px from its point, as over its own.
+      expect(box.y).toBe(470 - 14 - 20);
+      for (const at of [own, over, under]) expect(covered(box, at)).toBe(0);
+      // No room over that one at the top of the plane: under the lower neighbour.
+      const low = pin('p', 200, 60, { name });
+      const label = place({ pins: [low] }, { plane: [400, 2000] })['pin:p'];
+      const markers = [
+        { x: 120, y: 30 },
+        { x: 120, y: 90 },
+      ];
+      expect(wholeBox(label, 1, style, measure, 400, 2000, markers)!.y).toBe(90 + 14);
+    });
+
+    it('gives no whole name when every line near it lies on a marker: the name stays as at rest', () => {
+      // Two markers over it and two under: the first free lines are 88 px away, more than three plates.
+      const stack = [-64, -30, 30, 64].map((dy) => ({ x: 120, y: own.y + dy }));
+      expect(whole(stack)).toBeNull();
+      // Without the top one, the line over the neighbour is free, 54 px up.
+      expect(whole(stack.slice(1))!.y).toBe(470 - 14 - 20);
+    });
+
+    it("keeps a link's label off a marker too", () => {
+      const ends = [pin('a', 200, 500, { name: null }), pin('b', 800, 500, { name: null })];
+      const label = place({ pins: ends, links: [link('una promessa fatta molto tempo fa', 'a', 'b')] })['link:una promessa fatta molto tempo fa:label'];
+      const line = wholeBox(label, 1, style, measure, 2000, 2000)!;
+      // A place where the whole label would lie, beside the cut one.
+      const beside = { x: line.x + 8, y: label.box.y + 10 };
+      expect(covered(label.box, beside)).toBe(0);
+      expect(covered(line, beside)).toBeGreaterThan(0);
+      const moved = wholeBox(label, 1, style, measure, 2000, 2000, [beside])!;
+      expect(moved).toEqual({ ...line, y: beside.y - 14 - 20 });
+      expect(covered(moved, beside)).toBe(0);
+    });
+
+    it('measures the way to the markers in screen pixels at every zoom', () => {
+      const label = place({ pins: [pin('p', 400, 1000, { name })] }, { plane: [800, 4000], s: 2 })['pin:p'];
+      // Twice the plane units at half the zoom: the line over its marker lies on (240, 940), the one under is free.
+      expect(wholeBox(label, 2, style, measure, 800, 4000, [{ x: 240, y: 940 }])!.y).toBe(1000 + 28);
+    });
+  });
+
+  it('outlines the way from a cut name to its whole plate (ticket #549)', () => {
+    const rest = { x: 215, y: 490, width: 172, height: 20 };
+    // The plate over the name, wider on both sides.
+    expect(bridgeOutline(rest, { x: 68, y: 466, width: 332, height: 20 })).toEqual([
+      { x: 68, y: 466 },
+      { x: 400, y: 466 },
+      { x: 400, y: 486 },
+      { x: 387, y: 510 },
+      { x: 215, y: 510 },
+      { x: 68, y: 486 },
+    ]);
+    // Under it.
+    expect(bridgeOutline(rest, { x: 68, y: 514, width: 332, height: 20 })).toEqual([
+      { x: 215, y: 490 },
+      { x: 387, y: 490 },
+      { x: 400, y: 514 },
+      { x: 400, y: 534 },
+      { x: 68, y: 534 },
+      { x: 68, y: 514 },
+    ]);
+    // Flush with it on both sides: the four corners around the two.
+    expect(bridgeOutline(rest, { ...rest, y: 440 })).toEqual([
+      { x: 215, y: 440 },
+      { x: 387, y: 440 },
+      { x: 387, y: 510 },
+      { x: 215, y: 510 },
+    ]);
   });
 });
 
