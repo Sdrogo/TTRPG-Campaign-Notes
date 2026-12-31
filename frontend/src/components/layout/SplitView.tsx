@@ -79,11 +79,24 @@ export function SplitView({
   // A covering split has the whole window: the page under it stops scrolling
   // and gives up its scrollbar gutter, which a fixed layer cannot reach
   // (`html.window-covered`), and gets its position back after.
+  //
+  // The position is followed while the split is in the page, not read on
+  // covering: by then the split is already out of the page's flow, the page
+  // is shorter, and the browser has moved it up to fit (to the top, on a map
+  // page), so `window.scrollY` would say where the page ended up.
+  const pageScroll = useRef(0);
   useLayoutEffect(() => {
-    if (!cover) return;
+    if (!cover) {
+      const follow = () => {
+        pageScroll.current = window.scrollY;
+      };
+      follow();
+      window.addEventListener('scroll', follow, { passive: true });
+      return () => window.removeEventListener('scroll', follow);
+    }
     const element = container.current!;
     const root = document.documentElement;
-    const carried = window.scrollY;
+    const carried = pageScroll.current;
     root.classList.add('window-covered');
     return () => {
       root.classList.remove('window-covered');
