@@ -1590,6 +1590,17 @@
       "fullScreen": "Plein écran",
       "exitFullScreen": "Quitter le plein écran",
       "zoomLevel": "Niveau de zoom",
+      "labelSize": {
+        "title": "Taille des noms",
+        "sizes": {
+          "small": "Petits",
+          "medium": "Moyens",
+          "large": "Grands"
+        },
+        "onlyYou": "Ne vaut que pour vous. Taille de la carte : {{size}}.",
+        "forAll": "Utiliser {{size}} pour tous",
+        "reset": "Revenir à la taille de la carte"
+      },
       "toolbar": "Commandes de la carte",
       "openDocument": "Ouvrir le Document",
       "linkBetween": "Lien de {{from}} à {{to}}",

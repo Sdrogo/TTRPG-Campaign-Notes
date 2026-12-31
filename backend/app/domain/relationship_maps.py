@@ -103,6 +103,17 @@ class AreaLabels(StrEnum):
     LARGEST = "largest"
 
 
+class LabelSize(StrEnum):
+    """How large the names on a geographic map are drawn for everyone
+    (#543): every name of the map together, in three sizes. `medium` is
+    the size of before the ticket. A member's own choice lives in their
+    browser and never reaches the backend."""
+
+    SMALL = "small"
+    MEDIUM = "medium"
+    LARGE = "large"
+
+
 class CardSize(StrEnum):
     """How large a text card's text is (Decision 6); a Document card is always
     `normal`."""
@@ -215,7 +226,9 @@ class RelationshipMap:
     mean `color_legend`, its own, or the Room preset `legend_preset_id` it
     is linked to (spec 68 Decision 20), never both. On a geographic map,
     `area_labels` says where a Document with several areas has its name
-    (spec 77 Decision 5; None reads as every area)."""
+    (spec 77 Decision 5; None reads as every area). `label_size` is how
+    large its names are drawn for everyone (#543); it is stored on every
+    map and means something on a geographic one only."""
 
     id: uuid.UUID
     room_id: uuid.UUID
@@ -236,6 +249,7 @@ class RelationshipMap:
     color_legend: Mapping[MapColor, str] = field(default_factory=dict)
     legend_preset_id: uuid.UUID | None = None
     area_labels: AreaLabels | None = None
+    label_size: LabelSize = LabelSize.MEDIUM
 
 
 @dataclass(frozen=True)

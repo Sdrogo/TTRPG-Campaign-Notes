@@ -34,6 +34,7 @@ from app.domain.relationship_maps import (
     BoardPlan,
     CardSize,
     LabelOrientation,
+    LabelSize,
     LineStyle,
     LostArrow,
     MapArrow,
@@ -73,6 +74,7 @@ def map_from_row(row: RelationshipMapRow) -> RelationshipMap:
         color_legend=legend_from_json(row.color_legend),
         legend_preset_id=row.legend_preset_id,
         area_labels=AreaLabels(row.area_labels) if row.area_labels else None,
+        label_size=LabelSize(row.label_size),
     )
 
 
@@ -242,6 +244,7 @@ async def insert_map(
             color_legend=legend_to_json(relationship_map.color_legend),
             legend_preset_id=relationship_map.legend_preset_id,
             area_labels=area_labels_value(relationship_map),
+            label_size=relationship_map.label_size.value,
         )
     )
     await session.flush()
@@ -399,7 +402,8 @@ async def count_maps_for_room(session: AsyncSession, room_id: uuid.UUID) -> int:
 async def update_map(session: AsyncSession, relationship_map: RelationshipMap) -> RelationshipMap:
     """Writes a map's name, description, visibility, mention depth, plane
     size (spec 38), Players' switch (spec 42), relation color meanings or
-    preset link (spec 68), area names setting (spec 77) and `updated_at`, and raises
+    preset link (spec 68), area names setting (spec 77), label size (#543) and
+    `updated_at`, and raises
     its revision by one (spec 42 Decision 7: every write counts). Returns
     `relationship_map` with that revision. Raises `LookupError` if it no longer exists."""
     row = await session.get(RelationshipMapRow, relationship_map.id)
@@ -415,6 +419,7 @@ async def update_map(session: AsyncSession, relationship_map: RelationshipMap) -
     row.color_legend = legend_to_json(relationship_map.color_legend)
     row.legend_preset_id = relationship_map.legend_preset_id
     row.area_labels = area_labels_value(relationship_map)
+    row.label_size = relationship_map.label_size.value
     row.updated_at = relationship_map.updated_at
     row.revision = row.revision + 1
     await session.flush()

@@ -40,7 +40,13 @@ from app.domain.geographic_maps import (
 )
 from app.domain.map_legends import clean_meanings
 from app.domain.models import Document, RoomRole
-from app.domain.relationship_maps import AreaLabels, ArrowDirection, MapColor, MapLimitError
+from app.domain.relationship_maps import (
+    AreaLabels,
+    ArrowDirection,
+    LabelSize,
+    MapColor,
+    MapLimitError,
+)
 
 SCHEMA_VERSION = 1
 FILE_KIND = "geographic_map"
@@ -115,6 +121,7 @@ class MapFile:
     links: Sequence[ImportedLink] = ()
     area_labels: AreaLabels | None = None
     color_legend: Mapping[MapColor, str] = field(default_factory=dict)
+    label_size: LabelSize = LabelSize.MEDIUM
 
 
 @dataclass(frozen=True)
@@ -424,6 +431,7 @@ def export_map_file(
     document_names: Mapping[uuid.UUID, str],
     area_labels: AreaLabels | None = None,
     color_legend: Mapping[MapColor, str] | None = None,
+    label_size: LabelSize = LabelSize.MEDIUM,
 ) -> dict[str, Any]:
     """The map as an import file (Decision 10), from `shown`, the map as the
     viewer sees it (`visible_geo_board`); `document_names` holds the names of
@@ -431,7 +439,7 @@ def export_map_file(
     again gives back the same map. `area_labels` is written only when it
     isn't the default (spec 77 Decision 5), `color_legend` (the area color
     meanings, already filtered for the viewer, spec 77b) only when not
-    empty."""
+    empty, `label_size` only when the map's names aren't medium (#543)."""
     taken: set[str] = set()
     keys: dict[uuid.UUID, str] = {}
 
@@ -496,6 +504,7 @@ def export_map_file(
         "description": description,
         "plane": {"width": plane_width, "height": plane_height},
         **({"area_labels": area_labels.value} if area_labels == AreaLabels.LARGEST else {}),
+        **({"label_size": label_size.value} if label_size != LabelSize.MEDIUM else {}),
         **(
             {"color_legend": {color.value: meaning for color, meaning in color_legend.items()}}
             if color_legend

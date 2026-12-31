@@ -1588,6 +1588,17 @@
       "fullScreen": "Volledig scherm",
       "exitFullScreen": "Volledig scherm verlaten",
       "zoomLevel": "Zoomniveau",
+      "labelSize": {
+        "title": "Grootte van de namen",
+        "sizes": {
+          "small": "Klein",
+          "medium": "Middel",
+          "large": "Groot"
+        },
+        "onlyYou": "Geldt alleen voor jou. Grootte van de kaart: {{size}}.",
+        "forAll": "{{size}} voor iedereen gebruiken",
+        "reset": "Terug naar de grootte van de kaart"
+      },
       "toolbar": "Kaartbediening",
       "openDocument": "Document openen",
       "linkBetween": "Verbinding van {{from}} naar {{to}}",

@@ -489,6 +489,8 @@ Valgono quelle della Stanza, nella pagina Lines & Veils.`,
     created_at: '2026-10-22T10:00:00Z',
     updated_at: '2026-10-22T10:00:00Z',
     players_can_edit: false,
+    // The names of a geographic map at the size of before ticket #543.
+    label_size: 'medium',
     revision: 1,
   };
   const arrow = (id: number, from: string, to: string, label: string | null, extra: Record<string, unknown> = {}) => ({

@@ -1,0 +1,252 @@
+import { fireEvent, render } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { GeoLabelLayer, type GeoLabelLayerProps } from '../../../components/maps/GeoLabelLayer';
+import { LABEL_STYLES, labelItemKey, type PlacedLabel } from '../../../lib/geoLabels';
+
+// Ten pixels a character, one plane unit a pixel.
+const measure = (text: string) => text.length * 10;
+
+function placed(overrides: Partial<PlacedLabel> = {}): PlacedLabel {
+  return {
+    key: 'pin:pin-1',
+    kind: 'pin',
+    itemId: 'pin-1',
+    box: { x: 100, y: 100, width: 62, height: 20 },
+    anchor: 'start',
+    text: 'Ginza',
+    full: 'Ginza',
+    subtitle: null,
+    masterOnly: false,
+    color: null,
+    hidden: false,
+    ...overrides,
+  };
+}
+
+const cut = placed({ key: 'pin:long', itemId: 'long', text: "L'ultimo posto…", full: "L'ultimo posto noto del Registro", box: { x: 300, y: 100, width: 162, height: 20 } });
+const areaName = placed({ key: 'area:area-1', kind: 'area', itemId: 'area-1', anchor: 'middle', text: 'Shibuya', full: 'Shibuya', subtitle: 'Mille telefoni', box: { x: 100, y: 300, width: 156, height: 40 } });
+const linkLabel = placed({ key: 'link:link-1:label', kind: 'link', itemId: 'link-1', anchor: 'middle', text: 'serve', full: 'serve', color: 'gold', box: { x: 100, y: 500, width: 74, height: 20 } });
+
+function layer(props: Partial<GeoLabelLayerProps> = {}) {
+  const handlers = { onPress: vi.fn(), onHover: vi.fn(), onOpenLink: vi.fn() };
+  const { container } = render(
+    <svg>
+      <GeoLabelLayer
+        labels={[placed()]}
+        s={1}
+        style={LABEL_STYLES.medium}
+        measure={measure}
+        planeWidth={2000}
+        planeHeight={1400}
+        hovered={null}
+        focused={null}
+        selected={null}
+        faded={new Set()}
+        shifts={null}
+        linksOpen={false}
+        shaping={false}
+        {...handlers}
+        {...props}
+      />
+    </svg>,
+  );
+  const label = (key: string) => container.querySelector(`[data-label="${key}"]`);
+  const keys = () => [...container.querySelectorAll('[data-label]')].map((node) => node.getAttribute('data-label'));
+  return { ...handlers, label, keys };
+}
+
+describe('GeoLabelLayer (ticket #543)', () => {
+  it("names an item by its kind and id, whichever of a link's labels it is", () => {
+    expect(labelItemKey(linkLabel)).toBe('link:link-1');
+    expect(labelItemKey(placed())).toBe('pin:pin-1');
+  });
+
+  it('writes each name on a plate of the page color at 90%', () => {
+    const { label } = layer({ labels: [linkLabel, areaName, placed()] });
+    const plate = label('pin:pin-1')!.querySelector('rect')!;
+    expect(plate).toHaveAttribute('fill', 'var(--bg-base)');
+    expect(plate).toHaveAttribute('fill-opacity', '0.9');
+    expect(plate).toHaveAttribute('rx', '3');
+    expect(plate).not.toHaveAttribute('stroke');
+    const name = label('pin:pin-1')!.querySelector('text')!;
+    expect(name).toHaveTextContent('Ginza');
+    expect(name).toHaveAttribute('font-size', '13');
+    expect(name).toHaveAttribute('font-weight', '500');
+    expect(name).toHaveAttribute('fill', 'var(--text-primary)');
+    // Centred on its plate: 6 px in.
+    expect(name).toHaveAttribute('x', '106');
+    expect(label('pin:pin-1')).toHaveAttribute('opacity', '1');
+    expect(label('pin:pin-1')!.querySelector('title')).toBeNull();
+  });
+
+  it("writes an area's name in the display font with its subtitle under it, on one plate", () => {
+    const { label } = layer({ labels: [areaName] });
+    const [name, subtitle] = label('area:area-1')!.querySelectorAll('text');
+    expect(label('area:area-1')!.querySelectorAll('rect')).toHaveLength(1);
+    expect(name).toHaveAttribute('font-weight', '600');
+    expect(name.getAttribute('style')).toContain('font-family: var(--font-display)');
+    expect(subtitle).toHaveTextContent('Mille telefoni');
+    expect(subtitle).toHaveAttribute('fill', 'var(--text-muted)');
+    expect(subtitle).toHaveAttribute('text-anchor', 'middle');
+    expect(subtitle).toHaveAttribute('x', '178');
+  });
+
+  it("writes a link's label in italics in the text color after a dot in the link's color, and opens the link only while editing", () => {
+    const reading = layer({ labels: [linkLabel] });
+    const text = reading.label('link:link-1:label')!.querySelector('text')!;
+    expect(text).toHaveAttribute('font-style', 'italic');
+    // Readable whatever the link's color (fix round, decision 1): the color is the dot's.
+    expect(text).toHaveAttribute('fill', 'var(--text-primary)');
+    const dot = reading.label('link:link-1:label')!.querySelector('[data-link-dot]')!;
+    expect(dot).toHaveAttribute('fill', 'var(--palette-gold)');
+    // 7 px across, 6 px in from the plate's edge, 5 px before the text: all inside the plate.
+    expect(dot).toHaveAttribute('r', '3.5');
+    expect(dot).toHaveAttribute('cx', '109.5');
+    expect(dot).toHaveAttribute('cy', '510');
+    expect(text).toHaveAttribute('x', '118');
+    // A place's name has no dot.
+    expect(layer().label('pin:pin-1')!.querySelector('[data-link-dot]')).toBeNull();
+    // A Master-only link: the dot, the crossed eye, then the muted label.
+    const secret = layer({ labels: [{ ...linkLabel, masterOnly: true, box: { ...linkLabel.box, width: 92 } }] }).label('link:link-1:label')!;
+    expect(secret.querySelector('[data-link-dot]')).toHaveAttribute('cx', '109.5');
+    expect(secret.querySelector('svg')).toHaveAttribute('x', '118');
+    expect(secret.querySelector('text')).toHaveAttribute('x', '136');
+    expect(secret.querySelector('text')).toHaveAttribute('fill', 'var(--text-muted)');
+    expect(reading.label('link:link-1:label')).toHaveStyle({ cursor: 'default' });
+    fireEvent.click(reading.label('link:link-1:label')!);
+    expect(reading.onOpenLink).toHaveBeenCalledWith('link-1');
+    const editing = layer({ labels: [linkLabel], linksOpen: true });
+    expect(editing.label('link:link-1:label')).toHaveStyle({ cursor: 'pointer' });
+  });
+
+  it('stands for its item: a press, the pointer over it and off it', () => {
+    const { label, onPress, onHover, onOpenLink } = layer({ shaping: true });
+    const node = label('pin:pin-1')!;
+    expect(node).toHaveStyle({ cursor: 'move' });
+    fireEvent.pointerDown(node);
+    expect(onPress.mock.lastCall![1]).toMatchObject({ key: 'pin:pin-1' });
+    fireEvent.pointerEnter(node);
+    expect(onHover).toHaveBeenLastCalledWith('pin:pin-1');
+    fireEvent.pointerLeave(node);
+    expect(onHover).toHaveBeenLastCalledWith(null);
+    // A click on a place's name opens no link.
+    fireEvent.click(node);
+    expect(onOpenLink).not.toHaveBeenCalled();
+    expect(layer().label('pin:pin-1')).toHaveStyle({ cursor: 'pointer' });
+  });
+
+  it('mutes a Master-only name after a crossed eye, the plate at full strength (AC7)', () => {
+    const { label } = layer({ labels: [placed({ masterOnly: true, box: { x: 100, y: 100, width: 80, height: 20 } })] });
+    const node = label('pin:pin-1')!;
+    expect(node.querySelector('text')).toHaveAttribute('fill', 'var(--text-muted)');
+    const eye = node.querySelector('svg')!;
+    expect(eye).toHaveAttribute('width', '13');
+    expect(eye).toHaveAttribute('x', '106');
+    // The name starts after the eye and its gap.
+    expect(node.querySelector('text')).toHaveAttribute('x', '124');
+    expect(node.querySelector('rect')).toHaveAttribute('fill-opacity', '0.9');
+    expect(node).toHaveAttribute('opacity', '1');
+  });
+
+  it('fades the name of what the Tag filter leaves out to 20% (AC7)', () => {
+    const { label } = layer({ labels: [placed(), cut], faded: new Set(['pin:pin-1']) });
+    expect(label('pin:pin-1')).toHaveAttribute('opacity', '0.2');
+    expect(label('pin:long')).toHaveAttribute('opacity', '1');
+  });
+
+  it('keeps the full text of a cut name as its title, and shows it whole and raised under the pointer (AC5)', () => {
+    const resting = layer({ labels: [cut, placed()] });
+    expect(resting.label('pin:long')!.querySelector('title')).toHaveTextContent("L'ultimo posto noto del Registro");
+    expect(resting.label('pin:long')!.querySelector('text')).toHaveTextContent("L'ultimo posto…");
+
+    const hovered = layer({ labels: [cut, placed()], hovered: 'pin:long' });
+    const node = hovered.label('pin:long')!;
+    expect(node.querySelector('text')).toHaveTextContent("L'ultimo posto noto del Registro");
+    const plate = node.querySelector('rect')!;
+    expect(plate).toHaveAttribute('fill', 'var(--bg-raised)');
+    expect(plate).toHaveAttribute('fill-opacity', '1');
+    expect(plate).toHaveAttribute('stroke', 'var(--text-primary)');
+    expect(plate).toHaveAttribute('stroke-width', '1');
+    // As wide as the whole name, from the side it is anchored on.
+    expect(plate).toHaveAttribute('x', '300');
+    expect(plate).toHaveAttribute('width', '332');
+    // Drawn over the other names.
+    expect(hovered.keys()).toEqual(['pin:pin-1', 'pin:long']);
+  });
+
+  it('raises a whole place name under the pointer, and leaves an area name as it is', () => {
+    const { label } = layer({ labels: [areaName, placed({ masterOnly: true })], hovered: 'pin:pin-1' });
+    expect(label('pin:pin-1')!.querySelector('rect')).toHaveAttribute('fill', 'var(--bg-raised)');
+    // Raised, a Master-only name is written at full strength.
+    expect(label('pin:pin-1')!.querySelector('text')).toHaveAttribute('fill', 'var(--text-primary)');
+    const area = layer({ labels: [areaName], hovered: 'area:area-1' });
+    expect(area.label('area:area-1')!.querySelector('rect')).toHaveAttribute('fill', 'var(--bg-base)');
+  });
+
+  it('shows a cut name whole with the accent ring on keyboard focus', () => {
+    const { label, keys } = layer({ labels: [cut, placed()], focused: 'pin:long' });
+    const plate = label('pin:long')!.querySelector('rect')!;
+    expect(label('pin:long')!.querySelector('text')).toHaveTextContent("L'ultimo posto noto del Registro");
+    expect(plate).toHaveAttribute('stroke', 'var(--accent-primary)');
+    expect(plate).toHaveAttribute('stroke-width', '2');
+    // Not raised: that is the pointer's.
+    expect(plate).toHaveAttribute('fill', 'var(--bg-base)');
+    expect(keys()).toEqual(['pin:pin-1', 'pin:long']);
+  });
+
+  it('shows the whole name over its own marker on a narrow plane, the pointer still on the name it came from (QA fix round, note 2)', () => {
+    // The plane is 400 px wide and the whole name 332: beside its place at (285, 110) it would lie on the marker.
+    const beside = { ...cut, marker: { x: 285, y: 110 } };
+    const { label } = layer({ labels: [beside], planeWidth: 400, hovered: 'pin:long' });
+    const plate = label('pin:long')!.querySelector('rect')!;
+    expect(plate).toHaveAttribute('x', '68');
+    expect(plate).toHaveAttribute('y', String(110 - 14 - 20));
+    expect(label('pin:long')!.querySelector('text')).toHaveAttribute('y', String(110 - 14 - 20 + 10));
+    // Where the cut name was stays part of the name: the pointer does not leave it.
+    const rest = label('pin:long')!.querySelector('[data-label-rest]')!;
+    expect(rest).toHaveAttribute('fill', 'transparent');
+    expect(rest).toHaveAttribute('x', '300');
+    expect(rest).toHaveAttribute('y', '100');
+    expect(rest).toHaveAttribute('width', '162');
+    // On a plane wide enough the whole name stays beside its place, with nothing more.
+    const wide = layer({ labels: [beside], hovered: 'pin:long' });
+    expect(wide.label('pin:long')!.querySelector('rect')).toHaveAttribute('y', '100');
+    expect(wide.label('pin:long')!.querySelector('[data-label-rest]')).toBeNull();
+  });
+
+  it('leaves out a name with no room, until its item is hovered, focused or selected', () => {
+    const hidden = placed({ hidden: true });
+    expect(layer({ labels: [hidden] }).keys()).toEqual([]);
+    const hovered = layer({ labels: [hidden], hovered: 'pin:pin-1' });
+    expect(hovered.label('pin:pin-1')!.querySelector('rect')).toHaveAttribute('fill', 'var(--bg-raised)');
+    expect(layer({ labels: [hidden], focused: 'pin:pin-1' }).keys()).toEqual(['pin:pin-1']);
+    // The selected item's name is always shown, at rest.
+    const selected = layer({ labels: [hidden], selected: 'pin:pin-1' });
+    expect(selected.label('pin:pin-1')!.querySelector('rect')).toHaveAttribute('fill', 'var(--bg-base)');
+    // A hidden area's name comes back raised under the pointer.
+    const area = layer({ labels: [{ ...areaName, hidden: true }], hovered: 'area:area-1' });
+    expect(area.label('area:area-1')!.querySelector('rect')).toHaveAttribute('fill', 'var(--bg-raised)');
+  });
+
+  it('draws no plate larger than the plane, and keeps a cut name cut when the plane is too narrow for it whole (QA finding 6)', () => {
+    // The plane is 150 px wide: the whole name needs 332.
+    const narrow = layer({ labels: [{ ...cut, box: { x: 0, y: 100, width: 142, height: 20 } }], hovered: 'pin:long', planeWidth: 150 });
+    expect(narrow.label('pin:long')!.querySelector('text')).toHaveTextContent("L'ultimo posto…");
+    expect(narrow.label('pin:long')!.querySelector('rect')).toHaveAttribute('width', '142');
+    // A plate wider or taller than the plane is not drawn, even for the item under the pointer.
+    expect(layer({ labels: [{ ...placed(), hidden: true }], hovered: 'pin:pin-1', planeWidth: 50 }).keys()).toEqual([]);
+    expect(layer({ labels: [placed()], planeHeight: 15 }).keys()).toEqual([]);
+  });
+
+  it('moves a name with its item while it is dragged', () => {
+    const { label } = layer({ labels: [placed(), cut], shifts: new Map([['pin:pin-1', { x: 40, y: -10 }]]) });
+    expect(label('pin:pin-1')!.querySelector('rect')).toHaveAttribute('x', '140');
+    expect(label('pin:pin-1')!.querySelector('rect')).toHaveAttribute('y', '90');
+    expect(label('pin:long')!.querySelector('rect')).toHaveAttribute('x', '300');
+  });
+
+  it('draws at the size it is given', () => {
+    const { label } = layer({ style: LABEL_STYLES.large, s: 2 });
+    expect(label('pin:pin-1')!.querySelector('text')).toHaveAttribute('font-size', '32');
+  });
+});

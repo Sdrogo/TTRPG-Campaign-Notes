@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Box, Button, CloseButton, Group, Paper, Stack, Text } from '@mantine/core';
 import { PlusIcon } from '@phosphor-icons/react';
@@ -8,7 +8,6 @@ import { useBackState } from '../../lib/backNav';
 import { canClose, clickDraft, startDraft, undoCorner, type AreaDraft } from '../../lib/areaDraw';
 import {
   addLink,
-  areaCenter,
   arrowHead,
   bendThrough,
   clampToPlane,
@@ -26,7 +25,6 @@ import {
   moveCorners,
   newArea,
   newPin,
-  placeAreaLabels,
   placeName,
   placeSubtitle,
   placedDocumentIds,
@@ -36,28 +34,29 @@ import {
   documentAreaColor,
   namedAreaIds,
   saveArea,
-  labelOnCurve,
   pointOnCurve,
   putArea,
   putPin,
   removeCorner,
   removeItem,
   removeLink,
-  textWidth,
   toPlane,
   updateLink,
   zoomAt,
-  type LabelBox,
-  type Curve,
   type GeoItemRef,
   type View,
 } from '../../lib/geoMaps';
+import { LABEL_STYLES, MARKER_REACH, labelShift, placeLabels, type PlacedLabel } from '../../lib/geoLabels';
+import { setOwnLabelSize, useOwnLabelSize } from '../../lib/geoLabelSize';
 import { colorValue, type Point } from '../../lib/maps';
+import { forgetTextWidths, measureText } from '../../lib/textMeasure';
 import type { Document } from '../../types/document';
-import type { AreaLabels, GeoArea, GeoBoard, GeoLink, GeoPin, LabelSide } from '../../types/geoMap';
+import type { AreaLabels, GeoArea, GeoBoard, GeoLink, GeoPin, LabelSize } from '../../types/geoMap';
 import type { MapColor } from '../../types/map';
 import type { Tag } from '../../types/tag';
 import { ArrowDialog } from './ArrowDialog';
+import { GeoLabelLayer } from './GeoLabelLayer';
+import { GeoPinMarker } from './GeoPinMarker';
 import { AreaDialog } from './AreaDialog';
 import {
   GEO_NARROW_WIDTH,
@@ -74,10 +73,9 @@ const FALLBACK_SIZE = { width: 800, height: 600 };
 /** How far, in screen pixels, a press moves before it is a drag and not a click. */
 const DRAG_THRESHOLD = 4;
 /** Screen sizes of what stays the same size whatever the zoom. */
-const PIN_RADIUS = 7;
 const HANDLE_SIZE = 9;
-const AREA_FONT = 14;
-const LABEL_FONT = 12;
+/** How far short of a place's point a link's curve stops, in screen pixels: clear of its marker. */
+const PIN_GAP = MARKER_REACH + 2;
 /** How much one press of a zoom button zooms. */
 const ZOOM_STEP = 1.25;
 /** How far, in pixels, the legend, the place's card and the hint keep from the canvas edges (ticket #542). */
@@ -117,6 +115,8 @@ type Editing =
 
 export interface GeographicBoardProps {
   roomId: string;
+  /** The map's id: the viewer's own size for its names is kept under it, in this browser (ticket #543). */
+  mapId: string;
   board: GeoBoard;
   planeWidth: number;
   planeHeight: number;
@@ -165,31 +165,21 @@ export interface GeographicBoardProps {
   narrowToolbar?: boolean;
   /** Something the page must say over the map, top left: a failed save while full screen hides the heading. */
   notice?: ReactNode;
+  /** The size of the map's names for everyone (ticket #543); medium by default. */
+  labelSize?: LabelSize;
+  /**
+   * Given to who manages the map (its creator and the Master): makes a size
+   * the map's own, for everyone. Left out, "Dimensione dei nomi" only offers
+   * the viewer's own size.
+   */
+  onLabelSizeForAll?: (size: LabelSize) => void;
+  /** While the map's size is being saved. */
+  labelSizeSaving?: boolean;
 }
 
 /** The point halfway between two others. */
 function midpoint(a: Point, b: Point): Point {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-}
-
-/** Where a pin's name sits, from its point, in screen pixels, and how it is anchored. */
-function labelPlacement(side: LabelSide): {
-  dx: number;
-  dy: number;
-  anchor: 'start' | 'middle' | 'end';
-  baseline: 'central' | 'auto' | 'hanging';
-} {
-  const gap = PIN_RADIUS + 5;
-  switch (side) {
-    case 'left':
-      return { dx: -gap, dy: 0, anchor: 'end', baseline: 'central' };
-    case 'above':
-      return { dx: 0, dy: -gap, anchor: 'middle', baseline: 'auto' };
-    case 'below':
-      return { dx: 0, dy: gap, anchor: 'middle', baseline: 'hanging' };
-    default:
-      return { dx: gap, dy: 0, anchor: 'start', baseline: 'central' };
-  }
 }
 
 /**
@@ -201,7 +191,12 @@ function labelPlacement(side: LabelSide): {
  * bottom left, the selected place's card top right and the drawing hint
  * bottom centre, so none covers another. It opens for reading (spec 38b): a click on
  * a Document's area or pin shows the Document in the split pane, on any
- * other its card; the Tag filter dims what lacks the Tag. Area names move off pins and labels.
+ * other its card; the Tag filter dims what lacks the Tag. Every name sits
+ * on a plate and is placed where it covers no other name and no place
+ * (`placeLabels`, ticket #543): one with no room is left out until zooming in
+ * makes some; "Dimensione dei nomi" draws them all in one of three sizes,
+ * the map's or the viewer's own. Places are reached with Tab and opened with
+ * Enter.
  * After "Modifica la mappa": draw an area corner by corner, place a pin, link
  * two items, drag pins, areas, corners and a link's curve, edit a place from
  * its card, Delete to remove what is selected. Every change goes out through
@@ -230,6 +225,10 @@ export function GeographicBoard({
   fullScreen,
   narrowToolbar = false,
   notice,
+  mapId,
+  labelSize = 'medium',
+  onLabelSizeForAll,
+  labelSizeSaving,
 }: GeographicBoardProps) {
   const { t } = useTranslation();
   const backState = useBackState();
@@ -271,6 +270,24 @@ export function GeographicBoard({
   }
   const [editing, setEditing] = useState<Editing>(null);
   const [tagId, setTagId] = useState<string | null>(null);
+  // The pin, area or link under the pointer, and the place reached with the keyboard (ticket #543).
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [focused, setFocused] = useState<string | null>(null);
+  // A press focuses a place too: only a focus that follows no press shows the keyboard's ring.
+  const pressed = useRef(false);
+  // The names' size: the viewer's own for this map, else the map's (ticket #543).
+  const ownSize = useOwnLabelSize(mapId);
+  const labelStyle = LABEL_STYLES[ownSize ?? labelSize];
+  // A webfont that arrives changes every name's width: they are measured and placed again.
+  const [fonts, setFonts] = useState(0);
+  useEffect(() => {
+    const refresh = () => {
+      forgetTextWidths();
+      setFonts((count) => count + 1);
+    };
+    document.fonts.addEventListener('loadingdone', refresh);
+    return () => document.fonts.removeEventListener('loadingdone', refresh);
+  }, []);
   // The color a legend row highlights: the other areas step back (spec 77b Decision 7).
   const [highlight, setHighlight] = useState<MapColor | null>(null);
   useEffect(() => {
@@ -466,6 +483,7 @@ export function GeographicBoard({
   };
 
   const release = (event: React.PointerEvent) => {
+    pressed.current = false;
     pointers.current.delete(event.pointerId);
     const current = drag.current;
     drag.current = null;
@@ -487,6 +505,7 @@ export function GeographicBoard({
   };
 
   const cancel = (event: React.PointerEvent) => {
+    pressed.current = false;
     pointers.current.delete(event.pointerId);
     drag.current = null;
     setPreview(null);
@@ -543,18 +562,17 @@ export function GeographicBoard({
         : 1;
   const isSelected = (kind: string, id: string) =>
     (selected?.kind === kind && selected.id === id) || (linkStart?.kind === kind && linkStart.id === id);
-  const halo = { stroke: 'var(--bg-base)', strokeWidth: 3 * s, paintOrder: 'stroke' as const };
   const named = useMemo(() => namedAreaIds(board, areaLabels), [board, areaLabels]);
 
   const linkShapes = shown.links.flatMap((link) => {
-    const geometry = linkGeometry(shown, link, (PIN_RADIUS + 3) * s);
+    const geometry = linkGeometry(shown, link, PIN_GAP * s);
     return geometry ? [{ link, ...geometry }] : [];
   });
 
-  const openLink = (link: GeoLink) => {
+  const openLink = (linkId: string) => {
     if (!canEdit) return;
-    setSelected({ kind: 'link', id: link.id });
-    setEditing({ kind: 'link', id: link.id });
+    setSelected({ kind: 'link', id: linkId });
+    setEditing({ kind: 'link', id: linkId });
   };
 
   const selectedItem = selected && selected.kind !== 'link' ? findItem(board, selected) : undefined;
@@ -571,18 +589,43 @@ export function GeographicBoard({
   const nameOfEnd = (end: GeoLink['from']) => placeName(findItem(board, endRef(end))!);
   const close = () => setEditing(null);
 
-  // Area names are placed on the saved map, at this zoom (spec 38b): while
-  // a drag shows a change, an area's name moves with it and the others stay.
-  // The zoom is deferred, so a full map's placement never holds up a wheel step.
-  const labelZoom = useDeferredValue(s);
-  const placedLabels = useMemo(() => areaLabelPoints(board, labelZoom, named), [board, labelZoom, named]);
-  const labelPoint = (area: GeoArea) => {
-    const placed = placedLabels.get(area.id)!;
-    const saved = board.areas.find((candidate) => candidate.id === area.id)!;
-    if (saved === area) return placed;
-    const [now, before] = [areaCenter(area.points), areaCenter(saved.points)];
-    return { x: placed.x + now.x - before.x, y: placed.y + now.y - before.y };
-  };
+  // Every name is placed on the saved map, for this zoom and size (ticket
+  // #543), and kept while the view is only panned: the pass depends on
+  // neither the view's shift nor what is hovered. The zoom is deferred, so a
+  // full map's placement never holds up a wheel step.
+  const labelS = useDeferredValue(s);
+  const labels = useMemo(
+    () => placeLabels({ board, named, planeWidth, planeHeight, s: labelS, style: labelStyle, measure: measureText }),
+    // `fonts`: the widths are measured again once a webfont has loaded.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    [board, named, planeWidth, planeHeight, labelS, labelStyle, fonts],
+  );
+  // The names of what the Tag filter or a legend row leaves out fade with it.
+  const faded = useMemo(
+    () =>
+      new Set([
+        ...board.pins.filter((pin) => isDimmed(pin, tagId)).map((pin) => `pin:${pin.id}`),
+        ...board.areas
+          .filter((area) => isDimmed(area, tagId) || (shownHighlight !== null && area.color !== shownHighlight))
+          .map((area) => `area:${area.id}`),
+      ]),
+    [board, tagId, shownHighlight],
+  );
+  // While a drag shows a change, the names of what moves follow it; the others stay.
+  const shifts = preview && new Map(labels.map((label) => [label.key, labelShift(label, board, preview)]));
+  // The names' layer is redrawn only when a name changes: its handlers stay the same and read the latest state here.
+  const handlers = useRef({ pressItem, openLink });
+  useEffect(() => {
+    handlers.current = { pressItem, openLink };
+  });
+  const pressLabel = useCallback((event: React.PointerEvent, label: PlacedLabel) => {
+    // A link's label is clicked, never dragged; a place's or an area's name stands for its item.
+    if (label.kind === 'link') event.stopPropagation();
+    else handlers.current.pressItem(event, { kind: label.kind, id: label.itemId });
+  }, []);
+  const openLinkLabel = useCallback((linkId: string) => {
+    handlers.current.openLink(linkId);
+  }, []);
 
   const zoomBy = (factor: number) => setMoved(zoomAt(view, factor, { x: box.width / 2, y: box.height / 2 }));
   const hinting = tool === 'area' || tool === 'pin' || tool === 'link';
@@ -627,6 +670,13 @@ export function GeographicBoard({
           setMoved(null);
         }}
         fullScreen={fullScreen}
+        names={{
+          mapSize: labelSize,
+          own: ownSize,
+          onOwn: (size) => setOwnLabelSize(mapId, size),
+          onForAll: onLabelSizeForAll,
+          saving: labelSizeSaving,
+        }}
       />
       <Box
         ref={canvas}
@@ -707,14 +757,17 @@ export function GeographicBoard({
                   opacity={itemOpacity(area)}
                   style={{ cursor: shaping ? 'move' : 'pointer' }}
                   onPointerDown={(event) => pressItem(event, { kind: 'area', id: area.id })}
+                  onPointerEnter={() => setHovered(`area:${area.id}`)}
+                  onPointerLeave={() => setHovered(null)}
                 >
                   {!named.has(area.id) && <title>{placeName(area)}</title>}
                 </polygon>
               );
             })}
-            {linkShapes.map(({ link, curve, from, to }) => {
+            {linkShapes.map(({ link, curve }) => {
               const color = colorValue(link.color);
               const path = curvePath(curve);
+              const head = { fill: color, stroke: 'var(--bg-base)', strokeWidth: s, style: { pointerEvents: 'none' as const } };
               return (
                 <g key={link.id} opacity={link.masterOnly ? 0.65 : 1}>
                   <path
@@ -726,7 +779,18 @@ export function GeographicBoard({
                     aria-label={t('maps.geo.linkBetween', { from: nameOfEnd(link.from), to: nameOfEnd(link.to) })}
                     style={{ cursor: canEdit ? 'pointer' : 'default' }}
                     onPointerDown={(event) => event.stopPropagation()}
-                    onClick={() => openLink(link)}
+                    onPointerEnter={() => setHovered(`link:${link.id}`)}
+                    onPointerLeave={() => setHovered(null)}
+                    onClick={() => openLink(link.id)}
+                  />
+                  {/* A dark line under the dashes keeps them readable on a bright picture (ticket #543). */}
+                  <path
+                    d={path}
+                    fill="none"
+                    stroke="var(--bg-base)"
+                    strokeOpacity={0.7}
+                    strokeWidth={(isSelected('link', link.id) ? 6 : 4.5) * s}
+                    style={{ pointerEvents: 'none' }}
                   />
                   <path
                     d={path}
@@ -736,107 +800,71 @@ export function GeographicBoard({
                     strokeDasharray={`${7 * s} ${5 * s}`}
                     style={{ pointerEvents: 'none' }}
                   />
-                  {link.direction !== 'none' && (
-                    <polygon points={arrowHead(curve.control, curve.to, 12 * s)} fill={color} style={{ pointerEvents: 'none' }} />
-                  )}
-                  {link.direction === 'both' && (
-                    <polygon points={arrowHead(curve.control, curve.from, 12 * s)} fill={color} style={{ pointerEvents: 'none' }} />
-                  )}
-                  {linkLabels(link, from, to, curve).map((label) => (
-                    <text
-                      key={label.key}
-                      x={label.at.x}
-                      y={label.at.y}
-                      fontSize={LABEL_FONT * s}
-                      fontStyle="italic"
-                      textAnchor="middle"
-                      dominantBaseline="central"
-                      fill={color}
-                      {...halo}
-                      style={{ cursor: canEdit ? 'pointer' : 'default', userSelect: 'none' }}
-                      onPointerDown={(event) => event.stopPropagation()}
-                      onClick={() => openLink(link)}
-                    >
-                      {label.text}
-                    </text>
-                  ))}
-                </g>
-              );
-            })}
-            {shown.areas.filter((area) => named.has(area.id)).map((area) => {
-              const center = labelPoint(area);
-              const subtitle = placeSubtitle(area);
-              return (
-                <g key={area.id} opacity={itemOpacity(area)} style={{ pointerEvents: 'none', userSelect: 'none' }}>
-                  <text
-                    x={center.x}
-                    y={center.y}
-                    fontSize={AREA_FONT * s}
-                    fontWeight={700}
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                    fill="var(--text-primary)"
-                    {...halo}
-                    style={{ fontFamily: 'var(--font-display)' }}
-                  >
-                    {placeName(area)}
-                  </text>
-                  {subtitle && (
-                    <text
-                      x={center.x}
-                      y={center.y + AREA_FONT * 1.2 * s}
-                      fontSize={LABEL_FONT * s}
-                      textAnchor="middle"
-                      dominantBaseline="central"
-                      fill="var(--text-muted)"
-                      {...halo}
-                    >
-                      {subtitle}
-                    </text>
-                  )}
+                  {link.direction !== 'none' && <polygon points={arrowHead(curve.control, curve.to, 12 * s)} {...head} />}
+                  {link.direction === 'both' && <polygon points={arrowHead(curve.control, curve.from, 12 * s)} {...head} />}
                 </g>
               );
             })}
             {shown.pins.map((pin) => {
-              const color = colorValue(pin.color);
-              const r = (isSelected('pin', pin.id) ? PIN_RADIUS + 3 : PIN_RADIUS) * s;
-              const label = labelPlacement(pin.labelSide);
+              const key = `pin:${pin.id}`;
+              const ref: GeoItemRef = { kind: 'pin', id: pin.id };
               return (
                 <g
                   key={pin.id}
                   role="button"
+                  tabIndex={0}
                   aria-label={placeName(pin)}
                   aria-pressed={isSelected('pin', pin.id)}
                   opacity={itemOpacity(pin)}
-                  style={{ cursor: shaping ? 'move' : 'pointer' }}
-                  onPointerDown={(event) => pressItem(event, { kind: 'pin', id: pin.id })}
+                  style={{ cursor: shaping ? 'move' : 'pointer', outline: 'none' }}
+                  onPointerDown={(event) => {
+                    pressed.current = true;
+                    pressItem(event, ref);
+                  }}
+                  onPointerEnter={() => setHovered(key)}
+                  onPointerLeave={() => setHovered(null)}
+                  onFocus={() => {
+                    if (!pressed.current) setFocused(key);
+                  }}
+                  onBlur={() => setFocused(null)}
+                  onKeyDown={(event) => {
+                    // Enter or Space opens the place, as a click does.
+                    if (event.key !== 'Enter' && event.key !== ' ') return;
+                    event.preventDefault();
+                    clickItem(ref, { x: pin.x, y: pin.y });
+                  }}
                 >
-                  {pin.documentId ? (
-                    <polygon
-                      points={`${pin.x},${pin.y - r} ${pin.x + r},${pin.y} ${pin.x},${pin.y + r} ${pin.x - r},${pin.y}`}
-                      fill={color}
-                      stroke="var(--bg-base)"
-                      strokeWidth={2 * s}
-                    />
-                  ) : (
-                    <circle cx={pin.x} cy={pin.y} r={r * 0.85} fill={color} stroke="var(--bg-base)" strokeWidth={2 * s} />
-                  )}
-                  <text
-                    x={pin.x + label.dx * s}
-                    y={pin.y + label.dy * s}
-                    fontSize={LABEL_FONT * s}
-                    fontWeight={600}
-                    textAnchor={label.anchor}
-                    dominantBaseline={label.baseline}
-                    fill="var(--text-primary)"
-                    {...halo}
-                    style={{ userSelect: 'none' }}
-                  >
-                    {placeName(pin)}
-                  </text>
+                  <GeoPinMarker
+                    x={pin.x}
+                    y={pin.y}
+                    s={s}
+                    color={colorValue(pin.color)}
+                    isDocument={pin.documentId !== null}
+                    hovered={hovered === key}
+                    focused={focused === key}
+                    selected={isSelected('pin', pin.id)}
+                  />
                 </g>
               );
             })}
+            <GeoLabelLayer
+              labels={labels}
+              s={labelS}
+              style={labelStyle}
+              measure={measureText}
+              planeWidth={planeWidth}
+              planeHeight={planeHeight}
+              hovered={hovered}
+              focused={focused}
+              selected={selected && `${selected.kind}:${selected.id}`}
+              faded={faded}
+              shifts={shifts}
+              linksOpen={canEdit}
+              shaping={shaping}
+              onPress={pressLabel}
+              onHover={setHovered}
+              onOpenLink={openLinkLabel}
+            />
             {selectedArea &&
               selectedArea.points.map(([x, y], index) => {
                 const [nx, ny] = selectedArea.points[(index + 1) % selectedArea.points.length];
@@ -1149,73 +1177,6 @@ export function GeographicBoard({
         />
       )}
     </Box>
-  );
-}
-
-/** A link's labels and where they are written. */
-function linkLabels(link: GeoLink, from: Point, to: Point, curve: Curve) {
-  const labels: { key: string; text: string; at: Point }[] = [];
-  if (link.direction === 'both') {
-    if (link.label) labels.push({ key: 'label', text: link.label, at: labelOnCurve(from, to, curve, link.labelPosition ?? 0.75, link.labelOffset) });
-    if (link.reverseLabel) {
-      labels.push({
-        key: 'reverse',
-        text: link.reverseLabel,
-        at: labelOnCurve(from, to, curve, link.reverseLabelPosition ?? 0.25, link.reverseLabelOffset),
-      });
-    }
-  } else if (link.label) {
-    labels.push({ key: 'label', text: link.label, at: labelOnCurve(from, to, curve, link.labelPosition ?? 0.5, link.labelOffset) });
-  }
-  return labels;
-}
-
-/**
- * Where each area's name goes on `board` when one plane unit is `s` screen
- * pixels (spec 38b): clear of the pins, their names and the links' labels,
- * which keep their screen size.
- */
-function areaLabelPoints(board: GeoBoard, s: number, named: Set<string>): Map<string, Point> {
-  const lineHeight = LABEL_FONT * 1.2 * s;
-  const obstacles: LabelBox[] = [
-    ...board.pins.flatMap((pin) => {
-      const r = (PIN_RADIUS + 2) * s;
-      const label = labelPlacement(pin.labelSide);
-      const width = textWidth(placeName(pin), LABEL_FONT * s);
-      const x = pin.x + label.dx * s;
-      const y = pin.y + label.dy * s;
-      return [
-        { x: pin.x - r, y: pin.y - r, width: 2 * r, height: 2 * r },
-        {
-          x: label.anchor === 'start' ? x : label.anchor === 'end' ? x - width : x - width / 2,
-          y: label.baseline === 'central' ? y - lineHeight / 2 : label.baseline === 'auto' ? y - lineHeight : y,
-          width,
-          height: lineHeight,
-        },
-      ];
-    }),
-    ...board.links.flatMap((link) => {
-      const geometry = linkGeometry(board, link, (PIN_RADIUS + 3) * s);
-      if (!geometry) return [];
-      return linkLabels(link, geometry.from, geometry.to, geometry.curve).map((label) => {
-        const width = textWidth(label.text, LABEL_FONT * s);
-        return { x: label.at.x - width / 2, y: label.at.y - lineHeight / 2, width, height: lineHeight };
-      });
-    }),
-  ];
-  return placeAreaLabels(
-    board.areas.filter((area) => named.has(area.id)).map((area) => {
-      const subtitle = placeSubtitle(area);
-      const half = AREA_FONT * 0.65 * s;
-      return {
-        id: area.id,
-        points: area.points,
-        width: Math.max(textWidth(placeName(area), AREA_FONT * 1.05 * s), subtitle ? textWidth(subtitle, LABEL_FONT * s) : 0),
-        above: half,
-        below: subtitle ? AREA_FONT * 1.2 * s + LABEL_FONT * 0.65 * s : half,
-      };
-    }),
-    obstacles,
   );
 }
 

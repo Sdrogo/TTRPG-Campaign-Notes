@@ -10,6 +10,13 @@ import type {
 /** Where a Document with several areas has its name (spec 77 Decision 5). */
 export type AreaLabels = 'every' | 'largest';
 
+/**
+ * How large a geographic map's names are drawn (ticket #543): the map's own
+ * size, set by its managers for everyone, or a member's choice for
+ * themselves in this browser.
+ */
+export type LabelSize = 'small' | 'medium' | 'large';
+
 /** Which side of its point a pin's name is written on (spec 38 Decision 4). */
 export type LabelSide = 'left' | 'right' | 'above' | 'below';
 

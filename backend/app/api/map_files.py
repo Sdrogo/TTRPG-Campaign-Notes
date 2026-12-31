@@ -46,6 +46,7 @@ from app.domain.relationship_maps import (
     AreaLabels,
     ArrowDirection,
     InvalidBoardError,
+    LabelSize,
     MapColor,
     MapKind,
     MapLimitError,
@@ -116,7 +117,8 @@ class FileLink(_FileModel):
 
 class MapFileBody(_FileModel):
     """The import file (`schema_version` 1), as documented in the spec 38
-    ticket."""
+    ticket. `label_size` (#543, `small`, `medium` or `large`) is optional:
+    without it the new map's names are medium."""
 
     schema_version: int
     kind: Literal["geographic_map"]
@@ -124,6 +126,7 @@ class MapFileBody(_FileModel):
     description: str | None = None
     plane: FilePlane
     area_labels: AreaLabels | None = None
+    label_size: LabelSize = LabelSize.MEDIUM
     color_legend: dict[MapColor, str] = {}
     areas: list[FileArea] = []
     pins: list[FilePin] = []
@@ -216,6 +219,7 @@ def _map_file(body: MapFileBody) -> MapFile:
         links=[ImportedLink(**link.model_dump()) for link in body.links],
         area_labels=body.area_labels,
         color_legend=body.color_legend,
+        label_size=body.label_size,
     )
 
 
@@ -303,6 +307,7 @@ async def import_map(
         plane_height=planned.plane_height,
         area_labels=map_file.area_labels,
         color_legend=planned.color_legend,
+        label_size=map_file.label_size,
     )
     await geographic_maps_repo.save_geo_board(session, relationship_map.id, planned.plan)
     return await geo_detail(session, relationship_map, grants, membership)
@@ -349,4 +354,5 @@ async def export_map(
         {document.id: document.name for document in documents},
         relationship_map.area_labels,
         meanings,
+        relationship_map.label_size,
     )

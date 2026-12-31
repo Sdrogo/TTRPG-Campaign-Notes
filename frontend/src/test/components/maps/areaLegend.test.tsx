@@ -23,6 +23,7 @@ function render(onEdit?: () => void) {
   renderWithProviders(
     <GeographicBoard
       roomId="room-1"
+      mapId="map-1"
       board={board}
       planeWidth={2000}
       planeHeight={1400}

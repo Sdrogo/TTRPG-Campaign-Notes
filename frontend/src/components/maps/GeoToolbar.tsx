@@ -14,6 +14,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { currentLanguage } from '../../i18n';
 import type { Tag } from '../../types/tag';
+import { LabelSizeMenu, type LabelSizeMenuProps } from './LabelSizeMenu';
 
 /** The strip's height with one row of controls, in pixels (ticket #542). */
 const GEO_TOOLBAR_HEIGHT = 48;
@@ -59,6 +60,8 @@ export interface GeoToolbarProps {
   onFit: (fit: GeoFit) => void;
   /** Left out where the board has no full-screen view (the map on a Document's page). */
   fullScreen?: GeoFullScreen;
+  /** "Dimensione dei nomi" (ticket #543), before the zoom. */
+  names: LabelSizeMenuProps;
 }
 
 /** One icon button of the strip, with its tooltip and accessible name. */
@@ -135,7 +138,8 @@ function TagFilterMenu({ tags, tagId, onTag }: Pick<GeoToolbarProps, 'tags' | 't
 /**
  * The strip on top of a geographic map's board (ticket #542): on the left
  * "Modifica la mappa" (or, while editing, the tools and "Fine modifiche")
- * and the Tag filter; on the right the zoom, the two fits and full screen,
+ * and the Tag filter; on the right the size of the names (ticket #543), the
+ * zoom, the two fits and full screen,
  * in the same places while reading and while editing. It is part of the
  * board's box, never over the plane. In the narrow form the left controls
  * are icons, and where even those don't fit on one row the right group
@@ -158,6 +162,7 @@ export function GeoToolbar({
   fit,
   onFit,
   fullScreen,
+  names,
 }: GeoToolbarProps) {
   const { t } = useTranslation();
   const percent = new Intl.NumberFormat(currentLanguage(), { style: 'percent' }).format(zoom);
@@ -243,6 +248,8 @@ export function GeoToolbar({
           />
         ))}
       <Group gap={8} ml="auto" wrap="nowrap">
+        <LabelSizeMenu {...names} />
+        <Divider />
         <StripIcon label={t('maps.geo.zoomOut')} onClick={onZoomOut}>
           <MinusIcon size={16} />
         </StripIcon>

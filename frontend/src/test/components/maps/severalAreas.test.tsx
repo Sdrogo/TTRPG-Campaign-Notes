@@ -41,6 +41,7 @@ function Harness({ board = initial, areaLabels = null }: { board?: GeoBoard; are
   return (
     <GeographicBoard
       roomId="room-1"
+      mapId="map-1"
       board={current}
       planeWidth={2000}
       planeHeight={1400}
@@ -89,9 +90,15 @@ describe('GeographicBoard: a Document with several areas (spec 77)', () => {
   });
 
   it('names every area, or only the largest one of a Document', () => {
-    const { unmount } = renderWithProviders(<Harness />);
+    // A second area with room for the name: both are named.
+    const wide: GeoArea = { ...patch, points: [[100, 800], [900, 800], [900, 1200], [100, 1200]] };
+    const { unmount } = renderWithProviders(<Harness board={{ ...initial, areas: [crossing, wood, wide] }} />);
     expect(screen.getAllByText('Incrocio', { selector: 'text' })).toHaveLength(2);
     unmount();
+    // One too small for it goes without, as its Document is named on the other (ticket #543).
+    const small = renderWithProviders(<Harness />);
+    expect(screen.getAllByText('Incrocio', { selector: 'text' })).toHaveLength(1);
+    small.unmount();
     render({ areaLabels: 'largest' });
     expect(screen.getAllByText('Incrocio', { selector: 'text' })).toHaveLength(1);
     // The unnamed patch keeps its name as a tooltip.

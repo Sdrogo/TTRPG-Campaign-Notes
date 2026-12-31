@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useSession } from '../hooks/useSession';
 import { useDocuments } from '../hooks/useDocuments';
 import { useDeleteMap, useMap, useSaveBoard, useUpdateMap } from '../hooks/useMaps';
-import { useExportMap, useGeoMap, useSaveGeo } from '../hooks/useGeoMap';
+import { useExportMap, useGeoMap, useSaveGeo, useSetLabelSize } from '../hooks/useGeoMap';
 import { useMapEvents } from '../hooks/useMapEvents';
 import { useMembers } from '../hooks/useMembers';
 import { useTags } from '../hooks/useTags';
@@ -38,6 +38,7 @@ import { PlaceSidePane } from '../components/maps/PlaceSidePane';
 import type { GeoBoard, GeoMapDetail } from '../types/geoMap';
 import type { Board, RelationshipMap, RelationshipMapDetail } from '../types/map';
 import { toBoardBody } from '../lib/maps';
+import { setOwnLabelSize } from '../lib/geoLabelSize';
 import { placeOfDocument, toGeoBody, type GeoItemRef } from '../lib/geoMaps';
 import { notifyError } from '../lib/notify';
 import { ApiError } from '../lib/apiClient';
@@ -217,6 +218,7 @@ function GeoMapEditor({
   // The map over the whole window (ticket #542); not kept across visits.
   const [fullScreen, setFullScreen] = useState(false);
   const exportMap = useExportMap(roomId, map.id, map.name);
+  const setLabelSize = useSetLabelSize(roomId, map.id);
   const { split } = access;
   const board = autosave.value;
   // What the pane shows on the map: a plain place (spec 50) or a Document's place.
@@ -262,6 +264,20 @@ function GeoMapEditor({
     >
       <GeographicBoard
         roomId={roomId}
+        mapId={map.id}
+        labelSize={map.labelSize}
+        // The map's size for its names is a setting of the map: its managers only (ticket #543, D-35).
+        onLabelSizeForAll={
+          access.manages
+            ? (size) =>
+                setLabelSize.mutate(size, {
+                  // The manager follows the map again: their choice is now everyone's.
+                  onSuccess: () => setOwnLabelSize(map.id, null),
+                  onError: (error) => notifyError(error),
+                })
+            : undefined
+        }
+        labelSizeSaving={setLabelSize.isPending}
         board={autosave.value}
         planeWidth={map.planeWidth}
         planeHeight={map.planeHeight}

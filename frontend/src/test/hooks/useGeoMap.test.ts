@@ -12,6 +12,7 @@ import {
   usePreviewMapImport,
   useResizePlane,
   useSaveGeo,
+  useSetLabelSize,
 } from '../../hooks/useGeoMap';
 import { saveBlob } from '../../lib/roomExport';
 
@@ -132,6 +133,14 @@ describe('the geographic map hooks (spec 38)', () => {
     });
     expect(created.kind).toBe('geographic');
     expect(invalidate).toHaveBeenCalledWith({ queryKey: LIST_KEY, exact: true });
+  });
+
+  it("saves the size of the map's names and reads the maps again (ticket #543)", async () => {
+    const { result, queryClient } = renderHookWithProviders(() => useSetLabelSize('room-1', 'map-1'));
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    await result.current.mutateAsync('large');
+    expect(fetchMock).toHaveBeenCalledWith('/rooms/room-1/maps/map-1', { method: 'PATCH', json: { label_size: 'large' } });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: LIST_KEY });
   });
 
   it('downloads the map as a JSON file', async () => {

@@ -4,6 +4,7 @@ import {
   getSession,
   onSessionChange,
   refreshSession,
+  signedInUserId,
   resetAuthForTests,
   signIn,
   signOut,
@@ -44,7 +45,10 @@ describe('getSession', () => {
   it('trades the session cookie for an access token', async () => {
     const fetchMock = stubFetch(refreshAnswer('token-1'));
 
+    // Nothing is known before the backend has answered.
+    expect(signedInUserId()).toBeNull();
     await expect(getSession()).resolves.toEqual({ access_token: 'token-1', user: USER });
+    expect(signedInUserId()).toBe(USER.id);
 
     expect(fetchMock).toHaveBeenCalledWith('http://api.test/auth/refresh', {
       method: 'POST',

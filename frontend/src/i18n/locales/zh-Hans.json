@@ -1554,6 +1554,17 @@
       "fullScreen": "全屏",
       "exitFullScreen": "退出全屏",
       "zoomLevel": "缩放比例",
+      "labelSize": {
+        "title": "名称大小",
+        "sizes": {
+          "small": "小",
+          "medium": "中",
+          "large": "大"
+        },
+        "onlyYou": "仅对你生效。地图的大小：{{size}}。",
+        "forAll": "对所有人使用“{{size}}”",
+        "reset": "恢复为地图的大小"
+      },
       "toolbar": "地图控件",
       "openDocument": "打开文档",
       "linkBetween": "从 {{from}} 到 {{to}} 的连接",

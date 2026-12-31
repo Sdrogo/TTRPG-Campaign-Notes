@@ -1554,6 +1554,17 @@
       "fullScreen": "전체 화면",
       "exitFullScreen": "전체 화면 종료",
       "zoomLevel": "확대 비율",
+      "labelSize": {
+        "title": "이름 크기",
+        "sizes": {
+          "small": "작게",
+          "medium": "보통",
+          "large": "크게"
+        },
+        "onlyYou": "나에게만 적용됩니다. 지도의 크기: {{size}}.",
+        "forAll": "모두에게 '{{size}}' 적용",
+        "reset": "지도의 크기로 되돌리기"
+      },
       "toolbar": "지도 컨트롤",
       "openDocument": "문서 열기",
       "linkBetween": "{{from}}에서 {{to}}(으)로의 연결",
