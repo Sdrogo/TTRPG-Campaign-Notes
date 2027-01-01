@@ -139,6 +139,67 @@ async def test_viewing_as_writes_nothing(
     assert listed == []
 
 
+async def test_the_glossary_follows_the_preview(
+    client: AsyncClient, make_token: Callable[..., str]
+) -> None:
+    """Ticket #564: every Glossary route runs as the viewed member. The list
+    and the search drop the entries and the linked Documents that member
+    can't see, and no entry is created, edited or deleted meanwhile."""
+    room = await _room(client, make_token)
+    glossary = f"/rooms/{room.id}/glossary"
+    secret_doc = await _post(client, room.documents, room.master, name="Crypt", visibility="master")
+    open_entry = await _post(
+        client,
+        glossary,
+        room.master,
+        term="Mist",
+        visibility="room",
+        document_ids=[secret_doc["id"]],
+    )
+    hidden = await _post(client, glossary, room.master, term="Heart", visibility="master")
+    await _post(client, glossary, room.master, term="Mistress", visibility="private")
+    await _post(
+        client,
+        glossary,
+        room.master,
+        term="Mister",
+        visibility="selective",
+        selective_user_ids=[room.bob.id],
+    )
+    other = (
+        await client.post("/rooms", json={"name": "Elsewhere"}, headers=room.master.headers)
+    ).json()
+    await _post(client, f"/rooms/{other['id']}/glossary", room.master, term="Mistral")
+    as_alice = room.master.viewing_as(room.alice)
+
+    listed = (await client.get(glossary, headers=as_alice)).json()
+    assert [e["term"] for e in listed] == ["Mist"]
+    assert listed[0]["documents"] == []
+    assert listed[0]["can_edit"] is False
+    assert listed[0]["can_delete"] is False
+    as_bob = (await client.get(glossary, headers=room.master.viewing_as(room.bob))).json()
+    assert [e["term"] for e in as_bob] == ["Mist", "Mister"]
+    assert as_bob[1]["selective_user_ids"] == []
+    own = (await client.get(glossary, headers=room.master.headers)).json()
+    assert [e["term"] for e in own] == ["Heart", "Mist", "Mister", "Mistress"]
+    assert own[1]["documents"] == [{"id": secret_doc["id"], "name": "Crypt"}]
+
+    found = await client.get(f"/rooms/{room.id}/search", params={"q": "Mist"}, headers=as_alice)
+    assert [hit["title"]["text"] for hit in found.json()["glossary"]["items"]] == ["Mist"]
+
+    created = await client.post(glossary, json={"term": "New"}, headers=as_alice)
+    edited = await client.patch(
+        f"{glossary}/{open_entry['id']}", json={"definition": "x"}, headers=as_alice
+    )
+    edited_hidden = await client.patch(
+        f"{glossary}/{hidden['id']}", json={"visibility": "room"}, headers=as_alice
+    )
+    deleted = await client.delete(f"{glossary}/{open_entry['id']}", headers=as_alice)
+    assert [r.status_code for r in (created, edited, edited_hidden, deleted)] == [403] * 4
+    after = (await client.get(glossary, headers=room.master.headers)).json()
+    assert after == own
+
+
 async def test_who_may_view_as_whom(client: AsyncClient, make_token: Callable[..., str]) -> None:
     """Decision 2: only the Master, only in their own Room, only for its
     current members."""

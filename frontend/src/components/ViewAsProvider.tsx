@@ -7,8 +7,9 @@ import { VIEW_AS_PARAM, setViewAsUser } from '../lib/viewAs';
 
 // The pages a preview covers: every page of a Room that reads what its
 // members see - the landing page and its Sections (spec 55), Documents and
-// each Document, relationship maps (spec 28), Session 0 (spec 46) and Clocks
-// (spec 61). Not the setup, which only the Master uses.
+// each Document, relationship maps (spec 28), Session 0 (spec 46), Clocks
+// (spec 61) and the Glossary (spec 79, ticket #564). Not the setup, which
+// only the Master uses.
 const ROOM_PAGES = [
   '/rooms/:roomId',
   '/rooms/:roomId/sections/*',
@@ -16,6 +17,7 @@ const ROOM_PAGES = [
   '/rooms/:roomId/maps/*',
   '/rooms/:roomId/session-zero',
   '/rooms/:roomId/clocks',
+  '/rooms/:roomId/glossary',
 ];
 
 /** Navigation state that ends a preview ("Exit" on the banner). */

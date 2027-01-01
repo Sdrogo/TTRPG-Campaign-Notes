@@ -19,7 +19,9 @@ const DEMO_PLAYERS = [
   { id: 'd3e0c0de-0000-4000-8000-000000000003', name: 'Giulia' },
 ] as const;
 
-const PREVIEW_PAGES = ['/rooms/:roomId/documents/*', '/rooms/:roomId/maps/*'];
+// The pages a switch of viewer stays on; from any other it opens the sample
+// Room's Documents.
+const PREVIEW_PAGES = ['/rooms/:roomId/documents/*', '/rooms/:roomId/maps/*', '/rooms/:roomId/glossary'];
 
 /**
  * The bar under the top bar while the Demo is on (spec 45_2, Decision 13):

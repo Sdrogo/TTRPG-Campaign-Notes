@@ -72,6 +72,14 @@ describe('DemoBanner', () => {
     expect(assign).toHaveBeenCalledWith(`/rooms/demo/documents/doc-1?as=${MARCO}`);
   });
 
+  it('stays on the Glossary when switching viewer there (ticket #564)', async () => {
+    const { user } = render('/rooms/demo/glossary');
+
+    await user.click(screen.getByRole('radio', { name: 'Marco' }));
+
+    expect(assign).toHaveBeenCalledWith(`/rooms/demo/glossary?as=${MARCO}`);
+  });
+
   it('opens the sample Room when switching from a page outside it', async () => {
     const { user } = render('/rooms');
 
