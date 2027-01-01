@@ -502,7 +502,12 @@ other icon set.
   a "Nuovi: N" badge and the toolbar (search, sort, "Filtri" popover with a
   count badge). The composer is one line (`PostAsPicker` chip, text, icon
   buttons, compact `VisibilitySelect`, Pubblica) that expands while
-  writing. `PostAsPicker`: square 40px thumbnails (lazy), Main Tag chips
+  writing. Up to 576 px (#553) the empty composer is two rows: the text
+  takes a whole row, below the chip and Pubblica (above Pubblica when there
+  is no chip), and its placeholder wraps: the field's height follows the
+  wrapped placeholder, so never force it onto one line there. From 577 to
+  768 px nothing changed: the text is still a strip beside the chip and the
+  controls, with a one-line placeholder cut by an ellipsis. `PostAsPicker`: square 40px thumbnails (lazy), Main Tag chips
   (`.post-as-chip`, square), group titles uppercase dimmed `xs`, preview
   pane 260px on desktop, bottom `Drawer` on a phone.
 - **Mentions** (built 2026-09-22, `components/mentions/`, specs
@@ -941,8 +946,11 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   and of the board's edge. For each bottom corner the cards go beside or
   above what stands there, whichever leaves them larger: a wide map keeps a
   phone's whole width. The "fit view" control gives the same view; until the
-  view is moved it follows the board's size (the page's height, a split
-  pane). A map opened empty keeps its view when the first card comes.
+  view is moved, or the map is changed on the board (a card or a group
+  dragged, moved by keys, resized, added, an arrow drawn, an undo), it
+  follows the board's size (the page's height, a split pane). The control
+  makes it follow again. A map opened empty keeps its view when the first
+  card comes.
 - **Cards**: a Document card is 160 px wide. Its image (picked in the card's
   dialog, else the Document's favorite) is the card's whole background,
   fading into the card surface towards the bottom (`FADE_INTO_CARD`, like a

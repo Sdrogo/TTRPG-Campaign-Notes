@@ -990,6 +990,32 @@ html body[data-scroll-locked] {
     text-overflow: ellipsis;
   }
 }
+/* A phone, empty (#553): the text takes a whole row, where it stays once it
+   grows, instead of a strip a few letters wide beside the controls. With a
+   "Post as" chip, the chip and Post share the row above it; without one,
+   Post sits on the row below. */
+@media (max-width: 36em) {
+  .comment-composer-line {
+    flex-wrap: wrap;
+  }
+  .comment-composer-text {
+    flex-basis: 100%;
+  }
+  .comment-composer-tools {
+    margin-left: auto;
+  }
+  .comment-composer-line:has(.post-as-trigger) .comment-composer-text {
+    order: 1;
+  }
+  /* On its own row the placeholder wraps like the text: the field's height
+     is measured from the wrapped placeholder, so one kept on a single line
+     was cut mid-word and left the box taller than what it showed. */
+  .comment-composer-text textarea::placeholder {
+    white-space: pre-wrap;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
 
 /* "Post as" (spec 88_1): the speaker chip and its picker. */
 .post-as-trigger {
