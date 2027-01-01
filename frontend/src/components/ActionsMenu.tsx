@@ -48,6 +48,8 @@ interface ActionsMenuProps {
    * `aria-label`, or "Azioni".
    */
   iconOnly?: boolean;
+  /** The icon-only button's icon instead of the toolbox (#552: "⋮" on Session 0's heading on a phone). */
+  icon?: ReactNode;
   /** A dimmed line first in the menu, saying something about the page and doing nothing. */
   note?: ReactNode;
 }
@@ -66,6 +68,7 @@ export function ActionsMenu({
   'data-tour': dataTour,
   compact = false,
   iconOnly = false,
+  icon,
   note,
 }: ActionsMenuProps) {
   const { t } = useTranslation();
@@ -78,7 +81,7 @@ export function ActionsMenu({
       <Menu.Target>
         {iconOnly ? (
           <ActionIcon size={40} variant="default" aria-label={ariaLabel ?? t('common.actions')} data-tour={dataTour}>
-            <ToolboxIcon size={18} aria-hidden="true" />
+            {icon ?? <ToolboxIcon size={18} aria-hidden="true" />}
           </ActionIcon>
         ) : (
           <Button

@@ -86,6 +86,21 @@ describe('ActionsMenu', () => {
     expect(menu.querySelectorAll('.mantine-Menu-divider')).toHaveLength(1);
   });
 
+  // #552: Session 0's heading on a phone shows "⋮", not the toolbox.
+  it('shows the icon given on its icon button', () => {
+    renderWithProviders(
+      <ActionsMenu
+        iconOnly
+        icon={<svg data-icon="dots" />}
+        aria-label="Azioni della Sessione 0"
+        groups={[{ key: 'danger', items: [{ key: 'delete', label: 'Elimina', icon: <svg /> }] }]}
+      />,
+    );
+    const button = screen.getByRole('button', { name: 'Azioni della Sessione 0' });
+    expect(button.querySelectorAll('svg')).toHaveLength(1);
+    expect(button.querySelector('[data-icon="dots"]')).not.toBeNull();
+  });
+
   it('is named "Azioni" with no label, and opens for a note alone', async () => {
     renderWithProviders(<ActionsMenu iconOnly note="Solo lettura" groups={[]} />);
     const user = userEvent.setup();

@@ -8,10 +8,19 @@ import {
   Stack,
   Text,
   UnstyledButton,
+  VisuallyHidden,
 } from '@mantine/core';
-import { PaperPlaneTiltIcon, TimerIcon, TrashIcon } from '@phosphor-icons/react';
+import {
+  DotsThreeVerticalIcon,
+  ListNumbersIcon,
+  PaperPlaneTiltIcon,
+  PauseIcon,
+  PlusIcon,
+  TimerIcon,
+  TrashIcon,
+} from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
-import { ActionsMenu } from '../ActionsMenu';
+import { ActionsMenu, type ActionGroup } from '../ActionsMenu';
 import { PageHeading, type Crumb } from '../PageHeading';
 import type { SessionZero } from '../../types/sessionZero';
 import {
@@ -24,8 +33,10 @@ import {
   secondsLeft,
 } from '../../lib/sessionZero';
 import { useBoard } from './boardContext';
+import { EditStepsModal } from './ModuleChain';
+import { useSessionZeroPhone } from './phone';
 import { PublishModal } from './PostItCard';
-import { NewSession, SessionPicker } from './SessionPicker';
+import { NewSession, NewSessionDialog, SessionPicker } from './SessionPicker';
 
 interface TimerChipProps {
   /** When the board was read (`Date.now()`), to correct for the server's clock. */
@@ -47,71 +58,108 @@ interface SessionZeroHeaderProps extends TimerChipProps {
  * timer chip beside it (spec 46d Decision 4); as its actions "Publish drafts
  * (N)" while the viewer has some and, for the Master, "New session" and the
  * Actions menu to delete the Session 0 (ticket 84 Decision 8); the steps as
- * its second row, above the rule. The actions wrap under the title on a phone.
+ * its second row, above the rule.
+ *
+ * Below 48em (#552, option H1) it is two rows under the breadcrumb. The first:
+ * the session selector as the visible title (the `h1` "Session 0" stays for
+ * screen readers), the timer chip, "Publish drafts" as an icon with the
+ * count, and for the Master one "⋮" menu with "New session", "Edit steps"
+ * (which leaves the steps row there) and, under a rule, "Delete Session 0".
+ * The second: the steps.
  */
 export function SessionZeroHeader({ readAtMs, onPick, crumbs, steps }: SessionZeroHeaderProps) {
   const { t } = useTranslation();
   const { board, act, busy, writable } = useBoard();
-  const [deleting, setDeleting] = useState(false);
+  const [dialog, setDialog] = useState<'new' | 'steps' | 'delete' | null>(null);
+  const phone = useSessionZeroPhone();
   const manage = writable && board.canManage;
   const open = board.rounds.find((round) => round.id === board.roundId)?.closedAt === null;
   const drafts = countDrafts(board);
   const publish = writable && open && drafts.drafts > 0;
+  const close = () => setDialog(null);
+  const danger: ActionGroup = {
+    key: 'danger',
+    items: [
+      {
+        key: 'delete',
+        label: t('sessionZero.delete.action'),
+        icon: <TrashIcon size={18} />,
+        onClick: () => setDialog('delete'),
+        danger: true,
+      },
+    ],
+  };
+  // On a phone the open session's two actions join the deletion in one menu (AC8).
+  const session: ActionGroup = {
+    key: 'session',
+    items: [
+      {
+        key: 'new',
+        label: t('sessionZero.rounds.start'),
+        icon: <PlusIcon size={18} />,
+        onClick: () => setDialog('new'),
+        hidden: !open,
+      },
+      {
+        key: 'steps',
+        label: t('sessionZero.modules.edit'),
+        icon: <ListNumbersIcon size={18} />,
+        onClick: () => setDialog('steps'),
+        hidden: !open,
+      },
+    ],
+  };
   return (
     <>
       <PageHeading
+        className="sz-heading"
         crumbs={crumbs}
-        // Short: kept on one line, the picker wraps beside it on a phone.
+        // Short: kept on one line, the picker beside it; on a phone the picker alone is on screen.
         title={<span style={{ whiteSpace: 'nowrap' }}>{t('sessionZero.title')}</span>}
+        titleHidden={phone}
         data-tour="session-zero"
         titleAfter={
-          <Group gap="xs" className="sz-header">
+          <Group gap={phone ? 6 : 'xs'} className="sz-header" wrap={phone ? 'nowrap' : 'wrap'}>
             <SessionPicker onPick={onPick} />
             <TimerChip readAtMs={readAtMs} />
+            {phone && publish && <PublishAll {...drafts} compact />}
+            {phone && manage && (
+              <ActionsMenu
+                iconOnly
+                icon={<DotsThreeVerticalIcon size={20} weight="bold" aria-hidden="true" />}
+                aria-label={t('sessionZero.actions')}
+                groups={[session, danger]}
+              />
+            )}
           </Group>
         }
         actions={
+          !phone &&
           (publish || manage) && (
             <>
               {publish && <PublishAll {...drafts} />}
               {manage && open && <NewSession />}
               {/* Ticket 84 Decision 8: the grouped Actions menu of every page. */}
-              {manage && (
-                <ActionsMenu
-                  aria-label={t('sessionZero.actions')}
-                  groups={[
-                    {
-                      key: 'danger',
-                      items: [
-                        {
-                          key: 'delete',
-                          label: t('sessionZero.delete.action'),
-                          icon: <TrashIcon size={18} />,
-                          onClick: () => setDeleting(true),
-                          danger: true,
-                        },
-                      ],
-                    },
-                  ]}
-                />
-              )}
+              {manage && <ActionsMenu aria-label={t('sessionZero.actions')} groups={[danger]} />}
             </>
           )
         }
         below={steps}
       />
-      {deleting && (
-        <Modal opened onClose={() => setDeleting(false)} title={t('sessionZero.delete.title')} centered>
+      {dialog === 'new' && <NewSessionDialog onClose={close} />}
+      {dialog === 'steps' && <EditStepsModal onClose={close} />}
+      {dialog === 'delete' && (
+        <Modal opened onClose={close} title={t('sessionZero.delete.title')} centered>
           <Stack>
             <Text size="sm">{t('sessionZero.delete.body')}</Text>
             <Group justify="flex-end">
-              <Button variant="subtle" color="gray" onClick={() => setDeleting(false)}>
+              <Button variant="subtle" color="gray" onClick={close}>
                 {t('common.cancel')}
               </Button>
               <Button
                 color="danger"
                 disabled={busy}
-                onClick={() => act(boardWrites.deleteSessionZero(), () => setDeleting(false))}
+                onClick={() => act(boardWrites.deleteSessionZero(), close)}
               >
                 {t('common.delete')}
               </Button>
@@ -121,6 +169,11 @@ export function SessionZeroHeader({ readAtMs, onPick, crumbs, steps }: SessionZe
       )}
     </>
   );
+}
+
+interface PublishAllProps extends DraftCount {
+  /** On a phone: the icon and the count alone, 40 px high, the full name kept for screen readers (#552 AC10). */
+  compact?: boolean;
 }
 
 interface DraftCount {
@@ -150,15 +203,28 @@ function countDrafts(board: SessionZero): DraftCount {
  * signed or anonymous choice for all of them. Drafts past a board's limit
  * stay drafts, and the dialog says how many.
  */
-function PublishAll({ drafts, staying }: DraftCount) {
+function PublishAll({ drafts, staying, compact = false }: PublishAllProps) {
   const { t } = useTranslation();
   const { act, busy } = useBoard();
   const [asking, setAsking] = useState(false);
   return (
     <>
-      <Button size="compact-sm" leftSection={<PaperPlaneTiltIcon size={16} />} onClick={() => setAsking(true)}>
-        {t('sessionZero.publishAll.button', { count: drafts })}
-      </Button>
+      {compact ? (
+        <Button
+          className="sz-publish-compact"
+          h={40}
+          px="xs"
+          leftSection={<PaperPlaneTiltIcon size={18} aria-hidden="true" />}
+          aria-label={t('sessionZero.publishAll.button', { count: drafts })}
+          onClick={() => setAsking(true)}
+        >
+          {drafts}
+        </Button>
+      ) : (
+        <Button size="compact-sm" leftSection={<PaperPlaneTiltIcon size={16} />} onClick={() => setAsking(true)}>
+          {t('sessionZero.publishAll.button', { count: drafts })}
+        </Button>
+      )}
       {asking && (
         <PublishModal
           title={t('sessionZero.publishAll.title')}
@@ -184,6 +250,11 @@ function PublishAll({ drafts, staying }: DraftCount) {
  * For the Master the chip opens the timer menu (5, 10, 15 minutes or a
  * chosen length, pause, resume, stop), and without a timer it is the clock
  * icon alone; a Player sees nothing without a timer.
+ *
+ * On a phone the chip shares one row with the session selector, the drafts
+ * and the menu (#552), so it keeps to the clock: a paused timer shows a
+ * pause icon and an expired one "0:00" in the warning colour, the words
+ * "Paused" and "Time's up" still there for screen readers.
  */
 function TimerChip({ readAtMs }: TimerChipProps) {
   const { t } = useTranslation();
@@ -197,6 +268,7 @@ function TimerChip({ readAtMs }: TimerChipProps) {
   // start or resume) is the later clock reading until the next tick.
   const left = timer ? secondsLeft(timer, Math.max(now, readAtMs), readAtMs) : null;
   const manage = writable && board.canManage;
+  const phone = useSessionZeroPhone();
 
   useEffect(() => {
     if (!running) return;
@@ -208,17 +280,30 @@ function TimerChip({ readAtMs }: TimerChipProps) {
 
   const shown =
     left === null ? null : left === 0 ? (
-      <Text span size="sm" fw={700} c="var(--state-warning)">
-        {t('sessionZero.timer.expired')}
-      </Text>
+      phone ? (
+        <Text span size="sm" fw={700} ff="monospace" c="var(--state-warning)">
+          <span aria-hidden="true">{formatClock(0)}</span>
+          <VisuallyHidden>{t('sessionZero.timer.expired')}</VisuallyHidden>
+        </Text>
+      ) : (
+        <Text span size="sm" fw={700} c="var(--state-warning)">
+          {t('sessionZero.timer.expired')}
+        </Text>
+      )
     ) : (
       <Text span size="sm" fw={700} ff="monospace">
         {formatClock(left)}
-        {paused && (
-          <Text span size="xs" fw={400} c="dimmed" ff="var(--font-body)" ml={6}>
-            {t('sessionZero.timer.paused')}
-          </Text>
-        )}
+        {paused &&
+          (phone ? (
+            <>
+              <PauseIcon size={14} weight="fill" aria-hidden="true" className="sz-timer-paused" />
+              <VisuallyHidden> {t('sessionZero.timer.paused')}</VisuallyHidden>
+            </>
+          ) : (
+            <Text span size="xs" fw={400} c="dimmed" ff="var(--font-body)" ml={6}>
+              {t('sessionZero.timer.paused')}
+            </Text>
+          ))}
       </Text>
     );
   const chip = (
@@ -227,16 +312,10 @@ function TimerChip({ readAtMs }: TimerChipProps) {
       {shown}
     </Group>
   );
-  const chipStyle = {
-    padding: '2px 10px',
-    borderRadius: 999,
-    border: '1px solid var(--border-default)',
-    background: 'var(--bg-raised)',
-  };
 
   if (!manage) {
     return (
-      <div role="timer" aria-label={t('sessionZero.timer.label')} style={chipStyle}>
+      <div role="timer" aria-label={t('sessionZero.timer.label')} className="sz-timer-chip">
         {chip}
       </div>
     );
@@ -247,7 +326,7 @@ function TimerChip({ readAtMs }: TimerChipProps) {
         <Menu.Target>
           <UnstyledButton
             aria-label={t('sessionZero.timer.actions')}
-            style={chipStyle}
+            className="sz-timer-chip"
           >
             <span role="timer" aria-label={t('sessionZero.timer.label')}>
               {chip}

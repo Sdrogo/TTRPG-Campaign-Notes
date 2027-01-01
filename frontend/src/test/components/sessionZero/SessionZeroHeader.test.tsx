@@ -1,9 +1,9 @@
-import { act as reactAct, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act as reactAct, cleanup, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionZeroHeader } from '../../../components/sessionZero/SessionZeroHeader';
 import { boardWrites } from '../../../lib/sessionZero';
 import { rawPostIt, rawPostItColumn } from '../../fixtures';
-import { renderBoard } from './harness';
+import { mockPhone, renderBoard } from './harness';
 
 const NOW = Date.parse('2026-10-27T10:00:00Z');
 const at = (ms: number) => new Date(ms).toISOString();
@@ -216,6 +216,144 @@ describe('SessionZeroHeader', () => {
   });
 
   it('offers no deletion to a Player or while previewing the Room', () => {
+    renderBoard(<SessionZeroHeader readAtMs={NOW} onPick={vi.fn()} />, { board: { can_manage: true }, writable: false });
+    expect(screen.queryByRole('button', { name: 'Azioni della Sessione 0' })).not.toBeInTheDocument();
+  });
+});
+
+// #552 AC6-AC10: below 48em the heading is one row (the session selector as
+// the title, the timer, the drafts, one menu) over the steps.
+describe('SessionZeroHeader on a phone', () => {
+  let restore: () => void;
+  beforeEach(() => {
+    restore = mockPhone();
+  });
+  afterEach(() => restore());
+
+  const draft = [rawPostItColumn({ cards: [rawPostIt({ draft: true, published_at: null, can_publish: true })] })];
+  const openMenu = async (user: ReturnType<typeof renderBoard>['user']) => {
+    await user.click(screen.getByRole('button', { name: 'Azioni della Sessione 0' }));
+    return screen.findByRole('menu');
+  };
+
+  // AC7: the selector is the title; the page keeps its one h1, out of sight.
+  it('makes the session selector the title, keeping one hidden h1, with everything on its row', () => {
+    renderBoard(<SessionZeroHeader readAtMs={NOW} onPick={vi.fn()} steps={<nav aria-label="Tappe" />} />, {
+      board: { can_manage: true, timer: paused, retro: draft },
+    });
+    const titles = screen.getAllByRole('heading', { level: 1 });
+    expect(titles).toHaveLength(1);
+    expect(titles[0]).toHaveAccessibleName('Sessione 0');
+    expect(titles[0]).toHaveClass('mantine-VisuallyHidden-root');
+    const heading = titles[0].closest('.page-heading') as HTMLElement;
+    // The Demo tour's target stays on the heading.
+    expect(heading).toHaveAttribute('data-tour', 'session-zero');
+    expect(heading).toHaveClass('sz-heading');
+    const row = heading.querySelector('.sz-header') as HTMLElement;
+    expect(within(row).getByRole('combobox', { name: 'Sessione da mostrare' })).toHaveValue('Sessione 0');
+    expect(within(row).getByRole('timer')).toHaveTextContent('2:05');
+    expect(within(row).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Gestisci il timer',
+      'Pubblica bozze (1)',
+      'Azioni della Sessione 0',
+    ]);
+    expect(heading.querySelector('.page-heading-actions')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Nuova sessione' })).not.toBeInTheDocument();
+  });
+
+  // The chip keeps to the clock on the shared row; the words stay for screen readers.
+  it('shows a paused timer with an icon and an expired one as 0:00, the words kept for screen readers', () => {
+    renderBoard(<SessionZeroHeader readAtMs={NOW} onPick={vi.fn()} />, { board: { timer: paused } });
+    const chip = screen.getByRole('timer');
+    expect(chip).toHaveTextContent('2:05 In pausa');
+    expect(screen.getByText('In pausa')).toHaveClass('mantine-VisuallyHidden-root');
+    expect(chip.querySelector('.sz-timer-paused')).toHaveAttribute('aria-hidden', 'true');
+    cleanup();
+
+    renderBoard(<SessionZeroHeader readAtMs={Date.now()} onPick={vi.fn()} />, {
+      board: { timer: { ...running(0), ends_at: at(NOW - 5000) } },
+    });
+    expect(screen.getByText('0:00')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByText('Tempo scaduto')).toHaveClass('mantine-VisuallyHidden-root');
+  });
+
+  // AC10: an icon with the count, the full name for screen readers, the same dialog.
+  it('shows "Publish drafts" as an icon with the count, opening the same dialog', async () => {
+    const { act, user } = renderBoard(<SessionZeroHeader readAtMs={NOW} onPick={vi.fn()} />, { board: { retro: draft } });
+    const publish = screen.getByRole('button', { name: 'Pubblica bozze (1)' });
+    expect(publish).toHaveTextContent(/^1$/);
+    // A Player has no menu.
+    expect(screen.queryByRole('button', { name: 'Azioni della Sessione 0' })).not.toBeInTheDocument();
+    await user.click(publish);
+    expect(await screen.findByRole('dialog', { name: 'Pubblica tutte le tue bozze' })).toBeInTheDocument();
+    expect(act).not.toHaveBeenCalled();
+  });
+
+  // AC8: the Master's three actions in one menu, the deletion last under a rule.
+  it('gathers "New session", "Edit steps" and "Delete Session 0" in one menu', async () => {
+    const { user } = renderBoard(<SessionZeroHeader readAtMs={NOW} onPick={vi.fn()} />, { board: { can_manage: true } });
+    const menu = await openMenu(user);
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Nuova sessione',
+      'Modifica tappe',
+      'Elimina Sessione 0',
+    ]);
+    expect(menu.querySelectorAll('.mantine-Menu-divider')).toHaveLength(1);
+  });
+
+  it('starts a new session from the menu', async () => {
+    const { act, user } = renderBoard(<SessionZeroHeader readAtMs={NOW} onPick={vi.fn()} />, { board: { can_manage: true } });
+    await openMenu(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Nuova sessione' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nuova sessione' });
+    await user.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(act).not.toHaveBeenCalled();
+
+    await openMenu(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Nuova sessione' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Crea' }));
+    expect(act).toHaveBeenCalledWith(boardWrites.startRound('', [
+        { kind: 'retro', carry: false },
+        { kind: 'lines_veils', carry: false },
+      ]));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('edits the steps from the menu', async () => {
+    const { act, user } = renderBoard(<SessionZeroHeader readAtMs={NOW} onPick={vi.fn()} />, { board: { can_manage: true } });
+    await openMenu(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Modifica tappe' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Modifica tappe' });
+    await user.click(within(dialog).getByRole('button', { name: 'Aggiungi tappa' }));
+    expect(act).toHaveBeenCalledWith(boardWrites.addModule('retro', false));
+    await user.click(within(dialog).getByRole('button', { name: 'Chiudi' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('deletes the Session 0 from the menu, after asking', async () => {
+    const { act, user } = renderBoard(<SessionZeroHeader readAtMs={NOW} onPick={vi.fn()} />, { board: { can_manage: true } });
+    await openMenu(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Elimina Sessione 0' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Eliminare questa Sessione 0?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Elimina' }));
+    expect(act).toHaveBeenCalledWith(boardWrites.deleteSessionZero(), expect.any(Function));
+  });
+
+  it('leaves only the deletion in the menu of a closed session', async () => {
+    const rounds = [
+      { id: 'round-1', number: 1, title: null, started_at: '2026-10-01T09:00:00Z', closed_at: '2026-10-20T09:00:00Z' },
+      { id: 'round-2', number: 2, title: null, started_at: '2026-10-20T09:00:00Z', closed_at: null },
+    ];
+    const { user } = renderBoard(<SessionZeroHeader readAtMs={NOW} onPick={vi.fn()} />, {
+      board: { can_manage: true, rounds, round_id: 'round-1', retro: draft },
+    });
+    expect(screen.queryByRole('button', { name: /Pubblica bozze/ })).not.toBeInTheDocument();
+    const menu = await openMenu(user);
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Elimina Sessione 0']);
+  });
+
+  it('gives a Player and a preview no menu', () => {
     renderBoard(<SessionZeroHeader readAtMs={NOW} onPick={vi.fn()} />, { board: { can_manage: true }, writable: false });
     expect(screen.queryByRole('button', { name: 'Azioni della Sessione 0' })).not.toBeInTheDocument();
   });
