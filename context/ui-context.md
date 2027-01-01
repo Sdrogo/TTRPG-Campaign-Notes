@@ -1322,6 +1322,13 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   drawn. The full name is always the item's accessible name. **Markers are
   drawn after every name**, so a marker is always in sight and takes its
   own hover and click; do not draw anything of a name over them.
+  **No name's element moves in the document** (ticket #550): a raised or
+  focused name is a second copy drawn after the others (`data-label`),
+  over its own name, which stays in place unseen (`data-label-under`,
+  opacity 0) and still takes the pointer. Do not re-order the names to
+  draw one last: the browser sends no `pointerout` for an element taken
+  out and put back under the pointer, and the place then stays looking
+  hovered after the pointer has left.
 - **Places** (ticket #543, `GeoPinMarker`): a Document's place is a 15 px
   square turned 45° with a 2.4 px `--bg-base` dot in its centre, a plain one
   a 16 px circle: they differ in shape, not only in color. Both in their

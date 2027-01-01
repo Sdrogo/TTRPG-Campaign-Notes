@@ -44,8 +44,12 @@ export interface GeoLabelLayerProps {
  * over the others, under the pointer or on keyboard focus, on no place's
  * marker (`wholeBox`, ticket #549: with no such spot it stays as at rest),
  * and always carries its full text as its title. A Master-only name is
- * muted, after a crossed eye. No plate is drawn wider or taller than the plane. Memoized:
- * panning the map redraws none of it.
+ * muted, after a crossed eye. No plate is drawn wider or taller than the
+ * plane. The raised or focused name is a second copy drawn after the
+ * others (`data-label`), over its own name left in place unseen
+ * (`data-label-under`): no name's element ever moves in the document, or
+ * the browser would not say that the pointer left it (ticket #550).
+ * Memoized: panning the map redraws none of it.
  */
 export const GeoLabelLayer = memo(function GeoLabelLayer({
   labels,
@@ -80,14 +84,24 @@ export const GeoLabelLayer = memo(function GeoLabelLayer({
     if (label.hidden && !whole && selected !== item) return [];
     // A place's plate rises under the pointer; any other only to show a name that was cut or left out.
     const raised = isHovered && (label.kind === 'pin' || cut || label.hidden);
-    return [{ label, item, isFocused, cut, whole, raised }];
+    return [{ label, item, isFocused, cut, whole, raised, top: raised || isFocused }];
   });
-  // What is raised or focused is drawn last, over the other names.
-  drawn.sort((a, b) => Number(a.raised || a.isFocused) - Number(b.raised || b.isFocused));
+  // Every name keeps its place in the document, whatever is hovered or focused (ticket #550): the browser sends no
+  // `pointerout` for an element that was taken out and put back under the pointer, so a name moved to the end to be
+  // drawn last was never told that the pointer had left. What is raised or focused is drawn a second time, after
+  // all the others, and the name it comes from stays where it was, unseen, still taking the pointer.
+  const names = [
+    ...drawn.flatMap((entry) =>
+      entry.label.hidden && selected !== entry.item
+        ? []
+        : [entry.top ? { ...entry, isFocused: false, whole: null, raised: false, under: true } : { ...entry, under: false }],
+    ),
+    ...drawn.filter((entry) => entry.top).map((entry) => ({ ...entry, under: false })),
+  ];
 
   return (
     <g style={{ userSelect: 'none' }}>
-      {drawn.map(({ label, item, isFocused, cut, whole, raised }) => {
+      {names.map(({ label, item, isFocused, cut, whole, raised, top, under }) => {
         const kind = label.kind === 'pin' ? 'place' : label.kind;
         const line = style[kind];
         const shift = shifts?.get(label.key);
@@ -106,9 +120,9 @@ export const GeoLabelLayer = memo(function GeoLabelLayer({
         const color = label.masterOnly && !raised ? 'var(--text-muted)' : 'var(--text-primary)';
         return (
           <g
-            key={label.key}
-            data-label={label.key}
-            opacity={faded.has(item) ? 0.2 : 1}
+            key={top && !under ? `top:${label.key}` : label.key}
+            {...(under ? { 'data-label-under': label.key } : { 'data-label': label.key })}
+            opacity={under ? 0 : faded.has(item) ? 0.2 : 1}
             style={{ cursor: label.kind === 'link' ? (linksOpen ? 'pointer' : 'default') : shaping ? 'move' : 'pointer' }}
             onPointerDown={(event) => onPress(event, label)}
             onPointerEnter={() => onHover(item)}
