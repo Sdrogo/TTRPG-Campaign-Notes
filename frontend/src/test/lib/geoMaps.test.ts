@@ -27,6 +27,7 @@ import {
   linkBend,
   linkCurve,
   linkGeometry,
+  linkLine,
   moveCorner,
   moveCorners,
   newArea,
@@ -49,6 +50,7 @@ import {
   removeItem,
   removeLink,
   stopShort,
+  trimLink,
   toGeoBody,
   toGeoMapDetail,
   toPlane,
@@ -297,6 +299,23 @@ describe('geometry', () => {
     expect(Math.hypot(geometry.curve.to.x - 800, geometry.curve.to.y - 700)).toBeCloseTo(10);
     expect(geometry.curve.from.y).toBeGreaterThan(geometry.from.y);
     expect(linkGeometry(map, { ...link, to: { areaId: null, pinId: 'gone' } }, 10)).toBeUndefined();
+  });
+
+  it('works out a link\'s line once for every zoom: only where it stops short of a pin follows the zoom (ticket #569)', () => {
+    const map = detail();
+    const link: GeoLink = { ...map.links[0], from: { areaId: 'area-2', pinId: null }, bend: 0 };
+    const line = linkLine(map, link)!;
+    expect(line.to).toEqual({ x: 800, y: 700 });
+    // The same line gives the curve drawn at any zoom, the one `linkGeometry` draws.
+    for (const pinGap of [10, 40]) {
+      const curve = trimLink(map, link, line, pinGap);
+      expect(curve).toEqual(linkGeometry(map, link, pinGap)!.curve);
+      expect(Math.hypot(curve.to.x - 800, curve.to.y - 700)).toBeCloseTo(pinGap);
+      expect(curve.control).toBe(line.control);
+    }
+    // An area's end leaves its outline at the same point whatever the zoom.
+    expect(trimLink(map, link, line, 10).from).toEqual(trimLink(map, link, line, 40).from);
+    expect(linkLine(map, { ...link, from: { areaId: 'gone', pinId: null } })).toBeUndefined();
   });
 });
 

@@ -1377,6 +1377,35 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   the browser then sends no `pointerout` for it, only a `pointerover` for
   what is under the pointer next, and the place stayed looking hovered.
   Nothing is checked at a view change or at a pointer move.
+- **What is drawn again, and when** (ticket #569; a map may hold 60 areas,
+  300 places and 400 links, about 4,500 shapes): the areas, the links and
+  the places are drawn by memoized components of their own
+  (`GeoBoardItems`: `GeoAreaShapes`, `GeoLinkShapes`, `GeoPinShapes`, one
+  memoized item each), never inline by the board. **A drag of the view draws
+  none of them again**: everything they are given stays the same value
+  between the board's redraws (handlers through a ref of the latest ones,
+  `selected` as a `kind:id` string, link curves in a `useMemo`), and the
+  strip, the places list and the legend are kept as elements
+  (`useMemo`) so a pan redraws the board's own function and the `g`'s
+  transform only. **What is hovered or focused is not the board's state**:
+  it lives in the map's own store (`lib/geoActive.ts`), which each place,
+  each area (for its tooltip) and the names layer (`GeoActiveLabelLayer`)
+  read for themselves (`useGeoActive`), so a hover or focus change draws
+  again the place that gains the ring, the one that loses it and the names,
+  not the board with its strip and legend. **The zoom the content is drawn
+  for is deferred** (`drawnS`, one `useDeferredValue` for areas, links,
+  places and names): a wheel step first moves the view as a drag does, then
+  React draws the content for the new zoom in slices that do not hold the
+  page; until then the content is the last one drawn, scaled with the view
+  (for a frame on a small map). **On opening nothing is drawn for the
+  fallback size**: the content waits for the canvas's first measure
+  (`measured`), so it is drawn and its names placed once. Do not pass a
+  layer a new object, array or function at each redraw, do not put
+  `hovered` back in the board's state, and do not give the layers the
+  undeferred zoom: `GeographicBoard.perf.test.tsx` counts the places and
+  links drawn again at a hover, a focus change, a drag step, a zoom step
+  and on opening, and fails when the count follows the size of the map.
+  The browser measurement is `frontend/scripts/geo-perf/` (its README).
 - **Places** (ticket #543, `GeoPinMarker`): a Document's place is a 15 px
   square turned 45° with a 2.4 px `--bg-base` dot in its centre, a plain one
   a 16 px circle: they differ in shape, not only in color. Both in their
