@@ -1829,6 +1829,90 @@ describe('MapBoard: the first view (ticket #554)', () => {
     expect(flow.fits).toHaveLength(5);
   });
 
+  // QA on #554: the Demo's refused save put a message above the board after a
+  // card was dropped, and the view was fitted again under the pointer.
+  describe('once the board is changed by hand', () => {
+    const user = userEvent.setup();
+    const byHand: [string, () => unknown][] = [
+      ['a card is dragged', () => call('onNodeDragStop', null, null, [{ ...node('fire'), position: { x: 700, y: 40 } }])],
+      ['a group is dragged', () => call('onNodeDragStop', null, null, [{ ...node('g'), position: { x: 320, y: 0 } }])],
+      ['a selection is dragged', () => call('onSelectionDragStop', null, [{ ...node('fire'), position: { x: 700, y: 40 } }])],
+      [
+        'a card is moved with the arrow keys',
+        () =>
+          call(
+            'onNodesChange',
+            new NodeChangeset([{ type: 'position' as const, id: 'fire', position: { x: 5, y: 0 }, dragging: false }]),
+          ),
+      ],
+      [
+        'a group is resized',
+        async () => {
+          call('onNodesChange', new NodeChangeset([{ type: 'select', id: 'g', selected: true }]));
+          await user.click(document.querySelector('[data-resize="handle-top-left"]')!.firstElementChild!);
+        },
+      ],
+      ['an arrow is drawn', () => call('onConnect', { source: 'fire', target: 'mira' })],
+      [
+        'a card is added',
+        async () => {
+          await user.click(screen.getByRole('button', { name: 'Aggiungi testo' }));
+          await user.type(screen.getByLabelText(/Testo/), 'Nuove idee');
+          await user.click(screen.getByRole('button', { name: 'Aggiungi' }));
+        },
+      ],
+    ];
+
+    it.each(byHand)('leaves the view alone when the board changes size after %s', async (_, change) => {
+      const { changes } = renderBoard({ legend: LEGEND });
+      await settle();
+      await change();
+      expect(changes).toHaveLength(1);
+      resizeBoard();
+      expect(flow.fits).toEqual([MASTER_FIT]);
+    });
+
+    it('follows the size of the board again from the "fit view" control, until the next change, an undo included', async () => {
+      function Harness() {
+        const [shown, setShown] = useState(initial);
+        const { change, history } = useBoardHistory(shown, setShown);
+        return (
+          <MapBoard
+            roomId="room-1"
+            board={shown}
+            editable
+            isMaster
+            documents={[]}
+            tags={[]}
+            onChange={change}
+            history={history}
+            legend={LEGEND}
+          />
+        );
+      }
+      renderWithProviders(<Harness />);
+      await settle();
+      call('onNodeDragStop', null, null, [{ ...node('fire'), position: { x: 700, y: 40 } }]);
+      fireEvent.click(screen.getByTestId('fit-view'));
+      await settle();
+      resizeBoard();
+      expect(flow.fits).toHaveLength(3);
+      await settle();
+      fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+      resizeBoard();
+      expect(flow.fits).toHaveLength(3);
+    });
+
+    it('still follows it on a board that cannot be edited, whatever is dropped on it', async () => {
+      const { changes } = renderBoard({ editable: false });
+      await settle();
+      call('onNodeDragStop', null, null, [{ ...node('fire'), position: { x: 700, y: 40 } }]);
+      expect(changes).toEqual([]);
+      resizeBoard();
+      expect(flow.fits).toHaveLength(2);
+    });
+  });
+
   it('leaves the view of a map opened empty alone when its first card comes', async () => {
     flow.initialized = false;
     const { again } = renderFilling({ groups: [], cards: [], arrows: [] });
