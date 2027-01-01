@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { EyeSlashIcon } from '@phosphor-icons/react';
-import { ICON_GAP, bridgeOutline, labelFont, labelItemKey, leadWidth, wholeBox, type LabelStyle, type Measure, type PlacedLabel } from '../../lib/geoLabels';
+import { ICON_GAP, activeBox, bridgeOutline, labelFont, labelItemKey, leadWidth, type LabelStyle, type Measure, type PlacedLabel } from '../../lib/geoLabels';
 import { colorValue, type Point } from '../../lib/maps';
 
 export interface GeoLabelLayerProps {
@@ -12,7 +12,7 @@ export interface GeoLabelLayerProps {
   measure: Measure;
   planeWidth: number;
   planeHeight: number;
-  /** Every place's point, named or not: a name shown whole keeps off their markers (ticket #549). */
+  /** Every place's point, named or not: a name shown under the pointer or on focus keeps off their markers (tickets #549 and #563). */
   markers: readonly Point[];
   /** The item (`labelItemKey`) under the pointer, reached with the keyboard, and selected; null for none. */
   hovered: string | null;
@@ -28,8 +28,6 @@ export interface GeoLabelLayerProps {
   shaping: boolean;
   /** A press on a name: it stands for its item. */
   onPress: (event: React.PointerEvent, label: PlacedLabel) => void;
-  /** The pointer came over a name's item (`labelItemKey`), or left it (null). */
-  onHover: (item: string | null) => void;
   onOpenLink: (linkId: string) => void;
 }
 
@@ -40,15 +38,20 @@ export interface GeoLabelLayerProps {
  * plate, link labels in italics after a dot in the link's color (the text
  * itself is `--text-primary`: several link colors are too faint to read on
  * the plate). A name with no room at this zoom is not drawn until its item
- * is hovered, focused or selected; a shortened one is shown whole, raised
- * over the others, under the pointer or on keyboard focus, on no place's
- * marker (`wholeBox`, ticket #549: with no such spot it stays as at rest),
- * and always carries its full text as its title. A Master-only name is
- * muted, after a crossed eye. No plate is drawn wider or taller than the
- * plane. The raised or focused name is a second copy drawn after the
- * others (`data-label`), over its own name left in place unseen
- * (`data-label-under`): no name's element ever moves in the document, or
- * the browser would not say that the pointer left it (ticket #550).
+ * is hovered, focused or selected. Under the pointer or on keyboard focus a
+ * name is shown whole, raised over the others, on no place's marker
+ * (`activeBox`, tickets #549 and #563); with no spot for the whole name it
+ * stays cut, and one that was left out is drawn cut on the nearest line off
+ * the markers, or not at all when there is none (the board then puts the
+ * name in a tooltip on the item). A cut name carries its full text as its
+ * title. A Master-only name is muted, after a crossed eye. No plate is
+ * drawn wider or taller than the plane. The raised or focused name is a
+ * second copy drawn after the others (`data-label`), over its own name left
+ * in place unseen (`data-label-under`, hidden from assistive technology and
+ * without its title): no name's element ever moves in the document, or the
+ * browser would not say that the pointer left it (ticket #550). Each copy
+ * names its item in `data-hover`: the board reads what is under the pointer
+ * from there (ticket #563), so the layer has no hover handlers of its own.
  * Memoized: panning the map redraws none of it.
  */
 export const GeoLabelLayer = memo(function GeoLabelLayer({
@@ -67,24 +70,26 @@ export const GeoLabelLayer = memo(function GeoLabelLayer({
   linksOpen,
   shaping,
   onPress,
-  onHover,
   onOpenLink,
 }: GeoLabelLayerProps) {
   const drawn = labels.flatMap((label) => {
     const item = labelItemKey(label);
     const [isHovered, isFocused] = [hovered === item, focused === item];
-    if (label.hidden && !isHovered && !isFocused && selected !== item) return [];
+    const [active, isSelected] = [isHovered || isFocused, selected === item];
+    if (label.hidden && !active && !isSelected) return [];
     // Zoomed so far out that the plane is smaller than the plate: nothing to draw inside it.
     if (label.box.width > planeWidth || label.box.height > planeHeight) return [];
     const cut = label.text !== label.full;
-    // The whole name while the pointer or the keyboard is on it, when the plane is wide enough for it and it has a spot off every marker.
-    const spot = (isHovered || isFocused) && (cut || label.hidden) ? wholeBox(label, s, style, measure, planeWidth, planeHeight, markers) : null;
-    const whole = spot && spot.width <= planeWidth ? spot : null;
-    // A name left out at rest has no plate of its own to fall back on: only the selected one is drawn where it was.
-    if (label.hidden && !whole && selected !== item) return [];
+    // While the pointer or the keyboard is on it: the whole name where it has a spot off every marker, else the cut one.
+    const shown = active ? activeBox(label, s, style, measure, planeWidth, planeHeight, markers) : null;
+    const whole = shown?.whole ? shown.box : null;
+    // A name left out at rest has no plate of its own: cut, it goes on a line off the markers, and with none it is
+    // not drawn. The selected one is drawn where it was, and stays there.
+    if (label.hidden && !shown && !isSelected) return [];
+    const moved = shown && label.hidden && !isSelected ? shown.box : null;
     // A place's plate rises under the pointer; any other only to show a name that was cut or left out.
     const raised = isHovered && (label.kind === 'pin' || cut || label.hidden);
-    return [{ label, item, isFocused, cut, whole, raised, top: raised || isFocused }];
+    return [{ label, item, isFocused, cut, whole, moved, raised, top: raised || isFocused }];
   });
   // Every name keeps its place in the document, whatever is hovered or focused (ticket #550): the browser sends no
   // `pointerout` for an element that was taken out and put back under the pointer, so a name moved to the end to be
@@ -94,18 +99,18 @@ export const GeoLabelLayer = memo(function GeoLabelLayer({
     ...drawn.flatMap((entry) =>
       entry.label.hidden && selected !== entry.item
         ? []
-        : [entry.top ? { ...entry, isFocused: false, whole: null, raised: false, under: true } : { ...entry, under: false }],
+        : [entry.top ? { ...entry, isFocused: false, whole: null, moved: null, raised: false, under: true } : { ...entry, under: false }],
     ),
     ...drawn.filter((entry) => entry.top).map((entry) => ({ ...entry, under: false })),
   ];
 
   return (
     <g style={{ userSelect: 'none' }}>
-      {names.map(({ label, item, isFocused, cut, whole, raised, top, under }) => {
+      {names.map(({ label, item, isFocused, cut, whole, moved, raised, top, under }) => {
         const kind = label.kind === 'pin' ? 'place' : label.kind;
         const line = style[kind];
         const shift = shifts?.get(label.key);
-        const placed = whole ?? label.box;
+        const placed = whole ?? moved ?? label.box;
         const box = shift ? { ...placed, x: placed.x + shift.x, y: placed.y + shift.y } : placed;
         const text = whole ? label.full : label.text;
         const icon = label.masterOnly ? style.icon * s : 0;
@@ -121,15 +126,15 @@ export const GeoLabelLayer = memo(function GeoLabelLayer({
         return (
           <g
             key={top && !under ? `top:${label.key}` : label.key}
-            {...(under ? { 'data-label-under': label.key } : { 'data-label': label.key })}
+            // Unseen under its copy, a name is not told twice: assistive technology gets the copy only.
+            {...(under ? { 'data-label-under': label.key, 'aria-hidden': true } : { 'data-label': label.key })}
+            data-hover={item}
             opacity={under ? 0 : faded.has(item) ? 0.2 : 1}
             style={{ cursor: label.kind === 'link' ? (linksOpen ? 'pointer' : 'default') : shaping ? 'move' : 'pointer' }}
             onPointerDown={(event) => onPress(event, label)}
-            onPointerEnter={() => onHover(item)}
-            onPointerLeave={() => onHover(null)}
             onClick={label.kind === 'link' ? () => onOpenLink(label.itemId) : undefined}
           >
-            {cut && !whole && <title>{label.full}</title>}
+            {cut && !whole && !under && <title>{label.full}</title>}
             <rect
               x={box.x}
               y={box.y}

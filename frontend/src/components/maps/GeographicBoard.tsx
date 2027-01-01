@@ -46,7 +46,7 @@ import {
   type GeoItemRef,
   type View,
 } from '../../lib/geoMaps';
-import { LABEL_STYLES, MARKER_REACH, labelShift, placeLabels, type PlacedLabel } from '../../lib/geoLabels';
+import { LABEL_STYLES, MARKER_REACH, activeBox, labelItemKey, labelShift, placeLabels, type PlacedLabel } from '../../lib/geoLabels';
 import { geoPlaces, placeBounds, placeOfRef, viewOnPlace, PLACE_ZOOM, type GeoPlace, type Rect } from '../../lib/geoPlaces';
 import { setOwnLabelSize, useOwnLabelSize } from '../../lib/geoLabelSize';
 import { colorValue, type Point } from '../../lib/maps';
@@ -217,7 +217,10 @@ function midpoint(a: Point, b: Point): Point {
  * (`placeLabels`, ticket #543): one with no room is left out until zooming in
  * makes some; "Dimensione dei nomi" draws them all in one of three sizes,
  * the map's or the viewer's own. Places are reached with Tab and opened with
- * Enter.
+ * Enter. What is under the pointer is read from the map's own `pointerover`
+ * (`data-hover` on every item, ticket #563), so the hover follows the map
+ * when it moves under a resting pointer; a place no name can be drawn for
+ * tells it with a tooltip.
  * After "Modifica la mappa": draw an area corner by corner, place a pin, link
  * two items, drag pins, areas, corners and a link's curve, edit a place from
  * its card, Delete to remove what is selected. Every change goes out through
@@ -307,6 +310,18 @@ export function GeographicBoard({
   // The pin, area or link under the pointer, and the place reached with the keyboard (ticket #543).
   const [hovered, setHovered] = useState<string | null>(null);
   const [focused, setFocused] = useState<string | null>(null);
+  // What is under the pointer is what the browser's last `pointerover` on the map says (ticket #563): the item
+  // (`data-hover`) the element belongs to, or none. Not each element's own enter and leave: a zoom places the names
+  // again and may take the very element under a resting pointer out of the map, and the browser sends no
+  // `pointerout` for an element that is gone (React builds `pointerleave` from it), only a `pointerover` for what
+  // is under the pointer next. So the hover follows the map with no work at each view change, and none at each
+  // pointer move: the browser sends these only when the pointer crosses from one element to another.
+  const hoverOver = (event: React.PointerEvent) =>
+    setHovered((event.target as Element).closest('[data-hover]')?.getAttribute('data-hover') ?? null);
+  // Off the map, onto the page around it or out of the window: nothing on the map is under the pointer.
+  const hoverOut = (event: React.PointerEvent) => {
+    if (!(event.relatedTarget instanceof Node && svg.current!.contains(event.relatedTarget))) setHovered(null);
+  };
   // A press focuses a place too: only a focus that follows no press shows the keyboard's ring.
   const pressed = useRef(false);
   // The names' size: the viewer's own for this map, else the map's (ticket #543).
@@ -641,6 +656,18 @@ export function GeographicBoard({
   );
   // A name shown whole keeps off every place's marker (ticket #549).
   const markers = useMemo(() => board.pins.map((pin) => ({ x: pin.x, y: pin.y })), [board]);
+  // The places and areas no name can be drawn for, even under the pointer or on focus (ticket #563): no line off
+  // the markers, or a plane smaller than the name's plate. They tell their name with a tooltip of their own.
+  // Looked for among the names left out at rest only, when the names are placed again: never on a pan or a hover.
+  const nameless = useMemo(
+    () =>
+      new Set(
+        labels
+          .filter((label) => label.kind !== 'link' && label.hidden && !activeBox(label, labelS, labelStyle, measureText, planeWidth, planeHeight, markers))
+          .map(labelItemKey),
+      ),
+    [labels, labelS, labelStyle, planeWidth, planeHeight, markers],
+  );
   // The names of what the Tag filter or a legend row leaves out fade with it.
   const faded = useMemo(
     () =>
@@ -882,6 +909,8 @@ export function GeographicBoard({
           onPointerMove={move}
           onPointerUp={release}
           onPointerCancel={cancel}
+          onPointerOver={hoverOver}
+          onPointerOut={hoverOut}
           onKeyDown={handleKey}
         >
           <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
@@ -925,6 +954,7 @@ export function GeographicBoard({
               return (
                 <polygon
                   key={area.id}
+                  data-hover={`area:${area.id}`}
                   role="button"
                   aria-label={placeName(area)}
                   aria-pressed={isSelected('area', area.id)}
@@ -938,10 +968,8 @@ export function GeographicBoard({
                   opacity={itemOpacity(area)}
                   style={{ cursor: shaping ? 'move' : 'pointer' }}
                   onPointerDown={(event) => pressItem(event, { kind: 'area', id: area.id })}
-                  onPointerEnter={() => setHovered(`area:${area.id}`)}
-                  onPointerLeave={() => setHovered(null)}
                 >
-                  {!named.has(area.id) && <title>{placeName(area)}</title>}
+                  {(!named.has(area.id) || nameless.has(`area:${area.id}`)) && <title>{placeName(area)}</title>}
                 </polygon>
               );
             })}
@@ -953,6 +981,7 @@ export function GeographicBoard({
                 <g key={link.id} opacity={link.masterOnly ? 0.65 : 1}>
                   <path
                     d={path}
+                    data-hover={`link:${link.id}`}
                     fill="none"
                     stroke="transparent"
                     strokeWidth={14 * s}
@@ -960,8 +989,6 @@ export function GeographicBoard({
                     aria-label={t('maps.geo.linkBetween', { from: nameOfEnd(link.from), to: nameOfEnd(link.to) })}
                     style={{ cursor: canEdit ? 'pointer' : 'default' }}
                     onPointerDown={(event) => event.stopPropagation()}
-                    onPointerEnter={() => setHovered(`link:${link.id}`)}
-                    onPointerLeave={() => setHovered(null)}
                     onClick={() => openLink(link.id)}
                   />
                   {/* A dark line under the dashes keeps them readable on a bright picture (ticket #543). */}
@@ -1002,7 +1029,6 @@ export function GeographicBoard({
               linksOpen={canEdit}
               shaping={shaping}
               onPress={pressLabel}
-              onHover={setHovered}
               onOpenLink={openLinkLabel}
             />
             {/* The markers are drawn after the names (ticket #549): whatever a name does, a place's marker stays in sight and takes its own pointer. */}
@@ -1013,6 +1039,7 @@ export function GeographicBoard({
                 <g
                   key={pin.id}
                   data-pin={pin.id}
+                  data-hover={key}
                   role="button"
                   tabIndex={0}
                   aria-label={placeName(pin)}
@@ -1023,8 +1050,6 @@ export function GeographicBoard({
                     pressed.current = true;
                     pressItem(event, ref);
                   }}
-                  onPointerEnter={() => setHovered(key)}
-                  onPointerLeave={() => setHovered(null)}
                   onFocus={() => {
                     if (!pressed.current) setFocused(key);
                   }}
@@ -1036,6 +1061,8 @@ export function GeographicBoard({
                     clickItem(ref, { x: pin.x, y: pin.y });
                   }}
                 >
+                  {/* No name can be drawn for it, even under the pointer: the marker tells it, as an area without a name does (ticket #563). */}
+                  {nameless.has(key) && <title>{placeName(pin)}</title>}
                   <GeoPinMarker
                     x={pin.x}
                     y={pin.y}

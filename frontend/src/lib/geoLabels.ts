@@ -659,13 +659,41 @@ export function bridgeOutline(a: LabelBox, b: LabelBox): Point[] {
 }
 
 /**
+ * The plate moved, as little as it takes, to a line where it lies on no
+ * place's marker (tickets #549 and #563): its own line when that is free;
+ * else the nearest line over or under the markers in its way, over first,
+ * no further than `WHOLE_REACH` plate heights and inside the plane. Null
+ * when no line will do.
+ */
+function offMarkers(line: LabelBox, markers: readonly Point[], s: number, planeHeight: number): LabelBox | null {
+  const touch = TOUCH * s;
+  const lines = [line.y];
+  const tried = new Set<number>();
+  for (;;) {
+    const y = lines.filter((candidate) => !tried.has(candidate)).sort((a, b) => Math.abs(a - line.y) - Math.abs(b - line.y) || a - b)[0];
+    if (y === undefined) return null;
+    tried.add(y);
+    if (y < 0 || y + line.height > planeHeight || Math.abs(y - line.y) > WHOLE_REACH * line.height) continue;
+    const box = { ...line, y };
+    const blocking = markers.filter((at) => covers(box, markerBox(at, s), touch));
+    if (!blocking.length) return box;
+    for (const at of blocking) lines.push(at.y - UPRIGHT_GAP * s - line.height, at.y + UPRIGHT_GAP * s);
+  }
+}
+
+/** Every place's point a name keeps off: its own (`label.marker`) among them. */
+function markersOf(label: PlacedLabel, markers: readonly Point[]): readonly Point[] {
+  return label.marker ? [label.marker, ...markers] : markers;
+}
+
+/**
  * The plate of a name shown whole (on hover or focus, tickets #543 and
  * #549): as wide as the full name needs, growing from the side the name is
  * anchored on, kept inside the plane, and on no place's marker (`markers`:
  * every place's point; its own is `label.marker`). On its own line when that
  * is free; else on the nearest line over or under the markers in its way,
  * over first, no further than `WHOLE_REACH` plate heights. Null when no
- * line will do: the name then stays as it is at rest.
+ * line will do: the name is then shown cut (`activeBox`).
  */
 export function wholeBox(
   label: PlacedLabel,
@@ -681,22 +709,41 @@ export function wholeBox(
   const width = Math.max(label.box.width, (measure(label.full, labelFont(kind, style)) + lead + 2 * style[kind].padX) * s);
   const x =
     label.anchor === 'start' ? label.box.x : label.anchor === 'end' ? label.box.x + label.box.width - width : label.box.x + (label.box.width - width) / 2;
-  const line = clampBox({ ...label.box, x, width }, planeWidth, planeHeight);
-  const touch = TOUCH * s;
-  const { marker } = label;
-  const all = marker ? [marker, ...markers] : markers;
-  const lines = [line.y];
-  const tried = new Set<number>();
-  for (;;) {
-    const y = lines.filter((candidate) => !tried.has(candidate)).sort((a, b) => Math.abs(a - line.y) - Math.abs(b - line.y) || a - b)[0];
-    if (y === undefined) return null;
-    tried.add(y);
-    if (y < 0 || y + line.height > planeHeight || Math.abs(y - line.y) > WHOLE_REACH * line.height) continue;
-    const box = { ...line, y };
-    const blocking = all.filter((at) => covers(box, markerBox(at, s), touch));
-    if (!blocking.length) return box;
-    for (const at of blocking) lines.push(at.y - UPRIGHT_GAP * s - line.height, at.y + UPRIGHT_GAP * s);
+  return offMarkers(clampBox({ ...label.box, x, width }, planeWidth, planeHeight), markersOf(label, markers), s, planeHeight);
+}
+
+/**
+ * Where a name is drawn while the pointer or the keyboard is on its item
+ * (tickets #543, #549 and #563), and whether that is the whole name:
+ *
+ * - whole, when it was cut or left out and the whole name has a spot
+ *   (`wholeBox`) no wider than the plane;
+ * - else on its own plate, as at rest;
+ * - a name left out at rest has no plate of its own: it is drawn cut where
+ *   it was tried, moved to the nearest line on no place's marker.
+ *
+ * Null when nothing of it can be drawn: no line off the markers, or a plane
+ * smaller than the cut name's plate. The item then tells its name with a
+ * tooltip of its own (the board's `<title>` on a marker or an area).
+ */
+export function activeBox(
+  label: PlacedLabel,
+  s: number,
+  style: LabelStyle,
+  measure: Measure,
+  planeWidth: number,
+  planeHeight: number,
+  markers: readonly Point[],
+): { box: LabelBox; whole: boolean } | null {
+  // Zoomed so far out that the plane is smaller than the plate: nothing to draw inside it.
+  if (label.box.width > planeWidth || label.box.height > planeHeight) return null;
+  if (label.hidden || label.text !== label.full) {
+    const whole = wholeBox(label, s, style, measure, planeWidth, planeHeight, markers);
+    if (whole && whole.width <= planeWidth) return { box: whole, whole: true };
   }
+  if (!label.hidden) return { box: label.box, whole: false };
+  const box = offMarkers(label.box, markersOf(label, markers), s, planeHeight);
+  return box && { box, whole: false };
 }
 
 /** The pins, areas and links a drag moved: how far each one's point went, for its name to follow. */
