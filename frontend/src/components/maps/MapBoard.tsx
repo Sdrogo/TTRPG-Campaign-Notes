@@ -142,8 +142,9 @@ type Editing =
  *
  * A map opens with all its cards in the room its toolbar, legend, zoom
  * controls and help line leave free (ticket #554, `fitPadding`), and the "fit
- * view" control gives that view again. Until the view is moved it follows the
- * board's size, which the page settles after the first render.
+ * view" control gives that view again. It follows the board's size, which the
+ * page settles after the first render, until the view is moved or the map is
+ * changed on the board: the cards stay where the member is working on them.
  */
 export function MapBoard(props: MapBoardProps) {
   return (
@@ -160,7 +161,7 @@ function BoardCanvas({
   isMaster,
   documents,
   tags,
-  onChange,
+  onChange: save,
   history,
   mode = 'free',
   onSelectDocument,
@@ -169,6 +170,14 @@ function BoardCanvas({
 }: MapBoardProps) {
   const { t } = useTranslation();
   const flow = useReactFlow<MapNode, MapEdge>();
+  // The map was changed on this board since its view was last fitted: a card
+  // dragged, added or resized, an arrow drawn, an undo. The view then stays
+  // when the board changes size, as after a zoom (ticket #554).
+  const changedByHand = useRef(false);
+  const onChange: MapBoardProps['onChange'] = (next, typing) => {
+    changedByHand.current = true;
+    save(next, typing);
+  };
   const wrapper = useRef<HTMLDivElement>(null);
   // Down to the bottom of the screen, unless the page gives a height.
   const fill = useFillHeight(wrapper, heightProp === undefined);
@@ -253,6 +262,7 @@ function BoardCanvas({
 
   const timeTravel = (go: (() => void) | null) => {
     if (!go) return;
+    changedByHand.current = true;
     keyRun.current = null;
     // A relation this brings back doesn't open its card, nor take the cursor.
     setDrawnArrowId(null);
@@ -647,12 +657,14 @@ function BoardCanvas({
     refit.current();
   }, [measured]);
   // The page gives the board its height after the first render, and a split
-  // pane changes its width: the fitted view follows, until it is moved.
+  // pane changes its width: the fitted view follows, until it is moved or the
+  // map is changed by hand.
   useEffect(() => {
     const observer = new ResizeObserver(() => {
       const was = fitted.current;
       const now = flow.getViewport();
-      const moved = !was || was.x !== now.x || was.y !== now.y || was.zoom !== now.zoom;
+      const moved =
+        changedByHand.current || !was || was.x !== now.x || was.y !== now.y || was.zoom !== now.zoom;
       if (fitting.current > 0 || !moved) refit.current();
     });
     observer.observe(wrapper.current!);
@@ -752,7 +764,13 @@ function BoardCanvas({
         fitView
       >
         <Background gap={24} color="var(--border-default)" />
-        <Controls showInteractive={false} onFitView={fit} />
+        <Controls
+          showInteractive={false}
+          onFitView={() => {
+            changedByHand.current = false;
+            fit();
+          }}
+        />
         <AlignmentGuides guides={guides} />
         {shaping && (
           <Panel position="top-left" data-fit="toolbar">
