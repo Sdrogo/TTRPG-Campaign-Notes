@@ -2,7 +2,9 @@ import i18n, { currentLanguage } from '../../i18n';
 import { DEMO_ROOM_ID } from './demoMode';
 import { DEMO_NAMES } from './demoNames';
 import { nameCulture } from '../nameCultures';
-import { MASTER_ID, demoData, type DemoBookmark, type DemoComment, type DemoData, type DemoDocument, type Visibility } from './demoData';
+import { termKey } from '../glossary';
+import { compareNames } from '../sorting';
+import { MASTER_ID, demoData, type DemoBookmark, type DemoComment, type DemoData, type DemoDocument, type DemoGlossaryEntry, type Visibility } from './demoData';
 
 // The Demo's backend (spec 45_2): answers `apiClient`'s requests in the
 // browser from the sample Room, in the API's wire shape, as the viewer may
@@ -81,6 +83,16 @@ class Viewer {
         note.document_id === documentId &&
         this.sees(note.visibility, [note.author_id], note.selective_user_ids),
     );
+  }
+
+  /**
+   * The Glossary's entries the viewer sees, by term (spec 79, ticket #555): an
+   * entry's author counts as its owner, as `is_glossary_entry_visible` has it.
+   */
+  glossary(): DemoGlossaryEntry[] {
+    return this.data.glossary
+      .filter((entry) => this.sees(entry.visibility, [entry.created_by], entry.selective_user_ids))
+      .sort((a, b) => compareNames(termKey(a.term), termKey(b.term)));
   }
 
   /** Whether the viewer sees the Comment; its author counts as its owner. */
@@ -181,6 +193,33 @@ function rawComments(viewer: Viewer, documentId: string) {
   }));
 }
 
+/**
+ * `GET .../glossary` (spec 79, ticket #555; `RawGlossaryEntry[]`): the entries
+ * the viewer sees, each without the linked Documents hidden from them (VR-10).
+ * The Master manages the Glossary and is the only one sent who an entry is
+ * shared with; the Demo refuses the save itself.
+ */
+function rawGlossary(viewer: Viewer) {
+  return viewer.glossary().map((entry) => ({
+    id: entry.id,
+    term: entry.term,
+    aliases: entry.aliases,
+    definition: entry.definition,
+    visibility: entry.visibility,
+    selective_user_ids: viewer.isMaster ? entry.selective_user_ids : [],
+    highlight: true,
+    tag_ids: entry.tag_ids,
+    documents: entry.document_ids
+      .map((id) => viewer.document(id))
+      .filter((doc): doc is DemoDocument => Boolean(doc))
+      .map((doc) => ({ id: doc.id, name: doc.name })),
+    created_at: UPDATED_AT,
+    updated_at: UPDATED_AT,
+    can_edit: viewer.isMaster,
+    can_delete: viewer.isMaster,
+  }));
+}
+
 /** Text around the first match of `needle` in `text`, at most about 160 characters. */
 function excerptAround(text: string, index: number): string {
   const start = Math.max(0, index - 60);
@@ -238,7 +277,7 @@ function search(viewer: Viewer, params: URLSearchParams) {
   const docs = viewer
     .documents()
     .filter((doc) => tagIds.every((tagId) => doc.tag_ids.includes(tagId)));
-  const hits = { documents: [] as unknown[], notes: [] as unknown[], comments: [] as unknown[], tags: [] as unknown[] };
+  const hits = { documents: [] as unknown[], notes: [] as unknown[], comments: [] as unknown[], tags: [] as unknown[], glossary: [] as unknown[] };
   if (query) {
     for (const doc of docs) {
       const description = plain(doc.description);
@@ -263,12 +302,22 @@ function search(viewer: Viewer, params: URLSearchParams) {
       const title = highlight(tag.name, query);
       if (title) hits.tags.push({ kind: 'tag', id: tag.id, document_id: null, document_name: null, title, excerpt: null });
     }
+    // Spec 79: a term found by its name, an alias or its definition, among the entries carrying the picked Tags.
+    for (const entry of viewer.glossary()) {
+      if (!tagIds.every((tagId) => entry.tag_ids.includes(tagId))) continue;
+      const title = highlight(entry.term, query);
+      const excerpt = highlight(plain(entry.definition), query);
+      if (title || excerpt || entry.aliases.some((alias) => alias.toLowerCase().includes(query))) {
+        hits.glossary.push({ kind: 'glossary', id: entry.id, document_id: null, document_name: null, title: title ?? { text: entry.term, highlights: [] }, excerpt });
+      }
+    }
   }
+  const KINDS = { documents: 'document', notes: 'note', comments: 'comment', tags: 'tag', glossary: 'glossary' } as const;
   const group = (name: keyof typeof hits) => {
-    const items = kind && kind !== name.slice(0, -1) ? [] : hits[name];
+    const items = kind && kind !== KINDS[name] ? [] : hits[name];
     return { items: items.slice(0, limit), has_more: items.length > limit };
   };
-  return { documents: group('documents'), notes: group('notes'), comments: group('comments'), tags: group('tags') };
+  return { documents: group('documents'), notes: group('notes'), comments: group('comments'), tags: group('tags'), glossary: group('glossary') };
 }
 
 /** The Document as a map card or place carries it (`RawMapDocument`). */
@@ -665,6 +714,9 @@ function answer(path: string, viewer: Viewer): Answer {
       return rest.length === 1 ? ok(data.clockRules) : NOT_FOUND;
     case 'clock-groups':
       return rest.length === 1 ? ok(data.clockGroups) : NOT_FOUND;
+    case 'glossary':
+      // Only the list is read (spec 79); creating, editing and deleting are refused like every write.
+      return rest.length === 1 ? ok(rawGlossary(viewer)) : NOT_FOUND;
     case 'name-generator':
       return rest.length === 1 ? generatedNames(url.searchParams) : NOT_FOUND;
     case 'map-legend-presets':
