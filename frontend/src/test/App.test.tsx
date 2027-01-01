@@ -78,9 +78,31 @@ describe('App routes', () => {
     expect(screen.queryByText('documents')).not.toBeInTheDocument();
   });
 
-  it('renders nothing for an unknown route', () => {
+  // Ticket #551: an address no route knows shows a message and a way back,
+  // at the top level and under a Room, instead of an empty page.
+  it.each(['/nope', '/rooms/room-1/nope', '/rooms/room-1/documents/doc-1/nope/deeper'])(
+    'shows the page-not-found message for %s',
+    async (route) => {
+      renderWithProviders(<App />, { route });
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Pagina non trovata' }),
+      ).toBeInTheDocument();
+      expect(screen.getAllByRole('main')).toHaveLength(1);
+      expect(screen.getByRole('link', { name: 'Torna alla home' })).toHaveAttribute('href', '/');
+    },
+  );
+
+  it('sends a signed-in user from an unknown address to My Rooms', async () => {
+    vi.mocked(useSession).mockReturnValue({
+      session: { user: { id: 'u1' } },
+      loading: false,
+    } as ReturnType<typeof useSession>);
     renderWithProviders(<App />, { route: '/nope' });
 
-    expect(screen.queryByText('home')).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Torna alle mie Stanze' })).toHaveAttribute(
+      'href',
+      '/rooms',
+    );
   });
 });

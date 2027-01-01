@@ -2658,6 +2658,11 @@
     "intro": "选择登录方式。首次登录时会自动创建账户。",
     "backHome": "返回首页"
   },
+  "notFound": {
+    "title": "未找到页面",
+    "message": "此地址没有对应的页面。",
+    "backHome": "返回首页"
+  },
   "home": {
     "greeting": "你好，{{name}}",
     "greetingNoName": "首页",

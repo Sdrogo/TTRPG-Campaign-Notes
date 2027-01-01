@@ -2722,6 +2722,11 @@
     "intro": "Choisissez comment vous connecter. La première fois, le compte est créé automatiquement.",
     "backHome": "Retour à l'accueil"
   },
+  "notFound": {
+    "title": "Page introuvable",
+    "message": "Cette adresse ne mène à aucune page.",
+    "backHome": "Retour à l'accueil"
+  },
   "home": {
     "greeting": "Bonjour, {{name}}",
     "greetingNoName": "Votre accueil",

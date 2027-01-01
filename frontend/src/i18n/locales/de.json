@@ -2720,6 +2720,11 @@
     "intro": "Wähle, wie du dich anmeldest. Beim ersten Mal wird dein Konto automatisch angelegt.",
     "backHome": "Zurück zur Startseite"
   },
+  "notFound": {
+    "title": "Seite nicht gefunden",
+    "message": "Diese Adresse führt zu keiner Seite.",
+    "backHome": "Zurück zur Startseite"
+  },
   "home": {
     "greeting": "Hallo, {{name}}",
     "greetingNoName": "Deine Startseite",

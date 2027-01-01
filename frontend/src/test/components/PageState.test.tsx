@@ -31,6 +31,22 @@ describe('FullPageMessage', () => {
     );
   });
 
+  // Ticket #551: a page that is only a message still needs its `h1`.
+  it('shows the title as the page heading, above the message', () => {
+    renderWithProviders(<FullPageMessage title="Pagina non trovata">Niente qui</FullPageMessage>);
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'Pagina non trovata' });
+    expect(heading.compareDocumentPosition(screen.getByText('Niente qui'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it('has no heading without a title', () => {
+    renderWithProviders(<FullPageMessage>Solo un messaggio</FullPageMessage>);
+
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+  });
+
   it('renders no action when there is nowhere to go', () => {
     renderWithProviders(<FullPageMessage>Solo un messaggio</FullPageMessage>);
 
