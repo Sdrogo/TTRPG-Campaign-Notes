@@ -1333,9 +1333,25 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   `wholeBox`): it keeps its line when that covers no marker, else it goes
   to the nearest line over or under the markers in its way (14 px from the
   marker's point, over first), no further than three plate heights from its
-  own line. With no such line the name stays as at rest: cut, with the full
-  name as its title, or not drawn if it was left out. It may lie on other
-  names. When the plate left its line, the cut name's spot and the way from
+  own line. With no such line the name is shown **cut** (ticket #563,
+  `activeBox`): a cut name stays on its plate, with the full name as its
+  title; a name that was left out at rest is drawn cut where it was tried,
+  moved the same way to the nearest line that covers no marker, inside the
+  plane. Only when that has no line either, or the plane is smaller than
+  the cut name's plate, nothing is drawn: the place's marker (and a named
+  area's shape) then carries the full name in a `<title>` while the pointer
+  or the keyboard is on it, so the pointer gets the browser's tooltip, and
+  only then (a tooltip beside a name that is on screen says it twice; the
+  product owner may ask for it always). **Where a name goes under the
+  pointer is looked for on hover and focus, for that one item, never for
+  every name when the names are placed** (#563 fix round): doing it for
+  each name left out froze a map of 300 places for 12 to 27 s at each zoom
+  step. `offMarkers` looks only at the markers over the plate's width and
+  within reach, and tries each line once. A cut name drawn this way for a
+  place or an area keeps its `<title>` for the pointer but is `aria-hidden`
+  (the marker or the area tells the name); a link's label is not, because
+  the link says only which places it joins. It
+  may lie on other names. When the plate left its line, the cut name's spot and the way from
   it to the plate (`bridgeOutline`, transparent) still count as the name,
   so the pointer can go from one to the other in a straight line. A name
   with no room shows the same way, and the selected item's name is always
@@ -1348,7 +1364,19 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   opacity 0) and still takes the pointer. Do not re-order the names to
   draw one last: the browser sends no `pointerout` for an element taken
   out and put back under the pointer, and the place then stays looking
-  hovered after the pointer has left.
+  hovered after the pointer has left. The unseen name is `aria-hidden` and
+  has no `<title>` while its copy is drawn (ticket #563), so assistive
+  technology meets the name once; at rest a cut name keeps its title.
+  **What is hovered is read on the map, not on each item** (ticket #563):
+  every marker, area, link and name says which item it is (`data-hover`),
+  and the board sets the hover from the `pointerover` it hears on the
+  `svg` (none when the pointer is on the plane, or leaves the map). Do
+  not go back to `onPointerEnter` / `onPointerLeave` on the items: a zoom
+  places the names again and can take the element under a resting pointer
+  out of the map (a name with no room any more, the way to a whole plate),
+  the browser then sends no `pointerout` for it, only a `pointerover` for
+  what is under the pointer next, and the place stayed looking hovered.
+  Nothing is checked at a view change or at a pointer move.
 - **Places** (ticket #543, `GeoPinMarker`): a Document's place is a 15 px
   square turned 45° with a 2.4 px `--bg-base` dot in its centre, a plain one
   a 16 px circle: they differ in shape, not only in color. Both in their

@@ -11,6 +11,7 @@ import {
   segmentInBox,
   shorten,
   wholeBox,
+  activeBox,
   widestText,
   type Measure,
   type PlacedLabel,
@@ -761,6 +762,71 @@ describe('a name shown whole (AC5)', () => {
       { x: 387, y: 510 },
       { x: 215, y: 510 },
     ]);
+  });
+});
+
+describe('a name while the pointer or the keyboard is on its item (ticket #563)', () => {
+  const name = "L'ultimo posto noto del Registro";
+  // A phone: the plane is 400 px wide, the place in the middle, its name cut to 172 px beside it.
+  const own = { x: 200, y: 500 };
+  const cut = place({ pins: [pin('p', own.x, own.y, { name })] }, { plane: [400, 2000] })['pin:p'];
+  const covered = (box: LabelBox, at: { x: number; y: number }) => overlap(box, { x: at.x - 11, y: at.y - 11, width: 22, height: 22 });
+
+  it('is whole where the whole name has a spot, and as at rest where it has none or was whole already', () => {
+    expect(cut.text).not.toBe(name);
+    expect(activeBox(cut, 1, style, measure, 400, 2000, [own])).toEqual({ box: { x: 68, y: 500 - 14 - 20, width: 332, height: 20 }, whole: true });
+    // Markers on every line near it: the cut name where it is.
+    const stack = [-64, -30, 30, 64].map((dy) => ({ x: 120, y: own.y + dy }));
+    expect(activeBox(cut, 1, style, measure, 400, 2000, [own, ...stack])).toEqual({ box: cut.box, whole: false });
+    // A plane narrower than the whole name.
+    const narrow = { ...cut, box: { x: 0, y: 490, width: 142, height: 20 }, marker: undefined };
+    expect(activeBox(narrow, 1, style, measure, 150, 2000, [])).toEqual({ box: narrow.box, whole: false });
+    // A name that is whole at rest stays on its plate.
+    const short = place({ pins: [pin('p', 200, 500, { name: 'Ginza' })] })['pin:p'];
+    expect(activeBox(short, 1, style, measure, 2000, 2000, [own])).toEqual({ box: short.box, whole: false });
+  });
+
+  it('brings back a name left out at rest: whole where it can, else cut, on no marker', () => {
+    const hidden = { ...cut, hidden: true };
+    expect(activeBox(hidden, 1, style, measure, 400, 2000, [own])).toEqual({ box: { x: 68, y: 466, width: 332, height: 20 }, whole: true });
+    // The plane is narrower than the whole name (332 px): the cut name, where it was tried, when that is on no marker.
+    const tight = { ...hidden, box: { x: 128, y: 490, width: 172, height: 20 }, marker: { x: 113, y: 500 } };
+    expect(activeBox(tight, 1, style, measure, 300, 2000, [tight.marker])).toEqual({ box: tight.box, whole: false });
+    // A neighbour's marker under the cut name: the nearest line off it, 14 px under its point.
+    const neighbour = { x: 250, y: 495 };
+    const moved = activeBox(tight, 1, style, measure, 300, 2000, [tight.marker, neighbour])!;
+    expect(moved).toEqual({ box: { ...tight.box, y: 495 + 14 }, whole: false });
+    expect(covered(moved.box, neighbour) + covered(moved.box, tight.marker)).toBe(0);
+    // A marker that shares no more than the line's edge is not in the way.
+    expect(activeBox(tight, 1, style, measure, 300, 2000, [tight.marker, { x: 250, y: 490 - 11 + 5e-7 }])).toEqual({ box: tight.box, whole: false });
+    // Its own marker under it (the plate was pushed back inside the plane): off that too.
+    const onOwn = { ...tight, marker: { x: 200, y: 500 } };
+    expect(activeBox(onOwn, 1, style, measure, 300, 2000, [])!.box.y).toBe(500 - 14 - 20);
+  });
+
+  it('gives nothing when the cut name has no line off the markers, or the plane is smaller than its plate', () => {
+    const hidden = { ...cut, hidden: true, box: { x: 128, y: 490, width: 172, height: 20 }, marker: { x: 113, y: 500 } };
+    const stack = [-64, -30, 0, 30, 64].map((dy) => ({ x: 250, y: 500 + dy }));
+    expect(activeBox(hidden, 1, style, measure, 300, 2000, [hidden.marker, ...stack])).toBeNull();
+    expect(activeBox(hidden, 1, style, measure, 160, 2000, [])).toBeNull();
+    expect(activeBox(hidden, 1, style, measure, 300, 15, [])).toBeNull();
+    // Shown at rest, a plate larger than the plane is not drawn either.
+    expect(activeBox({ ...hidden, hidden: false }, 1, style, measure, 160, 2000, [])).toBeNull();
+  });
+
+  it('looks for the line quickly among 300 markers, crowded or not (fix round, QA finding 1)', () => {
+    const hidden = { ...cut, hidden: true, box: { x: 128, y: 490, width: 172, height: 20 }, marker: { x: 113, y: 500 } };
+    // A map zoomed far out: every marker within reach of the name, 6 px apart, so no line is free and each is tried.
+    const crowd = Array.from({ length: 300 }, (_, i) => ({ x: 130 + (i % 12) * 14, y: 410 + Math.floor(i / 12) * 6 + (i % 12) * 0.25 }));
+    // The same number spread over a large plane: a few near the name, the rest far from it.
+    const spread = Array.from({ length: 300 }, (_, i) => ({ x: 20 + (i % 20) * 150, y: 30 + Math.floor(i / 20) * 130 }));
+    const started = performance.now();
+    for (let i = 0; i < 20; i++) {
+      expect(activeBox(hidden, 1, style, measure, 300, 2000, crowd)).toBeNull();
+      expect(activeBox({ ...hidden, marker: undefined }, 1, style, measure, 3000, 2000, spread)).not.toBeNull();
+    }
+    // One hover is one or two of these: it has to stay far under a frame (40 took seconds before the fix).
+    expect(performance.now() - started).toBeLessThan(400);
   });
 });
 

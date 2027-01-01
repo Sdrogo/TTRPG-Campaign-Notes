@@ -28,7 +28,7 @@ const areaName = placed({ key: 'area:area-1', kind: 'area', itemId: 'area-1', an
 const linkLabel = placed({ key: 'link:link-1:label', kind: 'link', itemId: 'link-1', anchor: 'middle', text: 'serve', full: 'serve', color: 'gold', box: { x: 100, y: 500, width: 74, height: 20 } });
 
 function layer(props: Partial<GeoLabelLayerProps> = {}) {
-  const handlers = { onPress: vi.fn(), onHover: vi.fn(), onOpenLink: vi.fn() };
+  const handlers = { onPress: vi.fn(), onOpenLink: vi.fn() };
   const tree = (changes: Partial<GeoLabelLayerProps>) => (
     <svg>
       <GeoLabelLayer
@@ -124,16 +124,15 @@ describe('GeoLabelLayer (ticket #543)', () => {
     expect(editing.label('link:link-1:label')).toHaveStyle({ cursor: 'pointer' });
   });
 
-  it('stands for its item: a press, the pointer over it and off it', () => {
-    const { label, onPress, onHover, onOpenLink } = layer({ shaping: true });
+  it('stands for its item: a press, and the item the board reads when the pointer is over it (ticket #563)', () => {
+    const { label, onPress, onOpenLink } = layer({ shaping: true });
     const node = label('pin:pin-1')!;
     expect(node).toHaveStyle({ cursor: 'move' });
     fireEvent.pointerDown(node);
     expect(onPress.mock.lastCall![1]).toMatchObject({ key: 'pin:pin-1' });
-    fireEvent.pointerEnter(node);
-    expect(onHover).toHaveBeenLastCalledWith('pin:pin-1');
-    fireEvent.pointerLeave(node);
-    expect(onHover).toHaveBeenLastCalledWith(null);
+    expect(node).toHaveAttribute('data-hover', 'pin:pin-1');
+    // Both of a link's labels name the link.
+    expect(layer({ labels: [linkLabel] }).label('link:link-1:label')).toHaveAttribute('data-hover', 'link:link-1');
     // A click on a place's name opens no link.
     fireEvent.click(node);
     expect(onOpenLink).not.toHaveBeenCalled();
@@ -237,14 +236,80 @@ describe('GeoLabelLayer (ticket #543)', () => {
       expect(kept.querySelector('rect')).toHaveAttribute('width', '162');
       expect(kept.querySelector('[data-label-rest]')).toBeNull();
     }
-    // A name left out at rest is not drawn where it had no room, unless its item is selected.
+    // With room, a name left out at rest comes whole on a free line; nothing was there at rest, so nothing else takes the pointer.
     const hidden = { ...beside, hidden: true };
-    expect(layer({ labels: [hidden], planeWidth: 400, markers: crowded, hovered: 'pin:long' }).keys()).toEqual([]);
-    expect(layer({ labels: [hidden], planeWidth: 400, markers: crowded, hovered: 'pin:long', selected: 'pin:long' }).keys()).toEqual(['pin:long']);
-    // With room, it comes whole on a free line; nothing was there at rest, so nothing else takes the pointer.
     const shown = layer({ labels: [hidden], planeWidth: 400, markers: [beside.marker, neighbour], hovered: 'pin:long' }).label('pin:long')!;
     expect(shown.querySelector('rect')).toHaveAttribute('y', String(110 + 14));
     expect(shown.querySelector('[data-label-rest]')).toBeNull();
+  });
+
+  describe('a name left out at rest whose whole name has no spot (ticket #563)', () => {
+    // The plane is 300 px wide, the whole name 332: only the cut name (162 px) fits, beside its place at (113, 110).
+    const hidden = { ...cut, hidden: true, box: { x: 128, y: 100, width: 162, height: 20 }, marker: { x: 113, y: 110 } };
+
+    it.each([
+      ['under the pointer', { hovered: 'pin:long' }, 'var(--bg-raised)', 'var(--text-primary)'],
+      ['on keyboard focus', { focused: 'pin:long' }, 'var(--bg-base)', 'var(--accent-primary)'],
+    ])('is drawn cut %s, with its full name as its title', (_when, state, fill, stroke) => {
+      const { label, keys, under } = layer({ labels: [hidden, placed()], planeWidth: 300, markers: [hidden.marker], ...state });
+      const node = label('pin:long')!;
+      expect(node.querySelector('text')).toHaveTextContent("L'ultimo posto…");
+      expect(node.querySelector('title')).toHaveTextContent("L'ultimo posto noto del Registro");
+      // The tooltip is for the pointer: assistive technology has the name on the place's marker already (QA finding 2).
+      expect(node).toHaveAttribute('aria-hidden', 'true');
+      const plate = node.querySelector('rect')!;
+      expect(plate).toHaveAttribute('x', '128');
+      expect(plate).toHaveAttribute('y', '100');
+      expect(plate).toHaveAttribute('width', '162');
+      expect(plate).toHaveAttribute('fill', fill);
+      expect(plate).toHaveAttribute('stroke', stroke);
+      // Over the other names, once: it had no plate at rest.
+      expect(keys()).toEqual(['pin:pin-1', 'pin:long']);
+      expect(under('pin:long')).toBeNull();
+      expect(node.querySelector('[data-label-rest]')).toBeNull();
+    });
+
+    it("moves off a neighbour's marker, and is not drawn when no line near it is free or the plane is smaller than its plate", () => {
+      // A neighbour under the cut name: the line under its marker.
+      const neighbour = { x: 250, y: 105 };
+      const moved = layer({ labels: [hidden], planeWidth: 300, markers: [hidden.marker, neighbour], hovered: 'pin:long' }).label('pin:long')!;
+      expect(moved.querySelector('rect')).toHaveAttribute('y', String(105 + 14));
+      expect(moved.querySelector('text')).toHaveTextContent("L'ultimo posto…");
+      // Markers on every line near it: nothing is drawn, under the pointer or on focus (the board's marker tells the name).
+      const crowded = [hidden.marker, ...[-64, -30, 0, 30, 64].map((dy) => ({ x: 250, y: 110 + dy }))];
+      for (const state of [{ hovered: 'pin:long' }, { focused: 'pin:long' }]) {
+        expect(layer({ labels: [hidden], planeWidth: 300, markers: crowded, ...state }).keys()).toEqual([]);
+      }
+      expect(layer({ labels: [hidden], planeWidth: 150, markers: [], hovered: 'pin:long' }).keys()).toEqual([]);
+      // Selected, it is drawn where it was, at rest and under the pointer.
+      const selected = layer({ labels: [hidden], planeWidth: 300, markers: crowded, hovered: 'pin:long', selected: 'pin:long' });
+      expect(selected.label('pin:long')!.querySelector('rect')).toHaveAttribute('y', '100');
+      expect(selected.under('pin:long')!.querySelector('rect')).toHaveAttribute('y', '100');
+      // And it does not leave its plate for another line while it is selected.
+      const kept = layer({ labels: [hidden], planeWidth: 300, markers: [hidden.marker, neighbour], hovered: 'pin:long', selected: 'pin:long' });
+      expect(kept.label('pin:long')!.querySelector('rect')).toHaveAttribute('y', '100');
+    });
+
+    it("brings back an area's name and a link's label the same way", () => {
+      // Neither whole name fits a plane 200 px wide.
+      const area = { ...areaName, hidden: true, subtitle: null, text: 'Porto…', full: 'Porto container di Odaiba', box: { x: 100, y: 300, width: 76, height: 25 } };
+      const link = { ...linkLabel, hidden: true, text: 'la Corte…', full: 'la Corte si riunisce lì', box: { x: 50, y: 500, width: 114, height: 20 } };
+      const props = { labels: [link, area], planeWidth: 200 };
+      expect(layer({ ...props }).keys()).toEqual([]);
+      const shown = layer({ ...props, hovered: 'area:area-1' }).label('area:area-1')!;
+      expect(shown.querySelector('text')).toHaveTextContent('Porto…');
+      expect(shown.querySelector('rect')).toHaveAttribute('y', '300');
+      // The area tells its name itself: the cut name's title is for the pointer only.
+      expect(shown.querySelector('title')).toHaveTextContent('Porto container di Odaiba');
+      expect(shown).toHaveAttribute('aria-hidden', 'true');
+      // Off a place's marker: the line under it, 14 px from its point.
+      const moved = layer({ ...props, markers: [{ x: 100, y: 505 }], hovered: 'link:link-1' }).label('link:link-1:label')!;
+      expect(moved.querySelector('text')).toHaveTextContent('la Corte…');
+      expect(moved.querySelector('rect')).toHaveAttribute('y', String(505 + 14));
+      // A link says which places it joins, not its label: the label's title is the only place its full text is told.
+      expect(moved.querySelector('title')).toHaveTextContent('la Corte si riunisce lì');
+      expect(moved).not.toHaveAttribute('aria-hidden');
+    });
   });
 
   it('follows its item with the way to its whole plate while it is dragged', () => {
@@ -313,12 +378,15 @@ describe('GeoLabelLayer (ticket #543)', () => {
       const cutArea = { ...areaName, key: 'area:cut', itemId: 'cut', text: 'Porto…', full: 'Porto container di Odaiba' };
       const cutLink = { ...linkLabel, key: 'link:cut:label', itemId: 'cut', text: 'la Corte…', full: 'la Corte si riunisce lì' };
       // Each of them is followed by another name, so drawing it last would mean moving it.
-      const { label, keys, under, container, update, onHover } = layer({ labels: [cutLink, cutArea, cut, placed(), areaName] });
+      const { label, keys, under, container, update } = layer({ labels: [cutLink, cutArea, cut, placed(), areaName] });
       const before = label(key)!;
       const order = [...container.querySelectorAll('[data-label]')];
       const others = keys().filter((other) => other !== key);
       // The browser drops an element that left the document from what the pointer is on, and sends no `pointerout` for it.
-      expect(await removedBy(container, () => update(state))).toEqual([]);
+      // Only a cut name's `<title>` goes (ticket #563): it is nothing the pointer can be on.
+      const removed = await removedBy(container, () => update(state));
+      expect(removed.filter((node) => node.nodeName !== 'title')).toEqual([]);
+      expect(removed.length).toBeLessThan(2);
       // The same elements in the same order, the one under the pointer among them, unseen under its copy.
       expect(under(key)).toBe(before);
       expect(before).toHaveAttribute('opacity', '0');
@@ -326,9 +394,8 @@ describe('GeoLabelLayer (ticket #543)', () => {
       // The copy is drawn after every other name.
       expect(keys()).toEqual([...others, key]);
       expect(label(key)).not.toBe(before);
-      // The pointer leaves the element it came onto: the layer is told.
-      fireEvent.pointerLeave(before);
-      expect(onHover).toHaveBeenLastCalledWith(null);
+      // Both stand for the same item under the pointer.
+      expect(before.getAttribute('data-hover')).toBe(label(key)!.getAttribute('data-hover'));
       // And nothing leaves the document but the copy when the state ends.
       const copy = label(key)!;
       expect(await removedBy(container, () => update({ hovered: null, focused: null }))).toEqual([copy]);
@@ -350,26 +417,49 @@ describe('GeoLabelLayer (ticket #543)', () => {
     });
 
     it('stands for its item from the copy as from the name under it', () => {
-      const { label, under, onHover, onPress, onOpenLink } = layer({ labels: [{ ...linkLabel, text: 'ser…' }, placed()], hovered: 'link:link-1', faded: new Set(['link:link-1']) });
+      const { label, under, onPress, onOpenLink } = layer({ labels: [{ ...linkLabel, text: 'ser…' }, placed()], hovered: 'link:link-1', faded: new Set(['link:link-1']) });
       const [copy, rest] = [label('link:link-1:label')!, under('link:link-1:label')!];
       // The copy looks as the name did: faded with its item, the name under it unseen whatever its item is.
       expect(copy).toHaveAttribute('opacity', '0.2');
       expect(rest).toHaveAttribute('opacity', '0');
       for (const node of [copy, rest]) {
-        fireEvent.pointerEnter(node);
-        expect(onHover).toHaveBeenLastCalledWith('link:link-1');
-        fireEvent.pointerLeave(node);
-        expect(onHover).toHaveBeenLastCalledWith(null);
+        expect(node).toHaveAttribute('data-hover', 'link:link-1');
         fireEvent.pointerDown(node);
         expect(onPress.mock.lastCall![1]).toMatchObject({ key: 'link:link-1:label' });
         fireEvent.click(node);
       }
       expect(onOpenLink).toHaveBeenCalledTimes(2);
-      // The name under the copy stays as at rest: cut, with its title, on the plain plate.
+      // The name under the copy stays as at rest: cut, on the plain plate.
       expect(rest.querySelector('text')).toHaveTextContent('ser…');
-      expect(rest.querySelector('title')).toHaveTextContent('serve');
       expect(rest.querySelector('rect')).toHaveAttribute('fill', 'var(--bg-base)');
       expect(copy.querySelector('rect')).toHaveAttribute('fill', 'var(--bg-raised)');
+    });
+
+    it('hides the name under its copy from assistive technology, without its title (ticket #563)', () => {
+      const resting = layer({ labels: [cut, placed()] });
+      expect(resting.label('pin:long')).not.toHaveAttribute('aria-hidden');
+      expect(resting.label('pin:long')!.querySelector('title')).toHaveTextContent("L'ultimo posto noto del Registro");
+      for (const state of [{ hovered: 'pin:long' }, { focused: 'pin:long' }]) {
+        const { label, under } = layer({ labels: [cut, placed()], ...state });
+        const rest = under('pin:long')!;
+        expect(rest).toHaveAttribute('aria-hidden', 'true');
+        expect(rest.querySelector('title')).toBeNull();
+        // Still in the document, unseen, taking the pointer.
+        expect(rest).toHaveAttribute('opacity', '0');
+        expect(rest).not.toHaveStyle({ display: 'none' });
+        // The copy on top shows the whole name: it needs no title and is not hidden.
+        expect(label('pin:long')).not.toHaveAttribute('aria-hidden');
+        expect(label('pin:long')!.querySelector('title')).toBeNull();
+      }
+      // A name that stays cut under the pointer keeps its title on the copy the pointer is on, once: a tooltip for
+      // the pointer, hidden from assistive technology like the name under it (the marker tells the name, QA finding 2).
+      const crowded = [{ x: 285, y: 110 }, ...[-64, -30, 30, 64].map((dy) => ({ x: 120, y: 110 + dy }))];
+      const kept = layer({ labels: [{ ...cut, marker: crowded[0] }], planeWidth: 400, markers: crowded, hovered: 'pin:long' });
+      expect(kept.label('pin:long')!.querySelector('title')).toHaveTextContent("L'ultimo posto noto del Registro");
+      expect(kept.under('pin:long')!.querySelector('title')).toBeNull();
+      expect(kept.container.querySelectorAll('title')).toHaveLength(1);
+      expect(kept.label('pin:long')).toHaveAttribute('aria-hidden', 'true');
+      expect(kept.under('pin:long')).toHaveAttribute('aria-hidden', 'true');
     });
 
     it('draws a name left out at rest once, with nothing under it', () => {

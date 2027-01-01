@@ -3,6 +3,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GeographicBoard } from '../../../components/maps/GeographicBoard';
+import { activeBox } from '../../../lib/geoLabels';
 import { toGeoMapDetail, type GeoItemRef, type RawGeoMapDetail } from '../../../lib/geoMaps';
 import type { Document } from '../../../types/document';
 import type { GeoBoard, GeoLink, LabelSize } from '../../../types/geoMap';
@@ -15,6 +16,12 @@ vi.mock('../../../lib/auth', async (original) => ({
   ...(await original<typeof import('../../../lib/auth')>()),
   signedInUserId: () => 'user-1',
 }));
+
+// The search for where a name goes under the pointer is counted: it is for the place hovered or focused only.
+vi.mock('../../../lib/geoLabels', async (original) => {
+  const actual = await original<typeof import('../../../lib/geoLabels')>();
+  return { ...actual, activeBox: vi.fn(actual.activeBox) };
+});
 
 const map = toGeoMapDetail(rawGeoMapDetail() as unknown as RawGeoMapDetail);
 const initial: GeoBoard = { areas: map.areas, pins: map.pins, links: map.links };
@@ -992,9 +999,11 @@ describe('GeographicBoard: names and places (ticket #543)', () => {
     // The place that has no name on the map still has it for a screen reader, and under the pointer.
     const unnamed = pins.find((pin) => !before.includes(`pin:${pin.id}`))!;
     const marker = screen.getByRole('button', { name: unnamed.name! });
-    fireEvent.pointerEnter(marker);
+    fireEvent.pointerOver(marker);
     expect(label(`pin:${unnamed.id}`)).toHaveTextContent(unnamed.name!);
-    fireEvent.pointerLeave(marker);
+    // Its name is drawn then: the marker needs no tooltip (ticket #563).
+    expect(marker.querySelector('title')).toBeNull();
+    fireEvent.pointerOut(marker);
     expect(labelKeys()).toEqual(before);
     // Selected, its name is always written.
     tap(marker, unnamed.x, unnamed.y);
@@ -1020,23 +1029,32 @@ describe('GeographicBoard: names and places (ticket #543)', () => {
     render({ editable: false });
     const pin = screen.getByRole('button', { name: 'Shibuya Sky' });
     expect(pin.querySelector('[data-ring]')).toBeNull();
-    fireEvent.pointerEnter(pin);
+    // The pointer comes onto a part of the marker: the browser says so once, on the map.
+    fireEvent.pointerOver(pin.querySelector('circle')!);
     expect(pin.querySelector('[data-ring]')).toHaveAttribute('data-ring', 'hover');
     expect(label('pin:pin-1').querySelector('rect')).toHaveAttribute('fill', 'var(--bg-raised)');
-    fireEvent.pointerLeave(pin);
+    // And onto the plane.
+    fireEvent.pointerOver(plane());
     expect(pin.querySelector('[data-ring]')).toBeNull();
     expect(label('pin:pin-1').querySelector('rect')).toHaveAttribute('fill', 'var(--bg-base)');
     // The name stands for its place: the pointer on it rings the marker too.
-    fireEvent.pointerEnter(label('pin:pin-1'));
+    fireEvent.pointerOver(label('pin:pin-1').querySelector('text')!);
     expect(pin.querySelector('[data-ring]')).toHaveAttribute('data-ring', 'hover');
-    fireEvent.pointerLeave(label('pin:pin-1'));
+    // Off the map, onto the page or out of the window: nothing is under the pointer.
+    fireEvent.pointerOut(label('pin:pin-1'), { relatedTarget: document.body });
+    expect(pin.querySelector('[data-ring]')).toBeNull();
+    fireEvent.pointerOver(pin);
+    fireEvent.pointerOut(pin);
     expect(pin.querySelector('[data-ring]')).toBeNull();
     // An area and a link are hovered by their shape; a whole name stays as it is.
-    for (const shape of [screen.getByRole('button', { name: 'Incrocio' }), screen.getByRole('button', { name: /^Collegamento/ })]) {
-      fireEvent.pointerEnter(shape);
-      fireEvent.pointerLeave(shape);
+    const [area, link] = [screen.getByRole('button', { name: 'Incrocio' }), screen.getByRole('button', { name: /^Collegamento/ })];
+    expect(area).toHaveAttribute('data-hover', 'area:area-1');
+    expect(link).toHaveAttribute('data-hover', 'link:link-1');
+    for (const shape of [area, link]) {
+      fireEvent.pointerOver(shape);
+      expect(label('area:area-1').querySelector('rect')).toHaveAttribute('fill', 'var(--bg-base)');
+      fireEvent.pointerOut(shape);
     }
-    expect(label('area:area-1').querySelector('rect')).toHaveAttribute('fill', 'var(--bg-base)');
   });
 
   it('ends the hover when the pointer leaves the name it came onto, whatever was drawn meanwhile (ticket #550)', () => {
@@ -1045,25 +1063,124 @@ describe('GeographicBoard: names and places (ticket #543)', () => {
     // The element the pointer comes onto, and every other name's, as the browser knows them.
     const name = label('pin:pin-1');
     const names = [...board().querySelectorAll('[data-label]')];
-    fireEvent.pointerEnter(name);
+    fireEvent.pointerOver(name);
     expect(pin.querySelector('[data-ring]')).toHaveAttribute('data-ring', 'hover');
     // The raised plate is a copy drawn last; the name under the pointer has not moved among the others.
     expect(label('pin:pin-1')).not.toBe(name);
     expect(labelKeys().at(-1)).toBe('pin:pin-1');
     expect([...board().querySelectorAll('[data-label], [data-label-under]')].slice(0, names.length)).toEqual(names);
-    // The pointer is gone before it ever reached the copy: the leave comes to the name, and the place is at rest.
-    fireEvent.pointerLeave(name);
+    // The pointer is gone before it ever reached the copy: it leaves the name for the plane, and the place is at rest.
+    fireEvent.pointerOut(name, { relatedTarget: plane() });
+    fireEvent.pointerOver(plane(), { relatedTarget: name });
     expect(pin.querySelector('[data-ring]')).toBeNull();
     expect(label('pin:pin-1')).toBe(name);
     expect(name.querySelector('rect')).toHaveAttribute('fill', 'var(--bg-base)');
     expect(board().querySelector('[data-label-under]')).toBeNull();
-    // From the name onto its copy, as the browser does once the copy is under the pointer: still hovered.
-    fireEvent.pointerEnter(name);
-    fireEvent.pointerLeave(name);
-    fireEvent.pointerEnter(label('pin:pin-1'));
+    // From the name onto its copy, as the browser does once the copy is under the pointer: hovered all along.
+    fireEvent.pointerOver(name);
+    const copy = label('pin:pin-1');
+    fireEvent.pointerOut(name, { relatedTarget: copy });
     expect(pin.querySelector('[data-ring]')).toHaveAttribute('data-ring', 'hover');
-    fireEvent.pointerLeave(label('pin:pin-1'));
+    fireEvent.pointerOver(copy, { relatedTarget: name });
+    expect(pin.querySelector('[data-ring]')).toHaveAttribute('data-ring', 'hover');
+    fireEvent.pointerOut(copy);
     expect(pin.querySelector('[data-ring]')).toBeNull();
+  });
+
+  describe('a name that cannot be drawn, and the hover after the map moved (ticket #563)', () => {
+    /** Zooms out until the plane is 39 px wide: smaller than any name's plate. */
+    const zoomFarOut = () => fireEvent.wheel(board(), { deltaY: 2000, clientX: 400, clientY: 300 });
+    const ring = (name: string) => screen.getByRole('button', { name }).querySelector('[data-ring]');
+
+    it('puts the full name in a tooltip on the marker, and on the area, while it is hovered or focused and no name can be drawn for it', () => {
+      render({ editable: false });
+      const pin = screen.getByRole('button', { name: 'Shibuya Sky' });
+      const other = screen.getByRole('button', { name: 'Shibuya 109' });
+      const area = screen.getByRole('button', { name: 'Incrocio' });
+      // Its name is on the map, and is shown under the pointer: no tooltip beside it.
+      fireEvent.pointerOver(pin);
+      expect(pin.querySelector('title')).toBeNull();
+      fireEvent.pointerOver(area);
+      expect(area.querySelector('title')).toBeNull();
+      zoomFarOut();
+      expect(labelKeys()).toEqual([]);
+      // Nothing is drawn under the pointer or on focus either: the marker tells the name itself.
+      fireEvent.pointerOver(pin);
+      act(() => other.focus());
+      expect(labelKeys()).toEqual([]);
+      expect(pin.querySelector('title')).toHaveTextContent('Shibuya Sky');
+      expect(other.querySelector('title')).toHaveTextContent('Shibuya 109');
+      // Only the place the pointer or the keyboard is on: the tooltip is looked for there and nowhere else.
+      expect(area.querySelector('title')).toBeNull();
+      fireEvent.pointerOver(area);
+      expect(area.querySelector('title')).toHaveTextContent('Incrocio');
+      expect(pin.querySelector('title')).toBeNull();
+      expect(other.querySelector('title')).toHaveTextContent('Shibuya 109');
+      // The accessible name is the full name all along.
+      expect(pin).toHaveAttribute('aria-label', 'Shibuya Sky');
+      expect(area).toHaveAttribute('aria-label', 'Incrocio');
+    });
+
+    it('looks for a name under the pointer for the hovered or focused item only, never when the names are placed (fix round, QA finding 1)', () => {
+      vi.mocked(activeBox).mockClear();
+      render({ editable: false });
+      // Opening the map, each zoom step (names are left out one after the other on the way out) and a pan: no search at all.
+      for (let step = 0; step < 8; step++) fireEvent.wheel(board(), { deltaY: 250, clientX: 400, clientY: 300 });
+      fireEvent.pointerDown(plane(), { button: 0, clientX: 300, clientY: 300, pointerId: 1 });
+      fireEvent.pointerMove(plane(), { clientX: 340, clientY: 320, pointerId: 1 });
+      fireEvent.pointerUp(plane(), { clientX: 340, clientY: 320, pointerId: 1 });
+      expect(activeBox).not.toHaveBeenCalled();
+      // A place under the pointer: its own name only, once where it is drawn and once for its tooltip.
+      fireEvent.pointerOver(screen.getByRole('button', { name: 'Shibuya Sky' }));
+      const asked = vi.mocked(activeBox).mock.calls.map(([label]) => label.key);
+      expect(asked.length).toBeGreaterThan(0);
+      expect(asked.length).toBeLessThanOrEqual(2);
+      expect(new Set(asked)).toEqual(new Set(['pin:pin-1']));
+      // Pointer moves inside it ask nothing more.
+      fireEvent.pointerMove(screen.getByRole('button', { name: 'Shibuya Sky' }), { clientX: 401, clientY: 301 });
+      expect(vi.mocked(activeBox).mock.calls).toHaveLength(asked.length);
+    });
+
+    it('moves the hover to what is under the pointer after a wheel zoom took the name from under it', () => {
+      render({ editable: false });
+      fireEvent.pointerOver(label('pin:pin-1').querySelector('text')!);
+      expect(ring('Shibuya Sky')).toHaveAttribute('data-ring', 'hover');
+      // The zoom takes the name out of the map: the browser sends no `pointerout` for an element that is gone,
+      // only a `pointerover` for what is under the resting pointer now.
+      zoomFarOut();
+      expect(labelKeys()).toEqual([]);
+      fireEvent.pointerOver(plane(), { relatedTarget: board().querySelector('g') });
+      expect(ring('Shibuya Sky')).toBeNull();
+      expect(board().querySelector('[data-ring]')).toBeNull();
+    });
+
+    it('moves the hover to the place under the pointer after a fit chosen with the keyboard', async () => {
+      const { user } = render({ editable: false });
+      fireEvent.pointerOver(label('pin:pin-1'));
+      expect(ring('Shibuya Sky')).toHaveAttribute('data-ring', 'hover');
+      act(() => screen.getByRole('button', { name: 'Riempi il riquadro' }).focus());
+      await user.keyboard('{Enter}');
+      expect(viewTransform()).not.toBe('translate(12 28.4) scale(0.388)');
+      // Another place is under the resting pointer now.
+      fireEvent.pointerOver(screen.getByRole('button', { name: 'Shibuya 109' }).querySelector('circle')!, { relatedTarget: label('pin:pin-1') });
+      expect(ring('Shibuya Sky')).toBeNull();
+      expect(ring('Shibuya 109')).toHaveAttribute('data-ring', 'hover');
+    });
+
+    it('keeps the focus look on a place chosen in "Luoghi" while the hover follows the pointer', async () => {
+      const { user } = render({ editable: false, onSelectPlace: vi.fn(), onSelectDocument: vi.fn() });
+      fireEvent.pointerOver(label('pin:pin-1'));
+      act(() => screen.getByRole('button', { name: 'Luoghi' }).focus());
+      await user.keyboard('{Enter}');
+      await user.keyboard('109{Enter}');
+      expect(viewTransform()).not.toBe('translate(12 28.4) scale(0.388)');
+      expect(screen.getByRole('button', { name: 'Shibuya 109' })).toHaveFocus();
+      // The map moved under the resting pointer: the plane is under it now.
+      fireEvent.pointerOver(plane(), { relatedTarget: label('pin:pin-1') });
+      expect(ring('Shibuya Sky')).toBeNull();
+      expect(ring('Shibuya 109')).toHaveAttribute('data-ring', 'focus');
+      expect(label('pin:pin-2').querySelector('rect')).toHaveAttribute('stroke', 'var(--accent-primary)');
+    });
   });
 
   it('reaches a place with Tab, rings it in the accent color and opens it with Enter or Space (AC6)', async () => {
