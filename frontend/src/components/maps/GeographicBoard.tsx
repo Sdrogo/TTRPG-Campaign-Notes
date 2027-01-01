@@ -220,7 +220,7 @@ function midpoint(a: Point, b: Point): Point {
  * Enter. What is under the pointer is read from the map's own `pointerover`
  * (`data-hover` on every item, ticket #563), so the hover follows the map
  * when it moves under a resting pointer; a place no name can be drawn for
- * tells it with a tooltip.
+ * tells it with a tooltip while the pointer or the keyboard is on it.
  * After "Modifica la mappa": draw an area corner by corner, place a pin, link
  * two items, drag pins, areas, corners and a link's curve, edit a place from
  * its card, Delete to remove what is selected. Every change goes out through
@@ -656,18 +656,24 @@ export function GeographicBoard({
   );
   // A name shown whole keeps off every place's marker (ticket #549).
   const markers = useMemo(() => board.pins.map((pin) => ({ x: pin.x, y: pin.y })), [board]);
-  // The places and areas no name can be drawn for, even under the pointer or on focus (ticket #563): no line off
-  // the markers, or a plane smaller than the name's plate. They tell their name with a tooltip of their own.
-  // Looked for among the names left out at rest only, when the names are placed again: never on a pan or a hover.
-  const nameless = useMemo(
-    () =>
-      new Set(
-        labels
-          .filter((label) => label.kind !== 'link' && label.hidden && !activeBox(label, labelS, labelStyle, measureText, planeWidth, planeHeight, markers))
-          .map(labelItemKey),
-      ),
-    [labels, labelS, labelStyle, planeWidth, planeHeight, markers],
-  );
+  // The place or area under the pointer, or reached with the keyboard, that no name can be drawn for even then
+  // (ticket #563): no line off the markers, or a plane smaller than the name's plate. It tells its name with a
+  // tooltip of its own. Looked for when the hover or the focus changes, for that one item: looking for every name
+  // left out, each time the names are placed, froze a map of many places at each zoom step.
+  const nameless = useMemo(() => {
+    const active = new Set([hovered, focused]);
+    return new Set(
+      labels
+        .filter(
+          (label) =>
+            label.hidden &&
+            label.kind !== 'link' &&
+            active.has(labelItemKey(label)) &&
+            !activeBox(label, labelS, labelStyle, measureText, planeWidth, planeHeight, markers),
+        )
+        .map(labelItemKey),
+    );
+  }, [hovered, focused, labels, labelS, labelStyle, planeWidth, planeHeight, markers]);
   // The names of what the Tag filter or a legend row leaves out fade with it.
   const faded = useMemo(
     () =>
@@ -1061,7 +1067,7 @@ export function GeographicBoard({
                     clickItem(ref, { x: pin.x, y: pin.y });
                   }}
                 >
-                  {/* No name can be drawn for it, even under the pointer: the marker tells it, as an area without a name does (ticket #563). */}
+                  {/* Hovered or focused, and no name can be drawn for it: the marker tells it, as an area without a name does (ticket #563). */}
                   {nameless.has(key) && <title>{placeName(pin)}</title>}
                   <GeoPinMarker
                     x={pin.x}

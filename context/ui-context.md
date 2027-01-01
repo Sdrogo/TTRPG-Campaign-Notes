@@ -1331,9 +1331,18 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   moved the same way to the nearest line that covers no marker, inside the
   plane. Only when that has no line either, or the plane is smaller than
   the cut name's plate, nothing is drawn: the place's marker (and a named
-  area's shape) then carries the full name in a `<title>`, so the pointer
-  gets the browser's tooltip, and only then (a tooltip beside a name that
-  is on screen says it twice; the product owner may ask for it always). It
+  area's shape) then carries the full name in a `<title>` while the pointer
+  or the keyboard is on it, so the pointer gets the browser's tooltip, and
+  only then (a tooltip beside a name that is on screen says it twice; the
+  product owner may ask for it always). **Where a name goes under the
+  pointer is looked for on hover and focus, for that one item, never for
+  every name when the names are placed** (#563 fix round): doing it for
+  each name left out froze a map of 300 places for 12 to 27 s at each zoom
+  step. `offMarkers` looks only at the markers over the plate's width and
+  within reach, and tries each line once. A cut name drawn this way for a
+  place or an area keeps its `<title>` for the pointer but is `aria-hidden`
+  (the marker or the area tells the name); a link's label is not, because
+  the link says only which places it joins. It
   may lie on other names. When the plate left its line, the cut name's spot and the way from
   it to the plate (`bridgeOutline`, transparent) still count as the name,
   so the pointer can go from one to the other in a straight line. A name

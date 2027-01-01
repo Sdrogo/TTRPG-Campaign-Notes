@@ -664,21 +664,54 @@ export function bridgeOutline(a: LabelBox, b: LabelBox): Point[] {
  * else the nearest line over or under the markers in its way, over first,
  * no further than `WHOLE_REACH` plate heights and inside the plane. Null
  * when no line will do.
+ *
+ * Only the markers over the plate's width and near enough to lie on one of
+ * those lines are looked at, in order from the top, and each line is tried
+ * once: on a map zoomed far out every marker is near every name, and this
+ * runs at each hover.
  */
 function offMarkers(line: LabelBox, markers: readonly Point[], s: number, planeHeight: number): LabelBox | null {
   const touch = TOUCH * s;
+  const reach = WHOLE_REACH * line.height;
+  // Every line that is tried lies in this band, as wide as the plate.
+  const [top, bottom] = [line.y - reach, line.y + line.height + reach];
+  const near = markers
+    .map((at) => ({ at, box: markerBox(at, s), listed: false }))
+    .filter(({ box }) => covers({ ...line, y: box.y }, box, touch) && box.y + box.height >= top && box.y <= bottom)
+    .sort((a, b) => a.box.y - b.box.y);
+  // The lines still to try, and every line ever listed: the one under a marker is the one over another as often as not.
   const lines = [line.y];
-  const tried = new Set<number>();
-  for (;;) {
-    const y = lines.filter((candidate) => !tried.has(candidate)).sort((a, b) => Math.abs(a - line.y) - Math.abs(b - line.y) || a - b)[0];
-    if (y === undefined) return null;
-    tried.add(y);
-    if (y < 0 || y + line.height > planeHeight || Math.abs(y - line.y) > WHOLE_REACH * line.height) continue;
+  const listed = new Set(lines);
+  const nearer = (a: number, b: number) => Math.abs(a - line.y) - Math.abs(b - line.y) || a - b;
+  while (lines.length) {
+    const next = lines.reduce((best, candidate, index) => (nearer(candidate, lines[best]) < 0 ? index : best), 0);
+    const [y] = lines.splice(next, 1);
+    if (y < 0 || y + line.height > planeHeight || Math.abs(y - line.y) > reach) continue;
     const box = { ...line, y };
-    const blocking = markers.filter((at) => covers(box, markerBox(at, s), touch));
-    if (!blocking.length) return box;
-    for (const at of blocking) lines.push(at.y - UPRIGHT_GAP * s - line.height, at.y + UPRIGHT_GAP * s);
+    // The markers on this line: they follow one another in `near`, from the first that reaches under the line's top.
+    let [first, end] = [0, near.length];
+    while (first < end) {
+      const middle = (first + end) >> 1;
+      if (near[middle].box.y + near[middle].box.height > y) end = middle;
+      else first = middle + 1;
+    }
+    let free = true;
+    for (let index = first; index < near.length && near[index].box.y < y + line.height; index++) {
+      const marker = near[index];
+      if (!covers(box, marker.box, touch)) continue;
+      free = false;
+      if (marker.listed) continue;
+      marker.listed = true;
+      for (const other of [marker.at.y - UPRIGHT_GAP * s - line.height, marker.at.y + UPRIGHT_GAP * s]) {
+        if (!listed.has(other)) {
+          listed.add(other);
+          lines.push(other);
+        }
+      }
+    }
+    if (free) return box;
   }
+  return null;
 }
 
 /** Every place's point a name keeps off: its own (`label.marker`) among them. */

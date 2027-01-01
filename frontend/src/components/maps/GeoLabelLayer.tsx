@@ -44,8 +44,10 @@ export interface GeoLabelLayerProps {
  * stays cut, and one that was left out is drawn cut on the nearest line off
  * the markers, or not at all when there is none (the board then puts the
  * name in a tooltip on the item). A cut name carries its full text as its
- * title. A Master-only name is muted, after a crossed eye. No plate is
- * drawn wider or taller than the plane. The raised or focused name is a
+ * title; while the pointer or the keyboard is on its place or area that
+ * title is for the pointer only, hidden from assistive technology, which has
+ * the name on the item. A Master-only name is muted, after a crossed eye.
+ * No plate is drawn wider or taller than the plane. The raised or focused name is a
  * second copy drawn after the others (`data-label`), over its own name left
  * in place unseen (`data-label-under`, hidden from assistive technology and
  * without its title): no name's element ever moves in the document, or the
@@ -123,18 +125,23 @@ export const GeoLabelLayer = memo(function GeoLabelLayer({
         // After the dot, when there is one.
         const eyeLeft = left + (dot ? dot + ICON_GAP * s : 0);
         const color = label.masterOnly && !raised ? 'var(--text-muted)' : 'var(--text-primary)';
+        // A cut name carries its full text as its title. On the copy shown while the pointer or the keyboard is on a
+        // place or an area, that title is a tooltip for the pointer only: the item tells the name itself.
+        const titled = cut && !whole && !under;
+        const unspoken = under || (titled && top && label.kind !== 'link');
         return (
           <g
             key={top && !under ? `top:${label.key}` : label.key}
-            // Unseen under its copy, a name is not told twice: assistive technology gets the copy only.
-            {...(under ? { 'data-label-under': label.key, 'aria-hidden': true } : { 'data-label': label.key })}
+            {...(under ? { 'data-label-under': label.key } : { 'data-label': label.key })}
+            // No name is told twice to assistive technology: not the one unseen under its copy, nor a cut copy's title.
+            aria-hidden={unspoken || undefined}
             data-hover={item}
             opacity={under ? 0 : faded.has(item) ? 0.2 : 1}
             style={{ cursor: label.kind === 'link' ? (linksOpen ? 'pointer' : 'default') : shaping ? 'move' : 'pointer' }}
             onPointerDown={(event) => onPress(event, label)}
             onClick={label.kind === 'link' ? () => onOpenLink(label.itemId) : undefined}
           >
-            {cut && !whole && !under && <title>{label.full}</title>}
+            {titled && <title>{label.full}</title>}
             <rect
               x={box.x}
               y={box.y}

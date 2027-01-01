@@ -3,6 +3,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GeographicBoard } from '../../../components/maps/GeographicBoard';
+import { activeBox } from '../../../lib/geoLabels';
 import { toGeoMapDetail, type GeoItemRef, type RawGeoMapDetail } from '../../../lib/geoMaps';
 import type { Document } from '../../../types/document';
 import type { GeoBoard, GeoLink, LabelSize } from '../../../types/geoMap';
@@ -15,6 +16,12 @@ vi.mock('../../../lib/auth', async (original) => ({
   ...(await original<typeof import('../../../lib/auth')>()),
   signedInUserId: () => 'user-1',
 }));
+
+// The search for where a name goes under the pointer is counted: it is for the place hovered or focused only.
+vi.mock('../../../lib/geoLabels', async (original) => {
+  const actual = await original<typeof import('../../../lib/geoLabels')>();
+  return { ...actual, activeBox: vi.fn(actual.activeBox) };
+});
 
 const map = toGeoMapDetail(rawGeoMapDetail() as unknown as RawGeoMapDetail);
 const initial: GeoBoard = { areas: map.areas, pins: map.pins, links: map.links };
@@ -1085,24 +1092,53 @@ describe('GeographicBoard: names and places (ticket #543)', () => {
     const zoomFarOut = () => fireEvent.wheel(board(), { deltaY: 2000, clientX: 400, clientY: 300 });
     const ring = (name: string) => screen.getByRole('button', { name }).querySelector('[data-ring]');
 
-    it('puts the full name in a tooltip on the marker, and on the area, only while no name can be drawn for it', () => {
+    it('puts the full name in a tooltip on the marker, and on the area, while it is hovered or focused and no name can be drawn for it', () => {
       render({ editable: false });
       const pin = screen.getByRole('button', { name: 'Shibuya Sky' });
+      const other = screen.getByRole('button', { name: 'Shibuya 109' });
       const area = screen.getByRole('button', { name: 'Incrocio' });
-      // Its name is on the map: no tooltip beside it.
+      // Its name is on the map, and is shown under the pointer: no tooltip beside it.
+      fireEvent.pointerOver(pin);
       expect(pin.querySelector('title')).toBeNull();
+      fireEvent.pointerOver(area);
       expect(area.querySelector('title')).toBeNull();
       zoomFarOut();
       expect(labelKeys()).toEqual([]);
       // Nothing is drawn under the pointer or on focus either: the marker tells the name itself.
       fireEvent.pointerOver(pin);
-      act(() => screen.getByRole('button', { name: 'Shibuya 109' }).focus());
+      act(() => other.focus());
       expect(labelKeys()).toEqual([]);
       expect(pin.querySelector('title')).toHaveTextContent('Shibuya Sky');
-      expect(screen.getByRole('button', { name: 'Shibuya 109' }).querySelector('title')).toHaveTextContent('Shibuya 109');
+      expect(other.querySelector('title')).toHaveTextContent('Shibuya 109');
+      // Only the place the pointer or the keyboard is on: the tooltip is looked for there and nowhere else.
+      expect(area.querySelector('title')).toBeNull();
+      fireEvent.pointerOver(area);
       expect(area.querySelector('title')).toHaveTextContent('Incrocio');
+      expect(pin.querySelector('title')).toBeNull();
+      expect(other.querySelector('title')).toHaveTextContent('Shibuya 109');
       // The accessible name is the full name all along.
       expect(pin).toHaveAttribute('aria-label', 'Shibuya Sky');
+      expect(area).toHaveAttribute('aria-label', 'Incrocio');
+    });
+
+    it('looks for a name under the pointer for the hovered or focused item only, never when the names are placed (fix round, QA finding 1)', () => {
+      vi.mocked(activeBox).mockClear();
+      render({ editable: false });
+      // Opening the map, each zoom step (names are left out one after the other on the way out) and a pan: no search at all.
+      for (let step = 0; step < 8; step++) fireEvent.wheel(board(), { deltaY: 250, clientX: 400, clientY: 300 });
+      fireEvent.pointerDown(plane(), { button: 0, clientX: 300, clientY: 300, pointerId: 1 });
+      fireEvent.pointerMove(plane(), { clientX: 340, clientY: 320, pointerId: 1 });
+      fireEvent.pointerUp(plane(), { clientX: 340, clientY: 320, pointerId: 1 });
+      expect(activeBox).not.toHaveBeenCalled();
+      // A place under the pointer: its own name only, once where it is drawn and once for its tooltip.
+      fireEvent.pointerOver(screen.getByRole('button', { name: 'Shibuya Sky' }));
+      const asked = vi.mocked(activeBox).mock.calls.map(([label]) => label.key);
+      expect(asked.length).toBeGreaterThan(0);
+      expect(asked.length).toBeLessThanOrEqual(2);
+      expect(new Set(asked)).toEqual(new Set(['pin:pin-1']));
+      // Pointer moves inside it ask nothing more.
+      fireEvent.pointerMove(screen.getByRole('button', { name: 'Shibuya Sky' }), { clientX: 401, clientY: 301 });
+      expect(vi.mocked(activeBox).mock.calls).toHaveLength(asked.length);
     });
 
     it('moves the hover to what is under the pointer after a wheel zoom took the name from under it', () => {

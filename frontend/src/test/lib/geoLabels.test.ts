@@ -797,6 +797,8 @@ describe('a name while the pointer or the keyboard is on its item (ticket #563)'
     const moved = activeBox(tight, 1, style, measure, 300, 2000, [tight.marker, neighbour])!;
     expect(moved).toEqual({ box: { ...tight.box, y: 495 + 14 }, whole: false });
     expect(covered(moved.box, neighbour) + covered(moved.box, tight.marker)).toBe(0);
+    // A marker that shares no more than the line's edge is not in the way.
+    expect(activeBox(tight, 1, style, measure, 300, 2000, [tight.marker, { x: 250, y: 490 - 11 + 5e-7 }])).toEqual({ box: tight.box, whole: false });
     // Its own marker under it (the plate was pushed back inside the plane): off that too.
     const onOwn = { ...tight, marker: { x: 200, y: 500 } };
     expect(activeBox(onOwn, 1, style, measure, 300, 2000, [])!.box.y).toBe(500 - 14 - 20);
@@ -810,6 +812,21 @@ describe('a name while the pointer or the keyboard is on its item (ticket #563)'
     expect(activeBox(hidden, 1, style, measure, 300, 15, [])).toBeNull();
     // Shown at rest, a plate larger than the plane is not drawn either.
     expect(activeBox({ ...hidden, hidden: false }, 1, style, measure, 160, 2000, [])).toBeNull();
+  });
+
+  it('looks for the line quickly among 300 markers, crowded or not (fix round, QA finding 1)', () => {
+    const hidden = { ...cut, hidden: true, box: { x: 128, y: 490, width: 172, height: 20 }, marker: { x: 113, y: 500 } };
+    // A map zoomed far out: every marker within reach of the name, 6 px apart, so no line is free and each is tried.
+    const crowd = Array.from({ length: 300 }, (_, i) => ({ x: 130 + (i % 12) * 14, y: 410 + Math.floor(i / 12) * 6 + (i % 12) * 0.25 }));
+    // The same number spread over a large plane: a few near the name, the rest far from it.
+    const spread = Array.from({ length: 300 }, (_, i) => ({ x: 20 + (i % 20) * 150, y: 30 + Math.floor(i / 20) * 130 }));
+    const started = performance.now();
+    for (let i = 0; i < 20; i++) {
+      expect(activeBox(hidden, 1, style, measure, 300, 2000, crowd)).toBeNull();
+      expect(activeBox({ ...hidden, marker: undefined }, 1, style, measure, 3000, 2000, spread)).not.toBeNull();
+    }
+    // One hover is one or two of these: it has to stay far under a frame (40 took seconds before the fix).
+    expect(performance.now() - started).toBeLessThan(400);
   });
 });
 

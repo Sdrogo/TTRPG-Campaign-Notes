@@ -255,6 +255,8 @@ describe('GeoLabelLayer (ticket #543)', () => {
       const node = label('pin:long')!;
       expect(node.querySelector('text')).toHaveTextContent("L'ultimo posto…");
       expect(node.querySelector('title')).toHaveTextContent("L'ultimo posto noto del Registro");
+      // The tooltip is for the pointer: assistive technology has the name on the place's marker already (QA finding 2).
+      expect(node).toHaveAttribute('aria-hidden', 'true');
       const plate = node.querySelector('rect')!;
       expect(plate).toHaveAttribute('x', '128');
       expect(plate).toHaveAttribute('y', '100');
@@ -297,10 +299,16 @@ describe('GeoLabelLayer (ticket #543)', () => {
       const shown = layer({ ...props, hovered: 'area:area-1' }).label('area:area-1')!;
       expect(shown.querySelector('text')).toHaveTextContent('Porto…');
       expect(shown.querySelector('rect')).toHaveAttribute('y', '300');
+      // The area tells its name itself: the cut name's title is for the pointer only.
+      expect(shown.querySelector('title')).toHaveTextContent('Porto container di Odaiba');
+      expect(shown).toHaveAttribute('aria-hidden', 'true');
       // Off a place's marker: the line under it, 14 px from its point.
       const moved = layer({ ...props, markers: [{ x: 100, y: 505 }], hovered: 'link:link-1' }).label('link:link-1:label')!;
       expect(moved.querySelector('text')).toHaveTextContent('la Corte…');
       expect(moved.querySelector('rect')).toHaveAttribute('y', String(505 + 14));
+      // A link says which places it joins, not its label: the label's title is the only place its full text is told.
+      expect(moved.querySelector('title')).toHaveTextContent('la Corte si riunisce lì');
+      expect(moved).not.toHaveAttribute('aria-hidden');
     });
   });
 
@@ -443,12 +451,15 @@ describe('GeoLabelLayer (ticket #543)', () => {
         expect(label('pin:long')).not.toHaveAttribute('aria-hidden');
         expect(label('pin:long')!.querySelector('title')).toBeNull();
       }
-      // A name that stays cut under the pointer keeps its title on the copy the pointer is on, once.
+      // A name that stays cut under the pointer keeps its title on the copy the pointer is on, once: a tooltip for
+      // the pointer, hidden from assistive technology like the name under it (the marker tells the name, QA finding 2).
       const crowded = [{ x: 285, y: 110 }, ...[-64, -30, 30, 64].map((dy) => ({ x: 120, y: 110 + dy }))];
       const kept = layer({ labels: [{ ...cut, marker: crowded[0] }], planeWidth: 400, markers: crowded, hovered: 'pin:long' });
       expect(kept.label('pin:long')!.querySelector('title')).toHaveTextContent("L'ultimo posto noto del Registro");
       expect(kept.under('pin:long')!.querySelector('title')).toBeNull();
       expect(kept.container.querySelectorAll('title')).toHaveLength(1);
+      expect(kept.label('pin:long')).toHaveAttribute('aria-hidden', 'true');
+      expect(kept.under('pin:long')).toHaveAttribute('aria-hidden', 'true');
     });
 
     it('draws a name left out at rest once, with nothing under it', () => {
