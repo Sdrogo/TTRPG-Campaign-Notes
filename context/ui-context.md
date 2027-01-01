@@ -1309,10 +1309,26 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   is cut to what the plane holds and left out when not even that fits, on
   hover too. The **whole name** shows on hover and on keyboard focus of its
   item, raised (`--bg-raised`, 1 px `--text-primary` ring, over the other
-  names), never over its own marker: when the plane's edge would push it
-  there it goes over the marker, else under it; a name with no room shows
-  the same way, and the selected item's
-  name is always drawn. The full name is always the item's accessible name.
+  names), never over a place's marker, its own or another's (ticket #549,
+  `wholeBox`): it keeps its line when that covers no marker, else it goes
+  to the nearest line over or under the markers in its way (14 px from the
+  marker's point, over first), no further than three plate heights from its
+  own line. With no such line the name stays as at rest: cut, with the full
+  name as its title, or not drawn if it was left out. It may lie on other
+  names. When the plate left its line, the cut name's spot and the way from
+  it to the plate (`bridgeOutline`, transparent) still count as the name,
+  so the pointer can go from one to the other in a straight line. A name
+  with no room shows the same way, and the selected item's name is always
+  drawn. The full name is always the item's accessible name. **Markers are
+  drawn after every name**, so a marker is always in sight and takes its
+  own hover and click; do not draw anything of a name over them.
+  **No name's element moves in the document** (ticket #550): a raised or
+  focused name is a second copy drawn after the others (`data-label`),
+  over its own name, which stays in place unseen (`data-label-under`,
+  opacity 0) and still takes the pointer. Do not re-order the names to
+  draw one last: the browser sends no `pointerout` for an element taken
+  out and put back under the pointer, and the place then stays looking
+  hovered after the pointer has left.
 - **Places** (ticket #543, `GeoPinMarker`): a Document's place is a 15 px
   square turned 45° with a 2.4 px `--bg-base` dot in its centre, a plain one
   a 16 px circle: they differ in shape, not only in color. Both in their
