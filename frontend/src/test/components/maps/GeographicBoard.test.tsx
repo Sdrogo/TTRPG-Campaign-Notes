@@ -1069,6 +1069,33 @@ describe('GeographicBoard: names and places (ticket #543)', () => {
     expect(pin.querySelector('[data-ring]')).toHaveAttribute('data-ring', 'selected');
   });
 
+  it("keeps a place's whole name off its neighbour's marker, which still opens the neighbour (ticket #549)", () => {
+    const onSelectPlace = vi.fn();
+    // A narrow plane: the whole name, kept inside it, would lie on its own marker, so it goes over it, where the neighbour is.
+    const long = { ...map.pins[1], id: 'long', name: "L'ultimo posto noto del Registro", note: null, x: 500, y: 700 };
+    const neighbour = { ...map.pins[1], id: 'near', name: 'Ikebukuro', note: null, x: 700, y: 640, labelSide: 'above' as const };
+    const alone = render({ editable: false, planeWidth: 1000, board: { areas: [], links: [], pins: [long] } });
+    act(() => screen.getByRole('button', { name: long.name }).focus());
+    expect(label('pin:long').querySelector('text')).toHaveTextContent(long.name);
+    const over = plate('pin:long');
+    expect(over.y + over.height).toBeLessThan(long.y);
+    // The neighbour's marker is where that plate was.
+    expect(over.x < neighbour.x && over.x + over.width > neighbour.x && over.y < neighbour.y && over.y + over.height > neighbour.y).toBe(true);
+    alone.unmount();
+
+    render({ editable: false, planeWidth: 1000, onSelectPlace, board: { areas: [], links: [], pins: [long, neighbour] } });
+    const marker = screen.getByRole('button', { name: 'Ikebukuro' });
+    act(() => screen.getByRole('button', { name: long.name }).focus());
+    expect(label('pin:long').querySelector('text')).toHaveTextContent(long.name);
+    const under = plate('pin:long');
+    expect(under.y).toBeGreaterThan(long.y);
+    expect(under.width).toBe(over.width);
+    // The markers are drawn after every name: nothing of a name lies over one.
+    expect(label('pin:long').compareDocumentPosition(marker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    tap(marker, neighbour.x, neighbour.y);
+    expect(onSelectPlace).toHaveBeenLastCalledWith({ kind: 'pin', id: 'near' });
+  });
+
   it('opens a place from its name, and a link from its label only while editing', async () => {
     const { user } = render();
     tap(label('pin:pin-2'), 800, 640);
