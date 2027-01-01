@@ -40,6 +40,14 @@ export const flow = {
   zoom: 1,
   /** How many times a resize control was set up, which loses a finger's resize going on. */
   resizersSetUp: 0,
+  /** Whether every node is measured (`useNodesInitialized`). */
+  initialized: true,
+  /** The padding of every fit the board asked for (`useReactFlow().fitView`), in order. */
+  fits: [] as unknown[],
+  /** Where the view is (`useReactFlow().getViewport`); a fit leaves it alone. */
+  viewport: { x: 0, y: 0, zoom: 1 },
+  /** The box around all the nodes (`useReactFlow().getNodesBounds`). */
+  bounds: { x: 0, y: 0, width: 1400, height: 720 },
   reset() {
     this.props = { nodes: [], edges: [] };
     this.internal = {};
@@ -47,6 +55,10 @@ export const flow = {
     this.connecting = false;
     this.zoom = 1;
     this.resizersSetUp = 0;
+    this.initialized = true;
+    this.fits = [];
+    this.viewport = { x: 0, y: 0, zoom: 1 };
+    this.bounds = { x: 0, y: 0, width: 1400, height: 720 };
   },
 };
 
@@ -88,8 +100,13 @@ export const xyflowMock = {
   ReactFlow,
   ReactFlowProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
   Background: () => null,
-  Controls: () => null,
-  Panel: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  // The zoom controls, of which only the "fit view" one can be pressed.
+  Controls: ({ onFitView }: { onFitView?: () => void }) => (
+    <div className="react-flow__controls" data-testid="fit-view" onClick={onFitView} />
+  ),
+  Panel: ({ children, ...rest }: { children: ReactNode; 'data-fit'?: string }) => (
+    <div data-fit={rest['data-fit']}>{children}</div>
+  ),
   ViewportPortal: ({ children }: { children: ReactNode }) => <div data-testid="viewport-portal">{children}</div>,
   Handle: ({ type, style }: { type: string; style?: CSSProperties }) => (
     <div data-handle={type} style={style} />
@@ -164,7 +181,15 @@ export const xyflowMock = {
     }),
   useViewportStore: (select: (state: { transform: [number, number, number] }) => unknown) =>
     select({ transform: [0, 0, flow.zoom] }),
+  useNodesInitialized: () => flow.initialized,
   useReactFlow: () => ({
+    fitView: (options: { padding: unknown }) => {
+      flow.fits.push(options.padding);
+      return Promise.resolve(true);
+    },
+    getViewport: () => flow.viewport,
+    getNodes: () => flow.props.nodes,
+    getNodesBounds: () => flow.bounds,
     screenToFlowPosition: (point: { x: number; y: number }) => point,
     flowToScreenPosition: (point: { x: number; y: number }) => point,
     getNode: (id: string) => (id in flow.measured ? { measured: flow.measured[id] } : undefined),

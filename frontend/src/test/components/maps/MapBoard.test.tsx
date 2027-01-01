@@ -1687,3 +1687,155 @@ describe('MapBoard: undo, redo and alignment', () => {
     expect(at(shown.board, 'mira')).toEqual({ x: 50, y: 100 });
   });
 });
+
+describe('MapBoard: the first view (ticket #554)', () => {
+  // jsdom lays nothing out: the board and what it draws over the cards get the
+  // boxes of the Demo map on a 1440x900 screen.
+  const BOARD = { left: 33, top: 244, width: 1364, height: 639 };
+  const DRAWN: Record<string, { left: number; top: number; width: number; height: number }> = {
+    toolbar: { left: 48, top: 259, width: 568, height: 30 },
+    hint: { left: 389, top: 829, width: 652, height: 39 },
+    legend: { left: 1132, top: 716, width: 250, height: 152 },
+    controls: { left: 48, top: 790, width: 26, height: 78 },
+  };
+  const px = (padding: { top: number; right: number; bottom: number; left: number }) => ({
+    top: `${padding.top}px`,
+    right: `${padding.right}px`,
+    bottom: `${padding.bottom}px`,
+    left: `${padding.left}px`,
+  });
+  const MARGIN = 12;
+  const MASTER_FIT = px({ top: 45 + MARGIN, right: 265 + MARGIN, bottom: 54 + MARGIN, left: 41 + MARGIN });
+  const LEGEND: LegendSetup = { mapId: 'map-1', meanings: { red: 'Nemici' }, presetName: null };
+
+  /** The board's resize observers, to say the board changed size. */
+  let resized: (() => void)[] = [];
+  const resizeBoard = () => act(() => resized.forEach((tell) => tell()));
+  const settle = () => act(async () => {});
+  const board = () => screen.getByTestId('flow').parentElement!;
+
+  /** A board that starts as `start` and is `initial` from the first `again()`, which draws it once more. */
+  const renderFilling = (start: Board) => {
+    function Filling() {
+      const [shown, setShown] = useState({ board: start });
+      return (
+        <>
+          <button onClick={() => setShown({ board: initial })}>ancora</button>
+          <MapBoard
+            roomId="room-1"
+            board={shown.board}
+            editable
+            isMaster
+            documents={[]}
+            tags={[]}
+            onChange={vi.fn()}
+            legend={LEGEND}
+          />
+        </>
+      );
+    }
+    renderWithProviders(<Filling />);
+    return { again: () => fireEvent.click(screen.getByText('ancora')) };
+  };
+
+  beforeEach(() => {
+    resized = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private readonly tell: () => void;
+        constructor(tell: () => void) {
+          this.tell = tell;
+        }
+        observe(target: Element) {
+          if (target === board()) resized.push(this.tell);
+        }
+        unobserve() {}
+        disconnect() {
+          resized = resized.filter((tell) => tell !== this.tell);
+        }
+      },
+    );
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const fit = this.getAttribute('data-fit') ?? (this.classList.contains('react-flow__controls') ? 'controls' : null);
+      const box = fit ? DRAWN[fit] : this === board() ? BOARD : { left: 0, top: 0, width: 0, height: 0 };
+      return { ...box, x: box.left, y: box.top, right: box.left + box.width, bottom: box.top + box.height } as DOMRect;
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('opens fitted to the room the toolbar, the legend, the zoom controls and the help line leave', async () => {
+    renderBoard({ legend: LEGEND });
+    await settle();
+    expect(flow.fits).toEqual([MASTER_FIT]);
+  });
+
+  it('opens a board that cannot be edited fitted beside its zoom controls alone', async () => {
+    renderBoard({ editable: false });
+    await settle();
+    expect(flow.fits).toEqual([px({ top: MARGIN, right: MARGIN, bottom: MARGIN, left: 41 + MARGIN })]);
+  });
+
+  it('waits for the cards to be measured, and fits once: not again for a card added later', async () => {
+    flow.initialized = false;
+    const { again } = renderFilling(initial);
+    await settle();
+    expect(flow.fits).toEqual([]);
+    flow.initialized = true;
+    again();
+    expect(flow.fits).toEqual([MASTER_FIT]);
+    // A card just added is not measured at once.
+    flow.initialized = false;
+    again();
+    flow.initialized = true;
+    again();
+    expect(flow.fits).toEqual([MASTER_FIT]);
+  });
+
+  it('gives the same view from the "fit view" control', async () => {
+    renderBoard({ legend: LEGEND });
+    await settle();
+    flow.viewport = { x: 40, y: 0, zoom: 2 };
+    fireEvent.click(screen.getByTestId('fit-view'));
+    expect(flow.fits).toEqual([MASTER_FIT, MASTER_FIT]);
+  });
+
+  it('fits again when the board changes size, until the view is moved', async () => {
+    flow.viewport = { x: 10, y: 20, zoom: 0.5 };
+    renderBoard({ legend: LEGEND });
+    // While the first fit is still going on.
+    resizeBoard();
+    expect(flow.fits).toHaveLength(2);
+    await settle();
+    resizeBoard();
+    expect(flow.fits).toHaveLength(3);
+    await settle();
+    for (const moved of [
+      { x: 11, y: 20, zoom: 0.5 },
+      { x: 10, y: 21, zoom: 0.5 },
+      { x: 10, y: 20, zoom: 0.6 },
+    ]) {
+      flow.viewport = moved;
+      resizeBoard();
+    }
+    expect(flow.fits).toHaveLength(3);
+    // The control fits the moved view again, and the board follows its size from there.
+    fireEvent.click(screen.getByTestId('fit-view'));
+    await settle();
+    resizeBoard();
+    expect(flow.fits).toHaveLength(5);
+  });
+
+  it('leaves the view of a map opened empty alone when its first card comes', async () => {
+    flow.initialized = false;
+    const { again } = renderFilling({ groups: [], cards: [], arrows: [] });
+    flow.initialized = true;
+    again();
+    await settle();
+    resizeBoard();
+    expect(flow.fits).toEqual([]);
+  });
+});

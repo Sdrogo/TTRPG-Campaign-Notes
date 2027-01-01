@@ -935,6 +935,14 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   A toolbar panel holds "Aggiungi Documenti" (side panel with search, Tag
   filter and multi-select; Documents already on the map are disabled),
   "Aggiungi testo" and "Raggruppa" (frames the selected cards).
+- **The first view** (ticket #554, `lib/mapFit.ts`): the map opens with all
+  its cards in the room the toolbar (top), the help line (bottom), the zoom
+  controls and the legend (bottom corners) leave free, 12 px clear of them
+  and of the board's edge. For each bottom corner the cards go beside or
+  above what stands there, whichever leaves them larger: a wide map keeps a
+  phone's whole width. The "fit view" control gives the same view; until the
+  view is moved it follows the board's size (the page's height, a split
+  pane). A map opened empty keeps its view when the first card comes.
 - **Cards**: a Document card is 160 px wide. Its image (picked in the card's
   dialog, else the Document's favorite) is the card's whole background,
   fading into the card surface towards the bottom (`FADE_INTO_CARD`, like a
