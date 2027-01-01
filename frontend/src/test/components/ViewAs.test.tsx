@@ -88,7 +88,8 @@ describe('ViewAsProvider', () => {
     '/rooms/room-1/sections/section-1',
     '/rooms/room-1/session-zero',
     '/rooms/room-1/clocks',
-  ])('previews the landing page, Sections, Session 0 and Clocks too (%s)', (path) => {
+    '/rooms/room-1/glossary',
+  ])('previews the landing page, Sections, Session 0, Clocks and the Glossary too (%s)', (path) => {
     render(`${path}?as=alice`);
 
     expect(view()).toBe('room-1:alice');
@@ -139,6 +140,24 @@ describe('ViewAsProvider', () => {
     expect(view()).toBe('room-1:alice');
     expect(probe.client).toBe(previewCache);
     expect(clear).not.toHaveBeenCalled();
+  });
+
+  // Ticket #564: the Index panel's link and a Glossary search result carry no
+  // `?as=`; the preview must survive them, in the same cache.
+  it.each([
+    ['/rooms/room-1/glossary', '/rooms/room-1/glossary?as=alice'],
+    ['/rooms/room-1/glossary?entry=g1', '/rooms/room-1/glossary?entry=g1&as=alice'],
+  ])('keeps the preview when the Glossary is opened from inside the Room (%s)', async (link, address) => {
+    render('/rooms/room-1/documents?as=alice');
+    const previewCache = probe.client;
+
+    act(() => void probe.go!(link));
+
+    await waitFor(() => expect(where()).toBe(address));
+    expect(view()).toBe('room-1:alice');
+    expect(screen.getByTestId('read-only')).toHaveTextContent('true');
+    expect(viewAsUser()).toBe('alice');
+    expect(probe.client).toBe(previewCache);
   });
 
   it('ends when leaving the Room, dropping the preview cache', () => {

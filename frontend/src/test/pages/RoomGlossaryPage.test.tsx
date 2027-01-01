@@ -1,12 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Route, Routes, useNavigate } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, apiFetch } from '../../lib/apiClient';
 import { useSession } from '../../hooks/useSession';
 import { fakeSession, rawAccount, rawMember, rawRoom } from '../fixtures';
 import { renderWithProviders } from '../utils';
 import { RoomGlossaryPage } from '../../pages/RoomGlossaryPage';
+import { ViewAsProvider } from '../../components/ViewAsProvider';
+import { setViewAsUser, viewAsUser } from '../../lib/viewAs';
 
 vi.mock('../../lib/apiClient', async (original) => ({
   ...(await original<typeof import('../../lib/apiClient')>()),
@@ -295,5 +297,76 @@ describe('RoomGlossaryPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Aggiungi termine' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});
+
+// Ticket #564: the Master previews the Glossary as a Player ("View as").
+describe('RoomGlossaryPage in a preview', () => {
+  // The backend answers for whoever `X-View-As` names: the Player sees one
+  // term, without the linked Document hidden from them.
+  const asPlayer = [rawEntry({ documents: [], can_edit: false, can_delete: false })];
+
+  function ExitPreview() {
+    const navigate = useNavigate();
+    return (
+      <button onClick={() => void navigate('/rooms/room-1/glossary', { state: { exitViewAs: true } })}>
+        exit preview
+      </button>
+    );
+  }
+
+  function renderPreview() {
+    fetchMock.mockImplementation((path: string) => {
+      if (path === '/rooms/room-1/glossary')
+        return Promise.resolve(viewAsUser() === 'alice' ? asPlayer : state.entries);
+      if (path === '/rooms/room-1/members')
+        return Promise.resolve([
+          rawMember({ user_id: 'user-1', role: 'master', is_admin: true }),
+          rawMember({ user_id: 'alice', role: 'player' }),
+        ]);
+      if (path === '/rooms/room-1') return Promise.resolve(rawRoom());
+      return Promise.resolve([]);
+    });
+    renderWithProviders(
+      <ViewAsProvider>
+        <ExitPreview />
+        <Routes>
+          <Route path="/rooms/:roomId/glossary" element={<RoomGlossaryPage />} />
+        </Routes>
+      </ViewAsProvider>,
+      { route: '/rooms/room-1/glossary?as=alice' },
+    );
+    return { user: userEvent.setup() };
+  }
+
+  afterEach(() => setViewAsUser(null));
+
+  it('lists only what the Player sees, with no way to add, edit or delete', async () => {
+    // Even if a response said the entry could be edited, the preview is read-only.
+    asPlayer[0] = rawEntry({ documents: [] });
+    renderPreview();
+
+    const entries = await screen.findAllByTestId('glossary-entry');
+    expect(entries.map((entry) => within(entry).getByRole('heading').textContent)).toEqual(['Nebbia']);
+    expect(screen.queryByRole('link', { name: 'Il Castello' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Nuovo termine' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Modifica/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Elimina/ })).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.every(([, options]) => (options?.method ?? 'GET') === 'GET')).toBe(true);
+  });
+
+  it("shows the Master's full list again once the preview ends, from the Master's own cache", async () => {
+    const { user } = renderPreview();
+    await screen.findByTestId('glossary-entry');
+    expect(screen.queryByText('Ordine')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'exit preview' }));
+
+    await waitFor(() => expect(screen.getAllByTestId('glossary-entry')).toHaveLength(2));
+    expect(viewAsUser()).toBeNull();
+    expect(screen.getByRole('link', { name: 'Il Castello' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Nuovo termine' })).toBeInTheDocument();
+    // One request per view: the Player's answer was not reused for the Master.
+    expect(fetchMock.mock.calls.filter(([path]) => path === '/rooms/room-1/glossary')).toHaveLength(2);
   });
 });
