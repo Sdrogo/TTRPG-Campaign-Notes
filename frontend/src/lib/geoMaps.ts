@@ -548,6 +548,36 @@ export function outlineExit(points: Corner[], inside: Point, outside: Point): Po
   return best === null ? inside : pointAlong(inside, outside, best);
 }
 
+/** A link's ends' points (a pin, an area's center) and the whole curve between them, bent by `linkBend`. */
+export interface LinkLine {
+  from: Point;
+  to: Point;
+  control: Point;
+}
+
+/**
+ * A link's line whatever the zoom: it depends on the map alone (its ends and
+ * the other links sharing them), so a map of many links works it out once
+ * and not at each zoom step (ticket #569). Undefined when an end is not on
+ * the map.
+ */
+export function linkLine(board: GeoBoard, link: GeoLink): LinkLine | undefined {
+  const from = endPoint(board, link.from);
+  const to = endPoint(board, link.to);
+  if (!from || !to) return undefined;
+  const { control } = linkCurve(from, to, linkBend(board.links, link, Math.hypot(to.x - from.x, to.y - from.y)));
+  return { from, to, control };
+}
+
+/** The part of a link's line that is drawn: from an area's outline, and stopping `pinGap` short of a pin. */
+export function trimLink(board: GeoBoard, link: GeoLink, line: LinkLine, pinGap: number): Curve {
+  const trim = (end: GeoLinkEnd, point: Point) => {
+    const area = board.areas.find((candidate) => candidate.id === end.areaId);
+    return area ? outlineExit(area.points, point, line.control) : stopShort(line.control, point, pinGap);
+  };
+  return { from: trim(link.from, line.from), control: line.control, to: trim(link.to, line.to) };
+}
+
 /**
  * How a link is drawn: `from` and `to` are its ends' points (a pin, an
  * area's center), the curve between them bent by `linkBend`; `curve` is the
@@ -559,15 +589,8 @@ export function linkGeometry(
   link: GeoLink,
   pinGap: number,
 ): { from: Point; to: Point; curve: Curve } | undefined {
-  const from = endPoint(board, link.from);
-  const to = endPoint(board, link.to);
-  if (!from || !to) return undefined;
-  const curve = linkCurve(from, to, linkBend(board.links, link, Math.hypot(to.x - from.x, to.y - from.y)));
-  const trim = (end: GeoLinkEnd, point: Point) => {
-    const area = board.areas.find((candidate) => candidate.id === end.areaId);
-    return area ? outlineExit(area.points, point, curve.control) : stopShort(curve.control, point, pinGap);
-  };
-  return { from, to, curve: { from: trim(link.from, from), control: curve.control, to: trim(link.to, to) } };
+  const line = linkLine(board, link);
+  return line && { from: line.from, to: line.to, curve: trimLink(board, link, line, pinGap) };
 }
 
 // --- The view (pan and zoom) ------------------------------------------------

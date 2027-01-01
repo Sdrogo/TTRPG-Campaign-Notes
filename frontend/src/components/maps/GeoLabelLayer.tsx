@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { useGeoActive, type GeoActiveStore } from '../../lib/geoActive';
 import { EyeSlashIcon } from '@phosphor-icons/react';
 import { ICON_GAP, activeBox, bridgeOutline, labelFont, labelItemKey, leadWidth, type LabelStyle, type Measure, type PlacedLabel } from '../../lib/geoLabels';
 import { colorValue, type Point } from '../../lib/maps';
@@ -196,4 +197,20 @@ export const GeoLabelLayer = memo(function GeoLabelLayer({
       })}
     </g>
   );
+});
+
+/** What `GeoActiveLabelLayer` takes: the layer's own, with the map's store in place of what is hovered and focused. */
+export interface GeoActiveLabelLayerProps extends Omit<GeoLabelLayerProps, 'hovered' | 'focused'> {
+  active: GeoActiveStore;
+}
+
+/**
+ * The names' layer, following what the pointer and the keyboard are on from
+ * the map's store (ticket #569): a hover or focus change draws the names
+ * again without the board around them being drawn again.
+ */
+export const GeoActiveLabelLayer = memo(function GeoActiveLabelLayer({ active, ...layer }: GeoActiveLabelLayerProps) {
+  const hovered = useGeoActive(active, (now) => now.hovered);
+  const focused = useGeoActive(active, (now) => now.focused);
+  return <GeoLabelLayer {...layer} hovered={hovered} focused={focused} />;
 });
