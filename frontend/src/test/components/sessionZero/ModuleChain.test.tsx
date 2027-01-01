@@ -1,9 +1,9 @@
 import { screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ModuleStepper, StartSessionZero } from '../../../components/sessionZero/ModuleChain';
 import { boardWrites } from '../../../lib/sessionZero';
 import { rawPostIt, rawPostItColumn } from '../../fixtures';
-import { renderBoard } from './harness';
+import { mockPhone, renderBoard } from './harness';
 
 /** A chain of three steps, the table on the first: Retro, Stars and Wishes, Lines & Veils. */
 const chain = [
@@ -75,6 +75,66 @@ describe('ModuleStepper', () => {
   it('shows no "Next" when no step is current', () => {
     renderBoard(<ModuleStepper onView={vi.fn()} />, { board: { ...master, current_module_id: null } });
     expect(screen.queryByRole('button', { name: 'Avanti' })).not.toBeInTheDocument();
+  });
+});
+
+// #552 AC9: on a phone the steps are one row that scrolls sideways, the
+// Master's "Next" or "Bring the table here" outside it at the right end.
+describe('ModuleStepper on a phone', () => {
+  let restore: () => void;
+  beforeEach(() => {
+    restore = mockPhone();
+  });
+  afterEach(() => restore());
+
+  it('keeps the steps in a scroller and "Next" outside it, with no "Edit steps"', async () => {
+    const { act, user } = renderBoard(<ModuleStepper onView={vi.fn()} />, { board: master });
+    const nav = screen.getByRole('navigation', { name: 'Tappe' });
+    const scroller = nav.querySelector('.sz-steps-scroll') as HTMLElement;
+    expect(within(scroller).getAllByRole('button').map((step) => step.textContent)).toEqual([
+      '1. Retro',
+      '2. Stelle e Desideri',
+      '3. Linee e Veli',
+    ]);
+    const next = within(nav).getByRole('button', { name: 'Avanti' });
+    expect(scroller).not.toContainElement(next);
+    // "Edit steps" is in the heading's menu on a phone (AC8).
+    expect(screen.queryByRole('button', { name: 'Modifica tappe' })).not.toBeInTheDocument();
+    await user.click(next);
+    expect(act).toHaveBeenCalledWith(boardWrites.setCurrentModule('m-sw'));
+  });
+
+  it('offers "Bring the table here" as a warning outline while another step is on screen', async () => {
+    const { act, user } = renderBoard(<ModuleStepper onView={vi.fn()} />, { board: master, shownId: 'm-lv' });
+    const bring = screen.getByRole('button', { name: 'Porta qui il tavolo' });
+    expect(bring).toHaveAttribute('data-variant', 'outline');
+    expect(bring.closest('.sz-steps-scroll')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Avanti' })).not.toBeInTheDocument();
+    await user.click(bring);
+    expect(act).toHaveBeenCalledWith(boardWrites.setCurrentModule('m-lv'));
+  });
+
+  it('shows a Player the steps and the locked count in the scroller, nothing beside it', () => {
+    renderBoard(<ModuleStepper onView={vi.fn()} />, {
+      board: { modules: chain.slice(0, 1), current_module_id: 'm-retro', hidden_modules: 2 },
+    });
+    const nav = screen.getByRole('navigation', { name: 'Tappe' });
+    const scroller = nav.querySelector('.sz-steps-scroll') as HTMLElement;
+    expect(within(scroller).getByText('+2')).toBeInTheDocument();
+    expect(nav.children).toHaveLength(1);
+  });
+
+  it('scrolls the step on screen into view', () => {
+    // jsdom lays nothing out: a 200px scroller, 120px steps one after the other.
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(120);
+    const client = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(200);
+    const left = vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
+      return Array.from(this.parentElement!.children).indexOf(this) * 126;
+    });
+    renderBoard(<ModuleStepper onView={vi.fn()} />, { board: master, shownId: 'm-lv' });
+    // The third step starts at 252 and is centred: 252 - (200 - 120) / 2.
+    expect((document.querySelector('.sz-steps-scroll') as HTMLElement).scrollLeft).toBe(212);
+    for (const spy of [width, client, left]) spy.mockRestore();
   });
 });
 

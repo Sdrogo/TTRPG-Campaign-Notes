@@ -6,6 +6,7 @@ import { MAX_ROUND_TITLE_LENGTH, boardWrites, defaultRoundName, roundLabel } fro
 import type { ChainStep } from '../../types/sessionZero';
 import { ChainEditor } from './ModuleChain';
 import { useBoard } from './boardContext';
+import { useSessionZeroPhone } from './phone';
 
 interface SessionPickerProps {
   /** Shows another session on the Retro board; null is the open one. */
@@ -16,18 +17,21 @@ interface SessionPickerProps {
  * The header's session selector (spec 46d Decision 4), standing in for the
  * page title: the session shown, by name, and the others to pick from (spec
  * 46 Decision 16). A closed one carries a "Closed" badge: it is read-only.
+ * On a phone it is the page's visible title (#552 AC7) and takes the row's
+ * free width, 40 px high (`.sz-session-picker` in `index.css`).
  */
 export function SessionPicker({ onPick }: SessionPickerProps) {
   const { t } = useTranslation();
   const { board } = useBoard();
   const shown = board.rounds.find((round) => round.id === board.roundId);
+  const phone = useSessionZeroPhone();
   return (
-    <Group gap={6} wrap="nowrap">
+    <Group gap={6} wrap="nowrap" className="sz-session">
       <Select
         aria-label={t('sessionZero.rounds.pick')}
         className="sz-session-picker"
-        // Beside the page title (ticket 490): narrower on a phone.
-        w={{ base: 160, xs: 220 }}
+        // Beside the page title (ticket 490); on a phone the row's free width (#552).
+        w={phone ? undefined : { base: 160, xs: 220 }}
         allowDeselect={false}
         comboboxProps={{ width: 280, position: 'bottom-start' }}
         value={board.roundId}
@@ -58,26 +62,36 @@ export function SessionPicker({ onPick }: SessionPickerProps) {
  */
 export function NewSession() {
   const { t } = useTranslation();
-  const { board, act, busy } = useBoard();
   const [opened, setOpened] = useState(false);
   return (
     <>
       <Button size="compact-sm" variant="default" leftSection={<PlusIcon size={16} />} onClick={() => setOpened(true)}>
         {t('sessionZero.rounds.start')}
       </Button>
-      {opened && (
-        <NewSessionModal
-          suggested={defaultRoundName(board.rounds.length + 1)}
-          chain={board.modules.map((module) => ({ kind: module.kind, carry: false }))}
-          busy={busy}
-          onClose={() => setOpened(false)}
-          onStart={(title, modules) => {
-            act(boardWrites.startRound(title, modules));
-            setOpened(false);
-          }}
-        />
-      )}
+      {opened && <NewSessionDialog onClose={() => setOpened(false)} />}
     </>
+  );
+}
+
+/**
+ * The "New session" dialog on the board on screen: the next default name and
+ * the open session's chain proposed, closed as soon as the session is asked
+ * for. Opened by the `NewSession` button and, on a phone, from the heading's
+ * menu (#552 AC8).
+ */
+export function NewSessionDialog({ onClose }: { onClose: () => void }) {
+  const { board, act, busy } = useBoard();
+  return (
+    <NewSessionModal
+      suggested={defaultRoundName(board.rounds.length + 1)}
+      chain={board.modules.map((module) => ({ kind: module.kind, carry: false }))}
+      busy={busy}
+      onClose={onClose}
+      onStart={(title, modules) => {
+        act(boardWrites.startRound(title, modules));
+        onClose();
+      }}
+    />
   );
 }
 

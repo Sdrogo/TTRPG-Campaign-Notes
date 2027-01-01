@@ -1807,6 +1807,21 @@ html body[data-scroll-locked] {
     scroll-snap-align: start;
   }
 }
+/* #552 (option A2): below 48em a board with several columns shows the edge
+   of the next one, its coloured band and tint, so a member can tell there is
+   more to the right: each column stops 28px short of the board's width and
+   the gap is 8px, which leaves about 20px of the next. The hint is the next
+   column itself, nothing is added to read or to focus. A board with one
+   column (`data-single`) keeps the whole width. Strictly below 48em: from
+   768px up nothing changes. */
+@media (max-width: 47.99em) {
+  .sz-retro-scroll:not([data-single]) .sz-retro-row {
+    gap: 8px;
+  }
+  .sz-retro-scroll:not([data-single]) .sz-retro-column {
+    min-width: calc(100% - 28px);
+  }
+}
 
 .sz-lines-veils {
   display: flex;
@@ -2161,6 +2176,99 @@ html body[data-scroll-locked] {
   font-family: var(--font-display);
   font-weight: 700;
   font-size: var(--mantine-font-size-md);
+}
+
+/* The shared timer's pill on the title line (spec 46c Decision 2). */
+.sz-timer-chip {
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-raised);
+}
+
+/* #552 (option H1): Session 0's heading below 48em, two rows under the
+   breadcrumb. Row 1: the session selector as the title, taking the free
+   width, then the timer chip, "Publish drafts" as icon + count and the
+   Master's menu, all 40px high and never wrapping. Row 2: the steps on one
+   row that scrolls sideways, fading out at its right edge, with the Master's
+   "Next" / "Bring the table here" outside the scroller. The heading's own
+   padding and gap are tightened to leave the board the screen. The
+   components switch on the same query (`SZ_PHONE_QUERY`); from 768px up
+   nothing here applies. */
+@media (max-width: 47.99em) {
+  .sz-heading {
+    padding: var(--mantine-spacing-xs) 0 var(--mantine-spacing-sm);
+    gap: var(--mantine-spacing-xs);
+  }
+  .sz-heading .page-heading-main {
+    flex: 1 1 100%;
+  }
+  .sz-header,
+  .sz-session {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .sz-session-picker {
+    flex: 1 1 0;
+    /* A few letters and the chevron, at 320px with a timer, drafts and the menu on the row. */
+    min-width: 72px;
+  }
+  .sz-session-picker input {
+    height: 40px;
+    min-height: 40px;
+    padding-inline-end: 28px;
+    text-overflow: ellipsis;
+  }
+  .sz-session-picker .mantine-Input-section {
+    width: 28px;
+  }
+  .sz-timer-chip {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    justify-content: center;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 2px 8px;
+  }
+  .sz-timer-paused {
+    margin-left: 4px;
+    vertical-align: -2px;
+    color: var(--mantine-color-dimmed);
+  }
+  .sz-publish-compact {
+    flex: none;
+  }
+  .sz-steps-scroll {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    /* Room for the steps' focus ring, which the scroller would clip, and on
+       the right for the last step to scroll clear of the fade. */
+    padding: 3px 24px 3px 3px;
+    margin: -3px 0 -3px -3px;
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  }
+  .sz-steps-scroll::-webkit-scrollbar {
+    display: none;
+  }
+  .sz-steps-scroll > * {
+    flex: none;
+  }
+}
+/* At 320px with a timer, drafts and the menu on the row the selector shrinks
+   its text rather than wrap the row (#552 design handoff). */
+@media (max-width: 22.5em) {
+  .sz-session-picker input {
+    font-size: var(--mantine-font-size-sm);
+    padding-inline-start: 8px;
+  }
 }
 
 /* Spec 49 Decision 4: icon buttons are never under 24px (WCAG 2.5.8). Mantine's

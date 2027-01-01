@@ -24,6 +24,20 @@ describe('PageHeading', () => {
     expect(row.closest('.page-heading')).toContainElement(screen.getByRole('heading', { level: 1 }));
   });
 
+  // #552: Session 0 on a phone, where the session selector is the visible title.
+  it('keeps a hidden title as the one h1, and takes a class of the page', () => {
+    const { container } = renderWithProviders(
+      <PageHeading title="Sessione 0" titleHidden className="sz-heading" titleAfter={<button>Sessione 1</button>} />,
+    );
+    const titles = screen.getAllByRole('heading', { level: 1 });
+    expect(titles).toHaveLength(1);
+    expect(titles[0]).toHaveAccessibleName('Sessione 0');
+    expect(titles[0]).toHaveClass('mantine-VisuallyHidden-root');
+    expect(titles[0]).not.toHaveClass('page-heading-title');
+    expect(container.querySelector('.page-heading')).toHaveClass('sz-heading');
+    expect(screen.getByRole('button', { name: 'Sessione 1' }).closest('.page-heading-title-row')).not.toBeNull();
+  });
+
   it('shows the kicker, description, controls and actions', () => {
     renderWithProviders(
       <PageHeading

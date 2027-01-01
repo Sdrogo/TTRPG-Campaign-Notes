@@ -295,7 +295,9 @@ export function RetroColumn({ column, index, count, open }: RetroColumnProps) {
  * The post-it board of the step on screen, a Retro or a Stars and Wishes one
  * (spec 47), its columns side by side, scrolling sideways; a column dragged
  * by the Master shows where it lands (spec 46d Decision 7). Only a Retro
- * step takes new columns.
+ * step takes new columns. On a phone a column stops short of the board's
+ * width so the next one's edge says there is more (#552, option A2,
+ * `.sz-retro-column` in `index.css`); a single column fills it.
  */
 export function RetroBoard() {
   const { t } = useTranslation();
@@ -309,9 +311,11 @@ export function RetroBoard() {
       component="section"
       aria-label={starsWishes ? t('sessionZero.modules.kinds.stars_wishes') : t('sessionZero.retro.title')}
       className="sz-retro-scroll"
+      // #552: several columns leave the next one's edge in sight on a phone; one keeps the whole width.
+      data-single={board.retro.length === 1 || undefined}
       pb="xs"
     >
-      <Group align="flex-start" wrap="nowrap" gap="sm">
+      <Group align="flex-start" wrap="nowrap" gap="sm" className="sz-retro-row">
         {board.retro.map((column, index) => (
           <Fragment key={column.id}>
             {lineBefore(column.id) && <DropLine axis="x" />}

@@ -166,7 +166,9 @@ other icon set.
   `PageHeading` (optional uppercase kicker, the `h1` at the h2 size, an
   optional dimmed description, the page's actions on the right that wrap
   under the title on a phone, an optional full-width second row `below`
-  used only by Session 0's steps (#490), a fine rule underneath). On a Room's pages the
+  used only by Session 0's steps (#490), a fine rule underneath; `titleHidden`
+  keeps the `h1` for screen readers only and `className` adds a page's own
+  class, both used only by Session 0 on a phone, #552). On a Room's pages the
   kicker is the Room's name and the title the page (Documents, Maps, setup,
   a Section); the Room's home is titled with the Room's name over a "Home"
   kicker. Data loading inside a drawn page shows `SectionLoader` (centered,
@@ -1865,6 +1867,13 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   "+N", whose tooltip says how many are hidden. Pushed right, the
   Master's "Next" (filled, caret right) or, while another step is on
   screen, "Bring the table here"; then "Edit steps" (subtle grey).
+  **Below 48em** (#552, option H1, `.sz-steps-scroll`): one row, no wrap.
+  The steps scroll sideways in their own scroller (no scrollbar, a 24px
+  fade at its right edge, the step on screen centred in it when it
+  changes); outside it, at the right end, the Master's "Next" (filled) or
+  "Bring the table here" (outline in `--state-warning`). "Edit steps" is
+  in the heading's "⋮" menu there. A Player has the steps and the locked
+  "+N" only.
 - "Edit steps" and the chain in "Start Session 0" / "New session": one
   bordered row per step ("2. Stars and Wishes") with "Move up", "Move
   down" and "Remove" icon buttons (arrows rather than a drag, the same
@@ -2028,16 +2037,33 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
   votes too"; a voted poll's rules are disabled under a padlock line. Then
   "Remove the poll" (subtle red).
 
-- Header (`SessionZeroHeader`, spec 46d Decision 4): one wrapping row
-  above the boards, no section titles. The session selector
-  (`SessionPicker`, `.sz-session-picker`: display font, bold, 16px)
-  stands in for the title; the page's `h1` "Session 0" is visually
-  hidden. A closed session carries a grey "Closed" badge whose tooltip
-  says it is read-only. Then the timer chip, "Publish drafts (N)" (filled,
-  small) while the viewer has drafts, and, pushed right (`ml="auto"`), the
-  Master's "New session" (default, small, "+") and "⋮". On a phone the
-  row takes two lines. Sessions are named freely: the name replaces
+- Header (`SessionZeroHeader`, spec 46d Decision 4; the page's
+  `PageHeading` since #490): the `h1` "Session 0" with the session
+  selector (`SessionPicker`, `.sz-session-picker`: display font, bold,
+  16px) and the timer chip beside it; as the heading's actions "Publish
+  drafts (N)" (filled, small) while the viewer has drafts and the
+  Master's "New session" (default, small, "+") and Actions menu; the
+  steps as the heading's second row. A closed session carries a grey
+  "Closed" badge whose tooltip says it is read-only. Sessions are named
+  freely: the name replaces
   "Session N" (spec 53; was "Session 0.5 #N"), which is only the prefilled default.
+- Header **below 48em** (#552, option H1; `SZ_PHONE_QUERY`
+  `(max-width: 47.99em)` in `components/sessionZero/phone.ts` and the same
+  query in `index.css`, so 768px is already the desktop heading): two rows
+  under the breadcrumb, about 121px in all against 165 to 320px before
+  (`.sz-heading`: padding `xs` / `sm`, gap `xs`). Row 1, never wrapping,
+  everything 40px high, gap 6px: the session selector as the visible
+  title, taking the free width (at least 72px; its text drops to `sm`
+  at 360px and under), the `h1` "Session 0" kept for screen readers
+  (`PageHeading` `titleHidden`); the timer chip; "Publish drafts" as a
+  filled button with the paper-plane icon and the count alone, its full
+  name as `aria-label`; for the Master a 40px "⋮" (`ActionsMenu`
+  `iconOnly` with `icon`) holding "New session", "Edit steps" and, under
+  a rule, "Delete Session 0" (red). Row 2: the steps (see Steps). On that
+  row the timer chip keeps to the clock: a paused timer shows a small
+  pause icon instead of "Paused", an expired one "0:00" in
+  `--state-warning` instead of "Time's up"; the words stay for screen
+  readers.
 - Timer chip: a pill on `--bg-raised`
   with the default border, a clock icon and the time left in monospace
   (`9:58`; "Paused" beside it, dimmed; "Time's up" in `--state-warning`).
@@ -2051,6 +2077,14 @@ a grid of as many columns as fit. Rows highlight `--bg-raised` on hover.
 - Reactions on post-its (spec 46d Decision 6): `ReactionChips` and
   `AddReaction` with `size="lg"`: the emoji at 18px, the count at 13px,
   the add smiley at 20px. Comments keep the small size.
+- Columns on a phone (#552, option A2): below 48em a Retro or Stars and
+  Wishes board with several columns makes each `calc(100% - 28px)` wide
+  with an 8px gap, so about 20px of the next column (its band and tint)
+  shows at the right edge and says there is more; scroll snap stays
+  (`x mandatory`, `start`) and the last column ends flush right. Nothing
+  is added to read or focus. A board with one column (`data-single` on
+  `.sz-retro-scroll`) keeps the whole width. At 768px and up nothing
+  changes.
 - Columns (`.sz-column` in `index.css`): a 4px band on top in the column's
   colour (`--sz-color`, set inline from `colorValue`, the maps' palette)
   and a 6% tint of it over `--bg-surface`. Presets are green ("We want it

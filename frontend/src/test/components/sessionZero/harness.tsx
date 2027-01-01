@@ -23,14 +23,15 @@ export const members: Member[] = [
 ];
 
 /**
- * Makes `useMediaQuery('(max-width: 48em)')` match, as on a phone, until the
- * returned function restores `matchMedia`.
+ * Makes `useMediaQuery('(max-width: 48em)')` match, as on a phone, and the
+ * Session 0 heading's "below 48em" (`SZ_PHONE_QUERY`, #552) with it, until
+ * the returned function restores `matchMedia`.
  */
 export function mockPhone(): () => void {
   const spy = vi.spyOn(window, 'matchMedia').mockImplementation(
     (query: string) =>
       ({
-        matches: query.includes('max-width: 48em'),
+        matches: query.includes('max-width: 48em') || query.includes('max-width: 47.99em'),
         media: query,
         onchange: null,
         addListener: vi.fn(),

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Badge, Button, Checkbox, Group, Modal, Paper, Select, Stack, Text, Tooltip } from '@mantine/core';
 import { ArrowDownIcon, ArrowUpIcon, CaretRightIcon, LockSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
@@ -6,6 +6,7 @@ import { LabeledActionIcon } from '../LabeledActionIcon';
 import { CARRYABLE_KINDS, DEFAULT_CHAIN, MAX_MODULES, MODULE_KINDS, boardWrites, moduleLabel } from '../../lib/sessionZero';
 import type { ChainStep, ModuleKind, SessionZeroModule } from '../../types/sessionZero';
 import { useBoard } from './boardContext';
+import { useSessionZeroPhone } from './phone';
 
 interface ChainRowsProps {
   kinds: ModuleKind[];
@@ -235,6 +236,11 @@ interface ModuleStepperProps {
  * (Decision 5). In the open session the Master has "Next", "Bring the table
  * here" while another step is on screen, and "Edit steps"; every member's
  * page follows the current step (Decision 4, the `module` event).
+ *
+ * On a phone (#552 AC9) the steps are one row that scrolls sideways, the one
+ * on screen brought into view, and "Next" or "Bring the table here" stands
+ * outside the scroller at the right end; "Edit steps" is in the heading's
+ * menu there (`SessionZeroHeader`).
  */
 export function ModuleStepper({ onView }: ModuleStepperProps) {
   const { t } = useTranslation();
@@ -245,13 +251,26 @@ export function ModuleStepper({ onView }: ModuleStepperProps) {
   const currentIndex = board.modules.findIndex((module) => module.id === board.currentModuleId);
   const next = currentIndex >= 0 ? board.modules[currentIndex + 1] : undefined;
   const elsewhere = shown !== undefined && shown.id !== board.currentModuleId;
-  return (
-    <Group component="nav" aria-label={t('sessionZero.modules.label')} gap={6} className="sz-steps">
+  const phone = useSessionZeroPhone();
+  const scroller = useRef<HTMLDivElement>(null);
+  const onScreen = useRef<HTMLButtonElement>(null);
+  const shownId = shown?.id;
+
+  useEffect(() => {
+    const box = scroller.current;
+    const step = onScreen.current;
+    // Centred in the row, moving the row alone (never the page).
+    if (box && step) box.scrollLeft = step.offsetLeft - (box.clientWidth - step.offsetWidth) / 2;
+  }, [phone, shownId]);
+
+  const steps = (
+    <>
       {board.modules.map((module, index) => {
         const current = module.id === board.currentModuleId;
         return (
           <Button
             key={module.id}
+            ref={module.id === shownId ? onScreen : undefined}
             size="compact-sm"
             variant={current ? 'filled' : module.id === shown?.id ? 'light' : 'default'}
             aria-current={current ? 'step' : undefined}
@@ -270,24 +289,47 @@ export function ModuleStepper({ onView }: ModuleStepperProps) {
           </Badge>
         </Tooltip>
       )}
+    </>
+  );
+  const move = elsewhere ? (
+    <Button
+      size="compact-sm"
+      // The handoff's warning outline on a phone; from 768 px up as it was (AC11).
+      variant={phone ? 'outline' : undefined}
+      color={phone ? 'var(--state-warning)' : undefined}
+      disabled={busy}
+      onClick={() => act(boardWrites.setCurrentModule(shown.id))}
+    >
+      {t('sessionZero.modules.bringHere')}
+    </Button>
+  ) : (
+    next && (
+      <Button
+        size="compact-sm"
+        rightSection={<CaretRightIcon size={16} />}
+        disabled={busy}
+        onClick={() => act(boardWrites.setCurrentModule(next.id))}
+      >
+        {t('sessionZero.modules.next')}
+      </Button>
+    )
+  );
+  if (phone) {
+    return (
+      <Group component="nav" aria-label={t('sessionZero.modules.label')} gap={6} wrap="nowrap" className="sz-steps">
+        <div ref={scroller} className="sz-steps-scroll">
+          {steps}
+        </div>
+        {manage && move}
+      </Group>
+    );
+  }
+  return (
+    <Group component="nav" aria-label={t('sessionZero.modules.label')} gap={6} className="sz-steps">
+      {steps}
       {manage && (
         <Group gap={6} wrap="nowrap" ml="auto">
-          {elsewhere ? (
-            <Button size="compact-sm" disabled={busy} onClick={() => act(boardWrites.setCurrentModule(shown.id))}>
-              {t('sessionZero.modules.bringHere')}
-            </Button>
-          ) : (
-            next && (
-              <Button
-                size="compact-sm"
-                rightSection={<CaretRightIcon size={16} />}
-                disabled={busy}
-                onClick={() => act(boardWrites.setCurrentModule(next.id))}
-              >
-                {t('sessionZero.modules.next')}
-              </Button>
-            )
-          )}
+          {move}
           <Button size="compact-sm" variant="subtle" color="gray" onClick={() => setEditing(true)}>
             {t('sessionZero.modules.edit')}
           </Button>
@@ -302,9 +344,10 @@ export function ModuleStepper({ onView }: ModuleStepperProps) {
  * "Edit steps" (spec 47 Decision 3): the open session's chain, each change
  * sent at once, a Retro step's "Linked to Lines & Veils" too (spec 82).
  * Removing a step that holds post-its or questions asks first, since they go
- * with it; Lines & Veils is the Room's and never goes.
+ * with it; Lines & Veils is the Room's and never goes. Opened by the steps
+ * row's "Edit steps" and, on a phone, from the heading's menu (#552 AC8).
  */
-function EditStepsModal({ onClose }: { onClose: () => void }) {
+export function EditStepsModal({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const { board, act, busy } = useBoard();
   const [removing, setRemoving] = useState<SessionZeroModule | null>(null);

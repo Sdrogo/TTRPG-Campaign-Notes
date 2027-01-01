@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
-import { Anchor, Group, Stack, Text, Title } from '@mantine/core';
+import { Anchor, Group, Stack, Text, Title, VisuallyHidden } from '@mantine/core';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
@@ -22,6 +22,12 @@ interface PageHeadingProps {
    * above this one, outermost first, each a link, in the kicker's small type.
    */
   crumbs?: Crumb[];
+  /**
+   * Keeps the `h1` for screen readers and takes it off the screen, where a
+   * control in `titleAfter` is the visible title (#552: Session 0's session
+   * selector on a phone). The page still has its one `h1`.
+   */
+  titleHidden?: boolean;
   /** Small controls right after the title (an edit switch, a fold toggle). */
   titleAfter?: ReactNode;
   /** A dimmed line under the title. */
@@ -33,6 +39,8 @@ interface PageHeadingProps {
    * 490: Session 0's steps). Other pages have none.
    */
   below?: ReactNode;
+  /** A class of the page's own beside `page-heading`, for a layout only it has (#552). */
+  className?: string;
   /** A guided-tour target (spec 45_3) kept on the heading. */
   'data-tour'?: string;
 }
@@ -69,7 +77,7 @@ export function Crumbs({ crumbs }: { crumbs: Crumb[] }) {
 /**
  * Every page's heading row (spec 57c): optional kicker or breadcrumb (ticket 84), the `h1` at the h2
  * size, optional description, the page's actions on the right, and a fine rule
- * underneath. It replaces the three hand-made variants the pages had (kicker +
+ * underneath (the `h1` can be kept for screen readers only, `titleHidden`). It replaces the three hand-made variants the pages had (kicker +
  * rule, rule only, nothing), so all pages start the same way. An optional
  * full-width row (`below`) sits under it, above the rule.
  */
@@ -77,16 +85,18 @@ export function PageHeading({
   title,
   kicker,
   crumbs,
+  titleHidden = false,
   titleAfter,
   description,
   actions,
   below,
+  className,
   'data-tour': dataTour,
 }: PageHeadingProps) {
   return (
-    <Stack gap="sm" className="page-heading" data-tour={dataTour}>
+    <Stack gap="sm" className={className ? `page-heading ${className}` : 'page-heading'} data-tour={dataTour}>
       <Group justify="space-between" align="flex-end" wrap="wrap" gap="sm">
-        <Stack gap={2} style={{ minWidth: 0 }}>
+        <Stack gap={2} style={{ minWidth: 0 }} className="page-heading-main">
           {crumbs && crumbs.length > 0 ? (
             <Crumbs crumbs={crumbs} />
           ) : (
@@ -96,10 +106,14 @@ export function PageHeading({
               </Text>
             )
           )}
-          <Group gap="sm" wrap="nowrap" align="center">
-            <Title order={1} className="page-heading-title">
-              {title}
-            </Title>
+          <Group gap="sm" wrap="nowrap" align="center" className="page-heading-title-row">
+            {titleHidden ? (
+              <VisuallyHidden component="h1">{title}</VisuallyHidden>
+            ) : (
+              <Title order={1} className="page-heading-title">
+                {title}
+              </Title>
+            )}
             {titleAfter}
           </Group>
           {description && (

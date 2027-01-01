@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { describe, expect, it } from 'vitest';
 import { AddColumn, LinesVeilsColumn, RetroBoard, RetroColumn } from '../../../components/sessionZero/BoardColumns';
 import { boardWrites, toSessionZero, type RawSessionZero } from '../../../lib/sessionZero';
-import { rawPostIt, rawSessionZero } from '../../fixtures';
+import { rawPostIt, rawPostItColumn, rawSessionZero } from '../../fixtures';
 import { column, renderBoard } from './harness';
 
 const board = toSessionZero(rawSessionZero() as RawSessionZero);
@@ -209,6 +209,24 @@ describe('RetroBoard', () => {
     const line = document.querySelector('.sz-drop-line-x')!;
     expect(line.previousElementSibling).toContainElement(screen.getByRole('heading', { name: 'Da evitare' }));
     expect(screen.getByRole('button', { name: 'Aggiungi colonna' })).toBeInTheDocument();
+  });
+
+  // #552 AC1-AC3: on a phone each of several columns leaves the next one's
+  // edge in sight (`.sz-retro-scroll:not([data-single])` in index.css); a
+  // board with one column keeps the whole width, whatever else is in the row.
+  it('marks a board with one column, which shows no edge of a next one', () => {
+    renderBoard(<RetroBoard />, { board: { can_manage: true, retro: [rawPostItColumn()] } });
+    expect(screen.getByRole('region', { name: 'Retro' })).toHaveAttribute('data-single');
+    expect(screen.getByRole('button', { name: 'Aggiungi colonna' })).toBeInTheDocument();
+  });
+
+  it('leaves a board with several columns unmarked, and adds nothing to read or focus', () => {
+    renderBoard(<RetroBoard />);
+    const section = screen.getByRole('region', { name: 'Retro' });
+    expect(section).not.toHaveAttribute('data-single');
+    expect(section.querySelectorAll('.sz-retro-column')).toHaveLength(2);
+    // The hint is the next column itself: the row holds the columns only.
+    expect(section.querySelector('.sz-retro-row')!.children).toHaveLength(2);
   });
 });
 
