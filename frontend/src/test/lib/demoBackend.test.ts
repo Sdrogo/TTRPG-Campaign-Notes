@@ -17,6 +17,8 @@ const LEDGER = uid(210);
 const KISSA = uid(211);
 const FREE_MAP = uid(501);
 const GEO_MAP = uid(502);
+const PARK = uid(208);
+const TERM = { favour: uid(1001), nightFolk: uid(1002), masquerade: uid(1003), court: uid(1004), lastPage: uid(1005) };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
@@ -319,6 +321,117 @@ describe('demoFetch', () => {
     it('finds nothing without a query, nor what the viewer cannot see', async () => {
       expect((await get('/rooms/demo/search')).body.documents.items).toEqual([]);
       expect((await get('/rooms/demo/search?q=Collezionista', MARCO_ID)).body.documents.items).toEqual([]);
+    });
+  });
+
+  describe('the Glossary (ticket #555)', () => {
+    it('lists the sample terms by term, in the API shape, with the Master managing them', async () => {
+      const { status, body } = await get('/rooms/demo/glossary');
+
+      expect(status).toBe(200);
+      expect(body.map((entry: Json) => entry.term)).toEqual(['Corte Silenziosa', 'Favore', 'Gente della notte', 'Masquerade', 'Ultima pagina']);
+      expect(body.find((entry: Json) => entry.id === TERM.court)).toEqual({
+        id: TERM.court,
+        term: 'Corte Silenziosa',
+        aliases: ['la Corte'],
+        definition: expect.stringContaining('Ikebukuro'),
+        visibility: 'room',
+        selective_user_ids: [],
+        highlight: true,
+        tag_ids: [uid(107)],
+        documents: [
+          { id: PARK, name: 'Il parco di Ikebukuro' },
+          { id: COLLECTOR, name: 'La Collezionista' },
+        ],
+        created_at: expect.any(String),
+        updated_at: expect.any(String),
+        can_edit: true,
+        can_delete: true,
+      });
+      expect(body.find((entry: Json) => entry.id === TERM.lastPage)).toMatchObject({ visibility: 'master' });
+    });
+
+    it.each([MARCO_ID, GIULIA_ID])('hides the Master only term and linked Document from a Player: %s', async (player) => {
+      const { body } = await get('/rooms/demo/glossary', player);
+
+      expect(ids(body)).toEqual([TERM.court, TERM.favour, TERM.nightFolk, TERM.masquerade]);
+      // VR-10: a linked Document the Player can't see is left out.
+      expect(body[0].documents).toEqual([{ id: PARK, name: 'Il parco di Ikebukuro' }]);
+      expect(body.every((entry: Json) => !entry.can_edit && !entry.can_delete)).toBe(true);
+      expect(JSON.stringify(body)).not.toContain('Ultima pagina');
+    });
+
+    it.each([
+      ['it', ['Favore', 'Gente della notte', 'Masquerade', 'Corte Silenziosa', 'Ultima pagina']],
+      ['en', ['Favour', 'Night-folk', 'Masquerade', 'Quiet Court', 'Last page']],
+      ['de', ['Favour', 'Night-folk', 'Masquerade', 'Quiet Court', 'Last page']],
+    ])('has the terms in every language demoData builds: %s', (language, terms) => {
+      const glossary = demoData(language).glossary;
+
+      expect(glossary.map((entry) => entry.term)).toEqual(terms);
+      expect(glossary.every((entry) => entry.definition.length > 0)).toBe(true);
+      expect(glossary.filter((entry) => entry.visibility === 'master').map((entry) => entry.id)).toEqual([TERM.lastPage]);
+    });
+
+    it('answers only the list: no other Glossary route is read', async () => {
+      expect((await get(`/rooms/demo/glossary/${TERM.favour}`)).status).toBe(404);
+    });
+
+    it('finds terms in the search, by term, alias or definition, with the Glossary filter', async () => {
+      const byTerm = (await get('/rooms/demo/search?q=masq&kind=glossary')).body;
+      expect(byTerm.glossary).toEqual({
+        items: [
+          {
+            kind: 'glossary',
+            id: TERM.masquerade,
+            document_id: null,
+            document_name: null,
+            title: { text: 'Masquerade', highlights: [[0, 4]] },
+            excerpt: null,
+          },
+        ],
+        has_more: false,
+      });
+      expect(byTerm.documents.items).toEqual([]);
+
+      // An alias: the term is the title, unmarked.
+      expect((await get('/rooms/demo/search?q=favori')).body.glossary.items).toContainEqual(
+        expect.objectContaining({ id: TERM.favour, title: { text: 'Favore', highlights: [] } }),
+      );
+      // The definition, shown as read: the mention as the Document's name.
+      const byText = (await get('/rooms/demo/search?q=valuta')).body.glossary.items;
+      expect(ids(byText)).toEqual([TERM.favour]);
+      expect(byText[0].excerpt.text).toContain('Il Registro dei Favori');
+      expect(byText[0].excerpt.text).not.toContain('(doc:');
+    });
+
+    it('filters the terms found by kind and Tag, and limits them', async () => {
+      expect((await get('/rooms/demo/search?q=a&kind=note')).body.glossary.items).toEqual([]);
+      expect(ids((await get(`/rooms/demo/search?q=a&tag=${uid(107)}`)).body.glossary.items)).toEqual([TERM.court]);
+      expect((await get('/rooms/demo/search?q=a&limit=1')).body.glossary).toMatchObject({ items: [expect.anything()], has_more: true });
+      expect((await get('/rooms/demo/search')).body.glossary).toEqual({ items: [], has_more: false });
+    });
+
+    it('never finds the Master only term for a Player', async () => {
+      expect(ids((await get('/rooms/demo/search?q=ultima pagina')).body.glossary.items)).toEqual([TERM.lastPage]);
+      for (const player of [MARCO_ID, GIULIA_ID]) {
+        expect((await get('/rooms/demo/search?q=ultima pagina', player)).body.glossary.items).toEqual([]);
+        expect((await get('/rooms/demo/search?q=scadere&kind=glossary', player)).body.glossary.items).toEqual([]);
+      }
+    });
+
+    it('refuses creating, editing and deleting a term with the read-only notice', async () => {
+      for (const [path, method] of [
+        ['/rooms/demo/glossary', 'POST'],
+        [`/rooms/demo/glossary/${TERM.favour}`, 'PATCH'],
+        [`/rooms/demo/glossary/${TERM.favour}`, 'DELETE'],
+      ]) {
+        const response = demoFetch(path, method, null);
+
+        expect(response.status).toBe(403);
+        expect(await response.json()).toEqual({ detail: i18n.t('demo.readOnly') });
+      }
+      expect((await get('/rooms/demo/glossary')).body).toHaveLength(5);
     });
   });
 

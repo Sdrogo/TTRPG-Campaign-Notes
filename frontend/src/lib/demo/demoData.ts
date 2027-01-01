@@ -107,6 +107,22 @@ export interface DemoBookmarkGroup {
   name: string;
 }
 
+/** A sample Glossary entry (spec 79, ticket #555), with what the visibility rules read. */
+export interface DemoGlossaryEntry {
+  id: string;
+  term: string;
+  aliases: string[];
+  /** Markdown with `#` mentions, like a Note. */
+  definition: string;
+  visibility: Visibility;
+  selective_user_ids: string[];
+  /** The entry's author, its only owner. */
+  created_by: string;
+  tag_ids: string[];
+  /** The linked Documents, hidden ones included (`demoBackend` leaves those out). */
+  document_ids: string[];
+}
+
 /** The whole sample Room, in the API's wire shapes where the pages read it directly. */
 export interface DemoData {
   room: { id: string; name: string; game_system: string; status: 'active'; players_can_create_documents: boolean; default_visibility: 'room'; image_url: string };
@@ -132,6 +148,8 @@ export interface DemoData {
   bookmarks: DemoBookmark[];
   /** Every member's bookmark groups, in order. */
   bookmarkGroups: DemoBookmarkGroup[];
+  /** The Glossary's entries, the ones a Player doesn't see included (ticket #555). */
+  glossary: DemoGlossaryEntry[];
 }
 
 /** A revision of a Document, as `GET .../versions/{id}` sends it in full. */
@@ -1027,6 +1045,68 @@ Valgono quelle della Stanza, nella pagina Lines & Veils.`,
     bookmark(6, 'park'),
   ];
 
+  // Ticket #555: the Glossary. Four terms the whole Room reads, one linked to a
+  // Document the Players don't see, and one term only the Master sees.
+  const term = (
+    n: number,
+    fields: Partial<DemoGlossaryEntry> & Pick<DemoGlossaryEntry, 'term' | 'definition'>,
+  ): DemoGlossaryEntry => ({
+    id: uid(1000 + n),
+    aliases: [],
+    visibility: 'room',
+    selective_user_ids: [],
+    created_by: MASTER_ID,
+    tag_ids: [],
+    document_ids: [],
+    ...fields,
+  });
+  const glossary: DemoGlossaryEntry[] = [
+    term(1, {
+      term: t('Favour', 'Favore'),
+      aliases: [t('favours', 'favori')],
+      document_ids: [DOC.ledger],
+      definition: t(
+        `The only currency of the night-folk: a service owed, small or as large as a life. ${m('ledger')} lists them all, and a favour written there cannot be refused.`,
+        `L'unica valuta della gente della notte: un servizio dovuto, piccolo o grande quanto una vita. ${m('ledger')} li elenca tutti, e un favore scritto lì non si può rifiutare.`,
+      ),
+    }),
+    term(2, {
+      term: t('Night-folk', 'Gente della notte'),
+      definition: t(
+        'What the vampires of Tokyo call themselves. In character, nobody at the table says "vampire".',
+        'Come si chiamano tra loro i vampiri di Tokyo. In gioco, al tavolo nessuno dice «vampiro».',
+      ),
+    }),
+    term(3, {
+      term: 'Masquerade',
+      definition: t(
+        'The first law of the night-folk: mortals must never learn who walks among them. Breaking it in public is the one debt nobody can pay off.',
+        "La prima legge della gente della notte: i mortali non devono mai scoprire chi cammina tra loro. Infrangerla in pubblico è l'unico debito che nessuno può saldare.",
+      ),
+    }),
+    term(4, {
+      term: t('Quiet Court', 'Corte Silenziosa'),
+      aliases: [t('the Court', 'la Corte')],
+      tag_ids: [TAG.court],
+      // The Collector is Master only: a Player's entry links the park alone (VR-10).
+      document_ids: [DOC.park, DOC.collector],
+      definition: t(
+        `The elders who rule the nights of Tokyo. On new moons they gather at ${m('park')}. They never raise their voices: their sentences are paid in favours.`,
+        `Gli anziani che governano le notti di Tokyo. Con la luna nuova il loro ritrovo è ${m('park')}. Non alzano mai la voce: le loro sentenze si pagano in favori.`,
+      ),
+    }),
+    term(5, {
+      term: t('Last page', 'Ultima pagina'),
+      visibility: 'master',
+      tag_ids: [TAG.artifact],
+      document_ids: [DOC.ledger, DOC.mirai, DOC.collector],
+      definition: t(
+        `Master only. ${m('mirai')} wrote it herself, at the end of ${m('ledger')}. Read aloud, it calls every debt in the book due at once: it is what ${m('collector')} is after.`,
+        `Solo Master. ${m('mirai')} l'ha scritta di suo pugno, in fondo a ${m('ledger')}. Letta ad alta voce, fa scadere tutti i debiti del libro nello stesso istante: è ciò che cerca ${m('collector')}.`,
+      ),
+    }),
+  ];
+
   return {
     room: {
       id: DEMO_ROOM_ID,
@@ -1052,6 +1132,7 @@ Valgono quelle della Stanza, nella pagina Lines & Veils.`,
     versions,
     bookmarks,
     bookmarkGroups,
+    glossary,
   };
 }
 
