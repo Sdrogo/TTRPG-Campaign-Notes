@@ -2720,6 +2720,11 @@
     "intro": "Choose how to sign in. The first time, your account is created for you.",
     "backHome": "Back to home"
   },
+  "notFound": {
+    "title": "Page not found",
+    "message": "This address doesn't lead to any page.",
+    "backHome": "Back to home"
+  },
   "home": {
     "greeting": "Hi, {{name}}",
     "greetingNoName": "Your home",

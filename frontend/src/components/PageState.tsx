@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Button, Center, Loader, Stack, Text } from '@mantine/core';
+import { Button, Center, Loader, Stack, Text, Title } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { loginPath } from '../lib/pendingInvite';
 
@@ -32,14 +32,24 @@ export function SectionLoader() {
 
 interface FullPageMessageProps {
   children: ReactNode;
+  /** The page's `h1`, above the message, for a page that is nothing but this message. */
+  title?: string;
   actionLabel?: string;
   actionTo?: string;
 }
 
-/** A centered message, with a link out when `actionLabel` and `actionTo` are given. */
-export function FullPageMessage({ children, actionLabel, actionTo }: FullPageMessageProps) {
+/**
+ * A centered message, under the page's heading when `title` is given, with a
+ * link out when `actionLabel` and `actionTo` are given.
+ */
+export function FullPageMessage({ children, title, actionLabel, actionTo }: FullPageMessageProps) {
   return (
     <Stack component="main" align="center" justify="center" gap="md" p="md" style={{ minHeight: '100svh' }}>
+      {title && (
+        <Title order={1} ta="center">
+          {title}
+        </Title>
+      )}
       <Text ta="center">{children}</Text>
       {actionLabel && actionTo && (
         <Button component={Link} to={actionTo}>
