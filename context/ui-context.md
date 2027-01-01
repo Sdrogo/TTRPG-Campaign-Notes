@@ -501,7 +501,9 @@ other icon set.
   writing. Up to 576 px (#553) the empty composer is two rows: the text
   takes a whole row, below the chip and Pubblica (above Pubblica when there
   is no chip), and its placeholder wraps: the field's height follows the
-  wrapped placeholder, so never force it onto one line. `PostAsPicker`: square 40px thumbnails (lazy), Main Tag chips
+  wrapped placeholder, so never force it onto one line there. From 577 to
+  768 px nothing changed: the text is still a strip beside the chip and the
+  controls, with a one-line placeholder cut by an ellipsis. `PostAsPicker`: square 40px thumbnails (lazy), Main Tag chips
   (`.post-as-chip`, square), group titles uppercase dimmed `xs`, preview
   pane 260px on desktop, bottom `Drawer` on a phone.
 - **Mentions** (built 2026-09-22, `components/mentions/`, specs
