@@ -104,6 +104,8 @@ const AREA_GRID = 10;
 /** The search for a spot with room for a subtitle over its area's edges is finer: a step of 2 screen pixels, this many steps each way at most. */
 const SUBTITLE_STEP = 2;
 const SUBTITLE_GRID = 48;
+/** How far from its own line a name shown whole may go to keep off the markers, in plate heights. */
+const WHOLE_REACH = 3;
 /** Two plates that only share an edge do not overlap: rounding may say they do by this little, in screen pixels. */
 const TOUCH = 1e-6;
 /** How far along its curve, either way, a link's label may slide from its own spot. */
@@ -631,25 +633,70 @@ export function labelItemKey(label: Pick<PlacedLabel, 'kind' | 'itemId'>): strin
   return `${label.kind}:${label.itemId}`;
 }
 
+/** The room a place's marker takes around its point, at this zoom. */
+function markerBox(at: Point, s: number): LabelBox {
+  return { x: at.x - MARKER_REACH * s, y: at.y - MARKER_REACH * s, width: 2 * MARKER_REACH * s, height: 2 * MARKER_REACH * s };
+}
+
 /**
- * The plate of a name shown whole (on hover or focus, ticket #543): as wide
- * as the full name needs, growing from the side the name is anchored on,
- * kept inside the plane. A place's name the plane's edge pushed onto its own
- * marker goes over the marker instead, or under it, when the plane has room.
+ * The outline around two boxes of one height (a cut name and its whole
+ * plate): every straight line from one to the other stays inside it.
+ * Clockwise from the top left, the corners that lie inside left out.
  */
-export function wholeBox(label: PlacedLabel, s: number, style: LabelStyle, measure: Measure, planeWidth: number, planeHeight: number): LabelBox {
+export function bridgeOutline(a: LabelBox, b: LabelBox): Point[] {
+  const [upper, lower] = a.y <= b.y ? [a, b] : [b, a];
+  const right = (box: LabelBox) => box.x + box.width;
+  const bottom = (box: LabelBox) => box.y + box.height;
+  const [left, far] = [Math.min(upper.x, lower.x), Math.max(right(upper), right(lower))];
+  return [
+    { x: upper.x, y: upper.y },
+    { x: right(upper), y: upper.y },
+    ...(right(lower) > right(upper) ? [{ x: far, y: lower.y }] : right(lower) < right(upper) ? [{ x: far, y: bottom(upper) }] : []),
+    { x: right(lower), y: bottom(lower) },
+    { x: lower.x, y: bottom(lower) },
+    ...(lower.x < upper.x ? [{ x: left, y: lower.y }] : lower.x > upper.x ? [{ x: left, y: bottom(upper) }] : []),
+  ];
+}
+
+/**
+ * The plate of a name shown whole (on hover or focus, tickets #543 and
+ * #549): as wide as the full name needs, growing from the side the name is
+ * anchored on, kept inside the plane, and on no place's marker (`markers`:
+ * every place's point; its own is `label.marker`). On its own line when that
+ * is free; else on the nearest line over or under the markers in its way,
+ * over first, no further than `WHOLE_REACH` plate heights. Null when no
+ * line will do: the name then stays as it is at rest.
+ */
+export function wholeBox(
+  label: PlacedLabel,
+  s: number,
+  style: LabelStyle,
+  measure: Measure,
+  planeWidth: number,
+  planeHeight: number,
+  markers: readonly Point[] = [],
+): LabelBox | null {
   const kind = label.kind === 'pin' ? 'place' : label.kind;
   const lead = leadWidth(label.kind, label.masterOnly, style);
   const width = Math.max(label.box.width, (measure(label.full, labelFont(kind, style)) + lead + 2 * style[kind].padX) * s);
   const x =
     label.anchor === 'start' ? label.box.x : label.anchor === 'end' ? label.box.x + label.box.width - width : label.box.x + (label.box.width - width) / 2;
-  const box = clampBox({ ...label.box, x, width }, planeWidth, planeHeight);
+  const line = clampBox({ ...label.box, x, width }, planeWidth, planeHeight);
+  const touch = TOUCH * s;
   const { marker } = label;
-  const reach = MARKER_REACH * s;
-  if (!marker || !covers(box, { x: marker.x - reach, y: marker.y - reach, width: 2 * reach, height: 2 * reach }, TOUCH * s)) return box;
-  const [above, below] = [marker.y - UPRIGHT_GAP * s - box.height, marker.y + UPRIGHT_GAP * s];
-  if (above >= 0) return { ...box, y: above };
-  return below + box.height <= planeHeight ? { ...box, y: below } : box;
+  const all = marker ? [marker, ...markers] : markers;
+  const lines = [line.y];
+  const tried = new Set<number>();
+  for (;;) {
+    const y = lines.filter((candidate) => !tried.has(candidate)).sort((a, b) => Math.abs(a - line.y) - Math.abs(b - line.y) || a - b)[0];
+    if (y === undefined) return null;
+    tried.add(y);
+    if (y < 0 || y + line.height > planeHeight || Math.abs(y - line.y) > WHOLE_REACH * line.height) continue;
+    const box = { ...line, y };
+    const blocking = all.filter((at) => covers(box, markerBox(at, s), touch));
+    if (!blocking.length) return box;
+    for (const at of blocking) lines.push(at.y - UPRIGHT_GAP * s - line.height, at.y + UPRIGHT_GAP * s);
+  }
 }
 
 /** The pins, areas and links a drag moved: how far each one's point went, for its name to follow. */

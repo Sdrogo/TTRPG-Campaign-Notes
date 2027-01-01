@@ -639,6 +639,8 @@ export function GeographicBoard({
     // oxlint-disable-next-line react-hooks/exhaustive-deps
     [board, named, planeWidth, planeHeight, labelS, labelStyle, fonts],
   );
+  // A name shown whole keeps off every place's marker (ticket #549).
+  const markers = useMemo(() => board.pins.map((pin) => ({ x: pin.x, y: pin.y })), [board]);
   // The names of what the Tag filter or a legend row leaves out fade with it.
   const faded = useMemo(
     () =>
@@ -984,6 +986,26 @@ export function GeographicBoard({
                 </g>
               );
             })}
+            <GeoLabelLayer
+              labels={labels}
+              s={labelS}
+              style={labelStyle}
+              measure={measureText}
+              planeWidth={planeWidth}
+              planeHeight={planeHeight}
+              markers={markers}
+              hovered={hovered}
+              focused={focused}
+              selected={selected && `${selected.kind}:${selected.id}`}
+              faded={faded}
+              shifts={shifts}
+              linksOpen={canEdit}
+              shaping={shaping}
+              onPress={pressLabel}
+              onHover={setHovered}
+              onOpenLink={openLinkLabel}
+            />
+            {/* The markers are drawn after the names (ticket #549): whatever a name does, a place's marker stays in sight and takes its own pointer. */}
             {shown.pins.map((pin) => {
               const key = `pin:${pin.id}`;
               const ref: GeoItemRef = { kind: 'pin', id: pin.id };
@@ -1027,24 +1049,6 @@ export function GeographicBoard({
                 </g>
               );
             })}
-            <GeoLabelLayer
-              labels={labels}
-              s={labelS}
-              style={labelStyle}
-              measure={measureText}
-              planeWidth={planeWidth}
-              planeHeight={planeHeight}
-              hovered={hovered}
-              focused={focused}
-              selected={selected && `${selected.kind}:${selected.id}`}
-              faded={faded}
-              shifts={shifts}
-              linksOpen={canEdit}
-              shaping={shaping}
-              onPress={pressLabel}
-              onHover={setHovered}
-              onOpenLink={openLinkLabel}
-            />
             {selectedArea &&
               selectedArea.points.map(([x, y], index) => {
                 const [nx, ny] = selectedArea.points[(index + 1) % selectedArea.points.length];
