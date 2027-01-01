@@ -2722,6 +2722,11 @@
     "intro": "Escolhe como entrar. Da primeira vez, a conta é criada automaticamente.",
     "backHome": "Voltar ao início"
   },
+  "notFound": {
+    "title": "Página não encontrada",
+    "message": "Este endereço não leva a nenhuma página.",
+    "backHome": "Voltar ao início"
+  },
   "home": {
     "greeting": "Olá, {{name}}",
     "greetingNoName": "O teu início",

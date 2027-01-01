@@ -109,6 +109,10 @@ an `h3`, which axe allows (only skipping *down* a level is an error).
   `Container`, the Rooms list (`RoomsPage`), the sign-in screen, the
   invite and friend-link pages and `PageState`'s full-screen messages
   render as `main`; the top bar is the `header` (banner).
+- **A page that is only a message has its `h1`** (#551): `FullPageMessage`
+  takes a `title`, drawn as the `h1` above the message. The page for an
+  unknown address (`NotFoundPage`, the catch-all route in `App.tsx`) uses
+  it; the older full-page messages have no heading yet.
 - **Icon buttons at least 24px, 40px on touch screens** (spec 49):
   `index.css` redefines Mantine's `--ai-size-*` on `.mantine-ActionIcon-root`
   (`xs` 24, `sm` 28, `md` 32, `lg` 38px) and, under `@media (pointer:

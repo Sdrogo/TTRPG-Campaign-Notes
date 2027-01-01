@@ -2844,6 +2844,11 @@
     "intro": "Wybierz sposób logowania. Za pierwszym razem konto utworzy się samo.",
     "backHome": "Wróć do strony głównej"
   },
+  "notFound": {
+    "title": "Nie znaleziono strony",
+    "message": "Ten adres nie prowadzi do żadnej strony.",
+    "backHome": "Wróć do strony głównej"
+  },
   "home": {
     "greeting": "Cześć, {{name}}",
     "greetingNoName": "Twoja strona główna",

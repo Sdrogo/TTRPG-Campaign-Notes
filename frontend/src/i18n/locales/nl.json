@@ -2720,6 +2720,11 @@
     "intro": "Kies hoe je inlogt. De eerste keer wordt je account vanzelf aangemaakt.",
     "backHome": "Terug naar home"
   },
+  "notFound": {
+    "title": "Pagina niet gevonden",
+    "message": "Dit adres leidt naar geen enkele pagina.",
+    "backHome": "Terug naar home"
+  },
   "home": {
     "greeting": "Hoi, {{name}}",
     "greetingNoName": "Je home",
