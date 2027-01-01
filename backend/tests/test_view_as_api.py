@@ -187,15 +187,39 @@ async def test_the_glossary_follows_the_preview(
     found = await client.get(f"/rooms/{room.id}/search", params={"q": "Mist"}, headers=as_alice)
     assert [hit["title"]["text"] for hit in found.json()["glossary"]["items"]] == ["Mist"]
 
-    created = await client.post(glossary, json={"term": "New"}, headers=as_alice)
-    edited = await client.patch(
-        f"{glossary}/{open_entry['id']}", json={"definition": "x"}, headers=as_alice
+    async def refused_writes(headers: dict[str, str]) -> list[tuple[int, str | None]]:
+        """Status and detail of a create, an edit of a visible entry, an
+        edit of a hidden one and a delete."""
+        responses = (
+            await client.post(glossary, json={"term": "New"}, headers=headers),
+            await client.patch(
+                f"{glossary}/{open_entry['id']}", json={"definition": "x"}, headers=headers
+            ),
+            await client.patch(
+                f"{glossary}/{hidden['id']}", json={"visibility": "room"}, headers=headers
+            ),
+            await client.delete(f"{glossary}/{open_entry['id']}", headers=headers),
+        )
+        return [(r.status_code, r.json().get("detail") if r.content else None) for r in responses]
+
+    # The preview's own refusal, not the route's "only a manager" one (nor
+    # its 404 for the hidden entry).
+    read_only = (403, "Nothing can be changed while viewing as another member")
+    assert await refused_writes(as_alice) == [read_only] * 4
+
+    # Viewed as an Administrator, who manages the Glossary on their own
+    # account, the preview is the only thing in the way.
+    promoted = await client.patch(
+        f"/rooms/{room.id}/members/{room.bob.id}",
+        json={"is_admin": True},
+        headers=room.master.headers,
     )
-    edited_hidden = await client.patch(
-        f"{glossary}/{hidden['id']}", json={"visibility": "room"}, headers=as_alice
-    )
-    deleted = await client.delete(f"{glossary}/{open_entry['id']}", headers=as_alice)
-    assert [r.status_code for r in (created, edited, edited_hidden, deleted)] == [403] * 4
+    assert promoted.status_code == 200, promoted.text
+    managed = await _post(client, glossary, room.bob, term="Fog")
+    removed = await client.delete(f"{glossary}/{managed['id']}", headers=room.bob.headers)
+    assert removed.status_code == 204
+    assert await refused_writes(room.master.viewing_as(room.bob)) == [read_only] * 4
+
     after = (await client.get(glossary, headers=room.master.headers)).json()
     assert after == own
 
